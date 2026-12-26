@@ -9,9 +9,10 @@ from uuid import UUID
 import structlog
 from sqlalchemy import select
 
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.artifacts import project_artifact_reads
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow.shared import catalogs
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -42,12 +43,11 @@ async def kept_commands(
     command that needs something already checked is a line of the catalog and nothing here.
     """
     catalog = catalogs.command_catalog()
-    known = await _document_ids(session, project)
     kept: list[UiCommand] = []
     for command in decision.commands:
         entry = catalog.get(command.command)
         check = _CHECKS.get(entry["needs"]) if entry is not None else None
-        if check is not None and await check(session, project, command, known):
+        if check is not None and await check(session, project, command):
             kept.append(command)
         else:
             logger.warning(
@@ -59,34 +59,38 @@ async def kept_commands(
     return kept
 
 
-async def _document_ids(session: AsyncSession, project: ProjectSnapshot) -> set[str]:
-    """The ids of the live documents of the project, the only ones that a command may name."""
-    rows = await session.scalars(
-        select(ArtifactRow.id).where(
-            ArtifactRow.project_id == project.id, ArtifactRow.deleted_at.is_(None)
-        )
-    )
-    return {str(row) for row in rows}
+def _as_uuid(text: str | None) -> UUID | None:
+    """The id that a command names, or None when it names none or a text that is not an id."""
+    if text is None:
+        return None
+    try:
+        return UUID(text)
+    except ValueError:
+        return None
+
+
+async def _document_in_project(
+    session: AsyncSession, project: ProjectSnapshot, artifact_id: str | None
+) -> bool:
+    """Whether the live document is one of this project: the only ids a command may open."""
+    wanted = _as_uuid(artifact_id)
+    if wanted is None:
+        return False
+    artifact_reads = project_artifact_reads(session)
+    return await artifact_reads.artifact_in_project(project.id, ArtifactId(wanted)) is not None
 
 
 async def _item_in_project(
     session: AsyncSession, project: ProjectSnapshot, item_id: str | None
 ) -> bool:
-    """Whether the item exists in this project: the only ids a command may open."""
-    if item_id is None:
+    """Whether the live item is one of this project: the only ids a command may open."""
+    wanted = _as_uuid(item_id)
+    if wanted is None:
         return False
-    try:
-        wanted = UUID(item_id)
-    except ValueError:
-        return False
-    found = await session.scalar(
-        select(ArtifactItemRow.id).where(
-            ArtifactItemRow.id == wanted,
-            ArtifactItemRow.project_id == project.id,
-            ArtifactItemRow.deleted_at.is_(None),
-        )
+    return (
+        await project_artifact_reads(session).item_in_project(project.id, ItemId(wanted))
+        is not None
     )
-    return found is not None
 
 
 async def _has_review_waiting(session: AsyncSession, project: ProjectSnapshot) -> bool:
@@ -100,37 +104,27 @@ async def _has_review_waiting(session: AsyncSession, project: ProjectSnapshot) -
 
 
 async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
-    session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectSnapshot,  # noqa: ARG001 - older than the rule
-    command: UiCommand,  # noqa: ARG001 - older than the rule
-    known: set[str],  # noqa: ARG001 - older than the rule
+    session: AsyncSession,  # noqa: ARG001 - the shape of every check
+    project: ProjectSnapshot,  # noqa: ARG001 - the shape of every check
+    command: UiCommand,  # noqa: ARG001 - the shape of every check
 ) -> bool:
     return True
 
 
-async def _needs_document(  # noqa: RUF029 - every check of a command is awaited
-    session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectSnapshot,  # noqa: ARG001 - older than the rule
-    command: UiCommand,
-    known: set[str],
+async def _needs_document(
+    session: AsyncSession, project: ProjectSnapshot, command: UiCommand
 ) -> bool:
-    return command.artifact_id is not None and command.artifact_id in known
+    return await _document_in_project(session, project, command.artifact_id)
 
 
-async def _needs_item(
-    session: AsyncSession,
-    project: ProjectSnapshot,
-    command: UiCommand,
-    known: set[str],  # noqa: ARG001 - older than the rule
-) -> bool:
+async def _needs_item(session: AsyncSession, project: ProjectSnapshot, command: UiCommand) -> bool:
     return await _item_in_project(session, project, command.item_id)
 
 
 async def _needs_review(
     session: AsyncSession,
     project: ProjectSnapshot,
-    command: UiCommand,  # noqa: ARG001 - older than the rule
-    known: set[str],  # noqa: ARG001 - older than the rule
+    command: UiCommand,  # noqa: ARG001 - the shape of every check
 ) -> bool:
     return await _has_review_waiting(session, project)
 
@@ -139,7 +133,7 @@ async def _needs_review(
 # its commands from leaving, and a test fails on a catalog that names one.
 _CHECKS: dict[
     catalogs.CommandNeed,
-    Callable[[AsyncSession, ProjectSnapshot, UiCommand, set[str]], Awaitable[bool]],
+    Callable[[AsyncSession, ProjectSnapshot, UiCommand], Awaitable[bool]],
 ] = {
     catalogs.CommandNeed.NONE: _needs_nothing,
     catalogs.CommandNeed.ARTIFACT: _needs_document,

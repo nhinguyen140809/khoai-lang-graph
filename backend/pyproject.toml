@@ -551,16 +551,6 @@ allowed_importers = [
 ignore_imports = [
     # Not split yet: the runs and the assistant read and write the rows of the artifacts; each
     # entry goes when they read them through the facade of the artifacts.
-    "khoailanggraph.modules.assistant.infrastructure.commands -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.modules.assistant.infrastructure.tools.documents -> khoailanggraph.modules.artifacts.infrastructure.service",
-    "khoailanggraph.modules.assistant.infrastructure.tools.documents -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.modules.assistant.infrastructure.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.modules.assistant.infrastructure.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.views",
-    "khoailanggraph.modules.assistant.infrastructure.tools.registry -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.user_versions",
-    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.revisions",
-    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.modules.runs.infrastructure.outputs -> khoailanggraph.modules.artifacts.infrastructure.tables",
 ]
 
 [[tool.importlinter.contracts]]
