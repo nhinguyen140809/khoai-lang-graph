@@ -1299,7 +1299,7 @@ The workflow writes artifacts and items through the same service, by way of an i
 |---|---|---|---|
 | Content | Content model of the kind and schema version | The value lists of the workflow definition version in use | None |
 | Plan values | `rules.py` | The current content of the artifact that `x-value-from` names, such as the elicitation plan of the project | None |
-| Key | `keys.py`, which reads from the content schema how a kind is numbered; the format of a numbered key is in `shared/numbered_keys.py` | Next number from the project key counter | Unique key per project |
+| Key | `keys.py`, which reads from the content schema how a kind is numbered; the format of a numbered key is in `shared/ids/numbered_keys.py` | Next number from the project key counter | Unique key per project |
 | Item in artifact | `rules.py` | Kind of the artifact | None |
 | Parent item | `rules.py` | The parent item | Foreign key to the parent |
 | Tree | `rules.py` | Ancestors of the new parent | None |
