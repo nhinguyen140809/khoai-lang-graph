@@ -11,12 +11,12 @@ from __future__ import annotations
 from functools import wraps
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.modules.workflow.application.step_result import (
     Note,
     NoteStream,
     StepResult,
 )
+from khoailanggraph.modules.workflow.domain.run_config import RunConfig
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import access_of
 from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader

@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select, update
 
-from khoailanggraph.domain.entries import LinkEntry
 from khoailanggraph.modules.artifacts import TraceLinkStore
+from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id

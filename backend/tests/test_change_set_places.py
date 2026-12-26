@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.domain.changes import ItemMoved, Placement
-from khoailanggraph.domain.errors import IntegrityError, RuleName
-from khoailanggraph.domain.rules import MAX_SECTION_DEPTH
-from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain.changes import ItemMoved, Placement
+from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, RuleName
+from khoailanggraph.modules.artifacts.domain.rules import MAX_SECTION_DEPTH
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from support.change_sets import (
     ANALYSIS,
     BACKLOG,
@@ -26,7 +26,7 @@ from support.change_sets import (
 from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
     from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 # The change reason that these changes are written with.

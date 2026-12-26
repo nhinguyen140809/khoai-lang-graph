@@ -12,9 +12,9 @@ import pytest
 from sqlalchemy import select
 
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.entries import LinkEntry
-from khoailanggraph.domain.errors import StaleItemError
-from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
+from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.journal import RunJournal

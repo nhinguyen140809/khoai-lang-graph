@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
+    from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 

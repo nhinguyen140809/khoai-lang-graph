@@ -15,7 +15,7 @@ import json
 from importlib import resources
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.domain.artifacts import (
+from khoailanggraph.modules.artifacts.domain.content.artifacts import (
     ElicitationPlanContent,
     InterviewTranscriptContent,
     PersonaCatalogContent,
@@ -25,7 +25,7 @@ from khoailanggraph.domain.artifacts import (
     ResearchCorpusContent,
     ValidationReportContent,
 )
-from khoailanggraph.domain.items import (
+from khoailanggraph.modules.artifacts.domain.content.items import (
     AmbiguityIssueContent,
     AnalyzedRequirementContent,
     AssumptionContent,
@@ -107,6 +107,10 @@ def schema_version(kind: EntryKind) -> int:
     return SCHEMA_VERSIONS.get(kind, _DEFAULT_SCHEMA_VERSION)
 
 
+# The package that holds the folder `schemas` of the content schema files.
+_CONTENT_PACKAGE = "khoailanggraph.modules.artifacts.domain.content"
+
+
 def schema_filename(kind: EntryKind) -> str:
     """The canonical schema file name of a kind, e.g. `spec_requirement.v1.json`."""
     return f"{kind}.v{schema_version(kind)}.json"
@@ -114,9 +118,7 @@ def schema_filename(kind: EntryKind) -> str:
 
 def schema_bytes(kind: EntryKind) -> bytes:
     """The exact bytes of a kind's canonical content schema file."""
-    return (
-        resources.files("khoailanggraph.domain") / "content_schemas" / schema_filename(kind)
-    ).read_bytes()
+    return (resources.files(_CONTENT_PACKAGE) / "schemas" / schema_filename(kind)).read_bytes()
 
 
 def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
@@ -125,7 +127,7 @@ def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
         return None
     try:
         raw = (
-            resources.files("khoailanggraph.domain") / "content_schemas" / f"{kind}.v{version}.json"
+            resources.files(_CONTENT_PACKAGE) / "schemas" / f"{kind}.v{version}.json"
         ).read_bytes()
     except FileNotFoundError:
         return None

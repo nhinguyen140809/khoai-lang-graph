@@ -103,7 +103,7 @@ Lỗi do model gây ra không làm bước thất bại: tham số sai schema, t
 
 Ví dụ analyst: model trả `AnalystOutput` chứa mọi item mới và mọi item đổi; node gọi `ArtifactSink.add_item`, `supersede`, `add_link` cho từng phần; trước đó 5 hàm `_normalize_*` sửa enum, topic và link. Trên run demo, mỗi lần gọi analyst sinh khoảng 8.450 token output.
 
-**Đã làm.** `ChangeSet` nằm trong `domain/change_set.py`, các loại thay đổi nằm trong `domain/changes.py`, và luật của từng loại thay đổi nằm trong `domain/entry_rules.py`. Node đọc qua `EntryReader` và ghi qua `StepChanges`, hai phần của `StepContext`; `StepChanges` chỉ ghi vào change set của bước. Node trao `StepResult` cho `RunWalker`, và `RunWalker` lưu change set khi bước thành công. Bước thất bại không để lại item, link hay report. Các tool ghi ở mục 4.3 và `check_complete` chưa có.
+**Đã làm.** `ChangeSet` nằm trong `modules/artifacts/domain/change_set.py`, các loại thay đổi nằm trong `modules/artifacts/domain/changes.py`, và luật của từng loại thay đổi nằm trong `modules/artifacts/domain/entry_rules.py`. Node đọc qua `EntryReader` và ghi qua `StepChanges`, hai phần của `StepContext`; `StepChanges` chỉ ghi vào change set của bước. Node trao `StepResult` cho `RunWalker`, và `RunWalker` lưu change set khi bước thành công. Bước thất bại không để lại item, link hay report. Các tool ghi ở mục 4.3 và `check_complete` chưa có.
 
 ### 4.2 Thiết kế
 

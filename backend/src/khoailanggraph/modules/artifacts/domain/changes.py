@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
-    from khoailanggraph.domain.statuses import ChangeReason
+    from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
+    from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 

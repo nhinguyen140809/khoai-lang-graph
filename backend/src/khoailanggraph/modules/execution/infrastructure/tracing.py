@@ -6,14 +6,14 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
+from khoailanggraph.modules.artifacts.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
 from khoailanggraph.shared.observability.genai import workflow_attributes
 from khoailanggraph.shared.observability.tracing import OpenSpan, open_span, span
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from khoailanggraph.domain.changes import Change
+    from khoailanggraph.modules.artifacts.domain.changes import Change
     from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
 
 

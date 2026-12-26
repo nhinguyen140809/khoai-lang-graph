@@ -20,16 +20,24 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from jsonschema import Draft202012Validator
 
-from khoailanggraph.domain.errors import RuleName, Violation
-from khoailanggraph.domain.links import SECTION_KIND, SUPERSEDES, allowed_target_kinds
-from khoailanggraph.domain.registry import all_item_kinds, schema_dict, schema_dict_at
+from khoailanggraph.modules.artifacts.domain.content.registry import (
+    all_item_kinds,
+    schema_dict,
+    schema_dict_at,
+)
+from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
+from khoailanggraph.modules.artifacts.domain.links import (
+    SECTION_KIND,
+    SUPERSEDES,
+    allowed_target_kinds,
+)
 from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.domain.entries import ItemEntry
-    from khoailanggraph.domain.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
+    from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
     from khoailanggraph.shared.types.aggregate_ids import ItemId
     from khoailanggraph.shared.types.workflow_kinds import (
         ArtifactKind,

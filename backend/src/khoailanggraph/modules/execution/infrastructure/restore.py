@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.artifacts.infrastructure import user_versions
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,

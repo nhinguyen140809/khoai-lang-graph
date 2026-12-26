@@ -17,8 +17,8 @@ from khoailanggraph.shared.types.errors import not_found, validation_failed
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from khoailanggraph.domain.entries import ItemEntry
     from khoailanggraph.modules.artifacts import ItemDirectory
+    from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
     from khoailanggraph.modules.trace_links.application.ports import (
         TraceLinkReadRepository,
         WorkflowLinkTypes,

@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.domain.registry import schema_version
-from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain.content.registry import schema_version
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id

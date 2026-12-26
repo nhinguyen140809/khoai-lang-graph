@@ -43,13 +43,13 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
     from khoailanggraph.shared.search.contract import SearchHit
 
-from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, StaleItemError
-from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain import rules as domain_rules
+from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, StaleItemError
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import (
     DirectiveSource,
     ItemRef,
+    RunConfig,
     RunLimitError,
     build_re_graph,
     latest_definition,

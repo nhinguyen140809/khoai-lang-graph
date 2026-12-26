@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow, RunRow, RunStepRow
 from khoailanggraph.modules.workflow import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf

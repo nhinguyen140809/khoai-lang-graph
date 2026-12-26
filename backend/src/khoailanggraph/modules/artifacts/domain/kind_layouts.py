@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

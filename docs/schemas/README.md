@@ -168,9 +168,9 @@ How the web app uses these keywords is described in [Architecture: web app](../a
 ## Where the schemas live in the code
 
 **These files are the source.** The backend carries a copy of each one in
-`backend/src/khoailanggraph/domain/content_schemas/`, byte for byte, and
+`backend/src/khoailanggraph/modules/artifacts/domain/content/schemas/`, byte for byte, and
 `backend/scripts/sync_from_docs.py` copies them there after a change here; `tests/test_schema_parity.py`
-fails when the two differ, so the copy cannot drift. The Pydantic content models in `domain/` mirror
+fails when the two differ, so the copy cannot drift. The Pydantic content models in `modules/artifacts/domain/content/` mirror
 these files and `tests/test_content_models.py` checks that they still describe the same fields — the
 models are code, and code is what the checks run against, but a change starts in the schema.
 

@@ -8,8 +8,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from uuid import UUID
 
-    from khoailanggraph.domain.entries import LinkEntry
-    from khoailanggraph.domain.entry_rules import DefinitionRules
+    from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
+    from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
     from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
     from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 

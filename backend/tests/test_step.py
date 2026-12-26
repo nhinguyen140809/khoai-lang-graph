@@ -6,7 +6,7 @@ import inspect
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.changes import ArtifactCreated
+from khoailanggraph.modules.artifacts.domain.changes import ArtifactCreated
 from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import writers_of

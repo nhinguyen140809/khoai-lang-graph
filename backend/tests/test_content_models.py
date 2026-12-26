@@ -11,8 +11,10 @@ from typing import Any, get_args, get_type_hints
 import pytest
 from pydantic import BaseModel
 
-from khoailanggraph.domain import registry
-from khoailanggraph.domain.items.analyzed_requirement import RequirementType
+from khoailanggraph.modules.artifacts.domain.content import registry
+from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
+    RequirementType,
+)
 from khoailanggraph.shared.types.workflow_kinds import (
     EntryKind,
     ItemKind,

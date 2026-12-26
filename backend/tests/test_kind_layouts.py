@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.kind_layouts import layout_of
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 

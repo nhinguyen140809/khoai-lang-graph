@@ -56,10 +56,10 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.assistant.watcher import Watcher
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.workflow import RunConfig
     from khoailanggraph.settings import AssistantSettings, RunSettings
     from khoailanggraph.shared.types.aggregate_ids import RunId
 

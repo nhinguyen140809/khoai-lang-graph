@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 
-from khoailanggraph.domain.faces import age_tag_of, sanitize_face
+from khoailanggraph.modules.artifacts.domain.content.faces import age_tag_of, sanitize_face
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.exports.application.ports import (
     ProjectDocuments,
     TraceabilityMatrices,
@@ -24,8 +24,8 @@ from khoailanggraph.modules.trace_links import matrix_view
 if TYPE_CHECKING:
     from collections.abc import Collection
 
-    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.artifacts import CurrentDocuments
+    from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.trace_links import Traceability
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind

@@ -17,10 +17,9 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.workflow import ArtifactRef, ItemRef
+    from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, RunConfig
     from khoailanggraph.settings import AssistantSettings
 
 

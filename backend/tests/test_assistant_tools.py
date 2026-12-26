@@ -16,18 +16,18 @@ from sqlalchemy import select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.registry import all_kinds, schema_dict
-from khoailanggraph.domain.run_config import RunConfig, RunParameters
-from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.features.assistant.tools.guide import task_pages
 from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.artifacts.domain.content.registry import all_kinds, schema_dict
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
+from khoailanggraph.modules.workflow import RunConfig, RunParameters
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
 from khoailanggraph.settings import AssistantSettings
 from khoailanggraph.shared.types.aggregate_ids import ProjectId

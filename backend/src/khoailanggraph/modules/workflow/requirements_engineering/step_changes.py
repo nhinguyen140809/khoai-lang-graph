@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.entries import LinkEntry
+from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
 from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, ItemRef
 from khoailanggraph.shared.types.aggregate_ids import (
@@ -15,9 +15,9 @@ from khoailanggraph.shared.types.aggregate_ids import (
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.change_set import ChangeSet
-    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
-    from khoailanggraph.domain.statuses import ChangeReason
+    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
+    from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.modules.workflow.requirements_engineering.entry_access import EntryAccess
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 

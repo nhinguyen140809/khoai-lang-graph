@@ -11,7 +11,12 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from khoailanggraph.domain.faces import FaceSpec, age_tag_of, catalog_view_lines, sanitize_face
+from khoailanggraph.modules.artifacts.domain.content.faces import (
+    FaceSpec,
+    age_tag_of,
+    catalog_view_lines,
+    sanitize_face,
+)
 from khoailanggraph.modules.workflow.requirements_engineering import outputs
 from khoailanggraph.modules.workflow.requirements_engineering.face_output import FaceOutput
 

@@ -16,7 +16,7 @@ from khoailanggraph.shared.types.errors import AppError
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from khoailanggraph.domain.statuses import ReviewStatus
+    from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
     from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId

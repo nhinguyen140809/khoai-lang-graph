@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from khoailanggraph.domain.entries import ItemEntry
-from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.domain.rules import (
+from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
+from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, RuleName, Violation
+from khoailanggraph.modules.artifacts.domain.rules import (
     MAX_SECTION_DEPTH,
     LinkCandidate,
     check_item_in_artifact,

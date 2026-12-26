@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.domain.statuses import ChangeReason
+    from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.platform.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 

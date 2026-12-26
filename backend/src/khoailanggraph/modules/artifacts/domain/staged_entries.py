@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.entries import ArtifactEntry, EntryLookup, ItemEntry, LinkEntry
+from khoailanggraph.modules.artifacts.domain.entries import (
+    ArtifactEntry,
+    EntryLookup,
+    ItemEntry,
+    LinkEntry,
+)
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 

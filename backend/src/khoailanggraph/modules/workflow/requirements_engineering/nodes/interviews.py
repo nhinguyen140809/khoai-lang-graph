@@ -5,8 +5,10 @@ from typing import TypedDict
 
 from pydantic import TypeAdapter
 
-from khoailanggraph.domain.artifacts.interview_transcript import ParticipantRole
-from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcript import (
+    ParticipantRole,
+)
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
     ItemRecord,

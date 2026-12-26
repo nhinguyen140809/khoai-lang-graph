@@ -6,7 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.domain.items.analyzed_requirement import RequirementType
+from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
+    RequirementType,
+)
 
 
 class SpecRequirementContent(BaseModel):

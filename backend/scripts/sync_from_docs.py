@@ -9,8 +9,8 @@ package holds byte-identical copies so that it runs without the repository:
 
 What is copied:
 
-- every `docs/schemas/{artifacts,items}/*.json` to `domain/content_schemas/`;
-- `docs/faces/faces.catalog.json` to `domain/faces/`, which the persona
+- every `docs/schemas/{artifacts,items}/*.json` to `modules/artifacts/domain/content/schemas/`;
+- `docs/faces/faces.catalog.json` to `modules/artifacts/domain/content/faces/`, which the persona
   generator reads to pick the face of a persona;
 - every `docs/workflow/requirements_engineering.v<N>.json` to
   `modules/workflow/requirements_engineering/definition.v<N>.json`;
@@ -35,9 +35,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = REPO_ROOT / "backend" / "src" / "khoailanggraph"
 SCHEMAS_SRC = REPO_ROOT / "docs" / "schemas"
-SCHEMAS_DST = PACKAGE / "domain" / "content_schemas"
+SCHEMAS_DST = PACKAGE / "modules" / "artifacts" / "domain" / "content" / "schemas"
 FACES_SRC = REPO_ROOT / "docs" / "faces"
-FACES_DST = PACKAGE / "domain" / "faces"
+FACES_DST = PACKAGE / "modules" / "artifacts" / "domain" / "content" / "faces"
 WORKFLOW_SRC = REPO_ROOT / "docs" / "workflow"
 GUIDE_SRC = REPO_ROOT / "docs" / "guide"
 WORKFLOW_DST = PACKAGE / "modules" / "workflow" / "requirements_engineering"

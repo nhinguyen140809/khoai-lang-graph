@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.domain import rules
+from khoailanggraph.modules.artifacts.domain import rules
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import links
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink, MessageLink
