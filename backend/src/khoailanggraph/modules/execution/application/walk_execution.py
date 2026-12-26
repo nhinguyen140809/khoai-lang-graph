@@ -23,11 +23,8 @@ from khoailanggraph.modules.execution.application.step_guards import (
 )
 from khoailanggraph.modules.runs import UnfinishedRunExistsError
 from khoailanggraph.modules.threads import ThreadStage
-from khoailanggraph.shared.database.numbering import NotNumberedError
-from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import RunId
-from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
+from khoailanggraph.shared.types.errors import ErrorCode, NotNumberedError, run_code_of
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -106,7 +103,7 @@ class WalkExecution:
         if self.steps.step is not None:
             step = self.walk.step_store.by_id(self.steps.step.id)
             if step is not None and step.is_running:
-                step.fail(utcnow(), str(exc), step.produced)
+                step.fail(self.walk.clock(), str(exc), step.produced)
                 self.walk.step_store.save(step)
         self.walk.failure = (run_code_of(exc), f"run executor: {exc}")
 
@@ -138,13 +135,13 @@ class WalkExecution:
         journal.step = None
         if failed and self.walk.failure is not None:
             code, message = self.walk.failure
-            run.fail(utcnow(), code, message)
+            run.fail(self.walk.clock(), code, message)
             journal.emit(
                 RunEventType.ERROR,
                 {"message": message, "code": code, "stage": run.current_stage},
             )
         else:
-            run.succeed(utcnow())
+            run.succeed(self.walk.clock())
         journal.emit(RunEventType.DONE, {"status": run.status})
         self._end_thread()
         # The run ends before the next one starts: a thread has one unfinished run of a workflow.
@@ -178,7 +175,7 @@ class WalkExecution:
             return None
         runs = self.walk.run_store
         follow_up = runs.follow_up_of(
-            self.walk.run, RunId(new_id()), workflow.stage_names.INTENT_ROUTING
+            self.walk.run, RunId(self.walk.new_id()), workflow.stage_names.INTENT_ROUTING
         )
         try:
             run = runs.start(follow_up)

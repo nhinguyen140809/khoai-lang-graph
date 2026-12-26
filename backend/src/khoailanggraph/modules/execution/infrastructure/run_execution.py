@@ -51,6 +51,7 @@ from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -133,6 +134,8 @@ class RunExecution:
                     run_usage=sync_usage_of_run(session, run.id),
                     costs=sync_cost_ledger(session),
                     month_budget=month_budget,
+                    clock=utcnow,
+                    new_id=new_id,
                 )
                 self.steps = StepExecution(self.walk)
                 start_next = self.start_next

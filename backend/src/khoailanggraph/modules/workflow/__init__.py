@@ -68,7 +68,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.graph import build
 from khoailanggraph.modules.workflow.requirements_engineering.orchestrator import next_persona
 from khoailanggraph.modules.workflow.requirements_engineering.refs import project_document_refs
 from khoailanggraph.modules.workflow.requirements_engineering.review import answered_outcome
-from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import AskedQuestion
+from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
+    AskedQuestion,
+    asked_questions_of,
+    question_answers_of,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.routing import (
     OTHER_OPTION,
     next_after_checkpoint,
@@ -154,6 +158,7 @@ __all__ = [
     "Workflow",
     "WorkflowDefinition",
     "answered_outcome",
+    "asked_questions_of",
     "assemble_prompt",
     "build_re_graph",
     "checked_state",
@@ -173,6 +178,7 @@ __all__ = [
     "next_persona",
     "node_ids",
     "project_document_refs",
+    "question_answers_of",
     "read_state_update",
     "run_elements",
     "stage_names",

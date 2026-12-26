@@ -3,13 +3,19 @@ case words them."""
 
 from __future__ import annotations
 
-from typing import NotRequired, TypedDict
+from typing import TYPE_CHECKING, NotRequired, TypedDict
+
+from pydantic import TypeAdapter
 
 from khoailanggraph.modules.workflow.domain.question_source import QuestionSource  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
     CheckpointOption,
     CheckpointQuestion,
+    QuestionAnswer,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 
 class ReviewOption(CheckpointOption):
@@ -33,3 +39,19 @@ class CheckpointReview(TypedDict):
     prompt: str
     options: list[ReviewOption]
     questions: list[AskedQuestion]
+
+
+# The questions of a review and the answers of the user, as their rows keep them.
+_ASKED = TypeAdapter(list[AskedQuestion])
+_ANSWERS = TypeAdapter(dict[str, QuestionAnswer])
+
+
+def asked_questions_of(stored: Sequence[Mapping[str, object]]) -> list[AskedQuestion]:
+    """The questions of a review, read from the JSON that keeps them."""
+    return _ASKED.validate_python([dict(question) for question in stored])
+
+
+def question_answers_of(stored: Mapping[str, Mapping[str, object]]) -> dict[str, QuestionAnswer]:
+    """The answers of the user to the questions of a review, by question, read from the JSON that
+    keeps them."""
+    return _ANSWERS.validate_python({key: dict(answer) for key, answer in stored.items()})

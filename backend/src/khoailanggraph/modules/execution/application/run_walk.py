@@ -7,7 +7,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -33,7 +32,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.usage import SyncCostLedger, UsageTotals
     from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.types.aggregate_ids import ThreadId
+    from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.errors import ErrorCode
+    from khoailanggraph.shared.types.id_source import IdSource
 
 
 @dataclass
@@ -66,6 +67,9 @@ class RunWalk:
     # month.
     costs: SyncCostLedger
     month_budget: float | None
+    # Where the walk reads the time from, and takes the ids of its steps and runs from.
+    clock: Clock
+    new_id: IdSource
     results: list[StepResult] = field(default_factory=list)
     state: REState | None = None
     paused: bool = False
@@ -103,6 +107,6 @@ class RunWalk:
 
     def commit(self) -> None:
         """Commit what the walk wrote, with the run and its last event."""
-        self.run.note_last_event(self.events.last_sequence(self.run.id), utcnow())
+        self.run.note_last_event(self.events.last_sequence(self.run.id), self.clock())
         self.run_store.save(self.run)
         self.transaction.commit()

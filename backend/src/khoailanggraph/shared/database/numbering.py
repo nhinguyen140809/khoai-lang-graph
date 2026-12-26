@@ -12,22 +12,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.exc import IntegrityError
 
-from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.shared.types.errors import NotNumberedError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
-
-
-class NotNumberedError(AppError):
-    """A record that takes the next number of its thread, such as a message or a run, could not get
-    one: other requests kept taking the number it asked for."""
-
-    def __init__(self, what: str) -> None:
-        self.what = what
-        super().__init__(ErrorCode.INVALID_STATE, f"The {what} could not be numbered; try again.")
 
 
 # How many times a row is written again when another row took its number.

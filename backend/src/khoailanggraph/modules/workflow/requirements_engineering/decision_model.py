@@ -13,7 +13,7 @@ from typing import (
 from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionValue
-from khoailanggraph.shared.system_clock import MILLISECONDS_PER_SECOND
+from khoailanggraph.shared.types.clock import MILLISECONDS_PER_SECOND
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -7,3 +7,7 @@ from datetime import datetime
 
 # The current time, time-zone aware.
 type Clock = Callable[[], datetime]
+# The seconds of a monotonic clock, to measure how long something takes.
+type MonotonicClock = Callable[[], float]
+
+MILLISECONDS_PER_SECOND = 1000

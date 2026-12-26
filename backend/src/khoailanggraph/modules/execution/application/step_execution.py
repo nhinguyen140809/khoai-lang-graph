@@ -13,8 +13,6 @@ from khoailanggraph.modules.execution.application.project_refs import heard_pers
 from khoailanggraph.modules.runs import ReviewRequest, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
-from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import run_code_named
@@ -63,7 +61,7 @@ class StepExecution:
         sequence = run.begin_step(StageName(node_stage or run.current_stage))
         agent_role = None if spec is None else spec.get("agent_role")
         step = RunStep.begin(
-            step_id=new_id(),
+            step_id=self.walk.new_id(),
             run_id=run.id,
             sequence=sequence,
             node=node,
@@ -71,7 +69,7 @@ class StepExecution:
             stage=run.current_stage,
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=parse_item_id(str(subject["item_id"])) if subject else None,
-            now=utcnow(),
+            now=self.walk.clock(),
         )
         walk.step_store.add(step)
         self.step = step
@@ -144,10 +142,10 @@ class StepExecution:
         if failed:
             error = dict(self.returned.get("error") or {})
             message = str(error.get("message") or "the step failed")
-            step.fail(utcnow(), message, produced)
+            step.fail(self.walk.clock(), message, produced)
             walk.failure = (run_code_named(error.get("code")), message)
         else:
-            step.succeed(utcnow(), produced)
+            step.succeed(self.walk.clock(), produced)
         walk.step_store.save(step)
         walk.step_store.keep_state(step.id, state)
         walk.run.reach(
@@ -213,7 +211,7 @@ class StepExecution:
                 questions=[] if spec is None else spec.get("questions", []),
                 review_artifacts=[],
             )
-            walk.interrupts.answer_at_once(review, outcome["option"], utcnow())
+            walk.interrupts.answer_at_once(review, outcome["option"], self.walk.clock())
 
     def _review_request(
         self,
@@ -258,7 +256,7 @@ class StepExecution:
                 agent_role=step.agent_role,
                 model_id=model_id,
                 usage=usage,
-                occurred_at=utcnow(),
+                occurred_at=self.walk.clock(),
             )
         )
 
