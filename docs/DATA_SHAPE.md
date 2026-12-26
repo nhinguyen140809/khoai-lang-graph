@@ -193,7 +193,7 @@ Scoping rules:
 | `status` | enum | `active`, `disabled` |
 | `email_verified_at` | datetime? | |
 | `last_login_at` | datetime? | |
-| `monthly_budget_usd` | number? | Cost limit per calendar month in UTC, set by an admin. Null means the server default |
+| `monthly_budget_usd` | number? | Deprecated in `GET /me`. Cost limit per calendar month in UTC, set by an admin and kept as a budget of the period `month` in the usage, not on the user. Null means the server default |
 | `password_hash` | server-only string? | Hash of the password. Null when the user signs in only through an external provider |
 
 ### AuthIdentity (Later)
