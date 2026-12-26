@@ -14,7 +14,7 @@ from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
     item_entry,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.artifacts.infrastructure.views import entry_title
+from khoailanggraph.modules.artifacts.infrastructure.outline import entry_title
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

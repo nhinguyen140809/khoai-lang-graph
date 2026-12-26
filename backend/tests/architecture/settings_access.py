@@ -2,7 +2,8 @@
 
 The rest of the code receives what it needs: a class through its constructor, a function as an
 argument, a route through its dependencies, a node through the context of its run. The state of a
-request has one owner too, and the config of a graph is read only by what walks the graph.
+request has one owner too, and the config of a graph is read only by what walks the graph. A script
+is a process of its own: it reads the settings once, in its `main`, and hands them down.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import ast
 
 from architecture.baseline.settings_access import AMBIENT_READS
 from architecture.ratchet import Rule
-from architecture.sources import source_files
+from architecture.sources import BACKEND, source_files
 
 # The only modules that know how the state of the application is kept.
 STATE_OWNERS = ("main", "shared.http.app_state")
@@ -21,6 +22,8 @@ REQUEST_STATE_OWNER = "shared.http.request_state"
 GRAPH_WALKER = "modules.execution.application.walk.graph_walker"
 GRAPH_CONFIG = "configurable"
 SETTINGS_PACKAGE = "shared.settings"
+SCRIPTS = BACKEND / "scripts"
+SCRIPT_ENTRY = "main"
 # The entry points, the HTTP layer and the dependencies of the routes put the application together.
 ASSEMBLY = ("main", "worker", "api.", "shared.http.app_state", "shared.http.", "shared.settings")
 ASSEMBLY_MODULE = ".dependencies"
@@ -98,9 +101,35 @@ def _assembles(module: str) -> bool:
     return module.endswith(ASSEMBLY_MODULE) or module.startswith(ASSEMBLY)
 
 
+def _script_reads(tree: ast.Module) -> int:
+    """How many times a script calls a reader of the settings outside its entry function."""
+    reads = 0
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == SCRIPT_ENTRY:
+            continue
+        reads += sum(
+            isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Name)
+            and call.func.id in SETTINGS_READERS
+            for call in ast.walk(node)
+        )
+    return reads
+
+
+def script_reads() -> dict[str, int]:
+    """For each script, how many times it fetches settings outside its `main`."""
+    found = {}
+    for path in sorted(SCRIPTS.glob("*.py")):
+        reads = _script_reads(ast.parse(path.read_text(encoding="utf-8")))
+        if reads:
+            found[f"scripts.{path.stem}"] = reads
+    return found
+
+
 def ambient_reads() -> dict[str, int]:
-    """For each module, how many times it fetches settings or state that it should be given."""
-    found, classes = {}, _settings_classes()
+    """For each module and script, how many times it fetches settings or state that it should be
+    given."""
+    found, classes = script_reads(), _settings_classes()
     for source in source_files():
         nodes = list(ast.walk(source.tree))
         reads = 0 if source.name in STATE_OWNERS else sum(map(_is_state_of_app, nodes))
