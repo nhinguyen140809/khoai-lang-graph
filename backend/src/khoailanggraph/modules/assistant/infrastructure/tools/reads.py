@@ -13,12 +13,8 @@ from typing import TYPE_CHECKING
 
 from yaml import safe_load
 
-from khoailanggraph.modules.artifacts import (
-    ASSUMPTION_STATUS_FIELD,
-    AssumptionValidationStatus,
-    item_directory,
-    project_artifact_reads,
-)
+from khoailanggraph.modules.artifacts import ASSUMPTION_STATUS_FIELD, AssumptionValidationStatus
+from khoailanggraph.modules.artifacts.adapters import item_directory, project_artifact_reads
 from khoailanggraph.modules.trace_links.adapters import build_traceability, coverage_view
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,

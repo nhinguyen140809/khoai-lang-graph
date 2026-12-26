@@ -18,7 +18,7 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     latest_export_templates,
 )
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.modules import artifacts, execution, runs
+from khoailanggraph.modules import execution, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AUTH_SETTINGS,
@@ -26,6 +26,7 @@ from khoailanggraph.modules.accounts.infrastructure.dependencies import (
 )
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
 from khoailanggraph.modules.artifacts import layout_of
+from khoailanggraph.modules.artifacts.adapters import SqlItemCounts
 from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     ARTIFACT_PORTS,
     ArtifactPorts,
@@ -137,7 +138,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
         lambda: ProjectPorts(
             run_overview=runs.SqlRunOverview,
             unfinished_runs=runs.SqlUnfinishedRuns,
-            item_counts=artifacts.SqlItemCounts,
+            item_counts=SqlItemCounts,
             run_defaults_rules=container.run_defaults_rules(),
             agent_roles=container.agent_roles(),
         ),

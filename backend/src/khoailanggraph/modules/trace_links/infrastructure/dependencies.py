@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Request
 
-from khoailanggraph.modules.artifacts import item_access, item_directory
+from khoailanggraph.modules.artifacts.adapters import item_access, item_directory
 from khoailanggraph.modules.trace_links.application.traceability import Traceability
 from khoailanggraph.modules.trace_links.infrastructure.link_reads import SqlTraceLinkReadRepository
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time

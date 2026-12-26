@@ -9,7 +9,7 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import Depends, Request
 
-from khoailanggraph.modules.artifacts import current_documents
+from khoailanggraph.modules.artifacts.adapters import current_documents
 from khoailanggraph.modules.exports.application.export_access import ExportAccess
 from khoailanggraph.modules.exports.application.export_content_reader import ExportContentReader
 from khoailanggraph.modules.exports.application.export_creation import ExportCreation
