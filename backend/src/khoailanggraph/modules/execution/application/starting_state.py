@@ -77,6 +77,7 @@ class StartingState:
         walk = self.walk
         return StoppedRunDependencies(
             runs=walk.run_store,
+            interrupts=walk.interrupts,
             steps=walk.step_store,
             events=walk.events,
             thread_messages=walk.thread_messages,
