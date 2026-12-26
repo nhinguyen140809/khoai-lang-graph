@@ -142,7 +142,7 @@ class StepExecution:
             error = dict(self.returned.get("error") or {})
             message = str(error.get("message") or "the step failed")
             step.fail(self.walk.clock(), message, produced)
-            walk.failure = (run_code_named(error.get("code")), message)
+            walk.fail(run_code_named(error.get("code")), message)
         else:
             step.succeed(self.walk.clock(), produced)
         walk.step_store.save(step)

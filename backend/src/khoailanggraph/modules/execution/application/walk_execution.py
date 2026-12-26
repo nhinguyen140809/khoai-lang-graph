@@ -105,7 +105,7 @@ class WalkExecution:
             if step is not None and step.is_running:
                 step.fail(self.walk.clock(), str(exc), step.produced)
                 self.walk.step_store.save(step)
-        self.walk.failure = (run_code_of(exc), f"run executor: {exc}")
+        self.walk.fail(run_code_of(exc), f"run executor: {exc}")
 
     def finish(self) -> RunId | None:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
@@ -127,7 +127,7 @@ class WalkExecution:
         failed = self.walk.failure is not None or final == RunStatus.FAILED
         if failed and self.walk.failure is None:
             error = None if current is None else current["error"]
-            self.walk.failure = (
+            self.walk.fail(
                 ErrorCode.NODE_FAILED if error is None else error["code"],
                 (error and error["message"]) or "the workflow failed",
             )
