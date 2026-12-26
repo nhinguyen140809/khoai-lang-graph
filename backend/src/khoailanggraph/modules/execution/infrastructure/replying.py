@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.accounts.adapters import accounts_facade
 from khoailanggraph.modules.assistant import (
     DecisionKind,
     Watcher,
