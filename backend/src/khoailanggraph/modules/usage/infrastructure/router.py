@@ -7,9 +7,12 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from khoailanggraph.modules.usage.application.budget_setting import BudgetSetting  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.usage.application.usage_report import UsageReport  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.modules.usage.infrastructure.dependencies import usage_report
+from khoailanggraph.modules.usage.infrastructure.dependencies import budget_setting, usage_report
 from khoailanggraph.modules.usage.infrastructure.schemas import (
+    BudgetBody,
+    BudgetResponse,
     UsageGroupSchema,
     UsageResponse,
     UsageTotalsSchema,
@@ -36,6 +39,16 @@ async def get_usage(
 ) -> UsageResponse:
     """The tokens and the cost of the user in a calendar month, in total and by group."""
     return _usage_response(await report.of_month(user.id, month, group_by))
+
+
+@usage_router.put("/me/budget")
+async def put_budget(
+    body: BudgetBody,
+    user: CurrentUser,
+    setting: Annotated[BudgetSetting, Depends(budget_setting)],
+) -> BudgetResponse:
+    """Set the budget of a month of the user, or remove it with null."""
+    return BudgetResponse(budget_usd=await setting.set_month(user.id, body.budget_usd))
 
 
 def _totals(usage: UsageTotals) -> UsageTotalsSchema:

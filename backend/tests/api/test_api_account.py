@@ -5,6 +5,7 @@ from __future__ import annotations
 from httpx import AsyncClient
 
 from khoailanggraph.api.versions import V1_PREFIX
+from khoailanggraph.composition.settings import get_settings
 from support.api_helpers import REGISTER, TASK
 
 
@@ -137,3 +138,19 @@ async def test_usage_adds_up_the_steps_of_the_month(file_client: AsyncClient) ->
     ] == 0
     assert (await file_client.get("/me/usage", params={"month": "bad"})).status_code == 400
     assert (await file_client.get("/me/usage", params={"group_by": "x"})).status_code == 400
+
+
+async def test_a_user_sets_and_removes_the_budget_of_a_month(file_client: AsyncClient) -> None:
+    await _signed_in(file_client)
+
+    set_budget = await file_client.put("/me/budget", json={"budget_usd": 12.5})
+    usage = await file_client.get("/me/usage")
+    negative = await file_client.put("/me/budget", json={"budget_usd": -1})
+    removed = await file_client.put("/me/budget", json={"budget_usd": None})
+
+    assert set_budget.json() == {"budget_usd": 12.5}
+    assert usage.json()["budget_usd"] == 12.5
+    assert negative.status_code == 422
+    # Removing the budget brings back the default of the server.
+    assert removed.json() == {"budget_usd": get_settings().usage.default_monthly_budget_usd}
+    assert "monthly_budget_usd" not in (await file_client.get("/me")).json()

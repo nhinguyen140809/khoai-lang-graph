@@ -51,7 +51,7 @@ from khoailanggraph.modules.runs.adapters import (
     sync_usage_of_run,
 )
 from khoailanggraph.modules.threads.adapters import thread_message_store
-from khoailanggraph.modules.usage import BudgetPeriod
+from khoailanggraph.modules.usage import BudgetPeriod, effective_budget_usd
 from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.ids.random_ids import new_id
@@ -174,5 +174,4 @@ class RunExecution:
     def _month_budget(self, session: Session, run: Run) -> float | None:
         """What the user who started the run may spend in a month."""
         budget = sync_budget_repository(session).limit_usd_of(run.started_by, BudgetPeriod.MONTH)
-        settings = self.dependencies.usage
-        return settings.default_monthly_budget_usd if budget is None else budget
+        return effective_budget_usd(budget, self.dependencies.usage.default_monthly_budget_usd)

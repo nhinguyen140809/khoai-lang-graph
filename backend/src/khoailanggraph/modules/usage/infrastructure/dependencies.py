@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import Depends
 
 from khoailanggraph.modules.usage.application.budget_check import BudgetCheck
+from khoailanggraph.modules.usage.application.budget_setting import BudgetSetting
 from khoailanggraph.modules.usage.application.usage_report import UsageReport
 from khoailanggraph.modules.usage.infrastructure.budgets import budget_repository
 from khoailanggraph.modules.usage.infrastructure.ledger import cost_ledger
@@ -36,3 +37,8 @@ CurrentBudgetCheck = Annotated[BudgetCheck, Depends(budget_check)]
 def usage_report(db: deps.DbSession, budget: CurrentBudgetCheck) -> UsageReport:
     """The usage of the months of a user, read with the session of the request."""
     return UsageReport(cost_ledger(db), budget, clock=utcnow)
+
+
+def budget_setting(db: deps.DbSession, budget: CurrentBudgetCheck) -> BudgetSetting:
+    """The setting of the budget of a user, over the session of the request."""
+    return BudgetSetting(budget_repository(db), budget)

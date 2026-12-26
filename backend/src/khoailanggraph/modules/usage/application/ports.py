@@ -61,6 +61,12 @@ class BudgetRepository(Protocol):
         """The budget that the user set for the period, in US dollars; None when they set none."""
         ...
 
+    async def set_limit_usd(
+        self, user_id: UserId, period: BudgetPeriod, limit_usd: float | None
+    ) -> None:
+        """Set the budget of the user for the period; None removes it."""
+        ...
+
 
 class SyncBudgetRepository(Protocol):
     """The budgets that the users set, for a caller that does not await; it never commits."""

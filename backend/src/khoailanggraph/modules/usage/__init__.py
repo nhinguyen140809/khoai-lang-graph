@@ -14,6 +14,7 @@ from khoailanggraph.modules.usage.domain.budget_status import BudgetStatus
 from khoailanggraph.modules.usage.domain.calendar_months import month_of
 from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
 from khoailanggraph.modules.usage.domain.cost_source import CostSource
+from khoailanggraph.modules.usage.domain.effective_budget import effective_budget_usd
 from khoailanggraph.modules.usage.domain.usage_totals import COST_DECIMALS, UsageTotals
 
 __all__ = [
@@ -28,5 +29,6 @@ __all__ = [
     "SyncBudgetRepository",
     "SyncCostLedger",
     "UsageTotals",
+    "effective_budget_usd",
     "month_of",
 ]

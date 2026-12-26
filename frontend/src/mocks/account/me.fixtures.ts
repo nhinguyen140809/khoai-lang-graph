@@ -11,7 +11,6 @@ export const meFixture: Me = {
   status: 'active',
   email_verified_at: '2026-09-01T08:00:00Z',
   last_login_at: '2026-10-06T08:20:00Z',
-  monthly_budget_usd: null,
   created_at: '2026-09-01T08:00:00Z',
   updated_at: '2026-10-06T08:20:00Z',
 }

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class UsageTotalsSchema(BaseModel):
@@ -36,3 +36,26 @@ class UsageResponse(BaseModel):
     budget_usd: float | None
     total: UsageTotalsSchema
     groups: list[UsageGroupSchema]
+
+
+class BudgetBody(BaseModel):
+    """The budget of a month that the user sets."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    budget_usd: float | None = Field(
+        ge=0,
+        description="The budget of a month in US dollars; null removes it, so that the default of "
+        "the server applies.",
+    )
+
+
+class BudgetResponse(BaseModel):
+    """The budget that applies to the months of the user."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    budget_usd: float | None = Field(
+        description="The budget that applies: the one the user set, else the default of the "
+        "server; null when there is no limit."
+    )
