@@ -10,7 +10,6 @@ The commands of an answer are transient: the client runs them once, from the res
 
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -29,6 +28,7 @@ from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, assemble_prompt, command_catalog
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.context import ContextBuilder
+from khoailanggraph.shared.system_clock import elapsed_ms, monotonic_now
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.application.ports import ReplyContext
@@ -40,8 +40,6 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
 
 logger = structlog.get_logger(__name__)
-
-MILLISECONDS_PER_SECOND = 1000
 
 
 @dataclass(frozen=True)
@@ -125,7 +123,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     messages = assemble_prompt(prompt, built.texts)
     reads_allowed = ASSISTANCE.max_reads
     reads = context.reads
-    work = _Work(model.model_id, call_hooks, time.monotonic(), reads)
+    work = _Work(model.model_id, call_hooks, monotonic_now(), reads)
     arrivals = work.arrivals
     try:
         while len(reads.calls) < reads_allowed:
@@ -174,10 +172,10 @@ class _Work:
 
 
 def _usage_of(work: _Work) -> UsageTotals:
-    elapsed_ms = int((time.monotonic() - work.started) * MILLISECONDS_PER_SECOND)
+    elapsed = elapsed_ms(work.started)
     if not work.model_id:
         return UsageTotals()
-    return replace(work.call_hooks.usage, duration_ms=elapsed_ms)
+    return replace(work.call_hooks.usage, duration_ms=elapsed)
 
 
 async def _tell_usage(watcher: Watcher | None, work: _Work) -> None:
