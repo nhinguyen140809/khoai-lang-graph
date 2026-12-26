@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.execution import HookedModelClients
 from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow import RunContext, latest_definition
-from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
+from khoailanggraph.shared.settings import DecisionProvider, DecisionSettings, get_settings
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_id import ModelId
 from support.fake_data import DEMO_INTENT

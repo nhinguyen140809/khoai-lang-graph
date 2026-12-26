@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, NewType, NotRequired, TypedDict
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-_PACKAGE = "khoailanggraph.modules.artifacts.domain.content.faces"
 
 # The age of a person as the catalog tags it, by the first number of their age range: a child of
 # seven to ten, a teen of eleven to nineteen, an adult, and an elder from sixty-five on.
@@ -138,7 +137,7 @@ class FaceCatalog(TypedDict):
 @lru_cache(maxsize=1)
 def face_catalog() -> FaceCatalog:
     """The catalog of the faces, parsed: styles, tag categories, parts, colors, palettes."""
-    raw = (resources.files(_PACKAGE) / "faces.catalog.json").read_text(encoding="utf-8")
+    raw = (resources.files(__package__) / "faces.catalog.json").read_text(encoding="utf-8")
     catalog: FaceCatalog = json.loads(raw)
     return catalog
 

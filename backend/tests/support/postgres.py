@@ -15,8 +15,8 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 
-from khoailanggraph.platform.db import POSTGRES_DRIVER
-from khoailanggraph.settings import BACKEND_DIR, get_settings
+from khoailanggraph.shared.database.db import POSTGRES_DRIVER
+from khoailanggraph.shared.settings import BACKEND_DIR, get_settings
 
 SERVER_VARIABLE = "TEST_POSTGRES_URL"
 # Each process of tests names its databases with its own id, so that several run side by side.

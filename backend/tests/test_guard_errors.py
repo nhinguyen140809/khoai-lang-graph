@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.platform.http.guard_errors import UNSAFE_METHODS, errors_of, raises
+from khoailanggraph.shared.http.guard_errors import UNSAFE_METHODS, errors_of, raises
 from khoailanggraph.shared.types.errors import ErrorCode
 
 

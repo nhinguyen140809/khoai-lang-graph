@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.execution import REPLY_JOB
-from khoailanggraph.platform.jobs import SqlJobQueue
+from khoailanggraph.shared.jobs import SqlJobQueue
 from support.app import job_handlers_of
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
-    from khoailanggraph.platform.jobs import Claim, JobHandler
+    from khoailanggraph.shared.jobs import Claim, JobHandler
 
 LEASE = timedelta(minutes=5)
 

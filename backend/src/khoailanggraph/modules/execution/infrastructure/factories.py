@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_JOB
-from khoailanggraph.platform.app_state import AppKey
+from khoailanggraph.shared.http.app_state import AppKey
 
 if TYPE_CHECKING:
     import asyncio
@@ -23,8 +23,8 @@ if TYPE_CHECKING:
         ReplyJobDependencies,
         RunJobDependencies,
     )
-    from khoailanggraph.platform.jobs import JobHandler, JobKind
-    from khoailanggraph.settings import DatabaseSettings, RunExecutionMode
+    from khoailanggraph.shared.jobs import JobHandler, JobKind
+    from khoailanggraph.shared.settings import DatabaseSettings, RunExecutionMode
     from khoailanggraph.shared.types.aggregate_ids import RunId
 
 # What starts the runs and the replies of an API process, with what the process opened.

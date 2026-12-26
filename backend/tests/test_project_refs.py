@@ -15,7 +15,7 @@ from khoailanggraph.modules.execution.infrastructure.project_refs import (
     project_refs,
 )
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
-from khoailanggraph.platform.db import make_sync_session_factory
+from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 from support.api_runs import app, client, open_thread, send_task
 

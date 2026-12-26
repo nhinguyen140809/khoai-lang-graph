@@ -13,7 +13,7 @@ from khoailanggraph.modules.accounts.infrastructure.profile_schemas import (
     profile_changes,
     profile_response,
 )
-from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 
 router = APIRouter(tags=["account"])
 

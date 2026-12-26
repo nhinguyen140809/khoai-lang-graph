@@ -9,9 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.projects.application.projects import ProjectChanges, ProjectField
 from khoailanggraph.modules.projects.domain.project import ProjectStatus
-from khoailanggraph.platform.http.field_names import given_fields
-from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.http.field_names import given_fields
+from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
+from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId

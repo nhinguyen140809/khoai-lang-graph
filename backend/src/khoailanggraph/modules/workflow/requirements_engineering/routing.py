@@ -9,14 +9,12 @@ touches the store or a model.
 """
 
 from collections.abc import Callable
-from typing import get_args
 
 from langgraph.graph import END
 
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, orchestrator
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import ROUTER_TARGETS
 from khoailanggraph.modules.workflow.requirements_engineering.state import REState
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -36,6 +34,18 @@ def route_error(state: REState) -> str:
     """Every router's first clause: a failed node, and a checkpoint that waits for the user,
     drain to the graph exit; the executor decides what happens next."""
     return END if _status(state) in {"failed", "interrupted"} else ""
+
+
+def router_targets() -> list[NodeId]:
+    """The steps that the intent router may send a message to: the agents that its edges lead to
+    in the definition."""
+    graph = latest_definition().graph
+    agents = graph.agent_nodes()
+    return [
+        edge["target"]
+        for edge in graph.edges()
+        if edge["source"] == node_ids.INTENT_ROUTER and edge["target"] in agents
+    ]
 
 
 def route_start(state: REState) -> str:
@@ -128,7 +138,7 @@ def route_after_intent_router(state: REState) -> str:
     if route_error(state):
         return route_error(state)
     target = str(state.get("routed_target", ""))
-    allowed = set(get_args(ROUTER_TARGETS))
+    allowed = set(router_targets())
     if target == node_ids.ASK_MESSAGE:
         return node_ids.ASK_MESSAGE
     return target if target in allowed else node_ids.ANALYST

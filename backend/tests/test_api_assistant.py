@@ -13,21 +13,18 @@ import sqlalchemy as sa
 from dependency_injector import providers
 
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.assistant import DecisionKind
-from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
-from khoailanggraph.features.assistant.service import (
-    PROMPTS_PACKAGE,
-)
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.assistant import DecisionKind
+from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
 from khoailanggraph.modules.workflow.shared import catalogs
-from khoailanggraph.platform import numbering
-from khoailanggraph.settings import RunExecutionMode
+from khoailanggraph.shared.database import numbering
+from khoailanggraph.shared.settings import RunExecutionMode
 from support.api_helpers import REGISTER, TASK
 from support.api_runs import app, client
 from support.scripted_assistant import (
@@ -241,7 +238,7 @@ async def test_a_repeated_request_gets_one_reply(
 
 async def test_the_prompt_of_the_assistant_loads() -> None:
     prompt = prompt_loader.load_prompt(
-        PROMPTS_PACKAGE,
+        assistance_definition.GRAPH_PACKAGE,
         assistance_definition.ASSISTANT_ROLE,
         assistance_definition.prompt_version(assistance_definition.ASSISTANT_ROLE),
     )

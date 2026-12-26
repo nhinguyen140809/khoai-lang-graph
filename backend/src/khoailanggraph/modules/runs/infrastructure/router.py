@@ -38,14 +38,14 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 )
 from khoailanggraph.modules.runs.infrastructure.usage_schemas import UsageResponse  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.threads import OwnsThread
-from khoailanggraph.platform.http import deps
-from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
-from khoailanggraph.platform.ids import UUID
-from khoailanggraph.platform.json_bytes import read_object
-from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.database.json_bytes import read_object
+from khoailanggraph.shared.database.paging import fetch_page
+from khoailanggraph.shared.http import deps
+from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.random_ids import UUID
 from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,

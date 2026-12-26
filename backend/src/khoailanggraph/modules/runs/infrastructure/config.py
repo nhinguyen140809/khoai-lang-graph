@@ -17,8 +17,8 @@ from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS, NodeId, latest_definition
-from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
-from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.database.json_bytes import read_object
+from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 from khoailanggraph.shared.types.model_id import ModelId
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs.domain.run import NewRun
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.shared.settings import RunSettings
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 

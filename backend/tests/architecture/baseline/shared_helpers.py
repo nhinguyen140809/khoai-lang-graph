@@ -4,7 +4,7 @@ or read the limits of a run from a dict by themselves: how many times."""
 TEXT_CUTS: dict[str, int] = {}
 
 JSON_COLUMN_CODECS: dict[str, int] = {
-    "platform.http.idempotency": 1,
+    "shared.http.idempotency": 1,
 }
 
 HAND_NUMBERING: dict[str, int] = {}

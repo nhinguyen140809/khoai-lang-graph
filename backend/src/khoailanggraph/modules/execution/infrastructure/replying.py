@@ -19,9 +19,13 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import and_, or_, select
 
-from khoailanggraph.features.assistant import DecisionKind, Watcher, recorder
-from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.assistant import (
+    DecisionKind,
+    Watcher,
+    assistant_recorder,
+    assistant_service,
+)
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES
@@ -40,9 +44,9 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     stage_names,
 )
-from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.jobs import LeaseLostError
-from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.jobs import LeaseLostError
+from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -53,7 +57,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.settings import AssistantSettings, RunSettings
+    from khoailanggraph.shared.settings import AssistantSettings, RunSettings
     from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId, UserId
 
 logger = structlog.get_logger(__name__)
@@ -151,17 +155,17 @@ class _RunWatcher(Watcher):
         self._message = message
 
     async def called(self, tool: str, subject: str | None) -> None:
-        await recorder.note_call(self._session, self._run, tool, subject)
+        await assistant_recorder.note_call(self._session, self._run, tool, subject)
         await self._session.commit()  # a page that asks for the run sees it now
 
     async def arrived(self) -> list[MessageRow]:
-        taken = await recorder.take_arrived(self._session, self._run, self._message)
+        taken = await assistant_recorder.take_arrived(self._session, self._run, self._message)
         if taken:
             await self._session.commit()
         return taken
 
     async def spent(self, model_id: str, usage: Usage) -> None:
-        await recorder.record_usage(self._session, self._run, model_id, usage)
+        await assistant_recorder.record_usage(self._session, self._run, model_id, usage)
         await self._session.commit()  # paid, whatever happens to the reply
 
 
@@ -178,7 +182,7 @@ async def _reply_one(
     if thread is None:
         return
     if is_retry:
-        await recorder.begin_again(session, run, STEP_LOST)
+        await assistant_recorder.begin_again(session, run, STEP_LOST)
         await session.commit()
     project = await projects_facade(session).open_project(thread.project_id, user_id)
     watcher = _RunWatcher(session, run, message)
@@ -201,14 +205,14 @@ async def _reply_one(
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return  # cancelled meanwhile: neither replied to nor handed on
     if outcome.decision.kind != DecisionKind.WORKFLOW:
-        await recorder.finish_reply(session, thread, run, outcome)
+        await assistant_recorder.finish_reply(session, thread, run, outcome)
         return
     # What deciding cost is kept apart: a message about the work has no run of the assistant.
-    cost = await recorder.record_usage(session, run, outcome.model_id, outcome.usage)
+    cost = await assistant_recorder.record_usage(session, run, outcome.model_id, outcome.usage)
     await assistant_service.record_reply_cost(
         session, user_id, project, thread, replace(outcome, usage=cost)
     )
-    await recorder.discard_reply(session, run)
+    await assistant_recorder.discard_reply(session, run)
     # The assistant read the messages that came meanwhile with this one, and they all are about the
     # work: each goes to the main workflow in the order it came.
     for sent in (message, *outcome.arrived):
@@ -253,7 +257,7 @@ async def _reply_next(context: ReplyContext, job: ReplyJob) -> None:
             return
         waiting.delivery = MessageDelivery.DELIVERED
         try:
-            run = await recorder.start_reply(session, job.user_id, thread, waiting)
+            run = await assistant_recorder.start_reply(session, job.user_id, thread, waiting)
         except service.RunConflictError:
             # Another job replies in this thread now, and looks for the messages that wait when its
             # run ends.
@@ -290,5 +294,5 @@ async def give_up(context: ReplyContext, job: ReplyJob, reason: str) -> None:
 async def _fail(session: AsyncSession, job: ReplyJob, reason: str) -> None:
     run = await session.run_sync(lock_run, job.run_id)
     if run is not None and run.status in UNFINISHED_RUN_STATUSES:
-        await recorder.fail_reply(session, run, reason)
+        await assistant_recorder.fail_reply(session, run, reason)
         await session.commit()

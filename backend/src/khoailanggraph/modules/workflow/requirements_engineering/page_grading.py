@@ -25,8 +25,8 @@ if TYPE_CHECKING:
 
     from langchain_core.messages import AIMessage
 
-    from khoailanggraph.settings import AgentSettings
     from khoailanggraph.shared.agents.loop import Chat
+    from khoailanggraph.shared.settings import AgentSettings
 
 logger = structlog.get_logger(__name__)
 

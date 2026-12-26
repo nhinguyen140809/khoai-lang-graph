@@ -18,8 +18,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.corpus_search impo
     run_search_loop,
     search_tool,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
 from khoailanggraph.shared.search.contract import SearchResult
-from khoailanggraph.tools.document_kinds import KINDS
 from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 

@@ -30,11 +30,11 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.user_settings i
     SqlUserSettingsRepository,
 )
 from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
-from khoailanggraph.platform.app_state import AppKey, state_of
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.session_cookie import SessionTokenCookie
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.app_state import AppKey, state_of
+from khoailanggraph.shared.http.session_cookie import SessionTokenCookie
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.application.ports import (

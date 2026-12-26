@@ -14,7 +14,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     get_decision_model,
     run_decision,
 )
-from khoailanggraph.settings import DecisionProvider, DecisionSettings, LlmSettings
+from khoailanggraph.shared.settings import DecisionProvider, DecisionSettings, LlmSettings
 
 
 def test_spec_model_round_trips() -> None:

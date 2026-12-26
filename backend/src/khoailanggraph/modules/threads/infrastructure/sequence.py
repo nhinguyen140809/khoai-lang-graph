@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.platform.numbering import insert_numbered
+from khoailanggraph.shared.database.numbering import insert_numbered
 
 if TYPE_CHECKING:
     from collections.abc import Callable

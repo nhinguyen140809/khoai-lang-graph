@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from khoailanggraph.modules.exports.application.ports import ExportFileStorage
-from khoailanggraph.platform.file_store import FileStore
+from khoailanggraph.shared.file_storage import FileStore
 
 
 class LocalExportFileStorage(FileStore, ExportFileStorage):

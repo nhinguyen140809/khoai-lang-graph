@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse
 
 from khoailanggraph.modules.workflow import latest_definition, shared, workflow_named
 from khoailanggraph.modules.workflow.infrastructure import messages
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode, not_found
 
 router = APIRouter(tags=["workflow"])

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the an
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from khoailanggraph.features.assistant import recorder as assistant_recorder
+from khoailanggraph.modules.assistant import assistant_recorder
 from khoailanggraph.modules.execution import RUN_DISPATCHER
 from khoailanggraph.modules.execution.infrastructure import (
     message_schemas,
@@ -29,13 +29,13 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 )
 from khoailanggraph.modules.threads import MessageDelivery, OwnedThreadSnapshot, OwnsThread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.platform.app_state import state_of
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
-from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
-from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.database.paging import fetch_page
+from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.app_state import state_of
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import (
     ThreadId,  # noqa: TC001 - FastAPI reads the annotation at run time

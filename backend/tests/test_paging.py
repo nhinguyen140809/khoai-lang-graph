@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from khoailanggraph.platform.paging import fetch_page, page_of
+from khoailanggraph.shared.database.paging import fetch_page, page_of
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

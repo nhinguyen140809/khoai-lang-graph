@@ -162,17 +162,7 @@ def build_re_graph(  # noqa: PLR0915 - older than the rule
     builder.add_conditional_edges(
         node_ids.INTENT_ROUTER,
         routing.route_after_intent_router,
-        [
-            node_ids.PLANNER,
-            node_ids.CORPUS_BUILDER,
-            node_ids.PERSONA_GENERATOR,
-            node_ids.INTERVIEWER,
-            node_ids.ANALYST,
-            node_ids.REQUIREMENT_ENGINEER,
-            node_ids.BACKLOG_MANAGER,
-            node_ids.ASK_MESSAGE,
-            END,
-        ],
+        [*routing.router_targets(), node_ids.ASK_MESSAGE, END],
     )
     builder.add_conditional_edges(
         node_ids.ASK_MESSAGE, routing.route_after_ask_message, [node_ids.INTENT_ROUTER, END]

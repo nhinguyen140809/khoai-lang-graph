@@ -13,10 +13,10 @@ from uuid import UUID, uuid4
 from sqlalchemy import select
 
 import khoailanggraph.modules.model_access.factory as llm_factory
+from khoailanggraph.composition import document_search
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.execution.infrastructure.starting_state import settle_asked_idea
-from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     HumanDecisionRow,
@@ -359,7 +359,7 @@ async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
             time.sleep(0.5)
             return SearchResult([])
 
-    monkeypatch.setattr(runs_service, "make_document_search", lambda *_: FakeSlowSearch())
+    monkeypatch.setattr(document_search, "run_search_builder", lambda *_: FakeSlowSearch())
 
     run = (await send_task(client, await open_thread(client), []))["run"]
 

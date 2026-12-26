@@ -23,7 +23,7 @@ from khoailanggraph.modules.documents.infrastructure.tables import (
     DocumentVersionRow,
     UploadedDocumentRow,
 )
-from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:

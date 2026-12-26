@@ -21,6 +21,10 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources import (
     new_pages,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.intent_router_output import (
+    IntentDirectiveOutput,
+    intent_directive_output_for,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
     of_kind,
@@ -31,14 +35,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     directive_sink,
     tell_user,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    IntentDirectiveOutput,
-)
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,
     StageKey,
     read_project,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.routing import router_targets
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
 )
@@ -100,7 +102,7 @@ def ask_router(
     return ask_model(
         roles.INTENT_ROUTER,
         client,
-        IntentDirectiveOutput,
+        intent_directive_output_for(router_targets()),
         {
             "output_language": output_language,
             "messages": messages,

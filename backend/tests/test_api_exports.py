@@ -14,7 +14,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.platform.http.pages import encode_cursor
+from khoailanggraph.shared.http.pages import encode_cursor
 from support.api_helpers import seeded_run
 from support.app import open_app
 from support.settings import make_settings

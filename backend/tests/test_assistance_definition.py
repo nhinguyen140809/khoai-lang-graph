@@ -3,13 +3,13 @@ the tools it names are the reads the assistant makes, and the acts it names are 
 
 from __future__ import annotations
 
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 from jsonschema import Draft202012Validator
 
-from khoailanggraph.features.assistant.schemas import ToolName
-from khoailanggraph.features.assistant.tools import READ_TOOLS
+from khoailanggraph.modules.assistant import ToolName
+from khoailanggraph.modules.assistant.infrastructure.tools import READ_TOOLS
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.shared import catalogs
@@ -46,7 +46,7 @@ def test_it_is_not_the_requirements_engineering_workflow() -> None:
 def test_the_tools_it_names_are_the_reads_that_the_assistant_makes() -> None:
     declared = set(assistance.tools())
     assert declared == {tool.name for tool in READ_TOOLS}, "a read and its declaration go together"
-    assert declared == set(get_args(ToolName)), "the names the model may give are the declared ones"
+    assert declared == set(ToolName), "the names the model may give are the declared ones"
 
 
 def test_every_tool_has_its_words_and_acts_of_the_catalog() -> None:

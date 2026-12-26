@@ -15,7 +15,7 @@ from fastapi.routing import APIRoute
 
 from khoailanggraph.api.error_statuses import HTTP_STATUSES
 from khoailanggraph.api.errors import Problem
-from khoailanggraph.platform.http.guard_errors import errors_of
+from khoailanggraph.shared.http.guard_errors import errors_of
 from khoailanggraph.shared.types.errors import ERRORS, ErrorCode
 from khoailanggraph.shared.types.media_types import MediaType
 

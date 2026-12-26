@@ -19,9 +19,9 @@ from khoailanggraph.modules.execution.infrastructure.replying import (
     reply_to_message,
 )
 from khoailanggraph.modules.runs.infrastructure.config import choices_input, choices_of
-from khoailanggraph.platform.db import make_async_engine, make_session_factory
-from khoailanggraph.platform.jobs import JobHandler, enqueue
-from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
+from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.jobs import JobHandler, enqueue
 from khoailanggraph.shared.types.aggregate_ids import RunId, parse_user_id
 
 if TYPE_CHECKING:
@@ -32,8 +32,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
         ReplyJobDependencies,
     )
-    from khoailanggraph.platform.jobs import Claim
-    from khoailanggraph.settings import DatabaseSettings
+    from khoailanggraph.shared.jobs import Claim
+    from khoailanggraph.shared.settings import DatabaseSettings
 
 
 def enqueue_reply(session: AsyncSession, job: ReplyJob) -> None:

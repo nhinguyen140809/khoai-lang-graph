@@ -16,11 +16,11 @@ from sqlalchemy import func, select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
+from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
 from khoailanggraph.modules.execution import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
@@ -37,10 +37,10 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.workflow import NodeId, StepStatus
-from khoailanggraph.platform.db import make_sync_session_factory
-from khoailanggraph.platform.jobs import SqlJobQueue
-from khoailanggraph.platform.jobs.models import JobRow
-from khoailanggraph.settings import RunExecutionMode
+from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.jobs import SqlJobQueue
+from khoailanggraph.shared.jobs.models import JobRow
+from khoailanggraph.shared.settings import RunExecutionMode
 from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
@@ -60,7 +60,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.model_access import Usage
-    from khoailanggraph.platform.jobs import Claim, JobHandler
+    from khoailanggraph.shared.jobs import Claim, JobHandler
     from khoailanggraph.shared.types.model_id import ModelId
 
 LEASE = timedelta(minutes=5)

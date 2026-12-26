@@ -66,7 +66,7 @@ environment. The process environment wins over `.env`, and `.env` over the file.
 not start when the file misses a key or has one that no setting reads.
 
 To add such a value, add a field marked `InFile("<section>.<key>")` to the class of its concern in
-`settings/`, and the key with its variable to the file. Whether a value belongs there at all, and how
+`shared/settings/`, and the key with its variable to the file. Whether a value belongs there at all, and how
 it is named, is in [CONTRIBUTING.md](CONTRIBUTING.md#where-a-value-lives).
 
 ## Demo with the frontend

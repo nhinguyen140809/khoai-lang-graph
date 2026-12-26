@@ -1,8 +1,7 @@
 """The views of runs, steps, messages, interrupts and directives, and the small rules around them.
 
 The walk of a run lives in `executor`; the settings a run starts with are resolved in `config`.
-`role_models` and `make_document_search` are the two seams a test or a script replaces to run the
-workflow offline.
+`role_models` is the seam that a test or a script replaces to run the workflow offline.
 """
 
 from __future__ import annotations
@@ -20,8 +19,8 @@ from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.modules.workflow import NodeId, checkpoint_purpose, definition_of_run
-from khoailanggraph.platform.json_bytes import read_list, read_object
-from khoailanggraph.platform.numbering import insert_numbered
+from khoailanggraph.shared.database.json_bytes import read_list, read_object
+from khoailanggraph.shared.database.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
@@ -31,7 +30,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.shared.settings import RunSettings
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
     from khoailanggraph.shared.types.model_id import ModelId
@@ -46,7 +45,6 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.tools.document_search import make_document_search as make_document_search  # noqa: PLC0414 - the seam
 
 ZERO_USAGE: dict[str, Any] = {
     "input_tokens": 0,

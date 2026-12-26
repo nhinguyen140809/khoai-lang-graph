@@ -23,7 +23,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunStepRow,
 )
 from khoailanggraph.modules.workflow import StageName
-from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:

@@ -30,10 +30,12 @@ from pathlib import Path
 from statistics import mean
 from typing import TYPE_CHECKING, TypedDict
 
+from khoailanggraph.composition.document_search import make_document_search
 from khoailanggraph.modules.model_access import (
     ModelClients,
     load_registry,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
     HEARD,
     PageLabels,
@@ -41,10 +43,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
     best_first,
     voices_of,
 )
-from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.search.hits import host_of
-from khoailanggraph.tools.document_kinds import KINDS
-from khoailanggraph.tools.document_search import make_document_search
+from khoailanggraph.shared.settings import get_settings
 
 if TYPE_CHECKING:
     from langchain_core.messages import AIMessage, BaseMessage

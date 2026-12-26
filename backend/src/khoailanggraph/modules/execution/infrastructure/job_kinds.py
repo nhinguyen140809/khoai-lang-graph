@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.platform.jobs import JobKind
+from khoailanggraph.shared.jobs import JobKind
 
 # Walks a run of the main workflow.
 RUN_JOB = JobKind("run")

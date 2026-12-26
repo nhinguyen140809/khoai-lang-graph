@@ -13,7 +13,7 @@ from httpx import ASGITransport, AsyncClient
 from khoailanggraph.api import errors
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.main import create_app
-from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.settings import get_settings
 from support.app import open_app
 from support.documented_errors import check_documented
 from support.hermetic import install_fake_provider

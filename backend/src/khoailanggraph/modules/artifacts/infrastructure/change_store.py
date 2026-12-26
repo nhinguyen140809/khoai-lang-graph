@@ -36,10 +36,10 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRow,
 )
-from khoailanggraph.platform import origin as origins
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.database import origin as origins
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
         WorkflowDocuments,
     )
     from khoailanggraph.modules.artifacts.domain.changes import Change
-    from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.database.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 # The reasons that the revisions of these changes carry.

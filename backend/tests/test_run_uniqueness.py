@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.database.db import Base
 
 
 @pytest.fixture

@@ -21,8 +21,8 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 )
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.workflow import NodeId, StepStatus
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import run_code_named

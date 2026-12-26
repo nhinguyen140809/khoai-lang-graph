@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.http.serialization import IsoDatetime
 
 if TYPE_CHECKING:
     from uuid import UUID

@@ -18,7 +18,7 @@ from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow, RunRow, RunStepRow
 from khoailanggraph.modules.workflow import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.platform.http.pages import encode_cursor
+from khoailanggraph.shared.http.pages import encode_cursor
 from support.api_helpers import review_item
 from support.app import open_app
 from support.settings import make_settings

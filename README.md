@@ -96,7 +96,7 @@ flowchart LR
 ```
 
 - **Web app:** talks to the API through typed clients that check each response against a schema.
-- **Backend:** a modular monolith. Business features live in `features/<name>/`; the graphs in `modules/workflow/` never import features, other modules or HTTP code; `domain/` holds the rules that need no infrastructure. The layering is checked by import-linter.
+- **Backend:** a modular monolith. Each business feature is a module in `modules/<name>/`, whose `domain/` holds the rules that need no infrastructure; the graphs in `modules/workflow/` never import other modules or HTTP code, and code that knows no feature lives in `shared/`. The layering is checked by import-linter.
 - **Model layer:** the only place that creates chat models. Agents ask for a role, never for a model.
 
 Diagrams and details: [`docs/architecture/`](docs/architecture/).
@@ -237,9 +237,9 @@ The application itself enforces the cost limit of each run and the monthly budge
 1. **One place.** Every model call goes through a usage guard: before the call it checks the cost limit of the run and the monthly budget of the user, after the call it records the usage. `llm/usage.py` declares the guard as a `Protocol`, and the model layer calls it around every model call. The implementation that reads the database is supplied by the runs feature when a run starts, like the other ports; research supplies its own. Nodes, tools and features never check or record usage themselves.
 2. **A contract that does not name the enforcer.** A spent budget fails the run with the error code `budget_exceeded`. The early `429 budget_exceeded` when a message is sent or a review is answered is a convenience: clients handle both answers, so the early check can be dropped.
 3. **The application records its own usage.** The tokens and the cost of every step come from the provider's response, never from a gateway's figures. They feed the cost limit of the run, `GET /api/v1/me/usage` and the research records.
-4. **Every call carries its user and its run.** The config passed to `llm/` holds the user id and the run id, so that a gateway can charge each call to a user's budget and trace it to a run.
+4. **Every call carries its user and its run.** The config passed to `modules/model_access/` holds the user id and the run id, so that a gateway can charge each call to a user's budget and trace it to a run.
 
-Moving to a gateway then means deploying it, pointing `llm/` at it, adding a guard implementation that only translates the gateway's refusal into `budget_exceeded`, moving the budget values, and updating the docs. Nodes, features, the API and the web app stay as they are.
+Moving to a gateway then means deploying it, pointing `modules/model_access/` at it, adding a guard implementation that only translates the gateway's refusal into `budget_exceeded`, moving the budget values, and updating the docs. Nodes, features, the API and the web app stay as they are.
 
 ## Development
 

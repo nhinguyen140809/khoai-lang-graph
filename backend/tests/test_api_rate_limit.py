@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.settings import RateLimitSettings, RateLimitStoreKind
+from khoailanggraph.shared.settings import RateLimitSettings, RateLimitStoreKind
 from support.app import open_app
 from support.settings import make_settings
 

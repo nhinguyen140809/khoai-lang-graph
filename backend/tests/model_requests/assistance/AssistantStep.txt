@@ -310,24 +310,7 @@ Return one step: the tools to call together, or the answer.
       "description": "One use of a tool of the definition to make, and what it is about.",
       "properties": {
         "tool": {
-          "enum": [
-            "project_overview",
-            "list_documents",
-            "search_items",
-            "run_settings",
-            "read_item",
-            "read_document",
-            "latest_run",
-            "open_issues",
-            "trace_item",
-            "coverage_gaps",
-            "look_up_term",
-            "read_guide",
-            "step_info",
-            "budget_left"
-          ],
-          "title": "Tool",
-          "type": "string"
+          "$ref": "#/$defs/ToolName"
         },
         "key": {
           "anyOf": [
@@ -347,6 +330,27 @@ Return one step: the tools to call together, or the answer.
       ],
       "title": "ToolCall",
       "type": "object"
+    },
+    "ToolName": {
+      "description": "A read that you may ask for before you answer.",
+      "enum": [
+        "project_overview",
+        "list_documents",
+        "search_items",
+        "run_settings",
+        "read_item",
+        "read_document",
+        "latest_run",
+        "open_issues",
+        "trace_item",
+        "coverage_gaps",
+        "look_up_term",
+        "read_guide",
+        "step_info",
+        "budget_left"
+      ],
+      "title": "ToolName",
+      "type": "string"
     },
     "UiCommand": {
       "additionalProperties": false,

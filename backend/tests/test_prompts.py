@@ -6,14 +6,10 @@ from importlib import resources
 
 import pytest
 
-from khoailanggraph.features.assistant.service import PROMPTS_PACKAGE as ASSISTANT_PROMPTS
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering import review, review_outputs
-from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
-    PROMPTS_PACKAGE,
-)
 from khoailanggraph.shared.types.agent_role import AgentRole
 from support.workflow_document import DOCUMENT
 
@@ -26,7 +22,7 @@ APP_ROLES = [role for role in ROLES if role not in IN_CHARACTER_ROLES]
 
 def _system_of(role: str) -> str:
     entry = wf.latest_definition().roles.agent_roles()[AgentRole(role)]
-    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
+    prompt = prompt_loader.load_cached(wf.GRAPH_PACKAGE, role, int(entry["prompt_version"]))
     values = {item.name: "X" for item in prompt.inputs}
     values["output_language"] = "Vietnamese"
     return prompt_loader.assemble_prompt(prompt, values)[0][1]
@@ -115,7 +111,7 @@ def test_the_common_settings_cover_the_writing_rules_and_how_to_ask() -> None:
 
 def test_the_assistant_reads_the_app_and_the_writing_rules_but_not_the_team_or_how_to_ask() -> None:
     prompt = prompt_loader.load_cached(
-        ASSISTANT_PROMPTS,
+        assistance.GRAPH_PACKAGE,
         assistance.ASSISTANT_ROLE,
         assistance.prompt_version(assistance.ASSISTANT_ROLE),
     )
@@ -159,7 +155,7 @@ def test_the_skills_come_after_the_goal_and_before_the_inputs_or_the_prompt_is_r
 @pytest.mark.parametrize("role", sorted(ASKING_ROLES))
 def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None:
     entry = wf.latest_definition().roles.agent_roles()[AgentRole(role)]
-    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
+    prompt = prompt_loader.load_cached(wf.GRAPH_PACKAGE, role, int(entry["prompt_version"]))
     rules = wf.latest_definition().graph.question_rules()
     values = {item.name: "X" for item in prompt.inputs}
     values.update({key: str(value) for key, value in rules.items()})
@@ -185,7 +181,7 @@ def test_the_check_and_the_output_models_use_the_limits_of_the_definition() -> N
 
 @pytest.mark.parametrize(
     ("package", "definition"),
-    [(PROMPTS_PACKAGE, DOCUMENT), (ASSISTANT_PROMPTS, assistance.DEFINITION)],
+    [(wf.GRAPH_PACKAGE, DOCUMENT), (assistance.GRAPH_PACKAGE, assistance.DEFINITION)],
 )
 def test_a_workflow_keeps_the_prompts_of_its_own_roles_only(
     package: str, definition: dict[str, object]

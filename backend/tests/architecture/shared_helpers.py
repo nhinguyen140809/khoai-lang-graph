@@ -1,8 +1,8 @@
 """What the shared code already does is not written again in a module: a text that is too long is
-cut by `shared.text`, a column that holds JSON is read and written through `platform.json_bytes`,
-the next number of a list comes from `platform.numbering`, a list is paged by
-`platform.paging`, and the limits of a run are read through `ExecutionConfig` of
-the runs."""
+cut by `shared.text`, a column that holds JSON is read and written through
+`shared.database.json_bytes`, the next number of a list comes from `shared.database.numbering`, a
+list is paged by `shared.database.paging`, and the limits of a run are read through
+`ExecutionConfig` of the runs."""
 
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 TEXT_MODULE = "khoailanggraph.shared.text"
-JSON_MODULE = "khoailanggraph.platform.json_bytes"
-NUMBERING_MODULE = "khoailanggraph.platform.numbering"
-PAGING_MODULE = "khoailanggraph.platform.paging"
+JSON_MODULE = "khoailanggraph.shared.database.json_bytes"
+NUMBERING_MODULE = "khoailanggraph.shared.database.numbering"
+PAGING_MODULE = "khoailanggraph.shared.database.paging"
 # The name of the position where a page starts, as the routes take it.
 CURSOR_NAME = "cursor"
 EXECUTION_CONFIG_MODULE = "khoailanggraph.modules.runs.domain.execution_config"
@@ -261,7 +261,10 @@ NUMBERING_RULE = Rule(
 
 PAGING_RULE = Rule(
     name="a list is paged in one shared place",
-    advice="page the query with fetch_page, or the list in memory with page_of, of platform.paging",
+    advice=(
+        "page the query with fetch_page, or the list in memory with page_of, of "
+        "shared.database.paging"
+    ),
     baseline_name="HAND_PAGING",
     find=hand_paging,
     baseline=HAND_PAGING,

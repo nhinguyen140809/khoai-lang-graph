@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
 
 
 def test_a_value_is_read_back_as_it_was_written() -> None:

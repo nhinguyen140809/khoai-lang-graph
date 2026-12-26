@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
-from khoailanggraph.platform.ids import UUID
+from khoailanggraph.shared.random_ids import UUID
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

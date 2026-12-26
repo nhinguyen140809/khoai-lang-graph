@@ -14,9 +14,9 @@ from khoailanggraph.modules.accounts.application.user_settings_service import (
 )
 from khoailanggraph.modules.accounts.domain import user_settings
 from khoailanggraph.modules.accounts.domain.user_settings import Theme, View
-from khoailanggraph.platform.http.field_names import given_fields
-from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.http.field_names import given_fields
+from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
+from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId

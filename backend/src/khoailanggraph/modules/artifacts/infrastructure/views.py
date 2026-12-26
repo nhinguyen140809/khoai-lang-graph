@@ -14,8 +14,8 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRow,
 )
-from khoailanggraph.platform import origin as origins
-from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.database import origin as origins
+from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-    from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.database.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 

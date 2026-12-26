@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from fastapi import Request
 
-from khoailanggraph.platform.http.request_state import (
+from khoailanggraph.shared.http.request_state import (
     SignedInUser,
     request_id_of,
     set_request_id,

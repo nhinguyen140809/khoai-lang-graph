@@ -15,7 +15,7 @@ from khoailanggraph.modules.projects.domain.repositories import (
     SyncProjectRepository,
 )
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
-from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId

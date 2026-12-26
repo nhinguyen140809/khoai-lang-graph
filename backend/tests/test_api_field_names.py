@@ -7,7 +7,7 @@ from enum import StrEnum
 import pytest
 from pydantic import BaseModel
 
-from khoailanggraph.platform.http.field_names import (
+from khoailanggraph.shared.http.field_names import (
     api_field_names,
     given_fields,
     nested_under,

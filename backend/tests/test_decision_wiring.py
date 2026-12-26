@@ -23,7 +23,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
     requirement_engineer,
     validator,
 )
-from khoailanggraph.settings import DecisionProvider, DecisionSettings
+from khoailanggraph.shared.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryStepResults
 from support.named_ids import RUN_PROJECT_ID

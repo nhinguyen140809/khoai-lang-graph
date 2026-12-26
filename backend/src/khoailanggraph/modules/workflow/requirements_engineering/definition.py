@@ -53,7 +53,8 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.shared.types.workflow_kinds import LinkType
 
-_PACKAGE = "khoailanggraph.modules.workflow.requirements_engineering"
+# The package of the requirements graph, whose folders hold its definitions and its prompts.
+GRAPH_PACKAGE = __package__
 # The version that a new run uses.
 _LATEST_VERSION = 2
 
@@ -65,7 +66,7 @@ def definition_bytes_for(version: int) -> bytes | None:
     it used, and a client may keep a version for ever.
     """
     try:
-        return (resources.files(_PACKAGE) / f"definition.v{version}.json").read_bytes()
+        return (resources.files(GRAPH_PACKAGE) / f"definition.v{version}.json").read_bytes()
     except FileNotFoundError:
         return None
 

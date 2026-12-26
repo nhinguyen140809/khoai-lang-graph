@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.platform.jobs import JobHandler, JobKind, SqlJobQueue, Worker, WorkerLimits
-from khoailanggraph.platform.jobs.models import JobStatus
+from khoailanggraph.shared.jobs import JobHandler, JobKind, SqlJobQueue, Worker, WorkerLimits
+from khoailanggraph.shared.jobs.models import JobStatus
 from support.jobs import KIND, add_job, jobs_engine, rows
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
-    from khoailanggraph.platform.jobs import Claim
+    from khoailanggraph.shared.jobs import Claim
 
 PATIENCE = 10.0
 SOON = timedelta(milliseconds=20)

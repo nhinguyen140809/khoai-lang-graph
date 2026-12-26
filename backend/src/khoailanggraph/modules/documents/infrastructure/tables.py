@@ -10,9 +10,9 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstr
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.documents.domain.document import DocumentFormat, TextStatus
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base, StrEnumType
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 

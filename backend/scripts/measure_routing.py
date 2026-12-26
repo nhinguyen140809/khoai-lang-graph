@@ -27,7 +27,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.intent_route
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,
 )
-from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

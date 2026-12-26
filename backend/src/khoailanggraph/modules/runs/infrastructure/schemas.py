@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.workflow import CheckpointPurpose, DirectiveSource, StepStatus
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId

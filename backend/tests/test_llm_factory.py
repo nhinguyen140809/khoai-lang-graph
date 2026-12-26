@@ -20,7 +20,7 @@ from khoailanggraph.modules.model_access.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
 )
-from khoailanggraph.settings import LlmSettings, env_value, get_settings
+from khoailanggraph.shared.settings import LlmSettings, env_value, get_settings
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_id import ModelId
 from support.fake_llm import FakeChatModel

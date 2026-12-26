@@ -15,14 +15,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_version
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base, StrEnumType
-from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.origin import (
+from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.database.origin import (
     ChangedOriginMixin,
     CreatedOriginMixin,
     UpdatedOriginMixin,
 )
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
