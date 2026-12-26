@@ -39,8 +39,7 @@ from khoailanggraph.modules.assistant.infrastructure.tools import (
     run_tool,
 )
 from khoailanggraph.modules.model_access import Usage, zero_usage
-from khoailanggraph.modules.runs import project_run_reads
-from khoailanggraph.modules.runs.infrastructure import service as runs_service
+from khoailanggraph.modules.runs import project_run_reads, run_role_models
 from khoailanggraph.modules.threads import async_thread_message_store
 from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -169,7 +168,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     prompt = ASSISTANCE.agent_prompt()
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
-    models = runs_service.role_models()
+    models = run_role_models()
     call_hooks = MessageCallHooks()
     model = asked.clients.of_role(ASSISTANCE.agent_role, models, call_hooks)
     recipe = ASSISTANCE.context_recipe

@@ -41,6 +41,7 @@ from khoailanggraph.modules.runs.infrastructure.run_store import run_store
 from khoailanggraph.modules.runs.infrastructure.run_usage import sync_usage_of_run, usage_of_run
 from khoailanggraph.modules.runs.infrastructure.schemas import ArtifactRef, ItemRef
 from khoailanggraph.modules.runs.infrastructure.schemas import Run as RunSchema
+from khoailanggraph.modules.runs.infrastructure.service import run_role_models
 from khoailanggraph.modules.runs.infrastructure.sql_project_runs import SqlProjectRuns
 from khoailanggraph.modules.runs.infrastructure.thread_activity import (
     SqlThreadRunOverview,
@@ -86,6 +87,7 @@ __all__ = [
     "run_directive_sink",
     "run_event_log",
     "run_output",
+    "run_role_models",
     "run_step_store",
     "run_store",
     "sync_usage_of_run",

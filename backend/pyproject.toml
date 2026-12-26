@@ -580,14 +580,6 @@ allowed_importers = [
     "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
-ignore_imports = [
-    # Not split yet: the execution walks a run over the rows, the views and the run settings of the
-    # runs, and the message routes build on the routes of the runs. Each entry goes when the run is
-    # an entity that the execution reads and saves through a store of the runs.
-    # Not split yet: the assistant writes and reads the runs of its replies; each entry goes when the
-    # assistant reads the runs through their facade.
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.runs.infrastructure.service",
-]
 
 [[tool.importlinter.contracts]]
 name = "Only the execution module and the composition roots import the inside of the execution"
