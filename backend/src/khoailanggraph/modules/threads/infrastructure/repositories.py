@@ -10,11 +10,11 @@ from khoailanggraph.modules.threads.domain.repositories import (
     ThreadReadRepository,
     ThreadWriteRepository,
 )
-from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage, ThreadStatus
+from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage
 from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
+from khoailanggraph.modules.threads.infrastructure.thread_rows import thread_of
 from khoailanggraph.shared.database.paging import fetch_page
-from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -22,21 +22,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
-
-
-def _thread_of(row: ThreadRow) -> Thread:
-    return Thread(
-        id=row.id,
-        project_id=row.project_id,
-        created_by=row.created_by,
-        title=row.title,
-        status=ThreadStatus(row.status),
-        current_stage=row.current_stage,
-        last_message_at=assume_utc(row.last_message_at),
-        created_at=assume_utc(row.created_at),
-        updated_at=assume_utc(row.updated_at),
-        deleted_at=assume_utc_or_none(row.deleted_at),
-    )
 
 
 def _write_changes(row: ThreadRow, thread: Thread) -> None:
@@ -58,7 +43,7 @@ class SqlThreadRepository(ThreadReadRepository, ThreadWriteRepository):
     async def by_id(self, thread_id: ThreadId) -> Thread | None:
         """The thread with this id, deleted or not; None when there is none."""
         row = await self._db.get(ThreadRow, thread_id)
-        return None if row is None else _thread_of(row)
+        return None if row is None else thread_of(row)
 
     async def page_of_projects(
         self, project_ids: Collection[ProjectId], *, cursor: int, limit: int
@@ -71,7 +56,7 @@ class SqlThreadRepository(ThreadReadRepository, ThreadWriteRepository):
             .order_by(ThreadRow.last_message_at.desc(), ThreadRow.id)
         )
         rows, next_cursor = await fetch_page(self._db, statement, cursor=cursor, limit=limit)
-        return ThreadPage(threads=[_thread_of(row) for row in rows], next_cursor=next_cursor)
+        return ThreadPage(threads=[thread_of(row) for row in rows], next_cursor=next_cursor)
 
     async def add(self, thread: Thread) -> None:
         """Keep a new thread."""

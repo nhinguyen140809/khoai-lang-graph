@@ -77,6 +77,17 @@ class Thread(SoftDeletable):
         self.check_not_deleted(messages.THREAD_NOT_FOUND)
         self.deleted_at = now
 
+    def note_message(self, now: datetime) -> None:
+        """A message was added at `now`, which is then the time of the latest message. The thread
+        itself does not change, so the time of its last change stays."""
+        self.check_not_deleted(messages.THREAD_NOT_FOUND)
+        self.last_message_at = now
+
+    def move_to_stage(self, stage: ThreadStage) -> None:
+        """The latest run of the thread reached the stage; the thread itself does not change."""
+        self.check_not_deleted(messages.THREAD_NOT_FOUND)
+        self.current_stage = stage
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ThreadPage:

@@ -15,10 +15,9 @@ from khoailanggraph.modules.threads.application.message_store import (
 )
 from khoailanggraph.modules.threads.infrastructure.message_rows import message_of
 from khoailanggraph.modules.threads.infrastructure.message_store import (
-    SqlMessageDeliveries,
     SqlThreadMessageReads,
-    SqlThreadWrites,
     lock_thread,
+    thread_message_store,
 )
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.shared.database.paging import fetch_page
@@ -76,7 +75,7 @@ class AsyncSqlThreadMessageReads(AsyncThreadMessageReads):
 
 
 class AsyncSqlMessageDeliveries(AsyncMessageDeliveries):
-    """`SqlMessageDeliveries` in a request."""
+    """The changes of the deliveries of `thread_message_store` in a request."""
 
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
@@ -84,19 +83,25 @@ class AsyncSqlMessageDeliveries(AsyncMessageDeliveries):
     async def attach_to_run(self, message_ids: Collection[MessageId], run_id: RunId) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).attach_to_run(message_ids, run_id)
+            lambda session: thread_message_store(session).deliveries.attach_to_run(
+                message_ids, run_id
+            )
         )
 
     async def mark_started_run(self, message_ids: Collection[MessageId], run_id: RunId) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).mark_started_run(message_ids, run_id)
+            lambda session: thread_message_store(session).deliveries.mark_started_run(
+                message_ids, run_id
+            )
         )
 
     async def mark_pending(self, message_ids: Collection[MessageId], run_id: RunId) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).mark_pending(message_ids, run_id)
+            lambda session: thread_message_store(session).deliveries.mark_pending(
+                message_ids, run_id
+            )
         )
 
     async def mark_delivered(
@@ -104,36 +109,40 @@ class AsyncSqlMessageDeliveries(AsyncMessageDeliveries):
     ) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).mark_delivered(message_ids, step_id)
+            lambda session: thread_message_store(session).deliveries.mark_delivered(
+                message_ids, step_id
+            )
         )
 
     async def detach_from_run(self, message_ids: Collection[MessageId]) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).detach_from_run(message_ids)
+            lambda session: thread_message_store(session).deliveries.detach_from_run(message_ids)
         )
 
     async def mark_undelivered(self, message_ids: Collection[MessageId]) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).mark_undelivered(message_ids)
+            lambda session: thread_message_store(session).deliveries.mark_undelivered(message_ids)
         )
 
     async def mark_pending_undelivered(self, thread_id: ThreadId) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).mark_pending_undelivered(thread_id)
+            lambda session: thread_message_store(session).deliveries.mark_pending_undelivered(
+                thread_id
+            )
         )
 
     async def take_back_from_step(self, step_id: UUID) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlMessageDeliveries(session).take_back_from_step(step_id)
+            lambda session: thread_message_store(session).deliveries.take_back_from_step(step_id)
         )
 
 
 class AsyncSqlThreadWrites(AsyncThreadWrites):
-    """`SqlThreadWrites` in a request."""
+    """The writes of `thread_message_store` in a request."""
 
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
@@ -145,13 +154,13 @@ class AsyncSqlThreadWrites(AsyncThreadWrites):
     async def post(self, thread_id: ThreadId, message: NewMessage) -> ThreadMessage:
         """See the port."""
         return await self._db.run_sync(
-            lambda session: SqlThreadWrites(session).post(thread_id, message)
+            lambda session: thread_message_store(session).writes.post(thread_id, message)
         )
 
     async def record_stage(self, thread_id: ThreadId, stage: ThreadStage) -> None:
         """See the port."""
         await self._db.run_sync(
-            lambda session: SqlThreadWrites(session).record_stage(thread_id, stage)
+            lambda session: thread_message_store(session).writes.record_stage(thread_id, stage)
         )
 
 
