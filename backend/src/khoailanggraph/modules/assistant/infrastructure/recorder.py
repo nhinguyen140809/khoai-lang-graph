@@ -31,8 +31,7 @@ from khoailanggraph.modules.threads import (
     NewMessage,
     async_thread_message_store,
 )
-from khoailanggraph.modules.workflow import ASSISTANCE, StageName, StepStatus, fit_note
-from khoailanggraph.modules.workflow.assistance import definition as assistance
+from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus, fit_note
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
@@ -56,7 +55,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
 
 # The only node of the workflow: the definition names it and its stage, and the step is theirs.
-NODE = assistance.ASSISTANT_NODE
+NODE = ASSISTANCE.agent_node
 
 
 async def record_reply_cost(
@@ -97,7 +96,7 @@ async def record_reply(
             author=MessageAuthor.AGENT,
             content=decision.text,
             run_id=run_id,
-            agent_role=assistance.ASSISTANT_ROLE,
+            agent_role=ASSISTANCE.agent_role,
             artifact_links=tuple(
                 ArtifactLink(
                     artifact_id=ArtifactId(UUID(read["artifact_id"])),
@@ -129,20 +128,14 @@ async def record_reply(
     )
 
 
-def _stage() -> StageName:
-    return StageName(
-        next(node["stage"] for node in assistance.DEFINITION["nodes"] if node["id"] == NODE)
-    )
-
-
 def _note_of(name: str, subject: str | None) -> dict[str, str] | None:
     """The note of kind `tool` for a call, in the words of its tool and what it was about; none for
     a tool that the definition does not declare or does not show."""
-    tool = assistance.tools().get(name)
+    tool = ASSISTANCE.tool_named(name)
     # A tool that the definition does not show to the user leaves no note and sends no event.
-    if tool is None or tool.get("visible") is False:
+    if tool is None or not tool.visible:
         return None
-    text = fit_note(f"{tool['title']}: {subject}" if subject else str(tool["title"]))
+    text = fit_note(f"{tool.title}: {subject}" if subject else tool.title)
     return {"kind": "tool", "tool": name, "text": text, "created_at": utcnow().isoformat()}
 
 
@@ -151,9 +144,9 @@ def _run_config(language: str) -> dict[str, object]:
         "models": {},
         "review_checkpoints": [],
         "output_language": language,
-        "max_steps": assistance.max_reads() + 1,
+        "max_steps": ASSISTANCE.max_reads + 1,
         "max_cost_usd": None,
-        "parameters": {"max_reads": assistance.max_reads()},
+        "parameters": {"max_reads": ASSISTANCE.max_reads},
     }
 
 
@@ -169,7 +162,7 @@ async def start_reply(
     project = await projects_facade(session).project_of_any_owner(thread.project_id)
     language = Language.EN if project is None else project.output_language
     now = utcnow()
-    stage = _stage()
+    stage = ASSISTANCE.agent_stage
     run = await runs_service.create_run(
         session,
         thread.id,
@@ -199,7 +192,7 @@ async def start_reply(
 
 def _begin_step(session: AsyncSession, run: RunRow) -> None:
     """Add the next step of the run, which is the assistant at work."""
-    stage = _stage()
+    stage = ASSISTANCE.agent_stage
     step = RunStepRow(
         id=new_id(),
         run_id=run.id,
