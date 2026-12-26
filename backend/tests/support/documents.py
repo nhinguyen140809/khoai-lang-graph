@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.documents.domain.document import DocumentVersion, UploadedDocument
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class InMemoryDocumentRepository(DocumentReadRepository, DocumentWriteRepository):

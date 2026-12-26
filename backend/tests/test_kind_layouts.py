@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.kind_layouts import layout_of
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 
 def test_the_fields_keep_the_order_and_the_titles_of_the_schema() -> None:

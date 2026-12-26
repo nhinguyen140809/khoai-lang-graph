@@ -7,16 +7,16 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 from khoailanggraph.shared.types.language import Language
-from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import datetime
 
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class Theme(StrEnum):

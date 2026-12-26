@@ -26,8 +26,8 @@ if TYPE_CHECKING:
         StepResult,
     )
     from khoailanggraph.shared.agents.model_client import ModelClient
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.search.contract import SearchHit
-    from khoailanggraph.shared.types.agent_role import AgentRole
 
 # The uploaded documents of a project, by the id of the project, as search hits of the corpus.
 type UploadedDocuments = Callable[[str], Sequence[SearchHit]]

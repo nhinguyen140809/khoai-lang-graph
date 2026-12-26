@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import Any
 
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.package_files import package_file_bytes
-from khoailanggraph.shared.types.agent_role import AgentRole
 
 # The package of the assistance, whose folders hold its definition and its prompts.
 GRAPH_PACKAGE = __package__

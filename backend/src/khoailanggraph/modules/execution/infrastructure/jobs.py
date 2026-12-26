@@ -14,7 +14,7 @@ from khoailanggraph.modules.execution.infrastructure.recovery import stopped_run
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import JobHandler, enqueue
-from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine

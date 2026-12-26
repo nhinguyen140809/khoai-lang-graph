@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.documents.application.ports import ProjectAccessCheck
     from khoailanggraph.modules.documents.domain.document import UploadedDocument
     from khoailanggraph.modules.documents.domain.repositories import DocumentReadRepository
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class DocumentAccess:

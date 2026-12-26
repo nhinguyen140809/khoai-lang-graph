@@ -12,7 +12,7 @@ from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class UserRole(StrEnum):

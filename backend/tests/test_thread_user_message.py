@@ -8,7 +8,7 @@ import pytest
 
 from khoailanggraph.modules.threads.domain.message import MessageDelivery, MessageId
 from khoailanggraph.modules.threads.domain.thread_user_message import ThreadUserMessage
-from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 

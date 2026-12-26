@@ -18,8 +18,8 @@ from khoailanggraph.modules.runs.application.run_config_resolution import (
 from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.shared.database.json_bytes import read_object
-from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_defaults_schema import RunDefaultsSchema
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.application.ports import MonthlyBudget
     from khoailanggraph.modules.runs.domain.run import NewRun
     from khoailanggraph.modules.runs.infrastructure.run_settings import RunSettings
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 def run_config_resolver(session: AsyncSession, runs: RunSettings) -> RunConfigResolver:

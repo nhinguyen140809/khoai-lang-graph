@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, Protocol
 from khoailanggraph.modules.runs import NewRun, Run, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs import RunEventLog, RunStepStore, RunStore
     from khoailanggraph.modules.usage import SyncCostLedger
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
 

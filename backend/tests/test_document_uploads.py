@@ -17,7 +17,7 @@ from khoailanggraph.modules.documents.infrastructure.upload_reading import (
     UploadedFile,
     UploadReader,
 )
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 MEGABYTE = 1024 * 1024

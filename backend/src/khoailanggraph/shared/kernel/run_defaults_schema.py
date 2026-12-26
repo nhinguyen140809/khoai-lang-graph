@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.shared.types.run_defaults import RunDefaults
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 
 
 class RunDefaultsSchema(BaseModel):

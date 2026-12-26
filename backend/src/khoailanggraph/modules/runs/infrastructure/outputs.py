@@ -19,7 +19,7 @@ from khoailanggraph.modules.workflow import (
     definition_of_run,
 )
 from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
-from khoailanggraph.shared.types.aggregate_ids import ItemId
+from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

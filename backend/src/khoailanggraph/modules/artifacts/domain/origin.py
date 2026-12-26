@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     import uuid
 
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class Actor(StrEnum):

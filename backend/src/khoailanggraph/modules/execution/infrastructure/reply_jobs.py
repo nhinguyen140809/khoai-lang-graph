@@ -20,7 +20,8 @@ from khoailanggraph.modules.threads import MessageId
 from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.jobs import JobHandler, enqueue
-from khoailanggraph.shared.types.aggregate_ids import RunId, parse_user_id
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
+from khoailanggraph.shared.types.user_id import parse_user_id
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

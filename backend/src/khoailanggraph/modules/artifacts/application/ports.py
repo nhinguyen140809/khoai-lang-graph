@@ -20,8 +20,8 @@ if TYPE_CHECKING:
         VersionedArtifact,
         VersionedItem,
     )
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 
 
 class WorkflowDocuments(Protocol):

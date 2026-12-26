@@ -40,8 +40,8 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ItemRevisionRow,
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Mapping, Sequence
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.application.ports import ProjectRuns
     from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ProjectId
 
 
 class SqlDocumentVersionStore(DocumentVersionStore):

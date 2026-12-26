@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
 
 
 class ThreadStatus(StrEnum):

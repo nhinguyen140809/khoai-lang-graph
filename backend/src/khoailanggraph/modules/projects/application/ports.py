@@ -12,12 +12,13 @@ from typing import TYPE_CHECKING, Protocol
 from khoailanggraph.shared.types.language import Language
 
 if TYPE_CHECKING:
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
+    from khoailanggraph.shared.kernel.run_status import RunStatus
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
-    from khoailanggraph.shared.types.run_status import RunStatus
+    from khoailanggraph.shared.types.user_id import UserId
 
 # The language that the documents of a new project of a user are written in.
 type DefaultOutputLanguage = Callable[[UserId], Awaitable[Language]]

@@ -25,13 +25,14 @@ from khoailanggraph.modules.workflow import (
     StepStatus,
 )
 from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import ItemId, ProjectId, RunId, ThreadId
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import ErrorCode
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.types.user_id import UserId
 
 # A thread has at most one unfinished run of each workflow.
 _UNFINISHED_SQL = "status IN ({})".format(

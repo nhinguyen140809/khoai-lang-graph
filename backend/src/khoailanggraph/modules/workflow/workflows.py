@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.prompts import LoadedPrompt
     from khoailanggraph.modules.workflow.requirements_engineering.graph import REGraph
     from khoailanggraph.shared.agents.context import Recipe
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 # The reasons a graph is not given for a run.
 VERSION_NOT_PUBLISHED = "The workflow {name} has no version {version}."

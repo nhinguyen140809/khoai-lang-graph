@@ -51,9 +51,9 @@ from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import monotonic_now, utcnow
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -62,8 +62,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import RunJobDependencies
     from khoailanggraph.modules.runs import Run
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.random_ids import UUID
-    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 

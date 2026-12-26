@@ -24,7 +24,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
     StepContext,
 )
-from khoailanggraph.shared.types.workflow_kinds import LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 logger = structlog.get_logger(__name__)
 

@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
     from khoailanggraph.shared.agents.model_client import ReasoningMode
     from khoailanggraph.shared.agents.tokens import TokenEstimator
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
 
 # Takes each piece of the text that the model generates, while it is generated.

@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads.domain.message import MessageId, NewMessage, ThreadMessage
     from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage
     from khoailanggraph.modules.threads.domain.thread_user_message import ThreadUserMessage
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
 
 
 class ThreadReadRepository(Protocol):

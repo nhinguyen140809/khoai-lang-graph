@@ -40,9 +40,10 @@ from khoailanggraph.modules.exports.domain.export_content import (
     numbered_in_outline,
 )
 from khoailanggraph.modules.exports.domain.export_template import ExportTemplate, ExportTemplateKey
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.types.user_id import UserId
 from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:

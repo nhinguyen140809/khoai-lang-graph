@@ -49,14 +49,14 @@ from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 -
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.random_ids import UUID
-from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
     not_found,
 )
 from khoailanggraph.shared.types.media_types import MediaType
-from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

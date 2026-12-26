@@ -12,7 +12,7 @@ from khoailanggraph.modules.artifacts.application.user_changes import (
     check_read_version,
 )
 from khoailanggraph.modules.artifacts.domain.versioned_entries import VersionedEntryKind
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 

@@ -34,9 +34,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads import ThreadSnapshot
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import RunConfig
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True)

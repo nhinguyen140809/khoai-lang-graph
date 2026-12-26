@@ -24,10 +24,10 @@ from khoailanggraph.modules.accounts.infrastructure.tables import (
     UserSettingsRow,
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_defaults import RunDefaults
 from khoailanggraph.shared.utc import assume_utc
 
 if TYPE_CHECKING:
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 # Reads the run defaults kept as JSON, checking each field.

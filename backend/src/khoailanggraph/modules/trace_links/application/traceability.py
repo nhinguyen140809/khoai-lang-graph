@@ -24,7 +24,7 @@ if TYPE_CHECKING:
         WorkflowLinkTypes,
     )
     from khoailanggraph.modules.trace_links.domain.traceability_views import Coverage, Matrix
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 @dataclass(frozen=True, slots=True)

@@ -28,7 +28,8 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.runs import RunStep
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 def recover_runs(engine: Engine) -> list[RunId]:

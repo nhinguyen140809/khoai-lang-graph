@@ -15,10 +15,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.artifacts.domain.origin import Actor, Origin
 from khoailanggraph.shared.database.db import StrEnumType
-from khoailanggraph.shared.types.agent_role import AgentRole  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
-from khoailanggraph.shared.types.aggregate_ids import (  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
-    RunId,
-)
+from khoailanggraph.shared.kernel.agent_role import AgentRole  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
+from khoailanggraph.shared.kernel.aggregate_ids import RunId  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 
 __all__ = [
     "ChangedOriginMixin",

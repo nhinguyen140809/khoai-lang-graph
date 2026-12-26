@@ -22,7 +22,7 @@ from khoailanggraph.modules.exports.domain.export_content import (
     TraceabilityMatrix,
 )
 from khoailanggraph.modules.exports.infrastructure import renderers
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:

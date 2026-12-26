@@ -54,7 +54,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.agents.model_client import ModelClient
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 logger = structlog.get_logger(__name__)
 

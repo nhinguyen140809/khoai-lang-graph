@@ -14,11 +14,12 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.changes import Change
     from khoailanggraph.modules.runs import RunStep
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
 
 
 class SpanWalkTrace(WalkTrace):

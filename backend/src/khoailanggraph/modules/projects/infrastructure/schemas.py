@@ -10,12 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from khoailanggraph.modules.projects.application.projects import ProjectChanges, ProjectField
 from khoailanggraph.modules.projects.domain.project import ProjectStatus
 from khoailanggraph.shared.http.field_names import given_fields
-from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.shared.http.serialization import IsoDatetime
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_defaults_schema import RunDefaultsSchema
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.projects.application.project_summaries import ProjectSummary

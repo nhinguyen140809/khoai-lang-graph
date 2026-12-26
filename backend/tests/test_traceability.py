@@ -9,7 +9,7 @@ import pytest
 from khoailanggraph.modules.trace_links.domain import traceability
 from khoailanggraph.modules.trace_links.domain.traceability import Chain, Direction
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.shared.types.workflow_kinds import ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 from support.named_ids import item_id_of
 from support.traceability_graph import ITEMS, LINKS, graph
 

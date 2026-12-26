@@ -17,7 +17,7 @@ from khoailanggraph.modules.artifacts.infrastructure.views import (
     outline_of,
 )
 from khoailanggraph.shared.database.paging import page_of
-from khoailanggraph.shared.types.workflow_kinds import ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 
 class SqlProjectArtifactReads(ProjectArtifactReads):

@@ -25,7 +25,7 @@ if TYPE_CHECKING:
         ReplyJobDependencies,
         RunJobDependencies,
     )
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 
 @dataclass(frozen=True)

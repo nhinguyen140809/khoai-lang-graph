@@ -39,7 +39,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import RunConfig
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True)

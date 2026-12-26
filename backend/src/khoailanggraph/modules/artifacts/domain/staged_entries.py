@@ -10,14 +10,14 @@ from khoailanggraph.modules.artifacts.domain.entries import (
     ItemEntry,
     LinkEntry,
 )
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from khoailanggraph.shared.narrowing import texts_in
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    from khoailanggraph.shared.types.workflow_kinds import LinkType
+    from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 
 type Snapshot = tuple[dict[ArtifactId, ArtifactEntry], dict[ItemId, ItemEntry], list[LinkEntry]]

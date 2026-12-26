@@ -20,8 +20,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.types.aggregate_ids import RunId
-    from khoailanggraph.shared.types.run_event_type import RunEventType
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.run_event_type import RunEventType
 
 
 def _last_sequence(run_id: RunId) -> Select[int | None]:

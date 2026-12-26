@@ -14,12 +14,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, TypedDict
 
-from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.shared.types.aggregate_ids import ItemId
+    from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 
 # The link type that says that its source takes the place of its target.
 SUPERSEDES = LinkType("supersedes")

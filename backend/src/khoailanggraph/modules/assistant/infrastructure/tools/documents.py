@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.adapters import project_artifact_reads
 from khoailanggraph.modules.documents.adapters import documents_facade
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from khoailanggraph.shared.narrowing import uuid_or_none
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 from .text import fields_of, fit, title_of, whole_lines
 

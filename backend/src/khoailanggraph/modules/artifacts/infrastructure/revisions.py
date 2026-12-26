@@ -25,8 +25,8 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 )
 from khoailanggraph.modules.artifacts.infrastructure.views import origin_view, outline_in_order
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
 
 
 REVISION_VERSION = 1

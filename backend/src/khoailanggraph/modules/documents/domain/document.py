@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 # What separates the name of a file from its extension.
 _EXTENSION_SEPARATOR = "."

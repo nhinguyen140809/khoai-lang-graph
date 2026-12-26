@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.model_catalog.domain.offered_model import CatalogEntry
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.model_catalog.application.ports import (

@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 
 
 class TraceLink(BaseModel):

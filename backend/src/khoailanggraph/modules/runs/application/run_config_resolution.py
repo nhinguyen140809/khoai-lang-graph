@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS, NodeId, RunConfig, latest_definition
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
-from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -23,9 +23,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs.application.ports import MonthlyBudget
     from khoailanggraph.modules.runs.domain.run_choices import RunChoices
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 # Why a model may not serve an agent role; empty when it may.
 type RoleModelProblems = Callable[[AgentRole, ModelId], list[str]]

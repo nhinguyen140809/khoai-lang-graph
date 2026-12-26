@@ -12,11 +12,11 @@ from khoailanggraph.modules.execution.application.project_refs import heard_pers
 from khoailanggraph.modules.runs import ReviewRequest, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import parse_item_id
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import run_code_named
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

@@ -13,7 +13,7 @@ from khoailanggraph.modules.artifacts.domain.keys import (
     keys_in,
 )
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.shared.types.workflow_kinds import ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 from support.change_sets import (
     MESSAGE,
     OTHER_PROJECT,

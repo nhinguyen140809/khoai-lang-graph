@@ -31,11 +31,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.review_shapes impo
     AskedQuestion,
     ReviewOption,
 )
-from khoailanggraph.shared.types.errors import ErrorCode  # noqa: TC001 - LangGraph reads the annotations of the state at run time
-from khoailanggraph.shared.types.run_status import RunStatus
-from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
+from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     ItemKind,
 )
+from khoailanggraph.shared.types.errors import ErrorCode  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -38,9 +38,9 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.artifacts.domain.changes import Change
     from khoailanggraph.modules.artifacts.domain.origin import Origin
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
 
 # The reasons that the revisions of these changes carry.
 

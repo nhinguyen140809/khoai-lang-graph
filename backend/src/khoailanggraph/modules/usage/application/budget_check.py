@@ -11,8 +11,8 @@ from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.usage.application.ports import BudgetRepository, CostLedger
-    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class BudgetCheck:

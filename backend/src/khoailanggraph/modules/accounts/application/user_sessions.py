@@ -16,9 +16,9 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts.application.ports import SessionTokens
     from khoailanggraph.modules.accounts.domain.repositories import UserSessionRepository
-    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True, slots=True)

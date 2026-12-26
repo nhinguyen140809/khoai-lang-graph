@@ -28,7 +28,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.usage import BudgetCheck
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class SqlThreadOfRun(ThreadOfRun):

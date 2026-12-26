@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.shared.agents.context import Recipe, SectionRule, Stability
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

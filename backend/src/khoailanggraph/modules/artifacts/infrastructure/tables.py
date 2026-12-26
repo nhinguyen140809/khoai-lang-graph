@@ -21,10 +21,10 @@ from khoailanggraph.modules.artifacts.infrastructure.origin_columns import (
     UpdatedOriginMixin,
 )
 from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:
     from sqlalchemy.engine.default import DefaultExecutionContext

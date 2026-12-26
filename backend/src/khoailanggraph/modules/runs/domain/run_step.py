@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.workflow import NodeId, StageName
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ItemId, RunId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ItemId, RunId
 
 
 @dataclass(slots=True, kw_only=True)

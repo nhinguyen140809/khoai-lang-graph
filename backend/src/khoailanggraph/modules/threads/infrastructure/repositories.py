@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
 
 
 def _write_changes(row: ThreadRow, thread: Thread) -> None:

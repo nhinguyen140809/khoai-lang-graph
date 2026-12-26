@@ -19,8 +19,8 @@ from khoailanggraph.modules.artifacts.infrastructure.revisions import (
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from fastapi import FastAPI

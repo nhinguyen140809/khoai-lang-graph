@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import default_settings
-from khoailanggraph.shared.types.aggregate_ids import UserId
+from khoailanggraph.shared.types.user_id import UserId
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.repositories import (

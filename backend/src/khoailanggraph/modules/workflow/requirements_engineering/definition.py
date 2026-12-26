@@ -52,7 +52,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         LinkTypeDefinition,
     )
-    from khoailanggraph.shared.types.workflow_kinds import LinkType
+    from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 # The package of the requirements graph, whose folders hold its definitions and its prompts.
 GRAPH_PACKAGE = __package__

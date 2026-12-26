@@ -28,10 +28,10 @@ if TYPE_CHECKING:
         UserSettings,
         View,
     )
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.language import Language
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
+    from khoailanggraph.shared.types.user_id import UserId
 
 _TEMPERATURE_OUT_OF_RANGE = messages.TEMPERATURE_OUT_OF_RANGE.format(
     lowest=MODEL_TEMPERATURES.lowest, highest=MODEL_TEMPERATURES.highest

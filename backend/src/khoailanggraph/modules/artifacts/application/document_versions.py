@@ -27,7 +27,7 @@ if TYPE_CHECKING:
         VersionedArtifact,
         VersionedItem,
     )
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
     from khoailanggraph.shared.types.clock import Clock
 
 

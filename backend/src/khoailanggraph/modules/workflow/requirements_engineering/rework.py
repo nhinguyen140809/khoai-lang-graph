@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 logger = structlog.get_logger(__name__)
 

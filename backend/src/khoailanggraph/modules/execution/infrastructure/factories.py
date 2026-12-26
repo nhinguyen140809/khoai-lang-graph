@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.runs.adapters import RunExecutionMode
     from khoailanggraph.shared.jobs import JobHandler, JobKind
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.settings import DatabaseSettings
-    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 # What starts the runs and the replies of an API process, with what the process opened.
 RUN_DISPATCHER: AppKey[BackgroundRunDispatcher] = AppKey("run_dispatcher")

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import UserId
+from khoailanggraph.shared.types.user_id import UserId
 
 
 class IdempotencyKeyRow(Base):  # noqa: D101 - older than the rule

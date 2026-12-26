@@ -7,18 +7,19 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.projects.domain import messages
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 from khoailanggraph.shared.text import collapse_whitespace
-from khoailanggraph.shared.types.run_defaults import RunDefaults
 from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 # The longest name that a project takes from the idea of its first run.

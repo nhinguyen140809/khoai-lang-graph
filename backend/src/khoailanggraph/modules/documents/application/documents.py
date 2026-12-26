@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.documents.application.ports import DocumentFileStorage
     from khoailanggraph.modules.documents.application.text_reading import TextReading
     from khoailanggraph.modules.documents.domain.repositories import DocumentWriteRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
 

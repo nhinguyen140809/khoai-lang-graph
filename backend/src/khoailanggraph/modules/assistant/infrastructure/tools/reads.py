@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts import ItemEntry
     from khoailanggraph.modules.trace_links import Traceability
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 # An assumption records no problem, so the definition gives it no issue rule; one that no one has
 # verified yet still needs a decision, so it counts as open here.

@@ -16,8 +16,8 @@ from khoailanggraph.modules.exports.domain.repositories import (
 from khoailanggraph.modules.exports.infrastructure.tables import ExportRow
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.database.paging import fetch_page
-from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind  # noqa: TC001 - pydantic reads the annotations of a TypedDict at run time
+from khoailanggraph.shared.kernel.aggregate_ids import parse_artifact_id
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind  # noqa: TC001 - pydantic reads the annotations of a TypedDict at run time
 from khoailanggraph.shared.utc import assume_utc
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class _IncludedRecord(TypedDict):

@@ -13,7 +13,8 @@ from khoailanggraph.shared.types.errors import not_found
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 async def owned_artifact(db: AsyncSession, artifact_id: ArtifactId, user_id: UserId) -> ArtifactRow:

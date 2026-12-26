@@ -13,15 +13,10 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
     from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import (
-        ArtifactId,
-        ItemId,
-        ProjectId,
-        ThreadId,
-        UserId,
-    )
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, ThreadId
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ReplyContext(Protocol):

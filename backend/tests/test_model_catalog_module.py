@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from khoailanggraph.modules.model_catalog.application.catalog import ModelCatalog
 from khoailanggraph.modules.model_catalog.domain.offered_model import OfferedModel
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.types.model_capability import ModelCapability
 
 WORKFLOW_ROLES = ("analyst", "writer")

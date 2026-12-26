@@ -90,7 +90,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
 from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
-from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from support.change_sets import (
     ambiguity_content,
     message_content,

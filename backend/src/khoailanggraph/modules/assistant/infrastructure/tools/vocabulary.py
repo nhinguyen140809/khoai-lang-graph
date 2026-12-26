@@ -19,7 +19,7 @@ from .guide import concepts_page
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
-    from khoailanggraph.shared.types.workflow_kinds import EntryKind
+    from khoailanggraph.shared.kernel.workflow_kinds import EntryKind
 
 # A concept is a heading of the page and the text under it, up to the next heading.
 _CONCEPT = re.compile(r"^## (?P<title>.+)\n+(?P<text>(?:(?!## ).*\n?)+)", re.MULTILINE)

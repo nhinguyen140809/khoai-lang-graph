@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, NewType
 
 if TYPE_CHECKING:
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 # The key of a template in the workflow definition.
 ExportTemplateKey = NewType("ExportTemplateKey", str)

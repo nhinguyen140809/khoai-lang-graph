@@ -15,7 +15,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.entry_content impo
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 # The content model of each kind of question that the analysis raises.
 _QUESTION_MODELS: dict[ItemKind, type[AmbiguityIssueContent | ConflictContent]] = {

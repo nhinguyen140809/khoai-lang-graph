@@ -16,7 +16,7 @@ from khoailanggraph.modules.workflow import CheckpointPurpose, NodeId, checkpoin
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.shared import catalogs
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from support.workflow_document import DOCUMENT
 
 if TYPE_CHECKING:

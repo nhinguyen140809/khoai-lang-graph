@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user import User
     from khoailanggraph.modules.accounts.domain.user_session import UserSession
     from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting, UserSettings
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class UserReadRepository(Protocol):

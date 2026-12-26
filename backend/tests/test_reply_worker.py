@@ -24,7 +24,7 @@ from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.modules.usage.infrastructure.tables import CostEntryRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs.models import JobRow
-from khoailanggraph.shared.types.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from support.api_runs import open_thread
 from support.app import open_app
 from support.replies import claim_reply, do_replies, reply_handler

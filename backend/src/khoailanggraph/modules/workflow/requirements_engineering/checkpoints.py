@@ -20,8 +20,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner impo
     stop_prior_failure,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext, safe_node
-from khoailanggraph.shared.types.run_status import RunStatus
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.run_context import RunContext

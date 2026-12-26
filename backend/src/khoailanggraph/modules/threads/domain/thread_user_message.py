@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.threads.domain.message import MessageId
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 
 @dataclass(slots=True, kw_only=True)

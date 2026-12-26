@@ -7,15 +7,15 @@ from typing import TYPE_CHECKING
 import structlog
 
 from khoailanggraph.modules.workflow import CommandNeed, command_catalog
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.narrowing import uuid_or_none
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from khoailanggraph.modules.assistant.application.answers import AssistantDecision, UiCommand
     from khoailanggraph.modules.assistant.application.ports import CommandTargets
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 logger = structlog.get_logger(__name__)
 

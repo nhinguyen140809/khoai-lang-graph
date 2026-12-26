@@ -11,7 +11,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads.application.ports import ProjectAccessCheck
     from khoailanggraph.modules.threads.domain.repositories import ThreadReadRepository
     from khoailanggraph.modules.threads.domain.thread import Thread
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ThreadAccess:

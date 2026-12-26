@@ -12,7 +12,7 @@ from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, RuleName, StaleItemError
 from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 from support.change_sets import (
     ANALYSIS,
     ASSUMPTION,

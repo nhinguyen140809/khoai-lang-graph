@@ -16,8 +16,9 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.exports.domain.export_template import ExportTemplateKey
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId, UserId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ProjectId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ExportFormat(StrEnum):

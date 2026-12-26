@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, TypedDict
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 
 
 class ItemSummary(TypedDict):

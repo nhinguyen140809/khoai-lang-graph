@@ -23,10 +23,10 @@ from khoailanggraph.modules.execution.application.step_guards import (
 )
 from khoailanggraph.modules.runs import UnfinishedRunExistsError
 from khoailanggraph.modules.threads import ThreadStage
-from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import ErrorCode, NotNumberedError, run_code_of
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable

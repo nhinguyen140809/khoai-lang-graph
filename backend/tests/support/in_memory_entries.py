@@ -12,8 +12,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, LinkType
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, LinkType
 
 
 class InMemoryEntryLookup(EntryLookup):

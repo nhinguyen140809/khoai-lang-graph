@@ -298,9 +298,9 @@ containers = [
 layers = ["infrastructure", "application", "domain"]
 
 # The rules and the operations of a module know no framework and no shared code but the shared
-# types and the types of the workflow: what they need from outside, they declare as a port that the infrastructure implements.
+# types, the shared kernel and the types of the workflow: what they need from outside, they declare as a port that the infrastructure implements.
 [[tool.importlinter.contracts]]
-name = "The domain and the application of a module import only the shared types"
+name = "The domain and the application of a module import only the shared types and the kernel"
 type = "forbidden"
 source_modules = [
     "khoailanggraph.modules.workflow.domain",
@@ -862,8 +862,11 @@ type = "forbidden"
 source_modules = [
     "khoailanggraph.shared.agents",
     "khoailanggraph.shared.html_text",
+    "khoailanggraph.shared.kernel",
+    "khoailanggraph.shared.narrowing",
     "khoailanggraph.shared.numbered_keys",
     "khoailanggraph.shared.observability",
+    "khoailanggraph.shared.package_files",
     "khoailanggraph.shared.prompt_files",
     "khoailanggraph.shared.search",
     "khoailanggraph.shared.text",
@@ -880,6 +883,34 @@ forbidden_modules = [
     "khoailanggraph.shared.security",
     "khoailanggraph.shared.system_clock",
 ]
+
+# The shared kernel holds the few types of the business that several modules show; the rest of the
+# shared code knows no business, so it never imports the kernel.
+[[tool.importlinter.contracts]]
+name = "The shared code outside the kernel knows no business"
+type = "forbidden"
+source_modules = [
+    "khoailanggraph.shared.agents",
+    "khoailanggraph.shared.database",
+    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.html_text",
+    "khoailanggraph.shared.http",
+    "khoailanggraph.shared.jobs",
+    "khoailanggraph.shared.narrowing",
+    "khoailanggraph.shared.numbered_keys",
+    "khoailanggraph.shared.observability",
+    "khoailanggraph.shared.package_files",
+    "khoailanggraph.shared.prompt_files",
+    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.search",
+    "khoailanggraph.shared.security",
+    "khoailanggraph.shared.settings",
+    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.text",
+    "khoailanggraph.shared.types",
+    "khoailanggraph.shared.utc",
+]
+forbidden_modules = ["khoailanggraph.shared.kernel"]
 
 [[tool.importlinter.contracts]]
 name = "The settings do not import what keeps the state of the application"
@@ -937,11 +968,12 @@ ignore_imports = ["khoailanggraph.shared.observability.tracing -> opentelemetry"
 
 [[tool.importlinter.contracts]]
 # The libraries above already have their own contract.
-name = "The domain and the shared types import no other infrastructure library"
+name = "The domain, the shared types and the kernel import no other infrastructure library"
 type = "forbidden"
 source_modules = [
     "khoailanggraph.modules.artifacts.domain",
     "khoailanggraph.modules.assistant.domain",
+    "khoailanggraph.shared.kernel",
     "khoailanggraph.shared.types",
 ]
 forbidden_modules = ["structlog", "yaml", "anyio"]

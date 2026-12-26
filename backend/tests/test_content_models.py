@@ -20,7 +20,7 @@ from khoailanggraph.modules.artifacts.domain.content.items.assumption import (
     ASSUMPTION_STATUS_FIELD,
     AssumptionContent,
 )
-from khoailanggraph.shared.types.workflow_kinds import (
+from khoailanggraph.shared.kernel.workflow_kinds import (
     EntryKind,
     ItemKind,
 )

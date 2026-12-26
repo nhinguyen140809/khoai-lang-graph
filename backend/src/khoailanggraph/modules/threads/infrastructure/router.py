@@ -18,7 +18,7 @@ from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 -
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.shared.http.paths import path_to
-from khoailanggraph.shared.types.aggregate_ids import ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["threads"])

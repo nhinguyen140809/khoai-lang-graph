@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.modules.execution.infrastructure.uploaded_hits import uploaded_documents_as_hits
 from khoailanggraph.modules.workflow import ResearchSources, ThreadMessages
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.random_ids import UUID
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence

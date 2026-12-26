@@ -6,15 +6,15 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.domain.run import takes_waiting_message
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import not_found
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.runs.application.ports import RunEventsBesideWalk, ThreadOfRun
     from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
     from khoailanggraph.modules.runs.domain.run import Run
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.types.clock import Clock
 
 

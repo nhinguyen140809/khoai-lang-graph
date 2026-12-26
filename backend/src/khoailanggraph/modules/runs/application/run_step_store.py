@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.runs.domain.run_step import RunStep
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 
 class RunStepStore(Protocol):

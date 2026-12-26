@@ -3,7 +3,7 @@ The definition lists every role; a test checks that it lists each of these."""
 
 from __future__ import annotations
 
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 PLANNER = AgentRole("planner")
 CORPUS_BUILDER = AgentRole("corpus_builder")

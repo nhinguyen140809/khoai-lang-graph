@@ -20,9 +20,10 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.exports.domain.export_content import ExportContent
     from khoailanggraph.modules.exports.domain.repositories import ExportWriteRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

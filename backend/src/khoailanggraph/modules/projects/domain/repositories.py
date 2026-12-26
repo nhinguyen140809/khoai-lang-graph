@@ -9,7 +9,8 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ProjectRepository(Protocol):

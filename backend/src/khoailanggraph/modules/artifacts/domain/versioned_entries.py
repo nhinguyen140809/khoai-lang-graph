@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 class VersionedEntryKind(StrEnum):

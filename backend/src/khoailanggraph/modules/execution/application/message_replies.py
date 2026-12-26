@@ -27,7 +27,7 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     stage_names,
 )
-from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs import Run
     from khoailanggraph.modules.threads import ThreadMessage
     from khoailanggraph.modules.usage import UsageTotals
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
     from khoailanggraph.shared.types.id_source import IdSource
 
 logger = structlog.get_logger(__name__)

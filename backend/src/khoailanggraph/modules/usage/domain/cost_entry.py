@@ -11,9 +11,10 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.usage.domain.cost_source import CostSource
     from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

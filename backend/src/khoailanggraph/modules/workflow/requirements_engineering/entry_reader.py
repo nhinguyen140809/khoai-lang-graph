@@ -13,7 +13,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     LinkRecord,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
-from khoailanggraph.shared.types.aggregate_ids import (
+from khoailanggraph.shared.kernel.aggregate_ids import (
     ArtifactId,
     parse_artifact_id,
     parse_item_id,
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
     from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.modules.workflow.requirements_engineering.entry_access import EntryAccess
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 
 class StagedEntryReader(EntryReader):

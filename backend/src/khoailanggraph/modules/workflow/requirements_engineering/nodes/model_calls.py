@@ -31,7 +31,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 from khoailanggraph.shared.agents.closed_fields import ClosedField
 from khoailanggraph.shared.agents.context import ContextBuilder
 from khoailanggraph.shared.agents.model_client import ModelClient
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 logger = structlog.get_logger(__name__)
 

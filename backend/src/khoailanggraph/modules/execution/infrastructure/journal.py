@@ -18,9 +18,9 @@ from khoailanggraph.modules.runs.adapters import run_event_log
 from khoailanggraph.modules.threads import ArtifactLink, ItemLink, MessageAuthor, NewMessage
 from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.workflow import ItemRef, fit_note, latest_definition
+from khoailanggraph.shared.kernel.aggregate_ids import ItemId
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import ItemId
-from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -28,8 +28,9 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.runs import RunStep, RunStepStore
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, RunId, ThreadId, UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, RunId, ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 # The kinds of note a step may keep. `thinking` is not one of them: no output model produces it,
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here

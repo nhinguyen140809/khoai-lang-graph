@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.domain.run import NewRun
-from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from khoailanggraph.shared.types.errors import field_invalid, run_already_active
 
 if TYPE_CHECKING:
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.repositories import RunRepository
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class RetryField(StrEnum):

@@ -12,7 +12,7 @@ from khoailanggraph.modules.artifacts.domain.versioned_entries import (
     ItemVersionContent,
     VersionedItem,
 )
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)

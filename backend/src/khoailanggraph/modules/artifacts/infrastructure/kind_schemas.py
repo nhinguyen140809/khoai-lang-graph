@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.domain.content.registry import kind_named, schema_dict_at
 from khoailanggraph.modules.artifacts.domain.content_rules import schema_with_value_lists
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 from khoailanggraph.shared.narrowing import list_or_empty
 from khoailanggraph.shared.types.errors import not_found
-from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

@@ -24,9 +24,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs import NewRun, Run, RunChoices, RunStep
     from khoailanggraph.modules.threads import AsyncThreadMessageStore, ThreadsFacade
     from khoailanggraph.modules.workflow import ItemRef, RunConfig, StepResult
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
-    from khoailanggraph.shared.types.run_event_type import RunEventType
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
+    from khoailanggraph.shared.kernel.run_event_type import RunEventType
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class WalkTransaction(Protocol):

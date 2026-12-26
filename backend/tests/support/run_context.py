@@ -16,7 +16,7 @@ from khoailanggraph.modules.workflow import (
     ThreadMessages,
     latest_definition,
 )
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.types.model_id import ModelId
 from support.fake_data import DEMO_INTENT
 from support.fake_search import demo_research_search

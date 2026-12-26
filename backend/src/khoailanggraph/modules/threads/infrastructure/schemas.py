@@ -10,7 +10,7 @@ from khoailanggraph.modules.threads.application.threads import ThreadChanges, Th
 from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStatus
 from khoailanggraph.shared.http.field_names import given_fields
 from khoailanggraph.shared.http.serialization import IsoDatetime
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.threads.application.thread_summaries import ThreadSummary

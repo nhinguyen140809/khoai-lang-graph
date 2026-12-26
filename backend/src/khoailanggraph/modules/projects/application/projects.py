@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.projects.domain import messages
 from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -27,12 +27,13 @@ if TYPE_CHECKING:
         UnfinishedRuns,
     )
     from khoailanggraph.modules.projects.domain.repositories import ProjectRepository
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ProjectField(StrEnum):

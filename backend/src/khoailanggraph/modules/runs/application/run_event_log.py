@@ -10,8 +10,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from uuid import UUID
 
-    from khoailanggraph.shared.types.aggregate_ids import RunId
-    from khoailanggraph.shared.types.run_event_type import RunEventType
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.run_event_type import RunEventType
 
 
 class RunEventLog(Protocol):

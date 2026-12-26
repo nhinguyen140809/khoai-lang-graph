@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.threads.domain.thread import ThreadStage
     from khoailanggraph.modules.threads.domain.thread_user_message import ThreadUserMessage
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
     from khoailanggraph.shared.types.clock import Clock
 
 

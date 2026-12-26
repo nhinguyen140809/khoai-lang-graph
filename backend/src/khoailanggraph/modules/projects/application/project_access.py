@@ -12,7 +12,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.projects.domain.project import Project
     from khoailanggraph.modules.projects.domain.repositories import ProjectRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ProjectAccess:

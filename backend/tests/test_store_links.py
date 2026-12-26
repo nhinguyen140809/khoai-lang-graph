@@ -19,7 +19,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemR
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
-from khoailanggraph.shared.types.workflow_kinds import LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 from support.api_helpers import seeded_run
 from support.params import as_params
 

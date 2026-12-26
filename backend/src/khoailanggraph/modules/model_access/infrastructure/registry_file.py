@@ -17,7 +17,7 @@ from khoailanggraph.modules.model_access.domain.model_registry import (
     ModelProfile,
     ModelRegistry,
 )
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.types.model_capability import ModelCapability
 from khoailanggraph.shared.types.model_id import ModelId
 

@@ -21,7 +21,7 @@ from khoailanggraph.shared.narrowing import text_or_none
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 
 @dataclass(frozen=True, slots=True)

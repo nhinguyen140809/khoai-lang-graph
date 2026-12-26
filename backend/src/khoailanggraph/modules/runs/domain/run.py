@@ -7,8 +7,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import invalid_state
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -17,8 +17,9 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.run_choices import RunChoices
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
     from khoailanggraph.shared.types.errors import ErrorCode
+    from khoailanggraph.shared.types.user_id import UserId
 
 # A run that has not ended: a thread has at most one such run of each workflow.
 UNFINISHED_RUN_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.INTERRUPTED})

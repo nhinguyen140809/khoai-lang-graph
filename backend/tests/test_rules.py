@@ -17,7 +17,7 @@ from khoailanggraph.modules.artifacts.domain.placement_rules import (
     check_parent,
 )
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.change_sets import ANALYSIS, PERSONA, PROJECT, RAW, SECTION, STORY
 from support.named_ids import artifact_id_of, item_id_of
 

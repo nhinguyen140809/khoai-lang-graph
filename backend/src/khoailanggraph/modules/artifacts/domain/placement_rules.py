@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
-    from khoailanggraph.shared.types.workflow_kinds import (
+    from khoailanggraph.shared.kernel.workflow_kinds import (
         ArtifactKind,
         ItemKind,
     )

@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
     from khoailanggraph.shared.agents.tokens import TokenEstimator
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
 
 NOT_THE_SCHEMA = ValidationIssue("The answer does not follow the schema")

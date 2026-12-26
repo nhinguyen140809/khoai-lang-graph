@@ -15,8 +15,8 @@ from typing import TYPE_CHECKING, Literal
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.trace_links.domain.traceability_views import ItemWithChangedTargets
-from khoailanggraph.shared.types.aggregate_ids import parse_item_id
-from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
         Matrix,
         MatrixColumn,
     )
-    from khoailanggraph.shared.types.aggregate_ids import ItemId
+    from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 
 DERIVATION = LinkType("derived_from")
 EVIDENCE = LinkType("evidenced_by")

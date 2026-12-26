@@ -45,7 +45,7 @@ if TYPE_CHECKING:
         ThreadMessage,
     )
     from khoailanggraph.modules.threads.domain.thread import Thread
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
 
 
 def lock_thread(thread_id: ThreadId) -> Select[UUID]:

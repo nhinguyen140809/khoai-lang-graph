@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 
-from khoailanggraph.shared.types.errors import AppError
-from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - the state of a workflow reads the annotations of `ArtifactRef` at run time
+from khoailanggraph.shared.kernel.workflow_kinds import (  # noqa: TC001 - the state of a workflow reads the annotations of `ArtifactRef` at run time
     ArtifactKind,
 )
+from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -25,10 +25,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.shared.agents.model_client import ModelClient
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
-    from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 
 class Search(Protocol):

@@ -12,7 +12,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class SqlHandedOnLog(HandedOnLog):

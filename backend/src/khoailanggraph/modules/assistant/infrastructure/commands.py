@@ -11,7 +11,7 @@ from khoailanggraph.modules.runs.adapters import project_run_reads
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 class SqlCommandTargets(CommandTargets):

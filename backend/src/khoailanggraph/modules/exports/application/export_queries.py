@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from khoailanggraph.modules.exports.domain.export import ExportPage
     from khoailanggraph.modules.exports.domain.repositories import ExportReadRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class ExportQueries:

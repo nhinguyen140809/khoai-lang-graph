@@ -14,8 +14,8 @@ from khoailanggraph.shared.types.field_changes import FieldChanges
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
     from khoailanggraph.modules.accounts.domain.user import User
-    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.types.user_id import UserId
 
 # The most characters of a display name, once trimmed.
 DISPLAY_NAME_MAX_LENGTH = 100

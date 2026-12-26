@@ -39,18 +39,19 @@ from khoailanggraph.modules.projects.domain.repositories import (
     SyncProjectRepository,
 )
 from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_NAMES, ProjectPatch
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.types.user_id import UserId
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Collection, Sequence
 
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
     from khoailanggraph.shared.types.errors import FieldProblem
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 EARLIER = datetime(2026, 11, 1, tzinfo=UTC)

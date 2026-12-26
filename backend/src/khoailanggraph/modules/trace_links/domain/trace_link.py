@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
-    from khoailanggraph.shared.types.aggregate_ids import ItemId
-    from khoailanggraph.shared.types.workflow_kinds import LinkType
+    from khoailanggraph.shared.kernel.aggregate_ids import ItemId
+    from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 
 @dataclass(frozen=True, slots=True)

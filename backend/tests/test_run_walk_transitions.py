@@ -29,10 +29,11 @@ from khoailanggraph.modules.workflow import (
     StepStatus,
 )
 from khoailanggraph.shared.database.db import Base
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.types.user_id import UserId
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.threads.domain import messages
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadStatus
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
 from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid, invalid_state
 from khoailanggraph.shared.types.field_changes import FieldChanges
 
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads.domain.repositories import ThreadWriteRepository
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ThreadField(StrEnum):
