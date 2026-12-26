@@ -24,17 +24,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.modules import workflow
-from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.execution.infrastructure.graph_walker import GraphWalker
-from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
-from khoailanggraph.modules.execution.infrastructure.run_context_factory import RunContextFactory
-from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
-from khoailanggraph.modules.execution.infrastructure.starting_state import StartingState
-from khoailanggraph.modules.execution.infrastructure.step_execution import (
-    NodeReturn,
-    StepExecution,
-)
-from khoailanggraph.modules.execution.infrastructure.step_guards import (
+from khoailanggraph.modules.execution.application.graph_walker import GraphWalker, NodeReturn
+from khoailanggraph.modules.execution.application.step_guards import (
     CancelGuard,
     MessageGuard,
     StepGuard,
@@ -42,6 +33,12 @@ from khoailanggraph.modules.execution.infrastructure.step_guards import (
     Verdict,
     verdict_of,
 )
+from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
+from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+from khoailanggraph.modules.execution.infrastructure.run_context_factory import RunContextFactory
+from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+from khoailanggraph.modules.execution.infrastructure.starting_state import StartingState
+from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import ExecutionConfig, UnfinishedRunExistsError

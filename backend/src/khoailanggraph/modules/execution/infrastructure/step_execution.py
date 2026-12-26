@@ -25,6 +25,7 @@ from khoailanggraph.shared.types.run_status import RunStatus
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.modules.execution.application.graph_walker import NodeReturn
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
     from khoailanggraph.shared.types.model_id import ModelId
 
@@ -32,9 +33,6 @@ TOKEN_GROUP_SECONDS = 0.2
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 # The nodes whose step speaks with one persona, named as the subject of the step.
 PERSONA_NODES = frozenset({workflow.node_ids.INTERVIEWER, workflow.node_ids.PERSONA_AGENT})
-
-# What a node returned: the keys of the state that it changes.
-type NodeReturn = workflow.REStateUpdate
 
 
 @dataclass

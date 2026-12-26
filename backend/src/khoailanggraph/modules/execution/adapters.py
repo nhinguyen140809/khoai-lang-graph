@@ -2,6 +2,7 @@
 the handlers of the jobs and what they depend on, the recovery of the runs at startup, and the
 factories of the elements of a run context."""
 
+from khoailanggraph.modules.execution.application.model_clients import HookedModelClients
 from khoailanggraph.modules.execution.infrastructure.factories import (
     RUN_DISPATCHER,
     job_handlers,
@@ -15,7 +16,6 @@ from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
     RunJobDependencies,
 )
 from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_JOB
-from khoailanggraph.modules.execution.infrastructure.model_clients import HookedModelClients
 from khoailanggraph.modules.execution.infrastructure.run_elements import (
     FixedElementFactory,
     ResearchSourcesFactory,
