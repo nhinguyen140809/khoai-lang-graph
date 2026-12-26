@@ -5,6 +5,7 @@ guards of a route that names a project (`OwnedProjectSnapshot`, `OwnsProject`) a
 from khoailanggraph.modules.projects.application.facade import ProjectsFacade, SyncProjectsFacade
 from khoailanggraph.modules.projects.application.ports import (
     ItemCounts,
+    ProjectDataEraser,
     RunOverview,
     UnfinishedRunCounts,
     UnfinishedRuns,
@@ -14,6 +15,7 @@ from khoailanggraph.modules.projects.domain.project import ProjectStatus
 
 __all__ = [
     "ItemCounts",
+    "ProjectDataEraser",
     "ProjectSnapshot",
     "ProjectStatus",
     "ProjectsFacade",

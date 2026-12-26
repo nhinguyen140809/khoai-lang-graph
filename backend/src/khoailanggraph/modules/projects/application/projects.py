@@ -18,11 +18,12 @@ from khoailanggraph.shared.types.errors import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.projects.application.ports import (
         AgentRoles,
         DefaultOutputLanguage,
+        ProjectDataEraser,
         RunDefaultsRules,
         UnfinishedRuns,
     )
@@ -76,6 +77,7 @@ class Projects:
         projects: ProjectRepository,
         *,
         runs: UnfinishedRuns,
+        data_erasers: Sequence[ProjectDataEraser],
         default_output_language: DefaultOutputLanguage,
         change_rules: ProjectChangeRules,
         clock: Clock,
@@ -83,6 +85,7 @@ class Projects:
     ) -> None:
         self._projects = projects
         self._runs = runs
+        self._data_erasers = data_erasers
         self._default_output_language = default_output_language
         self._change_rules = change_rules
         self._clock = clock
@@ -134,12 +137,15 @@ class Projects:
         return project
 
     async def delete(self, project: Project) -> None:
-        """Delete a project: it leaves the lists and answers like a missing one. A project with a
-        run that is not finished is refused: the run is stopped first."""
+        """Delete a project for good, with everything that belongs to it: each module erases what
+        it keeps for the project, in the order of the erasers, then the project goes. A project
+        with a run that is not finished is refused: the run is stopped first."""
         if await self._runs.has_unfinished_run(project.id):
             raise invalid_state(messages.PROJECT_RUN_UNFINISHED)
         project.delete(self._clock())
-        await self._projects.save(project)
+        for eraser in self._data_erasers:
+            await eraser.erase(project.id)
+        await self._projects.remove(project)
 
 
 class ProjectChangeRules:

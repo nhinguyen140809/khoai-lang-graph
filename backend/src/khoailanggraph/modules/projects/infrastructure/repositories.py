@@ -122,6 +122,11 @@ class SqlProjectRepository(ProjectRepository):
         _write_project(row, project)
         await self._db.flush()
 
+    async def remove(self, project: Project) -> None:
+        """See the port."""
+        await self._db.delete(await self._db.get_one(ProjectRow, project.id))
+        await self._db.flush()
+
 
 class SyncSqlProjectRepository(SyncProjectRepository):
     """The projects in the `projects` table, for a caller that does not await."""

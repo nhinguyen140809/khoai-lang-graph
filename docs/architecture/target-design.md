@@ -106,8 +106,9 @@ khai báo port và module đó implement, composition root nối hai bên. Xóa 
 Projects khai báo port `ProjectDataEraser`, mỗi module có dữ liệu của project implement và đăng ký
 với composition root, nên Projects vẫn không import module nào. Chi phí đã dùng không bị xóa theo
 project: Usage ghi chi phí vào ledger không gắn khóa ngoại với project, nên budget của tháng không
-giảm khi user xóa project. Vì vậy xóa hẳn chỉ làm sau khi có Usage; trước đó xóa project là soft
-delete (`deleted_at`). Execution gom các module mà một bước dùng.
+giảm khi user xóa project. Usage đã có, nên xóa project là xóa hẳn: các eraser chạy theo thứ tự `composition/project_data_erasers.py`
+(module có dòng tham chiếu dòng của module khác chạy trước, module giữ file chạy cuối), trong một
+transaction, rồi mới xóa dòng project. Execution gom các module mà một bước dùng.
 
 Đóng băng bằng import-linter, mỗi luật một contract:
 
@@ -483,7 +484,7 @@ giúp nấc 1 lên nấc 3 không đổi engine.
 | Factory và Registry | `ProviderRegistry` đăng ký provider thay cho `if/elif` | thêm provider không sửa code cũ | đã có |
 | Adapter | adapter của Execution implement interface của workflow bằng operation của module khác | workflow không biết module nào ở phía sau | đã có |
 | Builder | `StateAssembler` dựng `REState` khởi tạo hoặc state resumed từ nhiều nguồn | tách việc lắp state khỏi việc chạy | gợi ý đặt tên |
-| Observer | Projects khai báo port `ProjectDataEraser`, mỗi module implement và đăng ký với composition root | Projects không import module nào chỉ để xóa dữ liệu | đã chọn; làm sau module Usage, vì chi phí phải còn lại khi project bị xóa. Mọi eraser chạy trong cùng transaction, nên lỗi ở một eraser hủy cả lần xóa |
+| Observer | Projects khai báo port `ProjectDataEraser`, mỗi module implement và đăng ký với composition root | Projects không import module nào chỉ để xóa dữ liệu | đã làm; chi phí phải còn lại khi project bị xóa nên ledger của Usage không có erasers. Mọi eraser chạy trong cùng transaction, nên lỗi ở một eraser hủy cả lần xóa |
 | Anti-Corruption Layer | module A dùng kiểu của module B hay đổi thì có một adapter trong `infrastructure` của A dịch sang kiểu của A | thay đổi của B chỉ ảnh hưởng một class | gợi ý, khi có import domain bị đổi thường xuyên |
 
 Repository, Unit of Work (transaction chung mà các repository tham gia, mục 1 quy tắc 7), Registry

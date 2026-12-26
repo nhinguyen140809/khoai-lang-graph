@@ -39,6 +39,10 @@ class ProjectRepository(Protocol):
         """Keep the changes of a project."""
         ...
 
+    async def remove(self, project: Project) -> None:
+        """Delete the project for good."""
+        ...
+
 
 class SyncProjectRepository(Protocol):
     """The projects, in the transaction of a caller that does not await, such as a run walking its

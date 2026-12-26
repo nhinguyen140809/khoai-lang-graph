@@ -18,6 +18,7 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     latest_export_templates,
 )
 from khoailanggraph.composition.process_container import ProcessContainer
+from khoailanggraph.composition.project_data_erasers import project_data_erasers
 from khoailanggraph.modules.accounts.infrastructure.auth.session_reader import AccountSessionReader
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
@@ -146,6 +147,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
             run_overview=SqlRunOverview,
             unfinished_runs=SqlUnfinishedRuns,
             item_counts=SqlItemCounts,
+            data_erasers=project_data_erasers(container.settings().storage),
             run_defaults_rules=container.run_defaults_rules(),
             agent_roles=container.agent_roles(),
         ),

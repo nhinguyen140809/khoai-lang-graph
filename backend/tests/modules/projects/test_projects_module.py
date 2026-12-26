@@ -16,6 +16,7 @@ from khoailanggraph.modules.projects.application.first_run import FirstRunNaming
 from khoailanggraph.modules.projects.application.ports import (
     AgentRoles,
     ItemCounts,
+    ProjectDataEraser,
     RunDefaultsRules,
     RunOverview,
     UnfinishedRunCounts,
@@ -101,6 +102,9 @@ class InMemoryProjectRepository(ProjectRepository):
     async def save(self, project: Project) -> None:
         self.projects[project.id] = project
 
+    async def remove(self, project: Project) -> None:
+        del self.projects[project.id]
+
 
 class FakeRunActivity(RunOverview, UnfinishedRuns):
     def __init__(self, *, unfinished: bool = False) -> None:
@@ -164,12 +168,24 @@ async def _vietnamese(user_id: UserId) -> Language:
     return Language.VI
 
 
+class FakeProjectDataEraser(ProjectDataEraser):
+    def __init__(self, name: str, erased: list[str]) -> None:
+        self._name = name
+        self._erased = erased
+
+    async def erase(self, project_id: ProjectId) -> None:
+        self._erased.append(self._name)
+
+
 def _projects(
-    repository: InMemoryProjectRepository, runs: FakeRunActivity | None = None
+    repository: InMemoryProjectRepository,
+    runs: FakeRunActivity | None = None,
+    erasers: Sequence[ProjectDataEraser] = (),
 ) -> Projects:
     return Projects(
         repository,
         runs=runs or FakeRunActivity(),
+        data_erasers=erasers,
         default_output_language=_vietnamese,
         change_rules=ProjectChangeRules(
             run_defaults_rules=FakeRunDefaultsRules(), agent_roles=FakeAgentRoles()
@@ -383,3 +399,28 @@ def test_every_field_of_a_change_of_the_api_is_a_project_field() -> None:
     api_names = {PROJECT_API_NAMES.get(field, field) for field in ProjectField}
     assert set(ProjectPatch.model_fields) == api_names
     assert set(PROJECT_API_NAMES) <= {str(field) for field in Project.__dataclass_fields__}
+
+
+async def test_deleting_a_project_erases_its_data_in_order_and_removes_the_project() -> None:
+    project = _project(UserId(uuid4()))
+    repository = InMemoryProjectRepository(project)
+    erased: list[str] = []
+    erasers = [FakeProjectDataEraser(name, erased) for name in ("runs", "threads")]
+
+    await _projects(repository, erasers=erasers).delete(project)
+
+    assert (erased, project.id in repository.projects) == (["runs", "threads"], False)
+
+
+async def test_a_project_with_an_unfinished_run_keeps_its_data() -> None:
+    project = _project(UserId(uuid4()))
+    erased: list[str] = []
+
+    with pytest.raises(AppError):
+        await _projects(
+            InMemoryProjectRepository(project),
+            FakeRunActivity(unfinished=True),
+            [FakeProjectDataEraser("runs", erased)],
+        ).delete(project)
+
+    assert erased == []

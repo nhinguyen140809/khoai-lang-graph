@@ -248,3 +248,19 @@ async def test_a_damaged_pdf_upload_is_refused_as_unreadable(
     assert response.status_code == 422
     assert response.json()["code"] == "unsupported_format"
     assert response.json()["detail"] == "The pdf file could not be read."
+
+
+async def test_deleting_a_project_deletes_its_documents_and_their_files(
+    client: AsyncClient, project_id: str
+) -> None:
+    uploaded = (await upload(client, project_id, "survey.txt", "Students want fewer taps.")).json()
+    await client.post(f"/projects/{project_id}/threads")
+    files_before = {path for path in TEST_STORE.rglob("*") if path.is_file()}
+
+    deleted = await client.delete(f"/projects/{project_id}")
+
+    files_after = {path for path in TEST_STORE.rglob("*") if path.is_file()}
+    assert deleted.status_code == 204
+    assert len(files_before - files_after) == 1
+    assert (await client.get(f"/documents/{uploaded['id']}")).status_code == 404
+    assert (await client.get(f"/projects/{project_id}")).status_code == 404
