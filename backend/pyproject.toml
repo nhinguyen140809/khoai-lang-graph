@@ -276,8 +276,9 @@ name = "No two siblings import each other, directly or through others"
 type = "acyclic_siblings"
 ancestors = ["khoailanggraph"]
 ignore_imports = [
-    # Not broken yet: the runs read what the replies of the assistant cost from its table, and the
-    # assistant reads the runs of its replies. It goes when the cost of a reply moves to the usage.
+    # Not broken yet: a run that walks reads what the replies of the assistant cost from its table,
+    # and the assistant reads the runs of its replies. It goes when the usage keeps the cost of
+    # each run and reply.
     "khoailanggraph.modules.runs.infrastructure.usage -> khoailanggraph.modules.assistant.infrastructure.tables",
 ]
 
@@ -295,6 +296,7 @@ containers = [
     "khoailanggraph.modules.artifacts",
     "khoailanggraph.modules.trace_links",
     "khoailanggraph.modules.exports",
+    "khoailanggraph.modules.usage",
 ]
 layers = ["infrastructure", "application", "domain"]
 
@@ -328,6 +330,8 @@ source_modules = [
     "khoailanggraph.modules.threads.application",
     "khoailanggraph.modules.model_catalog.domain",
     "khoailanggraph.modules.model_catalog.application",
+    "khoailanggraph.modules.usage.domain",
+    "khoailanggraph.modules.usage.application",
     "khoailanggraph.modules.exports.domain",
     "khoailanggraph.modules.exports.application",
     "khoailanggraph.modules.runs.domain",
@@ -429,6 +433,7 @@ forbidden_modules = [
     "khoailanggraph.modules.runs",
     "khoailanggraph.modules.threads",
     "khoailanggraph.modules.trace_links",
+    "khoailanggraph.modules.usage",
 ]
 
 # The trace links build on the items, so they import the artifacts and never the other way: the
@@ -589,7 +594,6 @@ ignore_imports = [
     # Not split yet: the assistant writes and reads the runs of its replies; each entry goes when the
     # assistant reads the runs through their facade.
     "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.runs.infrastructure.service",
-    "khoailanggraph.modules.assistant.infrastructure.tools.runs -> khoailanggraph.modules.runs.infrastructure.usage",
 ]
 
 [[tool.importlinter.contracts]]
@@ -636,10 +640,47 @@ allowed_importers = [
     "khoailanggraph.main",
 ]
 ignore_imports = [
-    # Not split yet: the runs read what a reply cost from the table of the assistant, which the
-    # package cannot export, since the assistant imports the runs. It goes when the cost of a reply
-    # moves to the usage.
+    # Not split yet: a run that walks reads what a reply cost from the table of the assistant, which
+    # the package cannot export, since the assistant imports the runs. It goes when the usage keeps
+    # the cost of each run and reply.
     "khoailanggraph.modules.runs.infrastructure.usage -> khoailanggraph.modules.assistant.infrastructure.tables",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the usage module and the composition roots import the inside of the usage"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.usage.domain",
+    "khoailanggraph.modules.usage.application",
+    "khoailanggraph.modules.usage.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.usage",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+]
+
+# The usage reads the costs and the budgets through its ports, which the modules that keep them
+# implement; it imports none of them.
+[[tool.importlinter.contracts]]
+name = "The usage imports no other module"
+type = "forbidden"
+source_modules = ["khoailanggraph.modules.usage"]
+forbidden_modules = [
+    "khoailanggraph.modules.accounts",
+    "khoailanggraph.modules.artifacts",
+    "khoailanggraph.modules.assistant",
+    "khoailanggraph.modules.documents",
+    "khoailanggraph.modules.execution",
+    "khoailanggraph.modules.exports",
+    "khoailanggraph.modules.model_access",
+    "khoailanggraph.modules.model_catalog",
+    "khoailanggraph.modules.projects",
+    "khoailanggraph.modules.runs",
+    "khoailanggraph.modules.threads",
+    "khoailanggraph.modules.trace_links",
+    "khoailanggraph.modules.workflow",
 ]
 
 [[tool.importlinter.contracts]]

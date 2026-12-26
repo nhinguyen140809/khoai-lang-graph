@@ -1,0 +1,53 @@
+"""The route of the usage of the signed-in user."""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import TYPE_CHECKING, Annotated
+
+from fastapi import APIRouter, Depends, Query
+
+from khoailanggraph.modules.usage.application.usage_report import UsageReport  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.usage.infrastructure.dependencies import usage_report
+from khoailanggraph.modules.usage.infrastructure.schemas import (
+    UsageGroupSchema,
+    UsageResponse,
+    UsageTotalsSchema,
+)
+from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.types.errors import ErrorCode
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.usage.domain.month_usage import MonthUsage
+    from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
+
+# The usage of a user belongs to the account in the schema.
+usage_router = APIRouter(tags=["account"])
+
+
+@usage_router.get("/me/usage")
+@raises(ErrorCode.INVALID_REQUEST)
+async def get_usage(
+    user: CurrentUser,
+    report: Annotated[UsageReport, Depends(usage_report)],
+    month: Annotated[str | None, Query()] = None,
+    group_by: Annotated[str | None, Query()] = None,
+) -> UsageResponse:
+    """The tokens and the cost of the user in a calendar month, in total and by group."""
+    return _usage_response(await report.of_month(user.id, month, group_by))
+
+
+def _totals(usage: UsageTotals) -> UsageTotalsSchema:
+    return UsageTotalsSchema(**asdict(usage))
+
+
+def _usage_response(usage: MonthUsage) -> UsageResponse:
+    return UsageResponse(
+        month=usage.month,
+        budget_usd=usage.budget_usd,
+        total=_totals(usage.total),
+        groups=[
+            UsageGroupSchema(key=group.key, usage=_totals(group.usage)) for group in usage.groups
+        ],
+    )

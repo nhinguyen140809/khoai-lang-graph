@@ -189,7 +189,7 @@ class FakeMonthlyBudget(MonthlyBudget):
 
     async def ensure_left(self, user_id: UUID) -> None:
         if self.exceeded:
-            raise AppError(ErrorCode.BUDGET_EXCEEDED, messages.BUDGET_SPENT)
+            raise AppError(ErrorCode.BUDGET_EXCEEDED, "The budget of this month is spent.")
 
 
 class FakeRetrySettingsResolution(RetrySettingsResolution):

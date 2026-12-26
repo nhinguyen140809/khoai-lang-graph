@@ -10,9 +10,16 @@ accounts serve through a port; the composition root wires it.
 """
 
 from khoailanggraph.modules.accounts.application.facade import AccountsFacade, SyncAccountsFacade
+from khoailanggraph.modules.accounts.infrastructure.budget_limits import AccountBudgetLimits
 from khoailanggraph.modules.accounts.infrastructure.facade import (
     accounts_facade,
     sync_accounts_facade,
 )
 
-__all__ = ["AccountsFacade", "SyncAccountsFacade", "accounts_facade", "sync_accounts_facade"]
+__all__ = [
+    "AccountBudgetLimits",
+    "AccountsFacade",
+    "SyncAccountsFacade",
+    "accounts_facade",
+    "sync_accounts_facade",
+]

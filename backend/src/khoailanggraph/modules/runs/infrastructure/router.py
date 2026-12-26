@@ -20,7 +20,6 @@ from khoailanggraph.modules.runs.application.run_retry import RunRetry  # noqa: 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.infrastructure import events, outputs, review_router, schemas
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
-    DefaultMonthlyBudget,
     OwnedRun,
     OwnedRunRow,
     OwnsRun,
@@ -29,7 +28,6 @@ from khoailanggraph.modules.runs.infrastructure.dependencies import (
     run_retry,
     run_starts,
 )
-from khoailanggraph.modules.runs.infrastructure.monthly_usage import usage_of_month
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
@@ -37,7 +35,6 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.modules.runs.infrastructure.usage_schemas import UsageResponse  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.threads import OwnsThread
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.database.paging import fetch_page
@@ -285,20 +282,3 @@ async def cancel_run(
     row.last_event_id = last
     await db.flush()
     return outputs.run_output(run_of_row(row))
-
-
-# The usage of a user belongs to the account in the schema; it is counted from the runs.
-usage_router = APIRouter(tags=["account"])
-
-
-@usage_router.get("/me/usage")
-@raises(ErrorCode.INVALID_REQUEST)
-async def get_usage(
-    user: CurrentUser,
-    db: deps.DbSession,
-    default_budget: DefaultMonthlyBudget,
-    month: Annotated[str | None, Query()] = None,
-    group_by: Annotated[str | None, Query()] = None,
-) -> UsageResponse:
-    """The tokens and the cost of the user in a calendar month, in total and by group."""
-    return await usage_of_month(db, user.id, month, group_by, default_budget)

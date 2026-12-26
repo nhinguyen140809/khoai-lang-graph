@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.accounts import AccountBudgetLimits
+from khoailanggraph.modules.assistant.infrastructure.cost_reads import SqlReplyCostReads
 from khoailanggraph.modules.model_access import usage_in
-from khoailanggraph.modules.runs import project_run_reads
-from khoailanggraph.modules.runs.infrastructure import usage as run_usage
+from khoailanggraph.modules.runs import SqlRunCostReads, project_run_reads
+from khoailanggraph.modules.usage import BudgetCheck
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.text import truncate
 
 from .text import one_line
@@ -69,12 +71,14 @@ def _labels(entries: object) -> str:
 
 async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the month cost so far, against the budget of the user."""
-    start, end = run_usage.month_bounds()
-    runs = await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user_id, start, end))
-    spent = run_usage.total_usage(list(runs))["cost_usd"]
-    spent += await run_usage.assistant_spend_of(ctx.session, ctx.user_id, start, end)
-    own_budget = await accounts_facade(ctx.session).monthly_budget_usd(ctx.user_id)
-    budget = own_budget if own_budget is not None else ctx.default_budget_usd
+    check = BudgetCheck(
+        (SqlRunCostReads(ctx.session), SqlReplyCostReads(ctx.session)),
+        AccountBudgetLimits(ctx.session),
+        default_budget_usd=ctx.default_budget_usd,
+        clock=utcnow,
+    )
+    spent = await check.spent_this_month(ctx.user_id)
+    budget = await check.budget_of(ctx.user_id)
     if budget is None:
         return f"spent {spent:.2f} US dollars this month, with no budget set"
     return f"spent {spent:.2f} of {float(budget):.2f} US dollars this month"

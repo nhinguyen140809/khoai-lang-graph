@@ -25,6 +25,7 @@ from khoailanggraph.modules.runs.infrastructure.config import (
     choices_of,
     resolve_run_config,
 )
+from khoailanggraph.modules.runs.infrastructure.cost_reads import SqlRunCostReads
 from khoailanggraph.modules.runs.infrastructure.dependencies import Policy, RunRequestLimit
 from khoailanggraph.modules.runs.infrastructure.directive_sink import run_directive_sink
 from khoailanggraph.modules.runs.infrastructure.events import run_event_log
@@ -69,6 +70,7 @@ __all__ = [
     "RunStepStore",
     "RunStore",
     "SqlProjectRuns",
+    "SqlRunCostReads",
     "SqlRunOverview",
     "SqlThreadRunOverview",
     "SqlUnfinishedRuns",

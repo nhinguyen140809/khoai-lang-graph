@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs.domain.run import NewRun
+    from khoailanggraph.modules.usage import BudgetCheck
     from khoailanggraph.shared.settings import RunSettings
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
@@ -191,11 +192,13 @@ class RunPolicy:
         user_id: UserId,
         settings: RunSettings,
         registry: ModelRegistry,
+        budget: BudgetCheck,
     ) -> None:
         self.user_id = user_id
         self._session = session
         self._settings = settings
         self._registry = registry
+        self._budget = budget
 
     async def check_message(self, content: str, choices: RunChoices) -> None:
         """Refuse a message that is empty, chooses what does not exist or has no budget left."""
@@ -206,7 +209,7 @@ class RunPolicy:
 
     async def ensure_budget(self) -> None:
         """Raise `budget_exceeded` when the month of the user has no budget left."""
-        await service.ensure_budget(self._session, self.user_id, self._settings)
+        await self._budget.ensure_left(self.user_id)
 
     async def resolve_config(
         self, project: ProjectSnapshot, choices: RunChoices

@@ -18,7 +18,8 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     latest_export_templates,
 )
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.modules import artifacts, execution, runs
+from khoailanggraph.modules import artifacts, assistant, execution, runs
+from khoailanggraph.modules.accounts import AccountBudgetLimits
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AccountPorts,
@@ -45,6 +46,7 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TRACE_LINK_PORTS,
     TraceLinkPorts,
 )
+from khoailanggraph.modules.usage import USAGE_PORTS, UsagePorts
 from khoailanggraph.modules.workflow import latest_link_types
 from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
 from khoailanggraph.shared.http.app_state import (
@@ -163,6 +165,13 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
         lambda: ModelCatalogPorts(
             offered_models=RegistryOfferedModels(container.model_registry()),
             workflow_role_names=container.agent_roles().role_names,
+        ),
+    )
+    USAGE_PORTS.provide(
+        state,
+        lambda: UsagePorts(
+            cost_reads=(runs.SqlRunCostReads, assistant.SqlReplyCostReads),
+            budget_limits=AccountBudgetLimits,
         ),
     )
     MODEL_REGISTRY.provide(state, container.model_registry)
