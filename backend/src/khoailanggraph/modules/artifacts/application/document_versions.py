@@ -22,13 +22,13 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.artifacts.application.ports import DocumentVersionStore
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.modules.artifacts.domain.versioned_entries import (
         VersionedArtifact,
         VersionedItem,
     )
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
     from khoailanggraph.shared.types.clock import Clock
-    from khoailanggraph.shared.types.origin import Origin
 
 
 class DocumentVersionUnit(Protocol):

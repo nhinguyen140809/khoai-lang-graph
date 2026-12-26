@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
 from khoailanggraph.modules.artifacts.infrastructure import schemas
 from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
     ArtifactSnapshot,
@@ -23,7 +24,6 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ItemRevisionRow,
 )
 from khoailanggraph.modules.artifacts.infrastructure.views import origin_view, outline_in_order
-from khoailanggraph.shared.database import origin as origins
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import parse_item_id
@@ -35,8 +35,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-    from khoailanggraph.shared.database.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 

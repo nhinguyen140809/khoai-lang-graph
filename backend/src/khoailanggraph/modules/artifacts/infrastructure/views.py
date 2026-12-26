@@ -9,12 +9,12 @@ from typing import TYPE_CHECKING, TypedDict
 from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.domain.kind_layouts import layout_of
+from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
 from khoailanggraph.modules.artifacts.infrastructure import schemas
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRow,
 )
-from khoailanggraph.shared.database import origin as origins
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-    from khoailanggraph.shared.database.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 

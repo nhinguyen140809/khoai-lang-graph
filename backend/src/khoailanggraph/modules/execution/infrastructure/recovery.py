@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts import Actor, Origin
 from khoailanggraph.modules.execution.application.ports import RunRewind
 from khoailanggraph.modules.execution.application.run_recovery import (
     StoppedRunDependencies,
@@ -20,7 +21,6 @@ from khoailanggraph.modules.runs.adapters import (
 from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:

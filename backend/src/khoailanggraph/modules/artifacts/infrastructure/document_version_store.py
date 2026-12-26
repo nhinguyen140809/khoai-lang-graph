@@ -23,6 +23,7 @@ from khoailanggraph.modules.artifacts.domain.versioned_entries import (
     VersionedArtifact,
     VersionedItem,
 )
+from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
 from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
     artifact_snapshot,
     item_snapshot,
@@ -38,7 +39,6 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.shared.database import origin as origins
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ItemId
@@ -51,9 +51,9 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.artifacts.application.ports import ProjectRuns
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
-    from khoailanggraph.shared.types.origin import Origin
 
 
 class SqlDocumentVersionStore(DocumentVersionStore):

@@ -23,6 +23,7 @@ from khoailanggraph.modules.artifacts.domain.changes import (
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.keys import SchemaItemKeys
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
 from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
     SqlEntryLookup,
     SqlKeyNumbers,
@@ -36,7 +37,6 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRow,
 )
-from khoailanggraph.shared.database import origin as origins
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
@@ -52,7 +52,7 @@ if TYPE_CHECKING:
         WorkflowDocuments,
     )
     from khoailanggraph.modules.artifacts.domain.changes import Change
-    from khoailanggraph.shared.database.origin import Origin
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 # The reasons that the revisions of these changes carry.

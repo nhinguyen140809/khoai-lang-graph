@@ -1,4 +1,4 @@
-"""The columns that store who made a change, an `Origin` of the shared types.
+"""The columns that store who made a change, an `Origin` of the artifacts.
 
 A row keeps an origin as five columns under a prefix: `created_` and `updated_` on an artifact or
 an item, `changed_` on a revision. The three mixins give a model those columns; `read` and `write`
@@ -13,18 +13,16 @@ from enum import StrEnum
 from sqlalchemy import String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.modules.artifacts.domain.origin import Actor, Origin
 from khoailanggraph.shared.database.db import StrEnumType
 from khoailanggraph.shared.types.agent_role import AgentRole  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 from khoailanggraph.shared.types.aggregate_ids import (  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
     RunId,
 )
-from khoailanggraph.shared.types.origin import Actor, Origin
 
 __all__ = [
-    "Actor",
     "ChangedOriginMixin",
     "CreatedOriginMixin",
-    "Origin",
     "OriginColumns",
     "UpdatedOriginMixin",
     "read",

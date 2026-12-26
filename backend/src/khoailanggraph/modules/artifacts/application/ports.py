@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
     from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.modules.artifacts.domain.versioned_entries import (
         ArtifactVersionContent,
@@ -20,7 +21,6 @@ if TYPE_CHECKING:
         VersionedItem,
     )
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
-    from khoailanggraph.shared.types.origin import Origin
     from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 

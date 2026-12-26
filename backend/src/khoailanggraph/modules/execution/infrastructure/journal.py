@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from khoailanggraph.modules.artifacts import Actor, Origin
 from khoailanggraph.modules.artifacts.adapters import ChangeJournal
 from khoailanggraph.modules.execution.application.ports import RunJournal
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
@@ -17,7 +18,6 @@ from khoailanggraph.modules.runs.adapters import run_event_log
 from khoailanggraph.modules.threads import ArtifactLink, ItemLink, MessageAuthor, NewMessage
 from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.workflow import ItemRef, fit_note, latest_definition
-from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ItemId
 from khoailanggraph.shared.types.run_event_type import RunEventType

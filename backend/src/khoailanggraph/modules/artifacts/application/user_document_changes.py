@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.application.document_versions import DocumentVersions
 from khoailanggraph.modules.artifacts.application.user_changes import check_no_step_runs
-from khoailanggraph.shared.types.origin import Origin
+from khoailanggraph.modules.artifacts.domain.origin import Origin
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.application.document_versions import DocumentVersionUnit
