@@ -1,6 +1,6 @@
 """The rate limit of all the requests of a signed-in user. It is a guard of the group of routes for
 a signed-in user, so the schema lists its 429 on each of them. A route counts its own limits too,
-such as the attempts to sign in (see `platform.http.rate_limit`).
+such as the attempts to sign in, which the accounts count.
 """
 
 from __future__ import annotations

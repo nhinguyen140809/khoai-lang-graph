@@ -67,10 +67,19 @@ def run_policy(
 Policy = Annotated[RunPolicy, Depends(run_policy)]
 
 
+# The start of the keys of the limit of the requests that start work of a model.
+RUN_REQUEST_OF_USER = "run-request-user"
+
+
 @raises(ErrorCode.RATE_LIMITED)
 async def count_run_request(request: Request, user: CurrentUser) -> None:
     """Refuse a user who started work of a model, or let it go on, too often lately."""
-    await rate_limit.count_run_request(request, user.id)
+    await rate_limit.count(
+        request,
+        RUN_REQUEST_OF_USER,
+        str(user.id),
+        rate_limit.limits_of(request).rate_limit_max_run_requests,
+    )
 
 
 # For the routes that start work of a model or let it go on.
