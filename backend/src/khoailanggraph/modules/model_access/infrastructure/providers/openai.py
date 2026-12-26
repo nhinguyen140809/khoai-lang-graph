@@ -6,10 +6,8 @@ from typing import TYPE_CHECKING, TypedDict
 
 from pydantic import SecretStr
 
-from khoailanggraph.modules.model_access.infrastructure.providers.contract import (
-    EarlyFinish,
-    ModelProvider,
-)
+from khoailanggraph.modules.model_access.domain.call_failures import EarlyFinish
+from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelProvider
 from khoailanggraph.shared.settings import env_value
 
 if TYPE_CHECKING:

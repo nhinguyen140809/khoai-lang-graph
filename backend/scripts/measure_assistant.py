@@ -36,7 +36,7 @@ from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.assistant.infrastructure.service import Asked, decide
-from khoailanggraph.modules.model_access import ModelClients, load_registry
+from khoailanggraph.modules.model_access import load_registry, model_clients
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
@@ -253,7 +253,7 @@ async def ask(sample: SampleProject, message: Message) -> Answer:
                 settings=settings.runs,
                 usage=settings.usage,
                 limits=settings.assistant,
-                clients=ModelClients(load_registry(settings.llm), settings.llm),
+                clients=model_clients(load_registry(settings.llm), settings.llm),
                 run_config=RunConfig(models={}, review_checkpoints=[]),
             ),
         )

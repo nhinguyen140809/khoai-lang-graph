@@ -10,9 +10,12 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
 from khoailanggraph.modules.model_access import ModelCallHooks
-from khoailanggraph.modules.model_access.application.client import ChatClient, Choices
+from khoailanggraph.modules.model_access.application.client import CheckedModelClient, Choices
+from khoailanggraph.modules.model_access.domain.call_failures import ProviderCallError
 from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
-from khoailanggraph.modules.model_access.infrastructure.failures import ProviderCallError
+from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (
+    LangChainChatModel,
+)
 from khoailanggraph.modules.model_access.infrastructure.langchain_messages import langchain_messages
 from khoailanggraph.modules.model_access.infrastructure.providers import OpenAIModelProvider
 from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
@@ -80,11 +83,11 @@ class FakeCallHooks(ModelCallHooks):
         self.recorded += 1
 
 
-def _client(model: ScriptedModel, call_hooks: FakeCallHooks | None = None) -> ChatClient:
+def _client(model: ScriptedModel, call_hooks: FakeCallHooks | None = None) -> CheckedModelClient:
     served = ServedModel(
         ModelId("fake:one"), cast("BaseChatModel", model), OpenAIModelProvider(), None
     )
-    return ChatClient(served, call_hooks, max_attempts=3)
+    return CheckedModelClient(LangChainChatModel(served), call_hooks, max_attempts=3)
 
 
 def test_an_output_that_breaks_the_schema_goes_back_with_the_reason() -> None:

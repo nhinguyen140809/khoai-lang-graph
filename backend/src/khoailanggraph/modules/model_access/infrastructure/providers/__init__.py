@@ -4,11 +4,11 @@ A provider is an adapter: what is special about its library stays in its module.
 its class and name it here.
 """
 
+from khoailanggraph.modules.model_access.domain.call_failures import EarlyFinish
 from khoailanggraph.modules.model_access.infrastructure.providers.anthropic import (
     AnthropicModelProvider,
 )
 from khoailanggraph.modules.model_access.infrastructure.providers.contract import (
-    EarlyFinish,
     ModelProvider,
     ModelSpec,
 )

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.model_access import ModelClients, load_registry
+from khoailanggraph.modules.model_access import load_registry, model_clients
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.intent_router import ask_router
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,
@@ -138,7 +138,7 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=1, help="how often each request is sent")
     trials = parser.parse_args().trials
     settings = get_settings().llm
-    clients = ModelClients(load_registry(settings), settings)
+    clients = model_clients(load_registry(settings), settings)
     report(measure(clients.of_role("intent_router"), trials))
 
 

@@ -35,6 +35,7 @@ from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access import (
     ModelClients,
     load_registry,
+    model_clients,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
@@ -210,7 +211,7 @@ def main() -> None:
         save(answers, options.save)
     report(answers)
     if options.grade:
-        answers = grade(answers, ModelClients(load_registry(settings), settings))
+        answers = grade(answers, model_clients(load_registry(settings), settings))
         save(answers, options.save)
     if any(answer["voices"] for answer in answers):
         report_voices(answers)

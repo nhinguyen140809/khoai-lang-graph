@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.model_access.infrastructure.providers.contract import (
-    EarlyFinish,
-    ModelProvider,
-)
+from khoailanggraph.modules.model_access.domain.call_failures import EarlyFinish
+from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelProvider
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -7,7 +7,6 @@ terms of this module, and nothing else knows the errors and the words of a provi
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum, auto
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -15,15 +14,9 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
+    from khoailanggraph.modules.model_access.domain.call_failures import EarlyFinish
     from khoailanggraph.modules.model_access.domain.model_registry import ModelProfile
     from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
-
-
-class EarlyFinish(Enum):
-    """Why an answer ended before the model was done with it."""
-
-    REFUSAL = auto()
-    LENGTH = auto()
 
 
 @dataclass(frozen=True)

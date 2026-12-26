@@ -13,24 +13,15 @@ A call that fails for good raises an error with a code (`failures.py`).
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING, Protocol
 
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.modules.model_access.infrastructure.factory import ModelFactory
-from khoailanggraph.modules.model_access.infrastructure.failures import (
-    EarlyFinishHandler,
+from khoailanggraph.modules.model_access.domain.call_failures import (
     ProviderCallError,
-    early_finish_failure,
-    failure_of,
+    is_worth_another,
 )
-from khoailanggraph.modules.model_access.infrastructure.langchain_messages import (
-    assistant_message,
-    langchain_messages,
-)
-from khoailanggraph.modules.model_access.infrastructure.usage_handler import UsageHandler
 from khoailanggraph.shared.agents.chat_messages import AssistantMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.model_client import ModelClient, ReasoningMode
@@ -40,28 +31,29 @@ from khoailanggraph.shared.agents.validation_issues import (
 )
 from khoailanggraph.shared.observability.tracing import current_span
 from khoailanggraph.shared.prompt_files import fill, load_text
-from khoailanggraph.shared.types.validation_issue import ValidationIssue
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.model_access.domain.model_registry import ModelRegistry
-    from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
-    from khoailanggraph.modules.model_access.infrastructure.failures import CallFailure
-    from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
+    from khoailanggraph.modules.model_access.application.chat_model import (
+        ChatModel,
+        ChatModels,
+        ModelCallOutcome,
+        TextSink,
+    )
+    from khoailanggraph.modules.model_access.domain.call_failures import CallFailure
     from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
     from khoailanggraph.shared.agents.tokens import TokenEstimator
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.validation_issue import ValidationIssue
 
 logger = structlog.get_logger(__name__)
 
 WRITE_AGAIN = load_text(__package__, "_write_again", 1)
 CHOOSE_AGAIN = load_text(__package__, "_choose_again", 1)
-
-NOT_THE_SCHEMA = ValidationIssue("The answer does not follow the schema")
 
 
 class ModelCallHooks(Protocol):
@@ -94,12 +86,12 @@ class Choices(BaseModel):
     choices: list[Choice]
 
 
-class ChatClient(ModelClient):
-    """A chat model of LangChain as its callers use it: each answer checked, each call reported
-    to the hooks of its caller."""
+class CheckedModelClient(ModelClient):
+    """A chat model as its callers use it: each answer checked, each call reported to the hooks of
+    its caller."""
 
     def __init__(
-        self, model: ServedModel, call_hooks: ModelCallHooks | None, max_attempts: int
+        self, model: ChatModel, call_hooks: ModelCallHooks | None, max_attempts: int
     ) -> None:
         self._model = model
         self._call_hooks = call_hooks
@@ -113,7 +105,7 @@ class ChatClient(ModelClient):
     @property
     def token_estimator(self) -> TokenEstimator:
         """Counts the tokens of a text for the model, before it is called."""
-        return self._model.estimator
+        return self._model.token_estimator
 
     def structured[T: BaseModel](
         self,
@@ -144,25 +136,12 @@ class ChatClient(ModelClient):
     ) -> AssistantMessage:
         """The next message of a conversation in which the model may call `tools`. The caller
         answers a wrong call in the conversation, where the model reads the error."""
-        bound = self._model.chat.bind_tools(tools, **self._options_of(reasoning))
-        if self._call_hooks is not None:
-            self._call_hooks.before_call()
-        handler, started = self._handler(), time.monotonic()
-        try:
-            reply = bound.invoke(langchain_messages(messages), config={"callbacks": [handler]})
-        except Exception as exc:
-            raise failure_of(exc, self._model.provider) from exc
-        finally:
-            self._record(handler, started)
-        return assistant_message(reply)
-
-    def _options_of(self, reasoning: ReasoningMode) -> Mapping[str, str]:
-        """The options of a call for `reasoning`: those of the profile that leave the reasoning out,
-        when the model has any."""
-        profile = self._model.profile
-        if reasoning is ReasoningMode.OFF and profile is not None:
-            return profile.without_reasoning
-        return {}
+        self._before_call()
+        outcome = self._model.next_turn(messages, tools, reasoning, self._text_sink())
+        result = self._recorded(outcome)
+        if isinstance(result, InvalidOutputError | ProviderCallError):
+            raise result
+        return result
 
     def _written[T: BaseModel](
         self, messages: Sequence[ChatMessage], schema: type[T]
@@ -181,7 +160,7 @@ class ChatClient(ModelClient):
                 code=result.code,
                 error=str(result),
             )
-            if attempt == self._max_attempts or not _is_worth_another(result):
+            if attempt == self._max_attempts or not is_worth_another(result):
                 raise result
             if isinstance(result, InvalidOutputError):
                 refused = fill(WRITE_AGAIN, {"issues": describe_issues(result.issues)})
@@ -213,66 +192,52 @@ class ChatClient(ModelClient):
     ) -> T | CallFailure:
         """One call: the answer, or why there is none. What the hooks raise goes through, since it
         stops the work and is no failure of the call."""
+        self._before_call()
+        return self._recorded(self._model.structured_answer(messages, schema, self._text_sink()))
+
+    def _before_call(self) -> None:
         if self._call_hooks is not None:
             self._call_hooks.before_call()
-        handler, started = self._handler(), time.monotonic()
-        finish = EarlyFinishHandler(self._model.provider)
-        result: T | CallFailure
-        try:
-            answer = self._model.chat.with_structured_output(schema).invoke(
-                langchain_messages(messages), config={"callbacks": [handler, finish]}
-            )
-            result = answer if isinstance(answer, schema) else InvalidOutputError([NOT_THE_SCHEMA])
-        except Exception as exc:  # noqa: BLE001 - the caller decides between the kinds of failure
-            result = failure_of(exc, self._model.provider)
-            result.__cause__ = exc
-        if finish.found is not None:
-            # An answer that ended early is not complete, also when it can be read.
-            result = early_finish_failure(finish.found)
-        self._record(handler, started)
-        return result
 
-    def _handler(self) -> UsageHandler:
-        return UsageHandler(on_text=None if self._call_hooks is None else self._call_hooks.on_text)
+    def _text_sink(self) -> TextSink | None:
+        return None if self._call_hooks is None else self._call_hooks.on_text
 
-    def _record(self, handler: UsageHandler, started: float) -> None:
+    def _recorded[T](self, outcome: ModelCallOutcome[T]) -> T | CallFailure:
+        """The result of a call, once the hooks know what it used."""
         if self._call_hooks is not None:
-            elapsed = int((time.monotonic() - started) * 1000)
-            self._call_hooks.after_call(self.model_id, handler.usage(self._model.profile, elapsed))
+            self._call_hooks.after_call(self.model_id, outcome.usage)
+        return outcome.result
 
 
 class ModelClients:
-    """Gives the client of a model to the code that calls one. Each instance builds its own
-    models, once each."""
+    """Gives the client of a model to the code that calls one."""
 
-    def __init__(self, registry: ModelRegistry, settings: LlmSettings) -> None:
-        self._factory = ModelFactory(registry, settings)
-        self._max_attempts = settings.llm_answer_max_attempts
+    def __init__(self, models: ChatModels, max_attempts: int) -> None:
+        self._models = models
+        self._max_attempts = max_attempts
 
     @property
     def default_model_id(self) -> ModelId:
         """The model of a caller that names none."""
-        return self._factory.default_model_id
+        return self._models.default_model_id
 
-    def of_model(self, model_id: ModelId, call_hooks: ModelCallHooks | None = None) -> ChatClient:
+    def of_model(
+        self, model_id: ModelId, call_hooks: ModelCallHooks | None = None
+    ) -> CheckedModelClient:
         """The client of a model by its `provider:model` id, with the temperature of the
         provider."""
-        return ChatClient(self._factory.of_model(model_id), call_hooks, self._max_attempts)
+        return CheckedModelClient(self._models.of_model(model_id), call_hooks, self._max_attempts)
 
     def of_role(
         self,
         agent: AgentRole,
         models: Mapping[AgentRole, ModelId] | None = None,
         call_hooks: ModelCallHooks | None = None,
-    ) -> ChatClient:
+    ) -> CheckedModelClient:
         """The client of the model that an agent uses for a run that chose `models`."""
-        return ChatClient(self._factory.of_role(agent, models), call_hooks, self._max_attempts)
-
-
-def _is_worth_another(failure: CallFailure) -> bool:
-    """Whether another attempt may succeed: the model can correct its answer, and a failure of the
-    provider may pass."""
-    return isinstance(failure, InvalidOutputError) or failure.may_pass
+        return CheckedModelClient(
+            self._models.of_role(agent, models), call_hooks, self._max_attempts
+        )
 
 
 def _tell(event: str, issue: ValidationIssue) -> None:

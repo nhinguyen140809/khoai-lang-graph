@@ -23,12 +23,13 @@ from langchain_openai.chat_models.base import (
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ValidationError
 
-from khoailanggraph.modules.model_access import ChatClient
+from khoailanggraph.modules.model_access import CheckedModelClient
+from khoailanggraph.modules.model_access.domain.call_failures import ProviderCallError
 from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
-from khoailanggraph.modules.model_access.infrastructure.failures import (
-    ProviderCallError,
-    failure_of,
+from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (
+    LangChainChatModel,
 )
+from khoailanggraph.modules.model_access.infrastructure.library_errors import failure_of
 from khoailanggraph.modules.model_access.infrastructure.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
@@ -165,9 +166,9 @@ class AnsweringModel:
         return Answer(text="Written.")
 
 
-def _client(model: object, provider: ModelProvider = OPENAI) -> ChatClient:
+def _client(model: object, provider: ModelProvider = OPENAI) -> CheckedModelClient:
     served = ServedModel(ModelId("fake:one"), cast("BaseChatModel", model), provider, None)
-    return ChatClient(served, None, max_attempts=ATTEMPTS)
+    return CheckedModelClient(LangChainChatModel(served), None, max_attempts=ATTEMPTS)
 
 
 @pytest.mark.parametrize("case", as_params(CASES))

@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from khoailanggraph.modules.execution.adapters import HookedModelClients
-from khoailanggraph.modules.model_access import LlmSettings, ModelClients, load_registry
+from khoailanggraph.modules.model_access import (
+    LlmSettings,
+    load_registry,
+    model_clients,
+)
 from khoailanggraph.modules.workflow import DecisionProvider, DecisionSettings
 from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
     DecisionAnswer,
@@ -91,7 +95,7 @@ def test_confidence_policy_kept_low() -> None:
 def _clients() -> HookedModelClients:
     """The clients of the models that the default settings name, not counted."""
     settings = LlmSettings()
-    return HookedModelClients(ModelClients(load_registry(settings), settings), {}, None)
+    return HookedModelClients(model_clients(load_registry(settings), settings), {}, None)
 
 
 def test_a_provider_that_is_off_makes_no_decision() -> None:

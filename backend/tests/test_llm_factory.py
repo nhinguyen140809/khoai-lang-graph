@@ -11,14 +11,17 @@ from pydantic import BaseModel, SecretStr
 
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access import (
-    ChatClient,
+    CheckedModelClient,
     LlmSettings,
-    ModelClients,
     ModelProfile,
     ModelRegistry,
     load_registry,
+    model_clients,
 )
 from khoailanggraph.modules.model_access.infrastructure.factory import ModelFactory, ServedModel
+from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (
+    LangChainChatModel,
+)
 from khoailanggraph.modules.model_access.infrastructure.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
@@ -107,7 +110,7 @@ def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_pa
     file = tmp_path / "models.yaml"
     file.write_text("defaults:\n  model: openai:from-this-file\n", encoding="utf-8")
     settings = LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
-    clients = ModelClients(load_registry(settings), settings)
+    clients = model_clients(load_registry(settings), settings)
 
     assert clients.of_role(AgentRole("analyst")).model_id == "openai:from-this-file"
     assert (
@@ -223,7 +226,7 @@ def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
     served = ServedModel(
         ModelId("openai:m"), cast("BaseChatModel", chat), OpenAIModelProvider(), profile
     )
-    client = ChatClient(served, None, max_attempts=1)
+    client = CheckedModelClient(LangChainChatModel(served), None, max_attempts=1)
 
     client.turn([UserMessage("Grade.")], [_Grade], ReasoningMode.OFF)
     without = chat.options
