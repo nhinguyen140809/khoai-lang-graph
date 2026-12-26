@@ -1,5 +1,4 @@
-"""The messages of a thread as the API shows them, and the message of the user that a reply
-starts from."""
+"""The messages of a thread as the API shows them."""
 
 from __future__ import annotations
 
@@ -7,15 +6,10 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.assistant.adapters import UiCommand
 from khoailanggraph.modules.execution.infrastructure import message_schemas
-from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.adapters import ArtifactRef, ItemRef
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, NewMessage
-from khoailanggraph.modules.threads.adapters import async_thread_message_store
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
-
-    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
+    from khoailanggraph.modules.threads import ThreadMessage
 
 
 def message_output(message: ThreadMessage) -> message_schemas.Message:
@@ -57,24 +51,3 @@ def message_output(message: ThreadMessage) -> message_schemas.Message:
         ],
         created_at=message.created_at,
     )
-
-
-async def append_message(
-    session: AsyncSession,
-    *,
-    thread: ThreadSnapshot,
-    content: str,
-    delivery: MessageDelivery = MessageDelivery.STARTED_RUN,
-) -> ThreadMessage:
-    """The user's chat message, the only way a run starts.
-
-    A message the assistant answers is stored with `delivery="delivered"` and never becomes the
-    project's initial intent, because no run reads it; a message stays `pending` while a run is
-    still open.
-    """
-    message = await async_thread_message_store(session).writes.post(
-        thread.id, NewMessage(author=MessageAuthor.USER, content=content, delivery=delivery)
-    )
-    if delivery == MessageDelivery.STARTED_RUN:
-        await projects_facade(session).record_initial_message(thread.project_id, message.id)
-    return message
