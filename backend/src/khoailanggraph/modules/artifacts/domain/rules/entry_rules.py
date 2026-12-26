@@ -13,20 +13,20 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from khoailanggraph.modules.artifacts.domain import content_rules, link_rules, placement_rules
 from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
 from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
-from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES, has_cycle, is_acyclic
+from khoailanggraph.modules.artifacts.domain.kinds.links import SUPERSEDES, has_cycle, is_acyclic
+from khoailanggraph.modules.artifacts.domain.rules import content_rules, link_rules, placement_rules
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.artifacts.domain.content_rules import ListedValue
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, LinkEntry
-    from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
-    from khoailanggraph.modules.artifacts.domain.placement_rules import ArtifactKindRules
+    from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
+    from khoailanggraph.modules.artifacts.domain.rules.placement_rules import ArtifactKindRules
     from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 

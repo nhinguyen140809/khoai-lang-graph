@@ -16,7 +16,7 @@ from khoailanggraph.shared.kernel.aggregate_ids import (
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.modules.workflow.requirements_engineering.entry_access import EntryAccess

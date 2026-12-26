@@ -10,7 +10,7 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.requirements_engineering.review_outputs": 1,
     "modules.workflow.shared.catalogs": 2,
     "modules.artifacts.domain.content.registry": 4,
-    "modules.artifacts.domain.content_rules": 1,
+    "modules.artifacts.domain.rules.content_rules": 1,
     "modules.artifacts.infrastructure.tables": 1,
     "modules.execution.application.walk.graph_walker": 4,
     "modules.model_access.infrastructure.registry_file": 1,

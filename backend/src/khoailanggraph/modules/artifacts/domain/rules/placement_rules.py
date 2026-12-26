@@ -10,7 +10,7 @@ from khoailanggraph.modules.artifacts.domain.content.registry import (
     schema_dict,
 )
 from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
-from khoailanggraph.modules.artifacts.domain.links import (
+from khoailanggraph.modules.artifacts.domain.kinds.links import (
     SECTION_KIND,
 )
 

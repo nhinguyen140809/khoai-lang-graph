@@ -21,7 +21,11 @@ from khoailanggraph.modules.artifacts.domain.content.items.validation_issue impo
     ValidationIssueStatus,
 )
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
-from khoailanggraph.modules.artifacts.domain.kind_layouts import KindLayout, LabeledField, layout_of
+from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import (
+    KindLayout,
+    LabeledField,
+    layout_of,
+)
 from khoailanggraph.modules.artifacts.domain.origin import Actor, Origin
 
 __all__ = [

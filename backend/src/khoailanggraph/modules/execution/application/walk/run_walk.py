@@ -13,7 +13,7 @@ from khoailanggraph.shared.kernel.run_status import RunStatus
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.execution.application.walk.ports import (
         RunJournal,
         StepResultStore,

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, EntryLookup, ItemEntry
-from khoailanggraph.modules.artifacts.domain.keys import KeyNumbers
+from khoailanggraph.modules.artifacts.domain.kinds.keys import KeyNumbers
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,

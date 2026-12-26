@@ -13,19 +13,19 @@ from khoailanggraph.modules.artifacts.domain.content.registry import (
     schema_dict,
 )
 from khoailanggraph.modules.artifacts.domain.content.schema_keys import WIDGET_KEY
-from khoailanggraph.modules.artifacts.domain.content_rules import lifecycle_fields
 from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
-from khoailanggraph.modules.artifacts.domain.links import (
+from khoailanggraph.modules.artifacts.domain.kinds.links import (
     SECTION_KIND,
     SUPERSEDES,
     allowed_target_kinds,
 )
+from khoailanggraph.modules.artifacts.domain.rules.content_rules import lifecycle_fields
 from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules, QuoteSide
     from khoailanggraph.shared.kernel.aggregate_ids import ItemId
     from khoailanggraph.shared.kernel.workflow_kinds import (
         ItemKind,

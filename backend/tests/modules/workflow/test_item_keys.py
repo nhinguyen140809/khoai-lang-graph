@@ -6,7 +6,7 @@ from itertools import combinations
 
 import pytest
 
-from khoailanggraph.modules.artifacts.domain.keys import (
+from khoailanggraph.modules.artifacts.domain.kinds.keys import (
     ItemPlace,
     SchemaItemKeys,
     key_prefixes,

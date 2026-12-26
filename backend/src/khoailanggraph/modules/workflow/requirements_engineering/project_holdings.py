@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NewType
 
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
-from khoailanggraph.modules.artifacts.domain.keys import key_prefixes, keys_in
-from khoailanggraph.modules.artifacts.domain.links import SECTION_KIND
+from khoailanggraph.modules.artifacts.domain.kinds.keys import key_prefixes, keys_in
+from khoailanggraph.modules.artifacts.domain.kinds.links import SECTION_KIND
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     AMBIGUITY_ISSUE,
     ANALYZED_REQUIREMENT,

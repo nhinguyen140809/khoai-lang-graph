@@ -9,17 +9,17 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
-    from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
-    from khoailanggraph.modules.artifacts.domain.origin import Origin
-    from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-    from khoailanggraph.modules.artifacts.domain.versioned_entries import (
+    from khoailanggraph.modules.artifacts.domain.change_sets.versioned_entries import (
         ArtifactVersionContent,
         ItemVersionContent,
         StoredArtifactVersion,
         VersionedArtifact,
         VersionedItem,
     )
+    from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
+    from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
+    from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 

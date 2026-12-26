@@ -11,7 +11,9 @@ from khoailanggraph.shared.types.errors import invalid_state, version_conflict
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.application.ports import ProjectRuns
-    from khoailanggraph.modules.artifacts.domain.versioned_entries import VersionedEntryKind
+    from khoailanggraph.modules.artifacts.domain.change_sets.versioned_entries import (
+        VersionedEntryKind,
+    )
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 

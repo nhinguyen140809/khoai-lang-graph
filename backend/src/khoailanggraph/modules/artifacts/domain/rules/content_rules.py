@@ -25,7 +25,7 @@ from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+    from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
     from khoailanggraph.shared.kernel.workflow_kinds import (
         ArtifactKind,
         EntryKind,

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Final
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
-from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
+from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
@@ -22,7 +22,7 @@ from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, EntryKind,
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.artifacts.domain.content_rules import ListedValue
+    from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import RoleModelProblems
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         AgentRoleDefinition,

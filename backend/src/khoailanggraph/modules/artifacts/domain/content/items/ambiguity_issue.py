@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
-from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 
 
 class AmbiguityIssueContent(BaseModel):

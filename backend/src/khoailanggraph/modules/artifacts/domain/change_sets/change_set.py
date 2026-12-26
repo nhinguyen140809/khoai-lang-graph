@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.artifacts.domain.changes import (
+from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ArtifactApproved,
     ArtifactChanged,
     ArtifactCreated,
@@ -22,17 +22,17 @@ from khoailanggraph.modules.artifacts.domain.changes import (
     LinkAdded,
     Placement,
 )
-from khoailanggraph.modules.artifacts.domain.content_rules import lifecycle_fields
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
-from khoailanggraph.modules.artifacts.domain.entry_rules import EntryRules
 from khoailanggraph.modules.artifacts.domain.errors import (
     IntegrityError,
     RuleName,
     StaleItemError,
     Violation,
 )
-from khoailanggraph.modules.artifacts.domain.keys import ItemPlace
-from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES
+from khoailanggraph.modules.artifacts.domain.kinds.keys import ItemPlace
+from khoailanggraph.modules.artifacts.domain.kinds.links import SUPERSEDES
+from khoailanggraph.modules.artifacts.domain.rules.content_rules import lifecycle_fields
+from khoailanggraph.modules.artifacts.domain.rules.entry_rules import EntryRules
 from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
@@ -41,10 +41,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
     from uuid import UUID
 
-    from khoailanggraph.modules.artifacts.domain.changes import Change
+    from khoailanggraph.modules.artifacts.domain.change_sets.changes import Change
     from khoailanggraph.modules.artifacts.domain.entries import EntryLookup
-    from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
-    from khoailanggraph.modules.artifacts.domain.keys import ItemKeys
+    from khoailanggraph.modules.artifacts.domain.kinds.keys import ItemKeys
+    from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 

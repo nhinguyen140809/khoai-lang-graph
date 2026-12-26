@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Literal, Protocol, assert_never
 
 from sqlalchemy import select
 
-from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-from khoailanggraph.modules.artifacts.domain.changes import (
+from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
+from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ArtifactApproved,
     ArtifactChanged,
     ArtifactCreated,
@@ -21,7 +21,7 @@ from khoailanggraph.modules.artifacts.domain.changes import (
     LinkAdded,
 )
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
-from khoailanggraph.modules.artifacts.domain.keys import SchemaItemKeys
+from khoailanggraph.modules.artifacts.domain.kinds.keys import SchemaItemKeys
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
 from khoailanggraph.modules.artifacts.infrastructure.stores.entry_store import (
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
         TraceLinkStore,
         WorkflowDocuments,
     )
-    from khoailanggraph.modules.artifacts.domain.changes import Change
+    from khoailanggraph.modules.artifacts.domain.change_sets.changes import Change
     from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
 

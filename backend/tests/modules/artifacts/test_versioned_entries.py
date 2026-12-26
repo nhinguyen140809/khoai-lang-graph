@@ -7,11 +7,11 @@ from uuid import uuid4
 
 import pytest
 
-from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-from khoailanggraph.modules.artifacts.domain.versioned_entries import (
+from khoailanggraph.modules.artifacts.domain.change_sets.versioned_entries import (
     ItemVersionContent,
     VersionedItem,
 )
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 

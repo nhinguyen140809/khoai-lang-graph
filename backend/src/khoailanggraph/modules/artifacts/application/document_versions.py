@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.modules.artifacts.application.user_changes import check_read_version
 from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.domain.change_sets.versioned_entries import VersionedEntryKind
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-from khoailanggraph.modules.artifacts.domain.versioned_entries import VersionedEntryKind
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
@@ -22,11 +22,11 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.artifacts.application.ports import DocumentVersionStore
-    from khoailanggraph.modules.artifacts.domain.origin import Origin
-    from khoailanggraph.modules.artifacts.domain.versioned_entries import (
+    from khoailanggraph.modules.artifacts.domain.change_sets.versioned_entries import (
         VersionedArtifact,
         VersionedItem,
     )
+    from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
     from khoailanggraph.shared.types.clock import Clock
 

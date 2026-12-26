@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from khoailanggraph.modules.artifacts.domain.content_rules import validate_content
 from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.modules.artifacts.domain.link_rules import LinkCandidate, check_link
-from khoailanggraph.modules.artifacts.domain.placement_rules import (
+from khoailanggraph.modules.artifacts.domain.rules.content_rules import validate_content
+from khoailanggraph.modules.artifacts.domain.rules.link_rules import LinkCandidate, check_link
+from khoailanggraph.modules.artifacts.domain.rules.placement_rules import (
     MAX_SECTION_DEPTH,
     check_item_in_artifact,
     check_item_tree,

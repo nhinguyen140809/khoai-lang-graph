@@ -10,9 +10,9 @@ from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement 
     RequirementType,
 )
 from khoailanggraph.modules.artifacts.domain.content.items.latent_need import LatentNeedDisposition
+from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
-from khoailanggraph.modules.artifacts.domain.kind_layouts import value_meanings
-from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import value_meanings
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,

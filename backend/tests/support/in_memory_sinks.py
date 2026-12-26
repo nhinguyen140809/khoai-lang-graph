@@ -6,9 +6,13 @@ from itertools import count
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-from khoailanggraph.modules.artifacts.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
-from khoailanggraph.modules.artifacts.domain.keys import SchemaItemKeys
+from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
+from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
+    ArtifactCreated,
+    ItemAdded,
+    LinkAdded,
+)
+from khoailanggraph.modules.artifacts.domain.kinds.keys import SchemaItemKeys
 from khoailanggraph.modules.workflow import (
     ArtifactDirectiveRecord,
     DirectiveItem,

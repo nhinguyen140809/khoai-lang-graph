@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import BeforeValidator
 
-from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 

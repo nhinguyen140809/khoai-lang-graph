@@ -49,9 +49,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
     from khoailanggraph.shared.search.contract import SearchHit
 
-from khoailanggraph.modules.artifacts.domain import content_rules
+from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, StaleItemError
-from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+from khoailanggraph.modules.artifacts.domain.rules import content_rules
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import (
     DirectiveSource,

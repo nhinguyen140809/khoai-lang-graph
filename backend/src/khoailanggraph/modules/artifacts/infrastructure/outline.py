@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.modules.artifacts.domain.kind_layouts import layout_of
+from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import layout_of
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
 )

@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.execution.infrastructure.recording.journal import SqlRunJournal
     from khoailanggraph.modules.execution.infrastructure.recording.tracing import SpanWalkTrace
     from khoailanggraph.modules.workflow import StepResult

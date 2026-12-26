@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from uuid import UUID
 
-    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.modules.workflow import ItemRef, StepResult
     from khoailanggraph.shared.kernel.agent_role import AgentRole

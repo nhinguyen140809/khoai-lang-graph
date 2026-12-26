@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
-from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 
 
 class VerificationMethod(StrEnum):

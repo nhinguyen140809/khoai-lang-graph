@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field, create_model
 
-from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 from khoailanggraph.modules.workflow.application.notes import fit_note
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
@@ -38,7 +38,7 @@ from khoailanggraph.shared.text import collapse_whitespace
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.artifacts.domain.content_rules import ListedValue
+    from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import Search
     from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import (
         AgentSettings,

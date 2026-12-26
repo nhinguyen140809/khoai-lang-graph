@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
+    from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 

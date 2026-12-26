@@ -6,7 +6,11 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.artifacts.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
+from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
+    ItemAdded,
+    ItemSuperseded,
+    LinkAdded,
+)
 from khoailanggraph.modules.execution.application.walk.ports import WalkTrace
 from khoailanggraph.shared.observability.genai import workflow_attributes
 from khoailanggraph.shared.observability.tracing import OpenSpan, open_span, span
@@ -14,7 +18,7 @@ from khoailanggraph.shared.observability.tracing import OpenSpan, open_span, spa
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from khoailanggraph.modules.artifacts.domain.changes import Change
+    from khoailanggraph.modules.artifacts.domain.change_sets.changes import Change
     from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
 

@@ -11,7 +11,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.modules.artifacts.domain.content import registry
-from khoailanggraph.modules.artifacts.domain.entry_rules import PerProject
+from khoailanggraph.modules.artifacts.domain.rules.entry_rules import PerProject
 from khoailanggraph.modules.workflow import CheckpointPurpose, NodeId, checkpoint_purpose
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf

@@ -16,7 +16,7 @@ from khoailanggraph.modules.artifacts.application.ports import DocumentVersionSt
 from khoailanggraph.modules.artifacts.application.user_document_changes import (
     UserDocumentChanges,
 )
-from khoailanggraph.modules.artifacts.domain.versioned_entries import (
+from khoailanggraph.modules.artifacts.domain.change_sets.versioned_entries import (
     ArtifactVersionContent,
     ItemVersionContent,
     StoredArtifactVersion,

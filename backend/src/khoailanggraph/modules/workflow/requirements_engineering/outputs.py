@@ -21,7 +21,7 @@ from khoailanggraph.modules.artifacts.domain.content.items import (
     SourceOrigin,
     VerificationMethod,
 )
-from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey  # noqa: TC001 - pydantic reads the annotations of the model at run time
+from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey  # noqa: TC001 - pydantic reads the annotations of the model at run time
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
     NarratedOutput,
     OutputModel,
