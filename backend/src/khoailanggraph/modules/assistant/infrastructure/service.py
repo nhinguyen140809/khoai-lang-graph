@@ -25,7 +25,7 @@ if TYPE_CHECKING:
         UiCommand,
     )
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
-    from khoailanggraph.modules.assistant.application.reply import AssistantOutcome
+    from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
     from khoailanggraph.modules.assistant.application.watcher import Watcher
     from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
     from khoailanggraph.modules.model_access import ModelClients

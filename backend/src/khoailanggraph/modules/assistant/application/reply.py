@@ -22,6 +22,7 @@ from khoailanggraph.modules.assistant.application.model_calls import (
     answered,
     with_words,
 )
+from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
 from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.usage import UsageTotals
@@ -50,19 +51,6 @@ class ReplyRequest:
     project: ProjectSnapshot
     content: str
     clients: ModelClients
-
-
-@dataclass(frozen=True)
-class AssistantOutcome:
-    """What the message came to, and what finding out cost."""
-
-    decision: AssistantDecision
-    model_id: str
-    usage: UsageTotals
-    # What the reads looked at: the references of the answer.
-    reads: ReadLog
-    # The messages that came while the assistant worked and that it read in a later step.
-    arrived: tuple[ThreadMessage, ...] = ()
 
 
 def command_lines() -> str:
