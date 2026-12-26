@@ -25,6 +25,7 @@ from khoailanggraph.modules.runs import (
     UnfinishedRunExistsError,
     run_output,
     run_store,
+    usage_of_run,
 )
 from khoailanggraph.modules.threads import (
     MessageDelivery,
@@ -92,10 +93,13 @@ class MessageBody(BaseModel):
     models: dict[AgentRole, ModelId] | None = None
 
 
-def _sent(message: ThreadMessage, run: Run) -> message_schemas.SendMessageResponse:
+async def _sent(
+    db: AsyncSession, message: ThreadMessage, run: Run
+) -> message_schemas.SendMessageResponse:
     """The response for a message: the message, and the run that took it."""
     return message_schemas.SendMessageResponse(
-        message=thread_messages.message_output(message), run=run_output(run)
+        message=thread_messages.message_output(message),
+        run=run_output(run, await usage_of_run(db, run.id)),
     )
 
 
@@ -106,7 +110,7 @@ async def _wait_for_run(
     store = async_thread_message_store(db)
     await store.deliveries.mark_pending([message.id], run.id)
     waiting = await store.reads.message(message.id)
-    return _sent(waiting or message, run)
+    return await _sent(db, waiting or message, run)
 
 
 async def _start_reply_or_wait(
@@ -168,7 +172,7 @@ async def _send(
     message = await async_thread_message_store(db).reads.message(message.id) or message
     taker = message.run_id or run.id
     run = await db.run_sync(lambda sync: run_store(sync).current(taker)) or run
-    return _sent(message, run)
+    return await _sent(db, message, run)
 
 
 @router.post(

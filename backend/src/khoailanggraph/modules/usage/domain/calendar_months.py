@@ -37,6 +37,11 @@ def month_bounds(year: int, month: int) -> tuple[datetime, datetime]:
     return start, datetime(next_year, next_month, 1, tzinfo=UTC)
 
 
+def month_of(moment: datetime) -> tuple[datetime, datetime]:
+    """The bounds of the calendar month in UTC that a moment falls in."""
+    return month_bounds(moment.year, moment.month)
+
+
 def iso_month_bounds(text: str) -> tuple[datetime, datetime]:
     """The bounds of a month written as `YYYY-MM`; a ValueError for any other text."""
     found = _ISO_MONTH.match(text)

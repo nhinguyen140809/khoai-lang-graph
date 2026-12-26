@@ -26,10 +26,12 @@ from khoailanggraph.modules.assistant.infrastructure.tools.vocabulary import nor
 from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
-from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
-from khoailanggraph.modules.workflow import RunConfig, RunParameters
+from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, cost_ledger
+from khoailanggraph.modules.workflow import RunConfig, RunParameters, StepStatus
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
 from khoailanggraph.shared.settings import AssistantSettings
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support.api_helpers import REGISTER
@@ -168,7 +170,6 @@ async def seeded(
                 error_message="The provider timed out on the engineer step.",
                 error_stage="writing_specification",
                 run_config_json=b"{}",
-                usage_json=b"{}",
             )
         )
         await session.commit()
@@ -539,7 +540,28 @@ async def test_latest_run_gives_its_cost_and_the_review_that_waits(
     session, project, user = seeded
     run = await session.scalar(select(RunRow))
     assert run is not None
-    run.usage_json = json.dumps({"cost_usd": 1.234}).encode("utf-8")
+    step = RunStepRow(
+        run_id=run.id,
+        sequence=1,
+        node="engineer",
+        stage="writing_specification",
+        status=StepStatus.SUCCEEDED,
+        started_at=utcnow(),
+    )
+    session.add(step)
+    await session.flush()
+    await cost_ledger(session).record(
+        CostEntry(
+            user_id=user.id,
+            project_id=project.id,
+            source=CostSource.RUN_STEP,
+            source_id=step.id,
+            agent_role=None,
+            model_id=None,
+            usage=UsageTotals(cost_usd=1.234),
+            occurred_at=utcnow(),
+        )
+    )
     question = {
         "key": "focus",
         "type": "single_select",

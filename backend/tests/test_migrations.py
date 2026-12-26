@@ -154,3 +154,98 @@ def test_a_persona_written_with_its_current_schema_takes_that_version(
             ).all()
         )
     assert versions == {with_scores: 2, without_scores: 1}
+
+
+def test_the_usage_of_each_old_step_and_reply_becomes_one_cost(
+    database: tuple[Config, str],
+) -> None:
+    config, url = database
+    command.upgrade(config, "d6a3b8e1f420")
+    run, user, project, thread, step, idle_step, turn = (uuid.uuid4() for _ in range(7))
+    engine = sa.create_engine(url)
+    with engine.begin() as connection:
+        _without_foreign_keys(connection)
+        connection.execute(
+            sa.text(
+                "INSERT INTO runs (id, thread_id, project_id, number, started_by, workflow_name,"
+                " workflow_version, status, current_stage, iteration_count, run_config_json,"
+                " usage_json, step_count, last_event_id, input_json, created_at, updated_at)"
+                " VALUES (:id, :thread, :project, 1, :user, 'main', 1, 'succeeded', 'done', 0,"
+                " :empty, :empty, 2, 0, :empty, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            ).bindparams(*_ids("id", "thread", "project", "user")),
+            {"id": run, "thread": thread, "project": project, "user": user, "empty": b"{}"},
+        )
+        for sequence, (step_id, usage) in enumerate(
+            ((step, b'{"input_tokens": 7, "cost_usd": 0.25}'), (idle_step, b"{}")), start=1
+        ):
+            connection.execute(
+                sa.text(
+                    "INSERT INTO run_steps (id, run_id, sequence, node, stage, status, iteration,"
+                    " llm_calls, usage_json, produced_json, notes_json, agent_role, model_id,"
+                    " started_at) VALUES (:id, :run, :sequence, 'writer', 'draft', 'succeeded', 0,"
+                    " 1, :usage, :empty, :empty, 'writer', 'model-a', CURRENT_TIMESTAMP)"
+                ).bindparams(*_ids("id", "run")),
+                {"id": step_id, "run": run, "sequence": sequence, "usage": usage, "empty": b"[]"},
+            )
+        connection.execute(
+            sa.text(
+                "INSERT INTO assistant_turns (id, user_id, project_id, thread_id, kind, model_id,"
+                " usage_json, created_at) VALUES (:id, :user, :project, :thread, 'workflow',"
+                " 'model-b', :usage, CURRENT_TIMESTAMP)"
+            ).bindparams(*_ids("id", "user", "project", "thread")),
+            {
+                "id": turn,
+                "user": user,
+                "project": project,
+                "thread": thread,
+                "usage": b'{"output_tokens": 3, "cost_usd": 0.5}',
+            },
+        )
+
+    command.upgrade(config, "head")
+
+    with engine.connect() as connection:
+        entries = connection.execute(
+            sa.text(
+                "SELECT source, source_id, user_id, agent_role, model_id, input_tokens,"
+                " output_tokens, cost_usd FROM cost_entries ORDER BY source DESC"
+            ).columns(source_id=sa.Uuid(), user_id=sa.Uuid())
+        ).all()
+    assert [tuple(entry) for entry in entries] == [
+        ("run_step", step, user, "writer", "model-a", 7, 0, 0.25),
+        ("assistant_reply", turn, user, "assistant", "model-b", 0, 3, 0.5),
+    ]
+
+
+def test_the_budget_of_a_user_moves_to_the_budgets_and_back(
+    database: tuple[Config, str],
+) -> None:
+    config, url = database
+    command.upgrade(config, "b4e8d2a6c931")
+    careful, free = uuid.uuid4(), uuid.uuid4()
+    engine = sa.create_engine(url)
+    with engine.begin() as connection:
+        users = ((careful, "a@example.com", 12.5), (free, "b@example.com", None))
+        for user, email, budget in users:
+            connection.execute(
+                sa.text(
+                    "INSERT INTO users (id, email, display_name, role, status, monthly_budget_usd,"
+                    " created_at, updated_at) VALUES (:id, :email, 'A', 'user', 'active', :budget,"
+                    " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                ).bindparams(*_ids("id")),
+                {"id": user, "email": email, "budget": budget},
+            )
+
+    command.upgrade(config, "c7f3a9d2e514")
+    with engine.connect() as connection:
+        budgets = connection.execute(
+            sa.text("SELECT user_id, period, limit_usd FROM budgets").columns(user_id=sa.Uuid())
+        ).all()
+    command.downgrade(config, "b4e8d2a6c931")
+    with engine.connect() as connection:
+        restored = connection.execute(
+            sa.text("SELECT id, monthly_budget_usd FROM users ORDER BY email").columns(id=sa.Uuid())
+        ).all()
+
+    assert [tuple(budget) for budget in budgets] == [(careful, "month", 12.5)]
+    assert [tuple(user) for user in restored] == [(careful, 12.5), (free, None)]

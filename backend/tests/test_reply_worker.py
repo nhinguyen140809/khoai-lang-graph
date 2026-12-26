@@ -16,9 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
+from khoailanggraph.modules.assistant.infrastructure.tables import HandedOnMessageRow
 from khoailanggraph.modules.execution import RUN_JOB
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
+from khoailanggraph.modules.usage import sync_cost_ledger
+from khoailanggraph.modules.usage.infrastructure.tables import CostEntryRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs.models import JobRow
 from khoailanggraph.shared.settings import RunExecutionMode
@@ -108,10 +110,6 @@ def _script_a_read() -> None:
     STEPS.append({"tool_calls": [{"tool": "run_settings", "key": None}]})
 
 
-def _tokens(stored: bytes) -> int:
-    return int(json.loads(stored)["output_tokens"])
-
-
 async def test_the_request_leaves_the_reply_to_a_worker(client: AsyncClient, app: FastAPI) -> None:
     thread_id = await open_thread(client)
     with assistant_replies(**ANSWERED):
@@ -144,7 +142,8 @@ async def test_a_worker_that_stops_at_any_commit_leaves_one_reply_with_its_whole
     assert authors == ["user", "agent"]
     steps = session.scalars(select(RunStepRow).order_by(RunStepRow.sequence)).all()
     assert len(steps) <= 2
-    assert run["usage"]["output_tokens"] == sum(_tokens(step.usage_json) for step in steps)
+    usage = sync_cost_ledger(session).usage_of_sources([step.id for step in steps])
+    assert run["usage"]["output_tokens"] == sum(each.output_tokens for each in usage.values())
     each = run["usage"]["output_tokens"] / calls
     assert each > 0, "every call that returned is counted"
     events = session.scalars(select(RunEventRow).order_by(RunEventRow.sequence)).all()
@@ -168,8 +167,11 @@ async def test_a_worker_that_stops_at_any_commit_starts_the_work_once(
     assert (run["status"], run["workflow_name"] != "assistance") == ("queued", True)
     [job] = session.scalars(select(JobRow).where(JobRow.kind == RUN_JOB)).all()
     assert json.loads(job.payload_json)["run_id"] == run["id"]
-    [turn] = session.scalars(select(ReplyCostRow)).all()
-    assert _tokens(turn.usage_json) > 0
+    [handed_on] = session.scalars(select(HandedOnMessageRow)).all()
+    assert handed_on.kind == "workflow"
+    costs = session.scalars(select(CostEntryRow)).all()
+    assert {cost.agent_role for cost in costs} == {"assistant"}
+    assert sum(cost.output_tokens for cost in costs) > 0, "deciding stays paid without its run"
 
 
 async def test_a_message_that_comes_while_the_last_one_goes_to_the_work_gets_a_reply(

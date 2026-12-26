@@ -18,7 +18,6 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemR
 from khoailanggraph.modules.assistant import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
-from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.runs.infrastructure.run_store import SqlRunStore
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import prompts as prompt_loader
@@ -411,7 +410,6 @@ async def _seed_run(
             status=status,
             current_stage="planning",
             run_config_json=_RUN_CONFIG,
-            usage_json=json.dumps(zero_usage()).encode("utf-8"),
         )
         session.add(run)
         await session.commit()

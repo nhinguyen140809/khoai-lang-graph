@@ -24,6 +24,7 @@ from khoailanggraph.modules.runs.infrastructure.dependencies import (
     run_starts,
 )
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
+from khoailanggraph.modules.runs.infrastructure.run_usage import usage_of_run
 from khoailanggraph.modules.runs.infrastructure.tables import (
     HumanDecisionRow,
     InterruptRow,
@@ -119,5 +120,6 @@ async def resume_run(
     await run_starts(request.app).commit_and_start(db, run_id, interrupt.id)
     row = await db.get_one(RunRow, run_id)
     await db.refresh(row)
-    result = outputs.run_output(run_of_row(row)).model_dump(mode="json")
+    usage = await usage_of_run(db, row.id)
+    result = outputs.run_output(run_of_row(row), usage).model_dump(mode="json")
     return await idempotent.remember(HTTPStatus.ACCEPTED, result)

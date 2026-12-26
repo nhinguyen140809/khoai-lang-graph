@@ -43,7 +43,6 @@ def run_step_of_row(row: RunStepRow) -> RunStep:
         subject_item_id=row.subject_item_id,
         model_id=row.model_id,
         llm_calls=row.llm_calls,
-        usage=MappingProxyType(read_object(row.usage_json)),
         notes=tuple(MappingProxyType(note) for note in read_objects(row.notes_json)),
         produced=tuple(MappingProxyType(entry) for entry in read_objects(row.produced_json)),
         error=row.error,
@@ -173,7 +172,6 @@ def _write(row: RunStepRow, step: RunStep) -> None:
     row.status = step.status
     row.model_id = step.model_id
     row.llm_calls = step.llm_calls
-    row.usage_json = json_bytes_with_text(dict(step.usage))
     row.notes_json = json_bytes([dict(note) for note in step.notes])
     row.produced_json = json_bytes_with_text([dict(entry) for entry in step.produced])
     row.error = step.error

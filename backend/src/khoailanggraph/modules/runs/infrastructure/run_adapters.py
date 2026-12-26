@@ -14,7 +14,6 @@ from khoailanggraph.modules.runs.application.ports import (
     ThreadOfRun,
 )
 from khoailanggraph.modules.runs.infrastructure import config as run_config
-from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.threads import (
     ThreadStage,
     async_thread_message_store,
@@ -26,8 +25,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.infrastructure.config import RunPolicy
+    from khoailanggraph.modules.usage import BudgetCheck
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.settings import RunSettings
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
 
 
@@ -48,16 +47,15 @@ class SqlThreadOfRun(ThreadOfRun):
         await async_thread_message_store(self._db).deliveries.mark_pending_undelivered(thread_id)
 
 
-class SettingsMonthlyBudget(MonthlyBudget):
-    """The budget of the month of a user, from their own budget or the default of the settings."""
+class UsageMonthlyBudget(MonthlyBudget):
+    """The budget of the month of a user, as the usage checks it."""
 
-    def __init__(self, db: AsyncSession, settings: RunSettings) -> None:
-        self._db = db
-        self._settings = settings
+    def __init__(self, check: BudgetCheck) -> None:
+        self._check = check
 
     async def ensure_left(self, user_id: UserId) -> None:
         """Raise `budget_exceeded` when the month of the user has no budget left."""
-        await service.ensure_budget(self._db, user_id, self._settings)
+        await self._check.ensure_left(user_id)
 
 
 class PolicyRetrySettingsResolution(RetrySettingsResolution):

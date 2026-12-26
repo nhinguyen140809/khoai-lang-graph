@@ -7,8 +7,8 @@ message of the run. A client reads it as it reads any run: the agent, its acts, 
 tools and its reply.
 
 The reply is stored as a message of the thread, so it survives a reload and reads like every other
-line of the conversation. What deciding about a message cost is kept apart, because no run step
-holds it when the message enters the workflow instead.
+line of the conversation. What the calls cost is kept in the ledger of the usage, as costs of the
+step; they stay counted when the message enters the workflow instead and the run is removed.
 """
 
 from __future__ import annotations
@@ -17,8 +17,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
-from khoailanggraph.modules.model_access import add_usage, usage_in, zero_usage
+from khoailanggraph.modules.assistant.infrastructure.tables import HandedOnMessageRow
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs import (
     NewRun,
@@ -36,13 +35,14 @@ from khoailanggraph.modules.threads import (
     NewMessage,
     async_thread_message_store,
 )
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, sync_cost_ledger
 from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus, fit_note
-from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, RunId
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -65,21 +65,20 @@ if TYPE_CHECKING:
 NODE = ASSISTANCE.agent_node
 
 
-async def record_reply_cost(
+async def record_handed_on(
     session: AsyncSession,
     user_id: UserId,
     project: ProjectSnapshot,
     thread: ThreadSnapshot,
     outcome: AssistantOutcome,
 ) -> None:
-    """Keep what the message cost, so the usage view and the budget count it."""
-    row = ReplyCostRow(
+    """Keep the message that the assistant handed on to the workflow, with its kind and model."""
+    row = HandedOnMessageRow(
         user_id=user_id,
         project_id=project.id,
         thread_id=thread.id,
         kind=outcome.decision.kind,
         model_id=outcome.model_id,
-        usage_json=json_bytes(dict(outcome.usage)),
     )
     session.add(row)
     await session.flush()
@@ -270,25 +269,37 @@ def _begin_again(sync: Session, run_id: RunId, reason: str, now: datetime) -> UU
     return None if lost is None else lost.id
 
 
-async def record_usage(session: AsyncSession, run: Run, model_id: str, usage: Usage) -> Usage:
-    """Keep what the step has used until now, and return what the run has: its lost steps too."""
-    return await session.run_sync(_record_usage, run.id, model_id, usage)
+async def record_cost(session: AsyncSession, run: Run, model_id: str, usage: Usage) -> None:
+    """Keep the model of the step, and in the ledger of the usage what its calls cost since the
+    last time: `usage` is what the step has cost until now. Both are written in the transaction of
+    the caller."""
+    await session.run_sync(_record_cost, run.id, model_id, usage)
 
 
-def _record_usage(sync: Session, run_id: RunId, model_id: str, usage: Usage) -> Usage:
+def _record_cost(sync: Session, run_id: RunId, model_id: str, usage: Usage) -> None:
     recording = _Recording(sync)
     run = recording.read(run_id)
     step = recording.step
     if run is None or step is None:
-        return usage
-    step.record_calls(model_id or None, usage, step.llm_calls)
+        return
+    step.record_calls(model_id or None, step.llm_calls)
     recording.steps.save(step)
-    total = zero_usage()
-    for each in recording.steps.steps_of_run(run_id):
-        total = add_usage(total, usage_in(each.usage))
-    run.record_usage(total)
-    recording.keep(run)
-    return total
+    ledger = sync_cost_ledger(sync)
+    total = UsageTotals(**usage)
+    added = total.minus(ledger.usage_of_sources([step.id]).get(step.id, UsageTotals()))
+    if not added.is_zero():
+        ledger.record(
+            CostEntry(
+                user_id=run.started_by,
+                project_id=run.project_id,
+                source=CostSource.RUN_STEP,
+                source_id=step.id,
+                agent_role=ASSISTANCE.agent_role,
+                model_id=ModelId(model_id) if model_id else None,
+                usage=added,
+                occurred_at=utcnow(),
+            )
+        )
 
 
 async def note_call(session: AsyncSession, run: Run, tool: str, subject: str | None) -> None:
@@ -307,7 +318,7 @@ def _note_call(sync: Session, run_id: RunId, note: Mapping[str, str]) -> None:
         return
     notes = [*step.notes, note]
     step.keep_notes(notes)
-    step.record_calls(step.model_id, step.usage, len(notes))
+    step.record_calls(step.model_id, len(notes))
     recording.tell(run, RunEventType.STEP_NOTE, {"step_id": str(step.id), **note}, step.id)
     recording.keep(run)
 
@@ -340,7 +351,7 @@ async def finish_reply(
     the commands that the client runs once. The notes of its calls were written as they were
     made."""
     await async_thread_message_store(session).writes.lock_thread(thread.id)
-    await record_usage(session, run, outcome.model_id, outcome.usage)
+    await record_cost(session, run, outcome.model_id, outcome.usage)
     await session.run_sync(_finish, run.id, len(outcome.reads.calls) + 1, utcnow())
     return await record_reply(session, thread, outcome.decision, outcome.reads, run_id=run.id)
 
@@ -352,7 +363,7 @@ def _finish(sync: Session, run_id: RunId, calls: int, now: datetime) -> None:
         return
     step = recording.step
     if step is not None:
-        step.record_calls(step.model_id, step.usage, calls)
+        step.record_calls(step.model_id, calls)
         step.succeed(now, ())
     step_id = None if step is None else step.id
     ended = {"node": NODE, "step_id": None if step_id is None else str(step_id)}

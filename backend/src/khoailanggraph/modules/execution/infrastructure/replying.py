@@ -13,7 +13,7 @@ by the process of the API.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import structlog
@@ -174,7 +174,7 @@ class _RunWatcher(Watcher):
         return taken
 
     async def spent(self, model_id: str, usage: Usage) -> None:
-        await assistant_recorder.record_usage(self._session, self._run, model_id, usage)
+        await assistant_recorder.record_cost(self._session, self._run, model_id, usage)
         await self._session.commit()  # paid, whatever happens to the reply
 
 
@@ -214,17 +214,18 @@ async def _reply_one(
         workflow_name=run.workflow_name,
     ):
         outcome = await assistant_service.decide(session, asked, watcher)
+    # The last calls of the decision are paid for, whatever comes of the reply.
+    await watcher.spent(outcome.model_id, outcome.usage)
     run = await _run_now(session, job.run_id, locked=True)
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return  # cancelled meanwhile: neither replied to nor handed on
     if outcome.decision.kind != DecisionKind.WORKFLOW:
         await assistant_recorder.finish_reply(session, thread, run, outcome)
         return
-    # What deciding cost is kept apart: a message about the work has no run of the assistant.
-    cost = await assistant_recorder.record_usage(session, run, outcome.model_id, outcome.usage)
-    await assistant_recorder.record_reply_cost(
-        session, user_id, project, thread, replace(outcome, usage=cost)
-    )
+    # The costs of the run stay in the ledger when the run is removed: a message about the work has
+    # no run of the assistant.
+    await assistant_recorder.record_cost(session, run, outcome.model_id, outcome.usage)
+    await assistant_recorder.record_handed_on(session, user_id, project, thread, outcome)
     await assistant_recorder.discard_reply(session, run)
     # The assistant read the messages that came meanwhile with this one, and they all are about the
     # work: each goes to the main workflow in the order it came.

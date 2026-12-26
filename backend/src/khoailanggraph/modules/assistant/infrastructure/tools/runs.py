@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.accounts import accounts_facade
-from khoailanggraph.modules.model_access import usage_in
-from khoailanggraph.modules.runs import project_run_reads
-from khoailanggraph.modules.runs.infrastructure import usage as run_usage
+from khoailanggraph.modules.runs import project_run_reads, usage_of_run
+from khoailanggraph.modules.usage import BudgetCheck, budget_repository, cost_ledger
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.text import truncate
 
 from .text import one_line
@@ -26,7 +25,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
     run = await runs.latest_run(ctx.project.id, MAIN_WORKFLOW.name)
     if run is None:
         return "This project has not run yet."
-    cost = usage_in(run.usage)["cost_usd"]
+    cost = (await usage_of_run(ctx.session, run.id)).cost_usd
     lines = [
         (
             f"run {run.number}: {run.status}, stage {run.current_stage}, {run.step_count} steps, "
@@ -69,12 +68,13 @@ def _labels(entries: object) -> str:
 
 async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the month cost so far, against the budget of the user."""
-    start, end = run_usage.month_bounds()
-    runs = await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user_id, start, end))
-    spent = run_usage.total_usage(list(runs))["cost_usd"]
-    spent += await run_usage.assistant_spend_of(ctx.session, ctx.user_id, start, end)
-    own_budget = await accounts_facade(ctx.session).monthly_budget_usd(ctx.user_id)
-    budget = own_budget if own_budget is not None else ctx.default_budget_usd
-    if budget is None:
-        return f"spent {spent:.2f} US dollars this month, with no budget set"
-    return f"spent {spent:.2f} of {float(budget):.2f} US dollars this month"
+    check = BudgetCheck(
+        cost_ledger(ctx.session),
+        budget_repository(ctx.session),
+        default_budget_usd=ctx.default_budget_usd,
+        clock=utcnow,
+    )
+    status = await check.status_of(ctx.user_id)
+    if status.budget_usd is None:
+        return f"spent {status.spent_usd:.2f} US dollars this month, with no budget set"
+    return f"spent {status.spent_usd:.2f} of {status.budget_usd:.2f} US dollars this month"

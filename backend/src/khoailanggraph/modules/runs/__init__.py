@@ -37,6 +37,7 @@ from khoailanggraph.modules.runs.infrastructure.project_activity import (
 from khoailanggraph.modules.runs.infrastructure.project_run_reads import project_run_reads
 from khoailanggraph.modules.runs.infrastructure.run_step_store import run_step_store
 from khoailanggraph.modules.runs.infrastructure.run_store import run_store
+from khoailanggraph.modules.runs.infrastructure.run_usage import sync_usage_of_run, usage_of_run
 from khoailanggraph.modules.runs.infrastructure.schemas import ArtifactRef, ItemRef
 from khoailanggraph.modules.runs.infrastructure.schemas import Run as RunSchema
 from khoailanggraph.modules.runs.infrastructure.sql_project_runs import SqlProjectRuns
@@ -84,4 +85,6 @@ __all__ = [
     "run_output",
     "run_step_store",
     "run_store",
+    "sync_usage_of_run",
+    "usage_of_run",
 ]

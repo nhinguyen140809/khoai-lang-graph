@@ -3,12 +3,13 @@ that was lost."""
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure import restore
-from khoailanggraph.modules.model_access import usage_in
 from khoailanggraph.modules.runs import run_event_log, run_step_store, run_store
 from khoailanggraph.modules.threads import thread_message_store
+from khoailanggraph.modules.usage import UsageTotals, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.origin import Origin
 from khoailanggraph.shared.system_clock import utcnow
@@ -100,7 +101,11 @@ def undo_lost_step(
             "node": lost_step.node,
             "step_id": str(lost_step.id),
             "status": lost_step.status,
-            "usage": usage_in(lost_step.usage),
+            "usage": asdict(
+                sync_cost_ledger(session)
+                .usage_of_sources([lost_step.id])
+                .get(lost_step.id, UsageTotals())
+            ),
         },
         step_id=lost_step.id,
     )

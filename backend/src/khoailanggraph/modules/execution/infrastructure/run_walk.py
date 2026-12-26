@@ -30,6 +30,7 @@ if TYPE_CHECKING:
         RunStore,
     )
     from khoailanggraph.modules.threads import ThreadMessage, ThreadMessageStore
+    from khoailanggraph.modules.usage import SyncCostLedger
     from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.types.aggregate_ids import ThreadId
     from khoailanggraph.shared.types.errors import ErrorCode
@@ -54,8 +55,9 @@ class RunWalk:
     config: Mapping[str, object]
     limits: ExecutionConfig
     run_usage: Usage
-    # What the user spent this month in other runs, and what they may spend.
-    month_before: float
+    # The costs of the user, which each call of the walk adds to, and what they may spend in a
+    # month.
+    costs: SyncCostLedger
     month_budget: float | None
     results: list[StepResult] = field(default_factory=list)
     state: REState | None = None
