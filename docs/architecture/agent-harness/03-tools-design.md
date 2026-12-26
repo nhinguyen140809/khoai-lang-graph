@@ -103,13 +103,13 @@ Lỗi do model gây ra không làm bước thất bại: tham số sai schema, t
 
 Ví dụ analyst: model trả `AnalystOutput` chứa mọi item mới và mọi item đổi; node gọi `ArtifactSink.add_item`, `supersede`, `add_link` cho từng phần; trước đó 5 hàm `_normalize_*` sửa enum, topic và link. Trên run demo, mỗi lần gọi analyst sinh khoảng 8.450 token output.
 
-**Đã làm.** `ChangeSet` nằm trong `modules/artifacts/domain/change_set.py`, các loại thay đổi nằm trong `modules/artifacts/domain/changes.py`, và luật của từng loại thay đổi nằm trong `modules/artifacts/domain/entry_rules.py`. Node đọc qua `EntryReader` và ghi qua `StepChanges`, hai phần của `StepContext`; `StepChanges` chỉ ghi vào change set của bước. Node trao `StepResult` cho `RunWalker`, và `RunWalker` lưu change set khi bước thành công. Bước thất bại không để lại item, link hay report. Các tool ghi ở mục 4.3 và `check_complete` chưa có.
+**Đã làm.** `ChangeSet` nằm trong `modules/artifacts/domain/change_set.py`, các loại thay đổi nằm trong `modules/artifacts/domain/changes.py`, và luật của từng loại thay đổi nằm trong `modules/artifacts/domain/entry_rules.py`. Node đọc qua `EntryReader` và ghi qua `StepChanges`, hai phần của `StepContext`; `StepChanges` chỉ ghi vào change set của bước. Node trao `StepResult` cho `RunWalker`, và `RunWalker` lưu change set khi bước thành công. Bước thất bại không để lại item, link hay report. Các tool ghi của analyst ở mục 4.3 đã có; `check_complete` chưa có (mục 4.3). Definition v2 cho analyst chạy `tool_loop` với prompt version 4; definition được sửa tại chỗ thay vì tạo version mới, vì mỗi lần chuyển một role sang loop mà tạo một version thì số definition tăng theo số role.
 
 ### 4.2 Thiết kế
 
 `ChangeSet` là đối tượng của bước, nằm trong `domain` của Artifacts (thuần, không I/O) để cả workflow và request dùng chung luật:
 
-Đoạn code dưới đây là thiết kế cho role dạng loop. Code hiện có khác ở ba điểm: method nhận id thay cho key hoặc `ref`; thay đổi vi phạm luật ném `IntegrityError` thay vì trả danh sách `Violation`; và chưa có `remove`, `summary`, `check_complete`.
+Đoạn code dưới đây là thiết kế cho role dạng loop. Code hiện có khác ở ba điểm: method nhận id thay cho key hoặc `ref`; thay đổi vi phạm luật ném `IntegrityError` thay vì trả danh sách `Violation`; và chưa có `remove`, `check_complete`. `summary` đã có; `all_or_nothing` bỏ mọi thay đổi của một khối khi khối đó ném lỗi bất kỳ, nên một tool gồm nhiều thay đổi (item và các link của nó) được ghi trọn hoặc không ghi gì.
 
 ```python
 class ChangeSet:
@@ -151,14 +151,19 @@ Một thao tác vi phạm luật bị bỏ toàn bộ, kể cả khi nó gồm n
 
 | Tool | Gọi | Trả cho model |
 |---|---|---|
-| `change_add_item` | `ChangeSet.add_item` | `ok RR-new-3 (raw_requirement)` hoặc danh sách lỗi theo trường |
-| `change_supersede` | `ChangeSet.supersede` | xác nhận hoặc lỗi |
-| `change_set_status` | `ChangeSet.set_fields` cho trường lifecycle | xác nhận hoặc lỗi |
-| `change_add_link` | `ChangeSet.add_link` | xác nhận hoặc lỗi kèm đoạn văn gần nhất khi trích dẫn không khớp |
-| `change_review` | `ChangeSet.summary` | danh sách thay đổi hiện có, gọn |
-| `step_submit` | `ChangeSet.check_complete`; ghi `report`, `summary`, `review` của bước | lỗi còn lại, hoặc kết thúc loop |
+| `change_add_<kind>`, một tool cho mỗi loại item (`change_add_raw_requirement`, `change_add_latent_need`, ...) | với mỗi draft trong `items`, theo thứ tự, trong một `all_or_nothing` riêng: `ChangeSet.add_item` hoặc `rewrite_item`, rồi `add_link` cho từng field link của draft | `Written (raw_requirement): r1 as RR-004, r2 as RR-005`; khi có item bị từ chối, call trả lỗi gồm các item đã ghi và vị trí, `ref`, lý do của từng item bị từ chối, để model chỉ gửi lại các item đó |
+| `change_supersede` | `ChangeSet.supersede_item` cho mọi key, trong một `all_or_nothing` | xác nhận, hoặc lỗi khi một key không phải item hiện hành của document |
+| `change_review` | `ChangeSet.summary` | key của các item đã thêm, đã đổi, đã bỏ và số link đã thêm |
+| `step_submit` | kiểm tra document có ít nhất một item hiện hành của mỗi loại bắt buộc của bước (analyst: `raw_requirement`, `analyzed_requirement`); node ghi `report`, `summary`, `key_findings`, `open_questions`, `review` sau khi loop kết thúc | kết thúc loop, hoặc lỗi `rule_violation` nêu loại item còn thiếu |
 
 Output có cấu trúc của bước (report cho người dùng, summary của artifact, review brief) được truyền bằng tham số của `step_submit`, nên vẫn có schema và vẫn được kiểm tra.
+
+So với thiết kế ban đầu, phần đã làm khác ở ba điểm:
+
+- Mỗi loại item có tool riêng, với schema là draft của loại đó trong output của role. Schema riêng cho model biết đúng field của từng loại, và link nằm trong draft nên item và link được ghi cùng nhau; vì vậy không cần `change_add_link` riêng.
+- Không có `change_set_status`. Model đổi trường lifecycle bằng cách ghi lại item với key làm `ref`; `rewrite_item` đổi tại chỗ khi chỉ trường lifecycle khác.
+- Mỗi call của `change_add_<kind>` ghi một danh sách item cùng loại (`items`, tối đa `agents.write_tools.max_items`). Eval ngày 2026-12-28 cho thấy khi mỗi call chỉ ghi một item, analyst dùng hết giới hạn tool call cho raw requirement trong cả 12/12 run và không còn call nào cho analyzed requirement.
+- `check_complete` chỉ có ở dạng tối thiểu: `step_submit` từ chối khi document thiếu loại item bắt buộc của bước. Luật của từng call (schema, value list, link, trích dẫn, closed field như topic của plan) kiểm tra phần còn lại.
 
 ### 4.4 So sánh với cách hiện tại
 
@@ -177,7 +182,7 @@ Chi phí theo số lượt là điểm cần đo trước khi chọn cho từng 
 
 Model có thể trả nhiều tool call trong một response. Theo tài liệu [parallel tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use) của Anthropic, tính năng này bật mặc định và tắt bằng `disable_parallel_tool_use` trong `tool_choice`. Kết quả của mọi call được trả trong một user message duy nhất, mỗi call một `tool_result`, và các `tool_result` đứng trước mọi text của message đó. Provider tương thích OpenAI có tính năng tương ứng (`parallel_tool_calls`); model đang dùng cần được thử trước (D-T4).
 
-Một lượt ghi của analyst vì vậy có dạng: một response chứa mười `change_add_item` và năm `change_add_link`; harness chạy cả mười lăm call và trả mười lăm kết quả trong một message. Model nhận mọi lỗi cùng lúc và sửa trong lượt sau.
+Một lượt ghi của analyst vì vậy có dạng: một response chứa ba `change_add_raw_requirement`, mỗi call ghi raw requirement của một persona; harness chạy cả ba call theo thứ tự và trả ba kết quả trong một message. Model nhận mọi lỗi cùng lúc và sửa trong lượt sau. Ở lượt cuối, và khi đã hết tool call, model chỉ nhận tool nộp bài, để không dùng lượt đó cho một call khác.
 
 Quy tắc của harness:
 
@@ -348,7 +353,7 @@ Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hà
 
 | Role | Kiểu bước theo target design | Tool | Thay cho | Thứ tự |
 |---|---|---|---|---|
-| analyst | loop | `entries_overview`, `entries_read`, `transcript_read`, `transcript_search`, `change_add_item`, `change_supersede`, `change_set_status`, `change_add_link`, `change_review`, `step_submit` | prompt chứa mọi transcript; 5 hàm `_normalize_*` | 1 (pilot) |
+| analyst | loop | `entries_overview`, `entries_read`, `transcript_read`, `transcript_search`, `change_add_<kind>` cho sáu loại item, `change_supersede`, `change_review`, `step_submit` | prompt chứa mọi transcript; 5 hàm `_normalize_*` | 1 (pilot) |
 | requirement_engineer | loop | `entries_list`, `entries_read`, `entries_trace`, `change_*`, `step_submit`, `ask_user` | prompt chứa toàn bộ analysis và spec; `_normalize_engineer_*` | 2 |
 | backlog_manager | loop | `entries_list`, `entries_read`, `entries_coverage`, `change_*`, `step_submit` | prompt chứa toàn bộ spec và backlog | 3 |
 | validator | loop | `entries_list`, `entries_read`, `entries_trace`, `entries_coverage`, `change_add_item` (validation issue), `step_submit` (verdict) | `_fail_on_untestable`, `_normalized_check` | 4 |
@@ -405,8 +410,8 @@ Hai phiên bản sync và async của cùng truy vấn là chi phí của việc
 
 ## 10. Điểm cần quyết định
 
-- **D-T1. Role nào chuyển sang loop.** Đề xuất: pilot analyst, đo token, chi phí, thời gian và metric chất lượng so với baseline trên cùng bộ task; chỉ mở rộng khi chất lượng tăng và chi phí không vượt quá một ngưỡng nhóm chốt (ví dụ 1,5 lần).
+- **D-T1. Role nào chuyển sang loop.** Đã chọn: pilot analyst, đo token, chi phí, thời gian và metric chất lượng so với baseline trên cùng bộ task. Một role chuyển sang loop khi chất lượng không thấp hơn baseline và chi phí không quá 1,5 lần baseline.
 - **D-T2. Giới hạn loop mặc định** (`max_turns`, `max_tool_calls`) và có cho người dùng chỉnh không. Đề xuất: tham số của run như `max_steps`, không hiện trên trang ở đợt đầu.
 - **D-T3. Có cấp `notes_*` không.** Chỉ thêm khi trace cho thấy model quên việc trong loop dài.
-- **D-T4. Model của loop.** Loop nhiều lượt nhạy với khả năng gọi tool của model. Model hiện dùng trong demo (`deepseek-v4.1-flash` qua gateway OpenAI-compatible) cần được thử gọi tool song song và tuần tự trước khi pilot.
+- **D-T4. Model của loop.** Loop nhiều lượt nhạy với khả năng gọi tool của model. Đã thử model hiện dùng trong demo (`deepseek-v4.1-flash` qua gateway OpenAI-compatible) với hai tool đọc: cả ba lần gọi, model trả bốn tool call song song trong một response, đúng tham số. Model này vì vậy được dùng cho pilot.
 - **D-T5. `ask_user` thay cho câu hỏi trong output.** Đã chọn: sau A3, khi lời gọi trong loop là `@task` ([agent loop](20-agent-loop.md) mục 9); trước đó giữ task hỏi riêng. Lý do phải chờ A3 là loop cần lưu lịch sử khi dừng, và việc này phụ thuộc checkpointer của A3.

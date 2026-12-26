@@ -41,7 +41,7 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 
 ### 3.1 Đã là data trong `definition.v2.json`
 
-`agent_roles` (`key`, `label`, `description`, `prompt_version`, cùng `reads` và `writes`: các artifact kind mà bước của role được đọc và ghi), `stages`, `nodes`, `edges` (builder vẫn viết tay trong `graph.py`), `artifact_kinds`, `item_kinds`, `link_types`, `tools`, `value_lists`, `persona_aspects`, `directive_kinds`, `export_templates`, `run_parameters_schema` (`max_turns`, `max_iterations`, số persona, số nguồn), `state_schema`.
+`agent_roles` (`key`, `label`, `description`, `prompt_version`, cùng `reads` và `writes`: các artifact kind mà bước của role được đọc và ghi, và `execution` của role chạy kiểu `tool_loop`, hiện là analyst), `stages`, `nodes`, `edges` (builder vẫn viết tay trong `graph.py`), `artifact_kinds`, `item_kinds`, `link_types`, `tools`, `value_lists`, `persona_aspects`, `directive_kinds`, `export_templates`, `run_parameters_schema` (`max_turns`, `max_iterations`, số persona, số nguồn), `state_schema`.
 
 ### 3.2 Còn trong code
 
@@ -75,12 +75,19 @@ Mỗi phần tử của `agent_roles` mở rộng như sau. Tên field là đề
   "key": "analyst",
   "label": "Analyst",
   "description": "Extracts and analyzes requirements.",
-  "prompt_version": 3,
+  "prompt_version": 4,
   "execution": {
     "mode": "tool_loop",
-    "tools": ["entries_read", "entries_search", "transcript_read", "change_add", "change_supersede", "change_review"],
-    "loop": { "max_turns": 20, "max_tool_calls": 60 },
-    "max_attempts": 3
+    "tools": [
+      { "name": "entries_overview" },
+      { "name": "transcript_read" },
+      { "name": "change_add_raw_requirement" },
+      { "name": "change_supersede" },
+      { "name": "change_review" },
+      { "name": "step_submit" }
+    ],
+    "max_turns_parameter": "analyst_max_turns",
+    "max_tool_calls_parameter": "analyst_max_tool_calls"
   },
   "material": {
     "sections": [
