@@ -28,7 +28,7 @@ from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, assemble_prompt, command_catalog
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.context import ContextBuilder
-from khoailanggraph.shared.system_clock import elapsed_ms, monotonic_now
+from khoailanggraph.shared.types.clock import MILLISECONDS_PER_SECOND
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.application.ports import ReplyContext
@@ -38,17 +38,20 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.threads import ThreadMessage
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
+    from khoailanggraph.shared.types.clock import MonotonicClock
 
 logger = structlog.get_logger(__name__)
 
 
 @dataclass(frozen=True)
 class ReplyRequest:
-    """A message to decide about, in its project, and the clients of the models that decide."""
+    """A message to decide about, in its project, the clients of the models that decide, and the
+    clock that measures how long the decision takes."""
 
     project: ProjectSnapshot
     content: str
     clients: ModelClients
+    clock: MonotonicClock
 
 
 def command_lines() -> str:
@@ -123,7 +126,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     messages = assemble_prompt(prompt, built.texts)
     reads_allowed = ASSISTANCE.max_reads
     reads = context.reads
-    work = _Work(model.model_id, call_hooks, monotonic_now(), reads)
+    work = _Work(model.model_id, call_hooks, request.clock, request.clock(), reads)
     arrivals = work.arrivals
     try:
         while len(reads.calls) < reads_allowed:
@@ -166,13 +169,15 @@ class _Work:
 
     model_id: str
     call_hooks: MessageCallHooks
+    # The clock of the decision, and its time when the decision began.
+    clock: MonotonicClock
     started: float
     reads: ReadLog
     arrivals: list[ThreadMessage] = field(default_factory=list)
 
 
 def _usage_of(work: _Work) -> UsageTotals:
-    elapsed = elapsed_ms(work.started)
+    elapsed = int((work.clock() - work.started) * MILLISECONDS_PER_SECOND)
     if not work.model_id:
         return UsageTotals()
     return replace(work.call_hooks.usage, duration_ms=elapsed)

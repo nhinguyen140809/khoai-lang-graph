@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Protocol
 from khoailanggraph.modules.execution.domain import messages
 from khoailanggraph.modules.usage import BudgetStatus, month_of
 from khoailanggraph.modules.workflow import RunLimitError
-from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -69,7 +68,7 @@ class MonthBudgetGuard(CallGuard):
         budget = self._walk.month_budget
         if budget is None:
             return
-        start, end = month_of(utcnow())
+        start, end = month_of(self._walk.clock())
         spent = self._walk.costs.spent_usd_of_user_in(self._walk.run.started_by, start, end)
         if BudgetStatus(budget_usd=budget, spent_usd=spent).is_spent():
             msg = messages.MONTH_BUDGET_SPENT.format(budget=budget)

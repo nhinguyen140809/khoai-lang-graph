@@ -7,12 +7,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from pydantic import TypeAdapter
-
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.project_refs import project_refs
 from khoailanggraph.modules.execution.application.run_recovery import (
-    StoppedRunStores,
+    StoppedRunDependencies,
     undo_lost_step,
 )
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
@@ -31,17 +29,14 @@ from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from uuid import UUID
 
     from khoailanggraph.modules.execution.application.ports import ChangeSetStore, RunRewind
     from khoailanggraph.modules.execution.application.run_walk import RunWalk
     from khoailanggraph.modules.runs import Run, RunDirectiveSink, RunStep, RunStepStore
     from khoailanggraph.modules.threads import ThreadMessage
-    from khoailanggraph.shared.random_ids import UUID
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
-# The questions of a review and the answers of the user, as their rows keep them.
-_ASKED = TypeAdapter(list[workflow.AskedQuestion])
-_ANSWERS = TypeAdapter(dict[str, workflow.QuestionAnswer])
 
 
 @dataclass
@@ -61,7 +56,7 @@ class StartingState:
         retried_from = self.walk.run_store.retried_step_of(self.walk.run)
         answered = self.walk.interrupts.by_id(resume_interrupt) if resume_interrupt else None
         lost_step = undo_lost_step(
-            self._stopped_run_stores(),
+            self._stopped_run_dependencies(),
             self.walk.run,
             None if answered is None else answered.step_id,
         )
@@ -78,15 +73,16 @@ class StartingState:
             return self._retried_state(retried_from)
         return self._started_state()
 
-    def _stopped_run_stores(self) -> StoppedRunStores:
+    def _stopped_run_dependencies(self) -> StoppedRunDependencies:
         walk = self.walk
-        return StoppedRunStores(
+        return StoppedRunDependencies(
             runs=walk.run_store,
             steps=walk.step_store,
             events=walk.events,
             thread_messages=walk.thread_messages,
             costs=walk.costs,
             rewind=self.rewind,
+            clock=walk.clock,
         )
 
     def _first_message(self, starting: ThreadMessage | None) -> ThreadMessage | None:
@@ -128,10 +124,8 @@ class StartingState:
             raise ValueError(msg)
         state = workflow.checked_state(saved)
         option = str(decision.option or "")
-        asked = _ASKED.validate_python([dict(question) for question in interrupt.questions])
-        given = _ANSWERS.validate_python(
-            {key: dict(answer) for key, answer in decision.answers.items()}
-        )
+        asked = workflow.asked_questions_of(interrupt.questions)
+        given = workflow.question_answers_of(decision.answers)
         outcome = workflow.answered_outcome(
             NodeId(interrupt.node), option, decision.feedback, asked, given
         )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 
-MILLISECONDS_PER_SECOND = 1000
+from khoailanggraph.shared.types.clock import MILLISECONDS_PER_SECOND
 
 
 def utcnow() -> datetime:

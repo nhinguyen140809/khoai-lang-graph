@@ -13,6 +13,7 @@ from khoailanggraph.modules.assistant.infrastructure import commands, tools
 from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
+from khoailanggraph.shared.system_clock import monotonic_now
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -126,5 +127,5 @@ async def decide(
 ) -> AssistantOutcome:
     """Which kind the message is, and for a question about the application, its answer, read
     through `session`."""
-    request = ReplyRequest(asked.project, asked.content, asked.clients)
+    request = ReplyRequest(asked.project, asked.content, asked.clients, monotonic_now)
     return await decide_reply(request, SqlReplyContext(session, asked), watcher)
