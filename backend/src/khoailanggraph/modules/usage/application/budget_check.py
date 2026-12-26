@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.usage.domain import calendar_months, messages
-from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
-from khoailanggraph.modules.usage.domain.budget_status import BudgetStatus
-from khoailanggraph.modules.usage.domain.effective_budget import effective_budget_usd
+from khoailanggraph.modules.usage.domain.budget.budget_period import BudgetPeriod
+from khoailanggraph.modules.usage.domain.budget.budget_status import BudgetStatus
+from khoailanggraph.modules.usage.domain.budget.effective_budget import effective_budget_usd
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:

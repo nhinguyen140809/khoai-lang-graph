@@ -29,13 +29,13 @@ from khoailanggraph.modules.documents.infrastructure.api.router import router as
 from khoailanggraph.modules.execution.infrastructure.message_api.message_router import (
     router as message_router,
 )
-from khoailanggraph.modules.exports.infrastructure.router import router as exports_router
+from khoailanggraph.modules.exports.infrastructure.api.router import router as exports_router
 from khoailanggraph.modules.model_catalog.infrastructure.router import (
     router as model_catalog_router,
 )
 from khoailanggraph.modules.projects.infrastructure.router import router as projects_router
 from khoailanggraph.modules.runs.infrastructure.api.router import router as runs_router
-from khoailanggraph.modules.threads.infrastructure.router import router as threads_router
+from khoailanggraph.modules.threads.infrastructure.api.router import router as threads_router
 from khoailanggraph.modules.trace_links.infrastructure.router import router as trace_links_router
 from khoailanggraph.modules.usage.adapters import usage_router
 from khoailanggraph.modules.workflow.infrastructure.router import router as workflow_router

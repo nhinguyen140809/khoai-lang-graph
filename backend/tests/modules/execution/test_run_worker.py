@@ -35,8 +35,8 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.modules.threads.infrastructure import message_store
-from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
+from khoailanggraph.modules.threads.infrastructure.messages import message_store
+from khoailanggraph.modules.threads.infrastructure.messages.message_store import lock_thread
 from khoailanggraph.modules.usage import BudgetPeriod, CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.modules.usage.infrastructure.tables import BudgetRow, CostEntryRow

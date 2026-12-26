@@ -7,8 +7,8 @@ from http import HTTPStatus
 
 from fastapi import APIRouter, Request, Response
 
-from khoailanggraph.modules.accounts.application.password_sign_in import PasswordCredentials
-from khoailanggraph.modules.accounts.application.user_sessions import SessionClient
+from khoailanggraph.modules.accounts.application.auth.password_sign_in import PasswordCredentials
+from khoailanggraph.modules.accounts.application.auth.user_sessions import SessionClient
 from khoailanggraph.modules.accounts.infrastructure.auth import rate_limits as auth_rate_limits
 from khoailanggraph.modules.accounts.infrastructure.auth.schemas import (
     LoginBody,  # noqa: TC001 - FastAPI reads the annotation at run time

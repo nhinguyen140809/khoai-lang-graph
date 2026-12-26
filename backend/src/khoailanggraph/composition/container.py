@@ -32,7 +32,7 @@ from khoailanggraph.modules.artifacts.infrastructure.api.dependencies import (
     ArtifactPorts,
 )
 from khoailanggraph.modules.execution import adapters as execution_adapters
-from khoailanggraph.modules.exports.infrastructure.dependencies import EXPORT_PORTS, ExportPorts
+from khoailanggraph.modules.exports.infrastructure.api.dependencies import EXPORT_PORTS, ExportPorts
 from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
     MODEL_CATALOG_PORTS,
     MODEL_REGISTRY,
@@ -54,7 +54,7 @@ from khoailanggraph.modules.runs.infrastructure.api.dependencies import (
     RUN_SETTINGS,
     RunPorts,
 )
-from khoailanggraph.modules.threads.infrastructure.dependencies import THREAD_PORTS, ThreadPorts
+from khoailanggraph.modules.threads.infrastructure.api.dependencies import THREAD_PORTS, ThreadPorts
 from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TRACE_LINK_PORTS,
     TraceLinkPorts,

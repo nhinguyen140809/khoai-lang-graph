@@ -10,7 +10,7 @@ from khoailanggraph.shared.types.errors import field_invalid
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from khoailanggraph.modules.accounts.application.user_sessions import UserSessions
+    from khoailanggraph.modules.accounts.application.auth.user_sessions import UserSessions
     from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
     from khoailanggraph.modules.accounts.domain.password_verification import (
         PasswordHasher,

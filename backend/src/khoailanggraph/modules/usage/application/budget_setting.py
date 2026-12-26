@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.usage.domain import messages
-from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
+from khoailanggraph.modules.usage.domain.budget.budget_period import BudgetPeriod
 from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:

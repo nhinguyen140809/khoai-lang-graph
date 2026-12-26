@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
+    from khoailanggraph.modules.usage.domain.budget.budget_period import BudgetPeriod
     from khoailanggraph.shared.types.user_id import UserId
 
 

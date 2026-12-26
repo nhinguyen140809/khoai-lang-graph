@@ -24,10 +24,10 @@ from khoailanggraph.modules.artifacts.infrastructure.api.dependencies import (
     owned_item_or_deleted,
 )
 from khoailanggraph.modules.documents.infrastructure.api.dependencies import owned_document
-from khoailanggraph.modules.exports.infrastructure.dependencies import owned_export
+from khoailanggraph.modules.exports.infrastructure.api.dependencies import owned_export
 from khoailanggraph.modules.projects.infrastructure.dependencies import owned_project
 from khoailanggraph.modules.runs.infrastructure.api.dependencies import owned_run
-from khoailanggraph.modules.threads.infrastructure.dependencies import owned_thread
+from khoailanggraph.modules.threads.infrastructure.api.dependencies import owned_thread
 from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     open_artifact,
     open_item_or_deleted,

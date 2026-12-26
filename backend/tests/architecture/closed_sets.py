@@ -36,7 +36,7 @@ NOT_CLOSED_SETS: dict[str, str] = {
     "modules.artifacts.domain.content.items.persona.PersonaContent.stakeholder_type": (
         "one of the stakeholder types that the elicitation plan of the project lists"
     ),
-    "modules.exports.infrastructure.schemas.ExportBody.format": (
+    "modules.exports.infrastructure.api.schemas.ExportBody.format": (
         "a field of a request that a rule checks with a message of its own"
     ),
 }

@@ -13,8 +13,8 @@ from khoailanggraph.modules.threads.application.message_store import (
     AsyncThreadMessageStore,
     AsyncThreadWrites,
 )
-from khoailanggraph.modules.threads.infrastructure.message_rows import message_of
-from khoailanggraph.modules.threads.infrastructure.message_store import (
+from khoailanggraph.modules.threads.infrastructure.messages.message_rows import message_of
+from khoailanggraph.modules.threads.infrastructure.messages.message_store import (
     SqlThreadMessageReads,
     lock_thread,
     thread_message_store,

@@ -8,14 +8,16 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Request
 
-from khoailanggraph.modules.accounts.application.account_creation import AccountCreation
-from khoailanggraph.modules.accounts.application.password_change import PasswordChange
-from khoailanggraph.modules.accounts.application.password_sign_in import PasswordSignInMethod
-from khoailanggraph.modules.accounts.application.profile import Profiles
-from khoailanggraph.modules.accounts.application.registration import PasswordRegistration
-from khoailanggraph.modules.accounts.application.sign_in import SignIn
-from khoailanggraph.modules.accounts.application.user_sessions import UserSessions
-from khoailanggraph.modules.accounts.application.user_settings_service import UserSettingsService
+from khoailanggraph.modules.accounts.application.auth.account_creation import AccountCreation
+from khoailanggraph.modules.accounts.application.auth.password_change import PasswordChange
+from khoailanggraph.modules.accounts.application.auth.password_sign_in import PasswordSignInMethod
+from khoailanggraph.modules.accounts.application.auth.registration import PasswordRegistration
+from khoailanggraph.modules.accounts.application.auth.sign_in import SignIn
+from khoailanggraph.modules.accounts.application.auth.user_sessions import UserSessions
+from khoailanggraph.modules.accounts.application.profile.profiles import Profiles
+from khoailanggraph.modules.accounts.application.profile.user_settings_service import (
+    UserSettingsService,
+)
 from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
 from khoailanggraph.modules.accounts.infrastructure.credentials.hashing import (
     PASSWORD_HASHER,

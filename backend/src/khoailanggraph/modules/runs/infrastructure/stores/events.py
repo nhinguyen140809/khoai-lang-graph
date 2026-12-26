@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.runs.application.ports import RunEventsBesideWalk
-from khoailanggraph.modules.runs.application.run_event_log import RunEventLog
+from khoailanggraph.modules.runs.application.run_state.run_event_log import RunEventLog
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.database.numbering import insert_numbered, next_number

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import fields
 
-from khoailanggraph.modules.accounts.application.user_settings_service import SettingField
+from khoailanggraph.modules.accounts.application.profile.user_settings_service import SettingField
 from khoailanggraph.modules.accounts.domain.user_settings import UserSettings
 from khoailanggraph.modules.accounts.infrastructure.user_settings.schemas import (
     SETTING_API_NAMES,

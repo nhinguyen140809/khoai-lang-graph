@@ -8,8 +8,8 @@ from khoailanggraph.modules.accounts.domain import messages
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.accounts.application.sign_in_method import SignInMethod
-    from khoailanggraph.modules.accounts.application.user_sessions import (
+    from khoailanggraph.modules.accounts.application.auth.sign_in_method import SignInMethod
+    from khoailanggraph.modules.accounts.application.auth.user_sessions import (
         SessionClient,
         UserSessions,
     )
