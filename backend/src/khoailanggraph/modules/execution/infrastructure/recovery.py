@@ -1,119 +1,64 @@
-"""What happens to a run whose process stopped while it walked: it ends, or goes on from the step
-that was lost."""
+"""The recovery of the runs whose process stopped, over a session: the stores that the rule of
+`run_recovery` works with, and the rewind of the documents of a project."""
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.execution.application.ports import RunRewind
+from khoailanggraph.modules.execution.application.run_recovery import (
+    StoppedRunStores,
+    runs_to_start_again,
+)
 from khoailanggraph.modules.execution.infrastructure import restore
 from khoailanggraph.modules.runs.adapters import run_event_log, run_step_store, run_store
 from khoailanggraph.modules.threads.adapters import thread_message_store
-from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.database.origin import Origin
-from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.errors import ErrorCode
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.database.origin import Actor, Origin
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy import Engine
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.runs import Run, RunStep, RunStepStore, RunStore
-    from khoailanggraph.shared.types.aggregate_ids import RunId
-
-RESTARTED = "The server restarted while the run was working."
-STEP_LOST = "The process that ran the step stopped; the step runs again."
+    from khoailanggraph.modules.runs import RunStep, RunStore
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, UserId
 
 
 def recover_runs(engine: Engine) -> list[RunId]:
-    """What the API does when it starts again: a run that was `running` lost the step in
-    progress and fails with `server_restarted`; a run that was `queued` is returned to be started;
-    a run that was `interrupted` waits as before."""
-    queued: list[RunId] = []
+    """End the runs that were `running` when the app stopped, and return the ones that were
+    `queued`, to be started; see `runs_to_start_again`."""
     with make_sync_session_factory(engine)() as session:
-        runs = run_store(session)
-        for run in runs.walked_runs():
-            if run.status == RunStatus.QUEUED:
-                queued.append(run.id)
-                continue
-            fail_stopped_run(session, runs, run, RESTARTED)
+        queued = runs_to_start_again(stopped_run_stores(session))
         session.commit()
     return queued
 
 
-def fail_stopped_run(session: Session, runs: RunStore, run: Run, message: str) -> None:
-    """End a run whose process stopped, and undo the step that was lost."""
-    thread_message_store(session).writes.lock_thread(run.thread_id)
-    run.fail(utcnow(), ErrorCode.SERVER_RESTARTED, message)
-    steps = run_step_store(session)
-    for step in steps.running_steps_of_run(run.id):
-        _undo(session, steps, run, step, message)
-    events = run_event_log(session)
-    events.append(
-        run.id,
-        RunEventType.ERROR,
-        {"message": message, "code": ErrorCode.SERVER_RESTARTED, "stage": run.current_stage},
-    )
-    done = events.append(run.id, RunEventType.DONE, {"status": RunStatus.FAILED})
-    run.note_last_event(done, utcnow())
-    runs.save(run)
-
-
-def _undo(session: Session, steps: RunStepStore, run: Run, step: RunStep, reason: str) -> None:
-    """Close a lost step, and put the project back to how it was before it. A step saves its writes
-    only when it succeeds; this takes away what a step left in another way."""
-    step.undo(utcnow(), reason)
-    steps.save(step)
-    restore.bring_back(
-        session, run.project_id, step, Origin.of_agent(run_id=run.id, step_id=step.id)
+def stopped_run_stores(session: Session, runs: RunStore | None = None) -> StoppedRunStores:
+    """The stores of the recovery in `session`; `runs` when the caller holds them already."""
+    return StoppedRunStores(
+        runs=run_store(session) if runs is None else runs,
+        steps=run_step_store(session),
+        events=run_event_log(session),
+        thread_messages=thread_message_store(session),
+        costs=sync_cost_ledger(session),
+        rewind=SqlRunRewind(session),
     )
 
 
-def undo_lost_step(
-    session: Session, steps: RunStepStore, run: Run, review_step_id: UUID | None
-) -> RunStep | None:
-    """Undo the last step that a stopped process began in this part of the run, so that the walk
-    can begin it again, and return it; None when no step began yet.
+class SqlRunRewind(RunRewind):
+    """The rewind of the documents of a project, in the session of a walk."""
 
-    A part starts with the run, or with the answer to the review that the step `review_step_id`
-    asked. The last step is done again even if it had ended, because what comes after it was not
-    recorded; this happens when the process stops between two steps.
-    """
-    review_step = None if review_step_id is None else steps.by_id(review_step_id)
-    lost_step = steps.last_step_after(
-        run.id, review_step.sequence if review_step is not None else 0
-    )
-    if lost_step is None:
-        return None
-    _undo(session, steps, run, lost_step, STEP_LOST)
-    # The state after it counts no more; a step begins with the state of the last step that has one.
-    steps.keep_state(lost_step.id, None)
-    thread_message_store(session).deliveries.take_back_from_step(lost_step.id)
-    run_event_log(session).append(
-        run.id,
-        RunEventType.NODE_END,
-        {
-            "node": lost_step.node,
-            "step_id": str(lost_step.id),
-            "status": lost_step.status,
-            "usage": asdict(
-                sync_cost_ledger(session)
-                .usage_of_sources([lost_step.id])
-                .get(lost_step.id, UsageTotals())
-            ),
-        },
-        step_id=lost_step.id,
-    )
-    return lost_step
+    def __init__(self, session: Session) -> None:
+        self._session = session
 
-
-def last_saved_state(steps: RunStepStore, run: Run) -> dict[str, object] | None:
-    """The workflow state after the last step of the run that saved one."""
-    step = steps.last_step_with_state(run.id)
-    return None if step is None else steps.state_of(step.id)
+    def bring_back_before(
+        self, step: RunStep, project_id: ProjectId, by_user: UserId | None = None
+    ) -> None:
+        """Set the documents of the project back to how they were before `step` ran."""
+        by = (
+            Origin.of_agent(run_id=step.run_id, step_id=step.id)
+            if by_user is None
+            else Origin(actor=Actor.USER, user_id=by_user, run_id=step.run_id)
+        )
+        restore.bring_back(self._session, project_id, step, by)

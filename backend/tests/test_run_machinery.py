@@ -17,7 +17,7 @@ from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
 from khoailanggraph.modules.execution.infrastructure.recovery import recover_runs
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
@@ -128,7 +128,7 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
         item.version += 1
 
         with pytest.raises(StaleItemError):
-            run_unit_of_work(session).save(changes, RunJournal(session))
+            run_unit_of_work(session).save(changes, SqlRunJournal(session))
 
         assert item.content_json == words
 
@@ -153,7 +153,7 @@ async def test_a_change_set_saves_several_changes_of_one_item_read_at_one_versio
         content = {**json.loads(item.content_json or b"{}"), "title": "Other words"}
         changes.rewrite_item(item.id, content, reason=REWORK, expected_version=read)
 
-        run_unit_of_work(session).save(changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, SqlRunJournal(session))
 
         session.refresh(item)
         assert item.review_status == ReviewStatus.SUPERSEDED
@@ -194,7 +194,7 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
             [set(changes.entries.links_from(item_id)) for item_id in written],
         )
 
-        run_unit_of_work(session).save(changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, SqlRunJournal(session))
 
         saved = run_unit_of_work(session).change_set().entries
         assert staged == (
@@ -227,7 +227,7 @@ async def test_a_link_stays_up_to_date_while_the_words_of_its_target_do(
         changes.change_item(target.id, {"validation_status": "confirmed"}, reason=REWORK)
         changes.move_item(target.id, None, 1, reason=REWORK)
 
-        run_unit_of_work(session).save(changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, SqlRunJournal(session))
 
         session.refresh(link)
         assert target.version == before + 2

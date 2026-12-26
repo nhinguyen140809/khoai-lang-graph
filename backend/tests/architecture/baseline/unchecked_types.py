@@ -12,6 +12,6 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.artifacts.domain.content.registry": 4,
     "modules.artifacts.domain.content_rules": 1,
     "modules.artifacts.infrastructure.tables": 1,
-    "modules.execution.infrastructure.graph_walker": 4,
+    "modules.execution.application.graph_walker": 4,
     "modules.model_access.infrastructure.registry_file": 1,
 }

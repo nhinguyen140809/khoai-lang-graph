@@ -7,18 +7,20 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol, cast
 
-from khoailanggraph.modules.execution.infrastructure.step_guards import Verdict
+from khoailanggraph.modules import workflow
+from khoailanggraph.modules.execution.application.step_guards import Verdict
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-    from khoailanggraph.modules.execution.infrastructure.step_execution import NodeReturn
     from khoailanggraph.modules.workflow import REState, RunContext
 
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
 # limit of the graph leaves room for them, so that the run reaches its own limit first.
 SUPERSTEPS_PER_STEP = 2
 MIN_RECURSION_LIMIT = 50
+# What a node returned: the keys of the state that it changes.
+type NodeReturn = workflow.REStateUpdate
 # What the graph streams that belongs to no node.
 NOT_NODES = frozenset({"__interrupt__", "__end__"})
 

@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
+from khoailanggraph.modules.execution.application.ports import WalkTrace
 from khoailanggraph.shared.observability.genai import workflow_attributes
 from khoailanggraph.shared.observability.tracing import OpenSpan, open_span, span
 
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 
-class WalkTrace:
+class SpanWalkTrace(WalkTrace):
     """The trace of one walk of a run: the span of the walk and the one of its current step."""
 
     def __init__(self, root: OpenSpan) -> None:
@@ -71,7 +72,7 @@ def walk_trace(
     project_id: ProjectId,
     workflow_name: str,
     is_resumed: bool = False,
-) -> Iterator[WalkTrace]:
+) -> Iterator[SpanWalkTrace]:
     """The trace around one walk of a run of `workflow_name`."""
     attributes = {
         **workflow_attributes(workflow_name, str(thread_id)),
@@ -81,7 +82,7 @@ def walk_trace(
     }
     name = f"invoke_workflow {workflow_name}"
     with span(name, attributes, new_trace=True, span_type=OpenSpan) as root:
-        trace = WalkTrace(root)
+        trace = SpanWalkTrace(root)
         try:
             yield trace
         finally:

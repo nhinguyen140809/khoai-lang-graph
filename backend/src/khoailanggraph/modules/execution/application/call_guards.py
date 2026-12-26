@@ -15,8 +15,8 @@ from khoailanggraph.shared.types.errors import ErrorCode
 if TYPE_CHECKING:
     from datetime import timedelta
 
-    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
-    from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
+    from khoailanggraph.modules.execution.application.run_walk import RunWalk
+    from khoailanggraph.modules.execution.application.step_execution import StepExecution
 
 
 class CallGuard(Protocol):

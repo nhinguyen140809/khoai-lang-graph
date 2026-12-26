@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
-    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from khoailanggraph.modules.execution.application.run_walk import RunWalk
     from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.shared.search.contract import DocumentSearch, SearchOptions
 

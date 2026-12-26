@@ -21,10 +21,11 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ProjectKeyCounterRow,
 )
 from khoailanggraph.modules.execution.adapters import RUN_JOB
-from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.application.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.application.run_walk import RunWalk
+from khoailanggraph.modules.execution.application.step_execution import StepExecution
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
-from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
-from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
+from khoailanggraph.modules.execution.infrastructure.step_results import SessionWalkTransaction
 from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
@@ -138,7 +139,9 @@ def _work_until_commit(app: FastAPI, number: int, script: DemoCalls) -> bool:
 
     def noting_script(steps: StepExecution, name: str) -> None:
         keys.clear()
-        keys.update(_key_counters(steps.walk.session))
+        transaction = steps.walk.transaction
+        assert isinstance(transaction, SessionWalkTransaction)
+        keys.update(_key_counters(transaction.session))
         calls.clear()
         calls.update(script.counts)
         begin(steps, NodeId(name))
