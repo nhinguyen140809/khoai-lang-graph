@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 SCHEMAS = REPO_ROOT / "docs" / "schemas"
 WORKFLOW = REPO_ROOT / "docs" / "workflow"
 META = json.loads((SCHEMAS / "content-schema.meta.schema.json").read_text(encoding="utf-8"))
