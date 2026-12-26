@@ -225,10 +225,8 @@ async def test_interrupts_come_oldest_first_with_the_decision_of_a_resolved_one(
     assert everything[1]["decision"] is None
     assert [entry["node"] for entry in waiting] == ["checkpoint_analysis"]
     assert everything[0]["review_artifacts"] == []
-    # An option shows every field, the words that the review did not add as null.
-    assert everything[0]["options"] == [
-        {**options[0], "description": None, "suggested_feedback": None}
-    ]
+    # An option leaves out the words that the review did not add, instead of giving null.
+    assert everything[0]["options"] == [options[0]]
 
 
 async def test_a_status_that_no_interrupt_has_is_refused(client: AsyncClient) -> None:

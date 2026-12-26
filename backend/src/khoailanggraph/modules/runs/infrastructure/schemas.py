@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, Field, JsonValue
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.workflow import (
@@ -125,6 +125,12 @@ class QuestionAnswer(BaseModel):
     number: float | None = None
 
 
+def _is_absent(value: object) -> bool:
+    """Whether an optional field has no value, so that a response leaves it out instead of giving
+    null."""
+    return value is None
+
+
 class InterruptOption(BaseModel):
     """An option that the user picks to resolve an interrupt, with the words that the review of
     this case adds to it."""
@@ -134,8 +140,8 @@ class InterruptOption(BaseModel):
     requires_feedback: bool
     approves: bool
     is_default: bool
-    description: str | None = None
-    suggested_feedback: str | None = None
+    description: str | None = Field(default=None, exclude_if=_is_absent)
+    suggested_feedback: str | None = Field(default=None, exclude_if=_is_absent)
 
 
 class QuestionChoice(BaseModel):
@@ -143,7 +149,7 @@ class QuestionChoice(BaseModel):
 
     key: str
     label: str
-    description: str | None = None
+    description: str | None = Field(default=None, exclude_if=_is_absent)
     requires_text: bool
 
 
