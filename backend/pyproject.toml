@@ -361,6 +361,19 @@ ignore_imports = [
     "khoailanggraph.modules.runs.domain.execution_config -> pydantic",
 ]
 
+# The package of a module is its public API and holds no framework, so that the domain and the
+# application of another module may import it. Its adapters (the stores over a database session, the
+# routes, the dependencies, the settings) are in its `adapters`, which only infrastructure and the
+# entry points import.
+[[tool.importlinter.contracts]]
+name = "The domain and the application of a module import no adapters of a module"
+type = "forbidden"
+source_modules = [
+    "khoailanggraph.modules.*.domain",
+    "khoailanggraph.modules.*.application",
+]
+forbidden_modules = ["khoailanggraph.modules.*.adapters"]
+
 # The artifacts and the trace links hold the content of the workflow: the domain of the artifacts
 # holds its entries, its rules and, in `content`, the model and the JSON schema of each kind, which
 # the workflow reads too. Only these models are written with pydantic.
