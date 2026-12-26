@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-    from khoailanggraph.modules.runs import Run, RunStep
+    from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.modules.workflow import ItemRef, StepResult
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
@@ -96,13 +96,9 @@ class ChangeSetStore(Protocol):
 class RunRewind(Protocol):
     """The undo of what a run did from one of its steps on."""
 
-    def undo_lost_step(self, run: Run, review_step_id: UUID | None) -> RunStep | None:
-        """Undo the last step that a stopped process began in this part of the run, and return
-        it; None when no step began yet. A part starts with the run, or with the answer to the
-        review that the step `review_step_id` asked."""
-        ...
-
-    def bring_back_before(self, step: RunStep, project_id: ProjectId, by_user: UserId) -> None:
-        """Set the documents of the project back to how they were before `step` ran, as the user
-        asked."""
+    def bring_back_before(
+        self, step: RunStep, project_id: ProjectId, by_user: UserId | None = None
+    ) -> None:
+        """Set the documents of the project back to how they were before `step` ran: as the user
+        `by_user` asked, or without one as the agent of the step that is undone."""
         ...

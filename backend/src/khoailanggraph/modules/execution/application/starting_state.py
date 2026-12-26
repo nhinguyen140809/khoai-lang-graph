@@ -11,6 +11,10 @@ from pydantic import TypeAdapter
 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.project_refs import project_refs
+from khoailanggraph.modules.execution.application.run_recovery import (
+    StoppedRunStores,
+    undo_lost_step,
+)
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
@@ -56,8 +60,10 @@ class StartingState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
         retried_from = self.walk.run_store.retried_step_of(self.walk.run)
         answered = self.walk.interrupts.by_id(resume_interrupt) if resume_interrupt else None
-        lost_step = self.rewind.undo_lost_step(
-            self.walk.run, None if answered is None else answered.step_id
+        lost_step = undo_lost_step(
+            self._stopped_run_stores(),
+            self.walk.run,
+            None if answered is None else answered.step_id,
         )
         saved = (
             _last_saved_state(self.walk.step_store, self.walk.run)
@@ -71,6 +77,17 @@ class StartingState:
         if retried_from is not None:
             return self._retried_state(retried_from)
         return self._started_state()
+
+    def _stopped_run_stores(self) -> StoppedRunStores:
+        walk = self.walk
+        return StoppedRunStores(
+            runs=walk.run_store,
+            steps=walk.step_store,
+            events=walk.events,
+            thread_messages=walk.thread_messages,
+            costs=walk.costs,
+            rewind=self.rewind,
+        )
 
     def _first_message(self, starting: ThreadMessage | None) -> ThreadMessage | None:
         """The message that the project started from, else the message that started the run."""

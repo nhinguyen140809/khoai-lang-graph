@@ -8,8 +8,9 @@ from uuid import UUID
 
 import structlog
 
+from khoailanggraph.modules.execution.application.run_recovery import fail_stopped_run
 from khoailanggraph.modules.execution.infrastructure.job_kinds import RUN_JOB
-from khoailanggraph.modules.execution.infrastructure.recovery import fail_stopped_run
+from khoailanggraph.modules.execution.infrastructure.recovery import stopped_run_stores
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.modules.runs.adapters import interrupt_store, run_store
 from khoailanggraph.shared.database.db import make_sync_session_factory
@@ -83,7 +84,7 @@ class RunJobHandler(JobHandler):
             runs = run_store(session)
             run = _run_to_walk(session, runs, claim)
             if run is not None:
-                fail_stopped_run(session, runs, run, GIVEN_UP)
+                fail_stopped_run(stopped_run_stores(session, runs), run, GIVEN_UP)
                 session.commit()
 
     def _has_work(self, claim: Claim) -> bool:
