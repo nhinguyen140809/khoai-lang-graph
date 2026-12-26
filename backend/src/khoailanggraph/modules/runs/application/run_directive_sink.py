@@ -20,7 +20,10 @@ if TYPE_CHECKING:
 
 
 class RunDirectiveSink(DirectiveSink, Protocol):
-    """The directives of the runs, read and written in the transaction of a walk."""
+    """The directives of the runs, read and written in the transaction of a walk.
+
+    Part of the run state store; the package docstring lists its ports.
+    """
 
     def create_directive(  # noqa: PLR0913 - the fields of a directive
         self,

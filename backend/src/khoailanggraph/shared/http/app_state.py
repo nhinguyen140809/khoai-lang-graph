@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 from weakref import WeakKeyDictionary
 
+from fastapi import Request  # noqa: TC002 - FastAPI reads the annotation at run time
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 
@@ -18,7 +20,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from khoailanggraph.shared.settings import Settings
+    from khoailanggraph.shared.settings import PlatformSettings
 
 
 class AppState:
@@ -48,7 +50,7 @@ class AppKey[T]:
         return provider()
 
 
-SETTINGS: AppKey[Settings] = AppKey("settings")
+PLATFORM_SETTINGS: AppKey[PlatformSettings] = AppKey("platform_settings")
 SESSION_FACTORY: AppKey[async_sessionmaker[AsyncSession]] = AppKey("session_factory")
 SYNC_ENGINE: AppKey[Engine] = AppKey("sync_engine")
 
@@ -64,9 +66,18 @@ def state_of[T](app: FastAPI, key: AppKey[T]) -> T:
     return key.of(state)
 
 
-def settings_of(app: FastAPI) -> Settings:
-    """The settings the application was created with."""
-    return state_of(app, SETTINGS)
+def platform_settings_of(app: FastAPI) -> PlatformSettings:
+    """The settings of the platform that the application was created with."""
+    return state_of(app, PLATFORM_SETTINGS)
+
+
+def state_dependency[T](key: AppKey[T]) -> Callable[[Request], T]:
+    """A dependency of a route that gives the value of the state of the application under `key`."""
+
+    def value_of_key(request: Request) -> T:
+        return state_of(request.app, key)
+
+    return value_of_key
 
 
 def mark_started(app: FastAPI) -> None:

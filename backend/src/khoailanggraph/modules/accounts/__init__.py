@@ -9,9 +9,11 @@ accounts serve through a port; the composition root wires it.
 """
 
 from khoailanggraph.modules.accounts.application.facade import AccountsFacade
+from khoailanggraph.modules.accounts.infrastructure.auth_settings import AuthSettings
 from khoailanggraph.modules.accounts.infrastructure.facade import accounts_facade
 
 __all__ = [
     "AccountsFacade",
+    "AuthSettings",
     "accounts_facade",
 ]

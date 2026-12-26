@@ -31,8 +31,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs.domain.run import NewRun
+    from khoailanggraph.modules.runs.infrastructure.run_settings import RunSettings
     from khoailanggraph.modules.usage import BudgetCheck
-    from khoailanggraph.shared.settings import RunSettings
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 

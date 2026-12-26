@@ -20,6 +20,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     page_grading,
     plan_queries,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import AgentSettings
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     corpus_fields,
 )
@@ -62,7 +63,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
 )
 from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.search.contract import SearchHit
-from khoailanggraph.shared.settings import AgentSettings
 
 logger = structlog.get_logger(__name__)
 

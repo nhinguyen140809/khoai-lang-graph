@@ -13,7 +13,7 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.shared.http import messages
-from khoailanggraph.shared.http.app_state import session_factory_of, settings_of
+from khoailanggraph.shared.http.app_state import platform_settings_of, session_factory_of
 from khoailanggraph.shared.http.guard_errors import SAFE_METHODS, UNSAFE_METHODS, raises
 from khoailanggraph.shared.settings import AppEnv
 from khoailanggraph.shared.types.errors import ErrorCode, forbidden
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
-    from khoailanggraph.shared.settings import Settings
+    from khoailanggraph.shared.settings import PlatformSettings
 
 # How long a client keeps an answer: without end, or not without asking the server again.
 KEPT_FOREVER = "public, max-age=31536000, immutable"
@@ -69,7 +69,7 @@ def check_origin(
         return
     if origin is None:
         raise forbidden(messages.ORIGIN_CHECK_FAILED)
-    http = settings_of(request.app).http
+    http = platform_settings_of(request.app).http
     request_host = request.url.netloc
     origin_host = origin.removeprefix("https://").removeprefix("http://")
     allowed_hosts = {request_host} | {
@@ -84,15 +84,15 @@ def check_origin(
 OriginCheck = Depends(check_origin)
 
 
-def app_settings(request: Request) -> Settings:
-    """The settings the app was created with."""
-    return settings_of(request.app)
+def platform_settings(request: Request) -> PlatformSettings:
+    """The settings of the platform that the app was created with."""
+    return platform_settings_of(request.app)
 
 
-CurrentSettings = Annotated["Settings", Depends(app_settings)]
+CurrentPlatformSettings = Annotated["PlatformSettings", Depends(platform_settings)]
 
 
-def published_file_cache(settings: CurrentSettings) -> str:
+def published_file_cache(settings: CurrentPlatformSettings) -> str:
     """How long a client keeps one version of a published file: in the local environment the file
     is still edited in place, so the client asks for it each time."""
     is_local = settings.app.app_env == AppEnv.LOCAL

@@ -32,6 +32,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.decision_policy im
     apply_confidence_policy,
     confidence_policy,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.decision_settings import (
+    DecisionSettings,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import (
     DecisionOption,
     DecisionSpec,
@@ -84,7 +87,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
 from khoailanggraph.shared.prompt_files import load_text
-from khoailanggraph.shared.settings import DecisionSettings
 
 logger = structlog.get_logger(__name__)
 

@@ -13,8 +13,8 @@ from sqlalchemy import engine_from_config, pool
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers tables
+from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.shared.database.db import Base
-from khoailanggraph.shared.settings import get_settings
 
 config = context.config
 if config.config_file_name is not None:

@@ -13,10 +13,12 @@ The execution replies to a message through `assistant_service`, which decides an
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
 from khoailanggraph.modules.assistant.infrastructure import recorder as assistant_recorder
 from khoailanggraph.modules.assistant.infrastructure import service as assistant_service
+from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
 from khoailanggraph.modules.assistant.infrastructure.schemas import UiCommand
 from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
 
 __all__ = [
+    "AssistantSettings",
     "DecisionKind",
     "ToolName",
     "UiCommand",

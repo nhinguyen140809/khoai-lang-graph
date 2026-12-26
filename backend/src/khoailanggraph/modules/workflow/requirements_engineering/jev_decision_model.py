@@ -18,8 +18,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.decision_model imp
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from khoailanggraph.modules.workflow.requirements_engineering.decision_settings import (
+        DecisionSettings,
+    )
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
-    from khoailanggraph.shared.settings import DecisionSettings
 
 
 _DEFAULT_NOUL_SPLIT = 0.5

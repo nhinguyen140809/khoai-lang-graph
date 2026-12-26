@@ -24,7 +24,7 @@ from khoailanggraph.shared.types.model_id import ModelId
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from khoailanggraph.shared.settings import LlmSettings
+    from khoailanggraph.modules.model_access.llm_settings import LlmSettings
 
 
 # Used when the models file does not state it: low enough for most texts in Vietnamese.

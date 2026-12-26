@@ -16,7 +16,10 @@ if TYPE_CHECKING:
 
 
 class RunStore(Protocol):
-    """The runs, read and changed in the transaction of a walk."""
+    """The runs, read and changed in the transaction of a walk.
+
+    Part of the run state store; the package docstring lists its ports.
+    """
 
     def locked(self, run_id: RunId) -> Run | None:
         """The run as it is now, under the lock of its thread: nothing else starts, ends or

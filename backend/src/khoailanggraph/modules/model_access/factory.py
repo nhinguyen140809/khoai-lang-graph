@@ -20,9 +20,9 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
+    from khoailanggraph.modules.model_access.llm_settings import LlmSettings
     from khoailanggraph.modules.model_access.providers import ModelProvider
     from khoailanggraph.modules.model_access.registry import ModelProfile, ModelRegistry
-    from khoailanggraph.shared.settings import LlmSettings
     from khoailanggraph.shared.types.model_id import ModelId
 
 # Counts the tokens of a text for a model whose profile gives no count of its own.

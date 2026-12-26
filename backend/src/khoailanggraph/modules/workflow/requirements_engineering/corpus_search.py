@@ -39,9 +39,11 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.content_rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import Search
+    from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import (
+        AgentSettings,
+    )
     from khoailanggraph.shared.agents.loop import Chat
     from khoailanggraph.shared.search.contract import SearchOptions
-    from khoailanggraph.shared.settings import AgentSettings
 
 # Says who speaks in the pages that a query found.
 Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]

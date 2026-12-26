@@ -17,6 +17,7 @@ from khoailanggraph.modules.accounts.application.sign_in import SignIn
 from khoailanggraph.modules.accounts.application.user_sessions import UserSessions
 from khoailanggraph.modules.accounts.application.user_settings_service import UserSettingsService
 from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
+from khoailanggraph.modules.accounts.infrastructure.auth_settings import AuthSettings
 from khoailanggraph.modules.accounts.infrastructure.hashing import (
     PASSWORD_HASHER,
     PASSWORD_VERIFIER,
@@ -31,7 +32,7 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.user_settings i
 )
 from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.app_state import AppKey, state_of
+from khoailanggraph.shared.http.app_state import AppKey, state_dependency, state_of
 from khoailanggraph.shared.http.session_cookie import SessionTokenCookie
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
@@ -53,19 +54,21 @@ class AccountPorts:
 
 
 ACCOUNT_PORTS: AppKey[AccountPorts] = AppKey("account_ports")
+AUTH_SETTINGS: AppKey[AuthSettings] = AppKey("auth_settings")
+CurrentAuthSettings = Annotated[AuthSettings, Depends(state_dependency(AUTH_SETTINGS))]
 
 
-def session_token_cookie(settings: deps.CurrentSettings) -> SessionTokenCookie:
+def session_token_cookie(auth: CurrentAuthSettings) -> SessionTokenCookie:
     """The cookie of the session token, sent over HTTPS only when the settings say so."""
-    return SessionTokenCookie(secure=settings.auth.session_cookie_secure)
+    return SessionTokenCookie(secure=auth.session_cookie_secure)
 
 
-def user_sessions(db: deps.DbSession, settings: deps.CurrentSettings) -> UserSessions:
+def user_sessions(db: deps.DbSession, auth: CurrentAuthSettings) -> UserSessions:
     """The sessions of the users, each open for the lifetime that the auth settings give."""
     return UserSessions(
         SqlUserSessionRepository(db),
         tokens=SESSION_TOKENS,
-        lifetime=settings.auth.session_lifetime,
+        lifetime=auth.session_lifetime,
         clock=utcnow,
         new_id=new_id,
     )
@@ -81,21 +84,19 @@ def password_sign_in(db: deps.DbSession) -> PasswordSignInMethod:
     return PasswordSignInMethod(SqlUserRepository(db), PASSWORD_VERIFIER)
 
 
-def password_registration(
-    db: deps.DbSession, settings: deps.CurrentSettings
-) -> PasswordRegistration:
+def password_registration(db: deps.DbSession, auth: CurrentAuthSettings) -> PasswordRegistration:
     """Creating an account that signs in with a password as long as the auth settings ask."""
     users = SqlUserRepository(db)
     return PasswordRegistration(
         users,
         AccountCreation(users, SqlUserSettingsRepository(db), clock=utcnow, new_id=new_id),
         passwords=PASSWORD_HASHER,
-        rules=PasswordRules(min_length=settings.auth.min_password_length),
+        rules=PasswordRules(min_length=auth.min_password_length),
     )
 
 
 def password_change(
-    db: deps.DbSession, settings: deps.CurrentSettings, sessions: SignedInSessions
+    db: deps.DbSession, auth: CurrentAuthSettings, sessions: SignedInSessions
 ) -> PasswordChange:
     """Changing a password, to one as long as the auth settings ask."""
     return PasswordChange(
@@ -103,7 +104,7 @@ def password_change(
         sessions,
         passwords=PASSWORD_HASHER,
         verifier=PASSWORD_VERIFIER,
-        rules=PasswordRules(min_length=settings.auth.min_password_length),
+        rules=PasswordRules(min_length=auth.min_password_length),
         clock=utcnow,
     )
 

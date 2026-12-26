@@ -25,6 +25,7 @@ from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHo
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
+from khoailanggraph.modules.runs import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     RunEventRow,
@@ -45,7 +46,6 @@ from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import SqlJobQueue
 from khoailanggraph.shared.jobs.models import JobRow
-from khoailanggraph.shared.settings import RunExecutionMode
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus

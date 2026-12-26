@@ -85,6 +85,7 @@ class ReplyJobHandler(JobHandler):
         try:
             yield ReplyContext(
                 self._dependencies.runs,
+                self._dependencies.usage,
                 self._dependencies.assistant,
                 self._dependencies.model_clients(),
                 open_session,

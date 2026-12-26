@@ -10,7 +10,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.shared.settings import get_settings
+from khoailanggraph.composition.settings import get_settings
 from support.app import open_app
 from support.documents import pdf_of
 from support.settings import make_settings

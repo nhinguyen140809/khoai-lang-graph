@@ -14,9 +14,9 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
+    from khoailanggraph.modules.model_access.llm_settings import LlmSettings
     from khoailanggraph.modules.model_access.providers.contract import ModelSpec
     from khoailanggraph.modules.model_access.registry import ModelProfile
-    from khoailanggraph.shared.settings import LlmSettings
 
 
 # The values of `finish_reason` for an answer that is not complete.

@@ -50,7 +50,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.execution.infrastructure.background import RunDispatcher
+    from khoailanggraph.modules.execution.infrastructure.background import BackgroundRunDispatcher
     from khoailanggraph.modules.runs import Run
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.shared.types.aggregate_ids import (
@@ -60,7 +60,7 @@ if TYPE_CHECKING:
 router = APIRouter(tags=["runs"])
 
 
-def run_dispatcher(app: FastAPI) -> RunDispatcher:
+def run_dispatcher(app: FastAPI) -> BackgroundRunDispatcher:
     """What starts the runs and the replies of the app."""
     return state_of(app, RUN_DISPATCHER)
 
@@ -131,7 +131,7 @@ async def _start_reply_or_wait(
 
 
 async def _send(
-    dispatcher: RunDispatcher,
+    dispatcher: BackgroundRunDispatcher,
     db: AsyncSession,
     policy: RunPolicy,
     thread: ThreadSnapshot,

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from fastapi import Depends, Request
 
-from khoailanggraph.shared.http.app_state import AppKey, settings_of, state_of
+from khoailanggraph.shared.http.app_state import AppKey, platform_settings_of, state_of
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.security.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
 from khoailanggraph.shared.security.rate_limits import DatabaseRateLimitStore
@@ -50,7 +50,7 @@ RATE_LIMITER: AppKey[RateLimiter] = AppKey("rate_limiter")
 
 def limits_of(request: Request) -> RateLimitSettings:
     """The rate limits of the app of the request."""
-    return settings_of(request.app).rate_limits
+    return platform_settings_of(request.app).rate_limits
 
 
 async def count(request: Request, counted: Counted, subject: str, max_requests: int) -> None:
