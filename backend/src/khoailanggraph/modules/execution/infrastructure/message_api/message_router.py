@@ -50,12 +50,12 @@ from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
-    from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.execution.application.replies.reply_job import ReplyJob
     from khoailanggraph.modules.execution.infrastructure.background import (
         BackgroundRunDispatcher,
     )
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 router = APIRouter(tags=["runs"])
 

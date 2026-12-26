@@ -13,7 +13,7 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.user_settings i
 from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 
 def accounts_facade(db: AsyncSession) -> AccountsFacade:

@@ -26,7 +26,6 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from pydantic import JsonValue
-    from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.infrastructure.tables import (
@@ -37,6 +36,7 @@ if TYPE_CHECKING:
         RunStepRow,
     )
     from khoailanggraph.modules.usage import UsageTotals
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 
 def run_output(run: Run, usage: UsageTotals) -> schemas.Run:

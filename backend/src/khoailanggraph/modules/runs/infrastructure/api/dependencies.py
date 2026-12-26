@@ -45,7 +45,8 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from fastapi import FastAPI
-    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 
 RUN_SETTINGS: AppKey[RunSettings] = AppKey("run_settings")

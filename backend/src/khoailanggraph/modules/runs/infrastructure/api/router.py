@@ -13,7 +13,6 @@ from fastapi.responses import (
     StreamingResponse,
 )
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
 
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.runs.application.run_retry import RunRetry  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -28,22 +27,24 @@ from khoailanggraph.modules.runs.infrastructure.api.dependencies import (
     run_dispatcher_of,
     run_retry,
 )
+from khoailanggraph.modules.runs.infrastructure.read_models.run_record_reads import (
+    directive_rows_of_run,
+    event_rows_after,
+    latest_step_row_with_state,
+    refreshed_run_row,
+    run_rows_of_thread,
+    step_row,
+    step_rows_of_run,
+)
 from khoailanggraph.modules.runs.infrastructure.read_models.run_usage import (
     usage_of_run,
     usage_of_runs,
     usage_of_steps,
 )
 from khoailanggraph.modules.runs.infrastructure.repositories.repositories import run_of_row
-from khoailanggraph.modules.runs.infrastructure.tables import (
-    DirectiveRow,
-    RunEventRow,
-    RunRow,
-    RunStepRow,
-)
 from khoailanggraph.modules.threads.adapters import OwnsThread
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.shared.database.json_bytes import read_object
-from khoailanggraph.shared.database.paging import fetch_page
 from khoailanggraph.shared.http import deps
 from khoailanggraph.shared.http.idempotent_requests.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.responses.guard_errors import raises
@@ -76,14 +77,9 @@ async def list_runs(
 ) -> Page[schemas.Run]:
     """The runs of one thread, newest first: every run, or only those of the workflow that
     `?workflow=` names."""
-    statement = (
-        select(RunRow)
-        .where(RunRow.thread_id == thread_id)
-        .order_by(RunRow.created_at.desc(), RunRow.id)
+    rows, next_cursor = await run_rows_of_thread(
+        db, thread_id, workflow_name=workflow, cursor=cursor, limit=limit
     )
-    if workflow is not None:
-        statement = statement.where(RunRow.workflow_name == workflow)
-    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     usages = await usage_of_runs(db, [row.id for row in rows])
     return Page.by_position(
         items=[outputs.run_output(run_of_row(row), usages[row.id]) for row in rows],
@@ -107,8 +103,7 @@ async def get_run_steps(
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.RunStep]:
     """Run steps in order, with usage and produced ItemRefs."""
-    statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
-    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    rows, next_cursor = await step_rows_of_run(db, run_id, cursor=cursor, limit=limit)
     usages = await usage_of_steps(db, [row.id for row in rows])
     return Page.by_position(
         items=[outputs.run_step_output(row, usages.get(row.id, UsageTotals())) for row in rows],
@@ -149,15 +144,7 @@ async def stream_run_events(
                 return
             # A session for each read: the stream outlives the session of the request.
             async with sessions() as session:
-                rows = list(
-                    (
-                        await session.execute(
-                            select(RunEventRow)
-                            .where(RunEventRow.run_id == run_id, RunEventRow.sequence > cursor)
-                            .order_by(RunEventRow.sequence)
-                        )
-                    ).scalars()
-                )
+                rows = await event_rows_after(session, run_id, cursor)
             finished = False
             if rows:
                 cursor = rows[-1].sequence
@@ -196,12 +183,7 @@ async def list_directives(
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.Directive]:
     """The directives of a run with their items, ordered by iteration: why the run looped."""
-    statement = (
-        select(DirectiveRow)
-        .where(DirectiveRow.run_id == run_id)
-        .order_by(DirectiveRow.iteration, DirectiveRow.created_at, DirectiveRow.id)
-    )
-    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    rows, next_cursor = await directive_rows_of_run(db, run_id, cursor=cursor, limit=limit)
     views = [await outputs.directive_output(db, row) for row in rows]
     return Page.by_position(items=views, next_position=next_cursor)
 
@@ -213,12 +195,7 @@ async def get_run_state(
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state after the latest step that saved one."""
-    step = await db.scalar(
-        select(RunStepRow)
-        .where(RunStepRow.run_id == run_id, RunStepRow.state_json.is_not(None))
-        .order_by(RunStepRow.sequence.desc())
-        .limit(1)
-    )
+    step = await latest_step_row_with_state(db, run_id)
     return outputs.run_state_output(run, step)
 
 
@@ -230,7 +207,7 @@ async def get_step_state(
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state saved after one step: the starting point of a retry from the next."""
-    step = await db.get(RunStepRow, step_id)
+    step = await step_row(db, step_id)
     if step is None or step.run_id != run_id or step.state_json is None:
         raise not_found(messages.STEP_STATE_MISSING)
     return outputs.run_state_output(run, step)
@@ -268,8 +245,7 @@ async def retry_run(
         return replayed
     retry = await retries.retry(run, user.id, body.from_step_id)
     await run_dispatcher_of(request.app).commit_and_start(db, retry.id)
-    row = await db.get_one(RunRow, retry.id)
-    await db.refresh(row)
+    row = await refreshed_run_row(db, retry.id)
     usage = await usage_of_run(db, row.id)
     result = outputs.run_output(run_of_row(row), usage).model_dump(mode="json")
     return await idempotent.remember(HTTPStatus.ACCEPTED, result)

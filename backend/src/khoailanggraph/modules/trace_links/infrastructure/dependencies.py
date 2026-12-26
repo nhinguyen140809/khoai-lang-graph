@@ -20,9 +20,8 @@ from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId  # noq
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
-
     from khoailanggraph.modules.trace_links.application.ports import WorkflowLinkTypes
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

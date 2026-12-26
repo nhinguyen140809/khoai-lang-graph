@@ -14,8 +14,7 @@ from khoailanggraph.modules.projects.infrastructure.repositories import (
 )
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
-    from sqlalchemy.orm import Session
+    from khoailanggraph.shared.database.session_types import AsyncSession, Session
 
 
 def projects_facade(db: AsyncSession) -> ProjectsFacade:
