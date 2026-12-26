@@ -10,7 +10,6 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.artifacts.infrastructure import (
     kind_schemas,
@@ -20,7 +19,6 @@ from khoailanggraph.modules.artifacts.infrastructure import (
     views,
 )
 from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
-    OwnedItemOrDeleted,
     OwnsArtifact,
     OwnsItemOrDeleted,
     WorkflowDocumentsOf,
@@ -32,7 +30,6 @@ from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, MAX_LIMIT, Cursor, P
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
-    not_found,
 )
 from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - FastAPI reads the annotation at run time
     ArtifactKind,
@@ -146,16 +143,14 @@ async def get_artifact(
     return await service.get_artifact(db, artifact_id, version)
 
 
-@router.get("/items/{item_id}")
+@router.get("/items/{item_id}", dependencies=[OwnsItemOrDeleted])
 async def get_item(
     item_id: ItemId,
-    item: OwnedItemOrDeleted,
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> schemas.Item:
-    """One item; `?version=` reads any stored version, also of a deleted item."""
-    if version is None and item.deleted_at is not None:
-        raise not_found(messages.ITEM_NOT_FOUND)
+    """One item; `?version=` reads any stored version, also of a deleted item. Without it, a
+    deleted item answers 404."""
     return await service.get_item(db, item_id, version)
 
 
