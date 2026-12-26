@@ -9,26 +9,26 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.modules.assistant import assistant_recorder
-from khoailanggraph.modules.execution import RUN_DISPATCHER
+from khoailanggraph.modules.assistant.adapters import assistant_recorder
 from khoailanggraph.modules.execution.infrastructure import (
     message_schemas,
     replying,
     thread_messages,
 )
-from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.runs import (
+from khoailanggraph.modules.execution.infrastructure.factories import RUN_DISPATCHER
+from khoailanggraph.modules.projects.adapters import projects_facade
+from khoailanggraph.modules.runs import UnfinishedRunExistsError
+from khoailanggraph.modules.runs.adapters import (
     Policy,
     RunChoices,
     RunPolicy,
     RunRequestLimit,
-    UnfinishedRunExistsError,
     run_output,
     run_store,
     usage_of_run,
 )
-from khoailanggraph.modules.threads import (
-    MessageDelivery,
+from khoailanggraph.modules.threads import MessageDelivery
+from khoailanggraph.modules.threads.adapters import (
     OwnedThreadSnapshot,
     OwnsThread,
     async_thread_message_store,

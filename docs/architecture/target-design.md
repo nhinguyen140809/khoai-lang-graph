@@ -36,7 +36,9 @@ Các luật:
 2. **Giữa các module**, module chỉ import `domain` của module kia và những gì `application`
    của nó cung cấp (các operation và các interface để module khác implement). Không import
    `infrastructure`, bảng hay repository interface của module khác. Phần `domain` và
-   `application` được import là public API của module.
+   `application` được import là public API của module: package của module chỉ export phần này
+   và không import framework nào. Adapter của module (store trên session, router, dependency,
+   settings) nằm trong `adapters.py`, chỉ `infrastructure` và entry point được import.
 3. **Không có vòng**: không module nào import module đang import nó. Module cần một module như
    vậy thì khai báo interface riêng cho module kia implement (cách phá vòng của Acyclic
    Dependencies Principle). Interface chỉ do module ở dưới khai báo; hai module không khai báo

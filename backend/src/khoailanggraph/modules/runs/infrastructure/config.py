@@ -12,7 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.accounts.adapters import accounts_facade
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS, NodeId, RunConfig, latest_definition

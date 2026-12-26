@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Request
 
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.threads.application.facade import ThreadSnapshot
 from khoailanggraph.modules.threads.application.thread_access import ThreadAccess
 from khoailanggraph.modules.threads.application.thread_summaries import ThreadSummaries

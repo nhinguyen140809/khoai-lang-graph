@@ -20,15 +20,16 @@ from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.domain.content.registry import all_kinds, schema_dict
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.assistant import AssistantSettings
+from khoailanggraph.modules.assistant.adapters import AssistantSettings
 from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
 from khoailanggraph.modules.assistant.infrastructure.tools.guide import task_pages
 from khoailanggraph.modules.assistant.infrastructure.tools.vocabulary import normal, vocabulary
 from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
-from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
-from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, cost_ledger
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
+from khoailanggraph.modules.usage.adapters import cost_ledger
 from khoailanggraph.modules.workflow import RunConfig, RunParameters, StepStatus
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
 from khoailanggraph.shared.system_clock import utcnow
@@ -43,6 +44,8 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from khoailanggraph.modules.projects import ProjectSnapshot
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-tools.db"
 

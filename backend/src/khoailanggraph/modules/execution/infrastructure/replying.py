@@ -18,25 +18,19 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.modules.accounts import accounts_facade
-from khoailanggraph.modules.assistant import (
-    DecisionKind,
-    Watcher,
-    assistant_recorder,
-    assistant_service,
-)
+from khoailanggraph.modules.accounts.adapters import accounts_facade
+from khoailanggraph.modules.assistant import DecisionKind
+from khoailanggraph.modules.assistant.adapters import Watcher, assistant_recorder, assistant_service
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
-from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.runs import (
-    UNFINISHED_RUN_STATUSES,
-    NewRun,
+from khoailanggraph.modules.projects.adapters import projects_facade
+from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES, NewRun, UnfinishedRunExistsError
+from khoailanggraph.modules.runs.adapters import (
     RunChoices,
-    UnfinishedRunExistsError,
     choices_input,
     resolve_run_config,
     run_store,
 )
-from khoailanggraph.modules.threads import async_thread_message_store, threads_facade
+from khoailanggraph.modules.threads.adapters import async_thread_message_store, threads_facade
 from khoailanggraph.modules.workflow import (
     ASSISTANCE,
     MAIN_WORKFLOW,
@@ -53,12 +47,13 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.assistant import AssistantSettings
+    from khoailanggraph.modules.assistant.adapters import AssistantSettings
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.runs import Run, RunSettings
+    from khoailanggraph.modules.runs import Run
+    from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.threads import MessageId, ThreadMessage, ThreadSnapshot
-    from khoailanggraph.modules.usage import UsageSettings
+    from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
 
 logger = structlog.get_logger(__name__)

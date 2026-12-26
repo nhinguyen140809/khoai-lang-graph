@@ -17,10 +17,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.assistant.infrastructure.tables import HandedOnMessageRow
-from khoailanggraph.modules.execution import RUN_JOB
-from khoailanggraph.modules.runs import RunExecutionMode
+from khoailanggraph.modules.execution.adapters import RUN_JOB
+from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
-from khoailanggraph.modules.usage import sync_cost_ledger
+from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.modules.usage.infrastructure.tables import CostEntryRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs.models import JobRow

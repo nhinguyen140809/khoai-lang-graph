@@ -44,23 +44,12 @@ from khoailanggraph.modules.execution.infrastructure.step_guards import (
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.model_access import Usage
-from khoailanggraph.modules.projects import (
-    sync_projects_facade,
-)
-from khoailanggraph.modules.runs import (
-    ExecutionConfig,
-    UnfinishedRunExistsError,
-    run_step_store,
-    run_store,
-    sync_usage_of_run,
-)
+from khoailanggraph.modules.projects.adapters import sync_projects_facade
+from khoailanggraph.modules.runs import ExecutionConfig, UnfinishedRunExistsError
+from khoailanggraph.modules.runs.adapters import run_step_store, run_store, sync_usage_of_run
 from khoailanggraph.modules.threads import ThreadStage
-from khoailanggraph.modules.usage import (
-    BudgetPeriod,
-    UsageTotals,
-    sync_budget_repository,
-    sync_cost_ledger,
-)
+from khoailanggraph.modules.usage import BudgetPeriod, UsageTotals
+from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id

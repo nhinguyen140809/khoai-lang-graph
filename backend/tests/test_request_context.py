@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from sqlalchemy import Engine
 
-    from khoailanggraph.modules.execution import RunJobDependencies
+    from khoailanggraph.modules.execution.adapters import RunJobDependencies
 
 
 @dataclass(frozen=True)

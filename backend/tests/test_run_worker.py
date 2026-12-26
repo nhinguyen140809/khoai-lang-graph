@@ -20,12 +20,12 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
-from khoailanggraph.modules.execution import RUN_JOB
+from khoailanggraph.modules.execution.adapters import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
-from khoailanggraph.modules.runs import RunExecutionMode
+from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     RunEventRow,
@@ -34,13 +34,8 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 )
 from khoailanggraph.modules.threads.infrastructure import message_store
 from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
-from khoailanggraph.modules.usage import (
-    BudgetPeriod,
-    CostEntry,
-    CostSource,
-    UsageTotals,
-    sync_cost_ledger,
-)
+from khoailanggraph.modules.usage import BudgetPeriod, CostEntry, CostSource, UsageTotals
+from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.modules.usage.infrastructure.tables import BudgetRow, CostEntryRow
 from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory

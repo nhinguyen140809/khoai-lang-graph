@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.execution import HookedModelClients
+from khoailanggraph.modules.execution.adapters import HookedModelClients
 from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow import (
     DecisionProvider,

@@ -11,7 +11,7 @@ import structlog
 from khoailanggraph.modules.execution.infrastructure.job_kinds import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.recovery import fail_stopped_run
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
-from khoailanggraph.modules.runs import interrupt_store, run_store
+from khoailanggraph.modules.runs.adapters import interrupt_store, run_store
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import JobHandler, enqueue
 from khoailanggraph.shared.types.aggregate_ids import RunId

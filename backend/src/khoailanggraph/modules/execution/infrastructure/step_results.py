@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.runs import run_directive_sink
+from khoailanggraph.modules.runs.adapters import run_directive_sink
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

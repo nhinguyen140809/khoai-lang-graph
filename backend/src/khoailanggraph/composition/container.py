@@ -18,7 +18,6 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     latest_export_templates,
 )
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.modules import artifacts, execution, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AUTH_SETTINGS,
@@ -26,10 +25,12 @@ from khoailanggraph.modules.accounts.infrastructure.dependencies import (
 )
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
 from khoailanggraph.modules.artifacts import layout_of
+from khoailanggraph.modules.artifacts.adapters import SqlItemCounts
 from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     ARTIFACT_PORTS,
     ArtifactPorts,
 )
+from khoailanggraph.modules.execution import adapters as execution_adapters
 from khoailanggraph.modules.exports.infrastructure.dependencies import EXPORT_PORTS, ExportPorts
 from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
     MODEL_CATALOG_PORTS,
@@ -39,6 +40,13 @@ from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
 from khoailanggraph.modules.projects.infrastructure.dependencies import (
     PROJECT_PORTS,
     ProjectPorts,
+)
+from khoailanggraph.modules.runs.adapters import (
+    SqlProjectRuns,
+    SqlRunOverview,
+    SqlThreadRunOverview,
+    SqlUnfinishedRuns,
+    SqlUnfinishedThreadRuns,
 )
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     RUN_PORTS,
@@ -93,12 +101,12 @@ class AppContainer(ProcessContainer):
     agent_roles = providers.Singleton(LatestAgentRoles, ProcessContainer.model_registry)
     run_defaults_rules = providers.Singleton(LatestRunDefaultsRules)
     executor = providers.Singleton(
-        execution.run_executor, ProcessContainer.settings.provided.runs.run_execution
+        execution_adapters.run_executor, ProcessContainer.settings.provided.runs.run_execution
     )
     # The replies being written; the event loop keeps no task alive by itself.
     reply_tasks: providers.Singleton[set[asyncio.Task[None]]] = providers.Singleton(set)
     run_dispatcher = providers.Singleton(
-        execution.run_dispatcher,
+        execution_adapters.run_dispatcher,
         run_job_dependencies=ProcessContainer.run_job_dependencies,
         reply_job_dependencies=ProcessContainer.reply_job_dependencies,
         engine=ProcessContainer.sync_engine,
@@ -135,9 +143,9 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     PROJECT_PORTS.provide(
         state,
         lambda: ProjectPorts(
-            run_overview=runs.SqlRunOverview,
-            unfinished_runs=runs.SqlUnfinishedRuns,
-            item_counts=artifacts.SqlItemCounts,
+            run_overview=SqlRunOverview,
+            unfinished_runs=SqlUnfinishedRuns,
+            item_counts=SqlItemCounts,
             run_defaults_rules=container.run_defaults_rules(),
             agent_roles=container.agent_roles(),
         ),
@@ -145,7 +153,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     THREAD_PORTS.provide(
         state,
         lambda: ThreadPorts(
-            run_overview=runs.SqlThreadRunOverview, unfinished_runs=runs.SqlUnfinishedThreadRuns
+            run_overview=SqlThreadRunOverview, unfinished_runs=SqlUnfinishedThreadRuns
         ),
     )
     TRACE_LINK_PORTS.provide(
@@ -155,8 +163,8 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     ARTIFACT_PORTS.provide(
         state,
         lambda: ArtifactPorts(
-            project_runs=runs.SqlProjectRuns,
-            workflow_documents=execution.latest_workflow_documents(),
+            project_runs=SqlProjectRuns,
+            workflow_documents=execution_adapters.latest_workflow_documents(),
         ),
     )
     EXPORT_PORTS.provide(
@@ -176,7 +184,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     )
     MODEL_REGISTRY.provide(state, container.model_registry)
     RUN_PORTS.provide(state, lambda: RunPorts(run_dispatcher=container.run_dispatcher()))
-    execution.RUN_DISPATCHER.provide(state, container.run_dispatcher)
+    execution_adapters.RUN_DISPATCHER.provide(state, container.run_dispatcher)
     keep_state(app, state)
 
 

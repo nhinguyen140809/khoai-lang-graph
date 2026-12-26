@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from khoailanggraph.modules.assistant import UiCommand
-from khoailanggraph.modules.runs import ArtifactRef, ItemRef, RunSchema
+from khoailanggraph.modules.assistant.adapters import UiCommand
+from khoailanggraph.modules.runs.adapters import ArtifactRef, ItemRef, RunSchema
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole

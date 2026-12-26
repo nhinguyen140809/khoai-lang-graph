@@ -15,7 +15,7 @@ from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
 )
-from khoailanggraph.modules.threads import thread_message_store
+from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.shared.database.numbering import insert_numbered
 
 if TYPE_CHECKING:

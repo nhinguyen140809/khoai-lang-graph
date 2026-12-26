@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from khoailanggraph.modules.artifacts import project_artifact_reads
-from khoailanggraph.modules.documents import documents_facade
+from khoailanggraph.modules.artifacts.adapters import project_artifact_reads
+from khoailanggraph.modules.documents.adapters import documents_facade
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 

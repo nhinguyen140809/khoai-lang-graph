@@ -8,7 +8,7 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from khoailanggraph.modules.artifacts import item_directory
+from khoailanggraph.modules.artifacts.adapters import item_directory
 from khoailanggraph.modules.runs.infrastructure import schemas
 from khoailanggraph.modules.workflow import (
     DirectiveItemRole,

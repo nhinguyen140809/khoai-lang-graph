@@ -9,7 +9,7 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import Depends, Request
 
-from khoailanggraph.modules.artifacts import current_documents
+from khoailanggraph.modules.artifacts.adapters import current_documents
 from khoailanggraph.modules.exports.application.export_access import ExportAccess
 from khoailanggraph.modules.exports.application.export_content_reader import ExportContentReader
 from khoailanggraph.modules.exports.application.export_creation import ExportCreation
@@ -27,11 +27,8 @@ from khoailanggraph.modules.exports.infrastructure.sources import (
     ArtifactProjectDocuments,
     TraceLinkMatrices,
 )
-from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.trace_links import (
-    WorkflowLinkTypes,
-    build_traceability,
-)
+from khoailanggraph.modules.projects.adapters import projects_facade
+from khoailanggraph.modules.trace_links.adapters import build_traceability
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.app_state import AppKey, state_of
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -41,6 +38,7 @@ from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.trace_links import WorkflowLinkTypes
     from khoailanggraph.shared.settings import PlatformSettings
 
 

@@ -26,10 +26,10 @@ from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import unmatched_router, v1_router
 from khoailanggraph.composition.container import AppContainer, container_of, keep_container
 from khoailanggraph.composition.settings import Settings, get_settings
-from khoailanggraph.modules.execution import recover_runs
+from khoailanggraph.modules.execution.adapters import recover_runs
 from khoailanggraph.modules.execution.infrastructure.jobs import run_job
 from khoailanggraph.modules.model_access import turn_off_langsmith
-from khoailanggraph.modules.runs import RunExecutionMode
+from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.shared.database.db import (
     creates_schema_at_start,
     ensure_schema,

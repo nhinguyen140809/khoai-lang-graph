@@ -8,8 +8,8 @@ from uuid import UUID
 
 import structlog
 
-from khoailanggraph.modules.artifacts import project_artifact_reads
-from khoailanggraph.modules.runs import project_run_reads
+from khoailanggraph.modules.artifacts.adapters import project_artifact_reads
+from khoailanggraph.modules.runs.adapters import project_run_reads
 from khoailanggraph.modules.workflow import CommandNeed, command_catalog
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 

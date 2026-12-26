@@ -10,10 +10,6 @@ from khoailanggraph.modules.documents.application.facade import (
     UploadedDocumentSummary,
 )
 from khoailanggraph.modules.documents.domain.document import DocumentFormat, DocumentText
-from khoailanggraph.modules.documents.infrastructure.facade import (
-    documents_facade,
-    sync_documents_facade,
-)
 
 __all__ = [
     "DocumentFormat",
@@ -22,6 +18,4 @@ __all__ = [
     "DocumentsFacade",
     "SyncDocumentsFacade",
     "UploadedDocumentSummary",
-    "documents_facade",
-    "sync_documents_facade",
 ]

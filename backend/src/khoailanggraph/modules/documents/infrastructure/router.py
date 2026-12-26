@@ -18,7 +18,7 @@ from khoailanggraph.modules.documents.infrastructure.dependencies import (
     ProjectDocumentQueries,
     ProjectDocuments,
 )
-from khoailanggraph.modules.projects import OwnsProject
+from khoailanggraph.modules.projects.adapters import OwnsProject
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.shared.http.paths import path_to

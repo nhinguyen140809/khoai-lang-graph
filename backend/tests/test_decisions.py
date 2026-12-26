@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.modules.execution import HookedModelClients
+from khoailanggraph.modules.execution.adapters import HookedModelClients
 from khoailanggraph.modules.model_access import LlmSettings, ModelClients, load_registry
 from khoailanggraph.modules.workflow import DecisionProvider, DecisionSettings
 from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (

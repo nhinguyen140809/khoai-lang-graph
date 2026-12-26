@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, Annotated, Protocol
 
 from fastapi import Depends, Request
 
-from khoailanggraph.modules.model_catalog import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.model_catalog.adapters import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.application.run_access import RunAccess
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation
 from khoailanggraph.modules.runs.application.run_resumption import RunResumption
@@ -26,7 +26,7 @@ from khoailanggraph.modules.runs.infrastructure.run_adapters import (
 )
 from khoailanggraph.modules.runs.infrastructure.run_settings import RunSettings
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.usage import CurrentBudgetCheck  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.usage.adapters import CurrentBudgetCheck  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http import (
     deps,
     rate_limit,
@@ -44,6 +44,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession
+
 
 RUN_SETTINGS: AppKey[RunSettings] = AppKey("run_settings")
 CurrentRunSettings = Annotated[RunSettings, Depends(state_dependency(RUN_SETTINGS))]
