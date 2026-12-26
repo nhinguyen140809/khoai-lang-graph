@@ -9,6 +9,7 @@ from khoailanggraph.modules.execution.adapters import HookedModelClients
 from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
 from khoailanggraph.modules.workflow import (
     DecisionProvider,
+    DecisionProviders,
     DecisionSettings,
     InterviewWindow,
     ResearchSources,
@@ -60,5 +61,6 @@ def fake_run_context(
         ThreadMessages(pending=[{"id": "m0", "content": DEMO_INTENT}]),
         InterviewWindow(INTERVIEW_MESSAGES_READ),
         decisions,
+        DecisionProviders(),
         AGENT_LIMITS,
     )

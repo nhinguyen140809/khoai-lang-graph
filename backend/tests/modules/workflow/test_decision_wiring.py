@@ -10,9 +10,9 @@ from unittest.mock import patch
 
 from khoailanggraph.modules.workflow import (
     DecisionProvider,
+    DecisionProviders,
     DecisionSettings,
     REState,
-    build_re_graph,
     latest_definition,
     make_initial_state,
 )
@@ -25,6 +25,7 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes import (
     requirement_engineer,
     validator,
 )
+from support.compiled_graphs import compiled_requirements_graph
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryStepResults
 from support.named_ids import RUN_PROJECT_ID
@@ -101,13 +102,15 @@ def test_gate_points_call_the_decision_layer() -> None:
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
+        *,
+        providers: DecisionProviders | None = None,
     ) -> DecisionResult:
         calls.append(decision_id)
         return _result(decision_id, specs, 0.95)
 
     sink = InMemoryStepResults()
     with _decisions_made_by(_run):
-        final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
+        final = compiled_requirements_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
     assert set(calls) >= {
@@ -129,13 +132,15 @@ def test_high_confidence_priority_overrides_the_engineer() -> None:
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
+        *,
+        providers: DecisionProviders | None = None,
     ) -> DecisionResult:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.95, override)
 
     sink = InMemoryStepResults()
     with _decisions_made_by(_run):
-        final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
+        final = compiled_requirements_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
     specs_written = [e for e in sink.items if e["kind"] == "spec_requirement"]
@@ -152,13 +157,15 @@ def test_low_confidence_keeps_the_llm_values() -> None:
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
+        *,
+        providers: DecisionProviders | None = None,
     ) -> DecisionResult:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.5, override)
 
     sink = InMemoryStepResults()
     with _decisions_made_by(_run):
-        final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
+        final = compiled_requirements_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
     specs_written = [e for e in sink.items if e["kind"] == "spec_requirement"]
@@ -171,7 +178,9 @@ def test_the_mock_provider_flows_through_the_real_path() -> None:
     the LLM defaults, so the scripted flow stays identical."""
     sink = InMemoryStepResults()
     mock = DecisionSettings(decision_provider=DecisionProvider.MOCK)
-    final = build_re_graph().invoke(_state(), context=fake_run_context(sink, decisions=mock))
+    final = compiled_requirements_graph().invoke(
+        _state(), context=fake_run_context(sink, decisions=mock)
+    )
 
     assert final["status"] == "succeeded", final.get("error")
     messages = [e for e in sink.items if e["kind"] == "interview_message"]

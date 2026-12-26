@@ -10,8 +10,6 @@ touches the store or a model.
 
 from collections.abc import Callable
 
-from langgraph.graph import END
-
 from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (
     ValidationVerdict,
 )
@@ -42,7 +40,7 @@ def _status(state: REState) -> str:
 def route_error(state: REState) -> str:
     """Every router's first clause: a failed node, and a checkpoint that waits for the user,
     drain to the graph exit; the executor decides what happens next."""
-    return END if _status(state) in {"failed", "interrupted"} else ""
+    return node_ids.END if _status(state) in {"failed", "interrupted"} else ""
 
 
 def router_targets() -> list[NodeId]:
@@ -134,10 +132,10 @@ def route_after_validator(state: REState) -> str:
     if route_error(state):
         return route_error(state)
     if state.get("status") == RunStatus.SUCCEEDED:
-        return END
+        return node_ids.END
     if state.get("response_validator_status") == ValidationVerdict.FAIL:
         return node_ids.REQUIREMENT_ENGINEER
-    return END
+    return node_ids.END
 
 
 def route_after_intent_router(state: REState) -> str:

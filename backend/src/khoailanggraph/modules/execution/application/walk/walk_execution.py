@@ -45,6 +45,8 @@ class WalkExecution:
 
     walk: RunWalk
     steps: StepExecution
+    # The graph that a run of a workflow and version walks.
+    graph_of: Callable[[str, int], object]
     # Starts the run that the pending messages started, in the transaction that ends this one;
     # without it the caller walks that run next.
     start_next: Callable[[RunId], None] | None = None
@@ -53,7 +55,7 @@ class WalkExecution:
         """Walk the graph of the run from `state` until it ends, stops, or waits for the user;
         a redirect walks again from the intent router."""
         run = self.walk.run
-        graph = workflow.graph_of(run.workflow_name, run.workflow_version)
+        graph = self.graph_of(run.workflow_name, run.workflow_version)
         walker = GraphWalker(graph, self.walk.limits.max_steps)
         guards = self._guards()
         while True:

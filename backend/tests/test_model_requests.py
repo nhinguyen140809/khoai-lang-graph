@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.workflow import build_re_graph
 from support import snapshots
 from support.api_helpers import seeded_run
+from support.compiled_graphs import compiled_requirements_graph
 from support.fake_llm import FakeChatModel
 from support.run_context import fake_run_context
 from support.whole_run import AsksNothing, whole_run_state
@@ -71,7 +71,7 @@ def test_what_the_workflow_sends_to_the_model_changes_only_on_purpose(
     monkeypatch.setattr(llm_factory, "make_demo_data", lambda _name: AsksNothing())
     requests = _record(monkeypatch)
 
-    final = build_re_graph().invoke(whole_run_state(), context=fake_run_context())
+    final = compiled_requirements_graph().invoke(whole_run_state(), context=fake_run_context())
 
     assert final["status"] == "succeeded", final.get("error")
     _check(FOLDER / "requirements_engineering", requests, request)

@@ -13,6 +13,7 @@ from khoailanggraph.composition.settings import Settings
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.adapters import (
     FixedElementFactory,
+    JevDecisionModel,
     ReplyJobDependencies,
     ResearchSourcesFactory,
     RunJobDependencies,
@@ -36,6 +37,9 @@ class ProcessContainer(containers.DeclarativeContainer):
         element_factories=providers.List(
             providers.Factory(FixedElementFactory, settings.provided.agents),
             providers.Factory(FixedElementFactory, settings.provided.decisions),
+            providers.Factory(
+                FixedElementFactory, workflow.DecisionProviders(jev=JevDecisionModel)
+            ),
             providers.Factory(
                 FixedElementFactory,
                 providers.Factory(

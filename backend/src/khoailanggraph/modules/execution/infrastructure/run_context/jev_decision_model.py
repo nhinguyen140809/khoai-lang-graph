@@ -6,7 +6,7 @@ from typing import (
     TYPE_CHECKING,
 )
 
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model import (
+from khoailanggraph.modules.workflow import (
     DecisionAnswer,
     DecisionModel,
     DecisionProviderError,
@@ -18,12 +18,7 @@ from khoailanggraph.shared.narrowing import number_or_none
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
-        DecisionSettings,
-    )
-    from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_spec import (
-        DecisionSpec,
-    )
+    from khoailanggraph.modules.workflow import DecisionSettings, DecisionSpec
 
 
 _DEFAULT_NOUL_SPLIT = 0.5

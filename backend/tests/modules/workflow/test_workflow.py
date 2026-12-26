@@ -66,7 +66,6 @@ from khoailanggraph.modules.workflow import (
     RunConfig,
     RunLimitError,
     ThreadMessages,
-    build_re_graph,
     latest_definition,
     upload_hit,
 )
@@ -107,6 +106,7 @@ from support.change_sets import (
     message_content,
     spec_requirement_content,
 )
+from support.compiled_graphs import compiled_requirements_graph
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -125,7 +125,7 @@ from support.scripted_run import finished_run, run_state
 def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0915, PLR0914 - older than the rule
     sink = InMemoryStepResults()
     directives = InMemoryDirectiveSink()
-    graph = build_re_graph()
+    graph = compiled_requirements_graph()
 
     final = graph.invoke(run_state(), context=fake_run_context(sink, directives))
 
@@ -274,7 +274,7 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
 
 
 def test_get_graph_topology_matches_definition() -> None:
-    graph = build_re_graph()
+    graph = compiled_requirements_graph()
     drawn = graph.get_graph()
 
     node_ids = (
@@ -381,7 +381,7 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
     ]
     for dataset_class, node_prefix, needle in cases:
         with patch.object(llm_factory, "make_demo_data", lambda _name, cls=dataset_class: cls()):
-            graph = build_re_graph()
+            graph = compiled_requirements_graph()
             final = graph.invoke(
                 run_state(),
                 context=fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()),
@@ -446,7 +446,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
     context = context.with_elements(
         replace(context.element(ResearchSources), uploaded_documents=uploaded_documents)
     )
-    graph = build_re_graph()
+    graph = compiled_requirements_graph()
     final = graph.invoke(run_state(), context=context)
 
     sources = [entry for entry in sink.items if entry["kind"] == "source_document"]
@@ -544,7 +544,7 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
 
     sink = InMemoryStepResults()
     with patch.object(llm_factory, "make_demo_data", lambda _name: SilentOpeningData()):
-        final = build_re_graph().invoke(
+        final = compiled_requirements_graph().invoke(
             run_state(), context=fake_run_context(sink, InMemoryDirectiveSink())
         )
 
@@ -559,7 +559,7 @@ def test_the_state_keeps_a_transcript_as_a_reference_without_its_content() -> No
     sink = InMemoryStepResults()
     written = [
         transcript
-        for chunk in build_re_graph().stream(
+        for chunk in compiled_requirements_graph().stream(
             run_state(),
             context=fake_run_context(sink, InMemoryDirectiveSink()),
             stream_mode="updates",
@@ -910,7 +910,7 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
 
     state = run_state()
     with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingData()):
-        build_re_graph().invoke(
+        compiled_requirements_graph().invoke(
             state, context=fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
         )
 

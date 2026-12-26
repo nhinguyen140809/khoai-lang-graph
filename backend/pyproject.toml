@@ -487,8 +487,7 @@ source_modules = ["khoailanggraph.modules.artifacts"]
 forbidden_modules = ["khoailanggraph.modules.trace_links"]
 
 # Another module imports a module only from its package, the public API; the composition roots
-# wire the adapters of its infrastructure. The features not moved yet that read the tables of a
-# module are listed; each entry goes when its feature moves and declares a port instead.
+# wire the adapters of its infrastructure.
 [[tool.importlinter.contracts]]
 name = "Only the module itself and the composition roots import the inside of a module"
 type = "protected"
@@ -593,10 +592,6 @@ allowed_importers = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.main",
-]
-ignore_imports = [
-    # Not split yet: the runs and the assistant read and write the rows of the artifacts; each
-    # entry goes when they read them through the facade of the artifacts.
 ]
 
 [[tool.importlinter.contracts]]
@@ -725,11 +720,6 @@ allowed_importers = [
     "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
-ignore_imports = [
-    # Not split yet: the runs and the assistant write and read the messages of a thread, number
-    # them and take the lock of the thread; each entry goes when they read the messages through
-    # the facade of the threads.
-]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract
 # forbids it to the whole package, and `ignore_imports` names the places allowed to import it, so
@@ -762,15 +752,13 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Only the graph walker imports LangGraph"
+name = "Only the LangGraph adapter of the execution imports LangGraph"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["langgraph"]
 allow_indirect_imports = true
 ignore_imports = [
-    # Not moved yet: the graph is built in the workflow package until the graph walker exists.
-    "khoailanggraph.modules.workflow.requirements_graph.graph -> langgraph",
-    "khoailanggraph.modules.workflow.requirements_graph.routing -> langgraph",
+    "khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph -> langgraph",
 ]
 
 [[tool.importlinter.contracts]]
@@ -789,8 +777,8 @@ ignore_imports = [
     "khoailanggraph.modules.model_access.infrastructure.providers.openai -> langchain_openai",
     "khoailanggraph.modules.model_access.infrastructure.providers.openai -> openai",
     "khoailanggraph.modules.model_access.infrastructure.providers.anthropic -> langchain_anthropic",
-    # The optional provider of the decision layer, created where the decision is taken.
-    "khoailanggraph.modules.workflow.requirements_graph.decisions.jev_decision_model -> typesafe_sdk",
+    # The optional provider of the decisions, which the execution gives to a run.
+    "khoailanggraph.modules.execution.infrastructure.run_context.jev_decision_model -> typesafe_sdk",
 ]
 
 [[tool.importlinter.contracts]]

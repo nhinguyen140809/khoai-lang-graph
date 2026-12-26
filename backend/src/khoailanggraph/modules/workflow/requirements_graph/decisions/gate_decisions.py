@@ -26,13 +26,13 @@ from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model
     DecisionProviderError,
     DecisionResult,
 )
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_providers import (
+    DecisionProviders,
+)
 from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
     DecisionFallback,
     DecisionProvider,
     DecisionSettings,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.jev_decision_model import (
-    JevDecisionModel,
 )
 from khoailanggraph.modules.workflow.requirements_graph.decisions.llm_decision_model import (
     LLMDecisionModel,
@@ -51,9 +51,12 @@ if TYPE_CHECKING:
 
 
 def get_decision_model(
-    settings: DecisionSettings, clients: RunModelClients
+    settings: DecisionSettings,
+    clients: RunModelClients,
+    providers: DecisionProviders | None = None,
 ) -> DecisionModel | None:
-    """The decision model that the settings name; None when off."""
+    """The decision model that the settings name; None when off. Raises `DecisionProviderError`
+    for a provider that the run did not give."""
     match settings.decision_provider:
         case DecisionProvider.OFF:
             return None
@@ -62,23 +65,29 @@ def get_decision_model(
         case DecisionProvider.LLM:
             return LLMDecisionModel(settings, clients)
         case DecisionProvider.JEV:
-            return JevDecisionModel(settings)
+            factory = (providers or DecisionProviders()).jev
+            if factory is None:
+                msg = "the jev provider of decisions is not given to this run"
+                raise DecisionProviderError(msg)
+            return factory(settings)
         case unknown:
             assert_never(unknown)
 
 
-def run_decision(
+def run_decision(  # noqa: PLR0913 - each argument is one input of a decision
     settings: DecisionSettings,
     clients: RunModelClients,
     decision_id: str,
     context: Mapping[str, object],
     specs: list[DecisionSpec],
+    *,
+    providers: DecisionProviders | None = None,
 ) -> DecisionResult | None:
     """Call the provider that the settings name; on error, fall back (mock by default)."""
-    model = get_decision_model(settings, clients)
-    if model is None:
-        return None
     try:
+        model = get_decision_model(settings, clients, providers)
+        if model is None:
+            return None
         return model.decide(decision_id, context, specs)
     except DecisionProviderError:
         if settings.decision_fallback != DecisionFallback.MOCK:

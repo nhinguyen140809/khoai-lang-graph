@@ -23,12 +23,14 @@ from khoailanggraph.modules.workflow.prompts.prompt_registry import load_cached
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as requirements_definition,
 )
-from khoailanggraph.modules.workflow.requirements_graph.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
+    requirements_blueprint,
+)
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.assistance.definition import AssistanceTool
     from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt
-    from khoailanggraph.modules.workflow.requirements_graph.graph import REGraph
+    from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import GraphBlueprint
     from khoailanggraph.shared.agents.context import Recipe
     from khoailanggraph.shared.kernel.agent_role import AgentRole
 
@@ -60,9 +62,9 @@ class GraphWorkflow(Workflow):
     """A workflow whose runs walk a graph in the background and may pause at a review."""
 
     @abstractmethod
-    def graph_for(self, version: int) -> object:
-        """The compiled graph that a run of `version` walks. Raises `ValueError` for a version that
-        was never published."""
+    def blueprint_for(self, version: int) -> GraphBlueprint:
+        """The nodes and edges of the graph that a run of `version` walks. Raises `ValueError` for
+        a version that was never published."""
 
 
 class RequirementsEngineeringWorkflow(GraphWorkflow):
@@ -81,13 +83,13 @@ class RequirementsEngineeringWorkflow(GraphWorkflow):
             return requirements_definition.definition_bytes()
         return requirements_definition.definition_bytes_for(version)
 
-    def graph_for(self, version: int) -> REGraph:
+    def blueprint_for(self, version: int) -> GraphBlueprint:
         """The graph of a version. Every published version walks the graph built in code, which
         keeps each node of an earlier version, so a run paused at a review resumes."""
         if requirements_definition.definition_at(version) is None:
             msg = VERSION_NOT_PUBLISHED.format(name=self.name, version=version)
             raise ValueError(msg)
-        return build_re_graph()
+        return requirements_blueprint()
 
 
 class AssistanceWorkflow(Workflow):
@@ -159,10 +161,10 @@ def workflow_named(name: str) -> Workflow | None:
     return WORKFLOWS.get(name)
 
 
-def graph_of(workflow_name: str, version: int) -> object:
-    """The graph that a run of the workflow and version walks. Raises `ValueError` for a workflow
-    whose runs walk no graph and for a version that was never published."""
+def blueprint_of(workflow_name: str, version: int) -> GraphBlueprint:
+    """The nodes and edges of the graph that a run of the workflow and version walks. Raises
+    `ValueError` for a workflow whose runs walk no graph and for a version never published."""
     named = WORKFLOWS.get(workflow_name)
     if isinstance(named, GraphWorkflow):
-        return named.graph_for(version)
+        return named.blueprint_for(version)
     raise ValueError(WALKS_NO_GRAPH.format(name=workflow_name))
