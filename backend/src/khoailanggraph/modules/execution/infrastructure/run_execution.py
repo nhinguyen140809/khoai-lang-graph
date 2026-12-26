@@ -24,7 +24,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.modules import workflow
-from khoailanggraph.modules.accounts import sync_accounts_facade
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.graph_walker import GraphWalker
 from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
@@ -44,7 +43,7 @@ from khoailanggraph.modules.execution.infrastructure.step_guards import (
     verdict_of,
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
-from khoailanggraph.modules.model_access import usage_in
+from khoailanggraph.modules.model_access import Usage
 from khoailanggraph.modules.projects import (
     sync_projects_facade,
 )
@@ -53,9 +52,15 @@ from khoailanggraph.modules.runs import (
     UnfinishedRunExistsError,
     run_step_store,
     run_store,
+    sync_usage_of_run,
 )
 from khoailanggraph.modules.threads import ThreadStage
-from khoailanggraph.modules.usage import sync_cost_ledger
+from khoailanggraph.modules.usage import (
+    BudgetPeriod,
+    UsageTotals,
+    sync_budget_repository,
+    sync_cost_ledger,
+)
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id
@@ -137,7 +142,7 @@ class RunExecution:
                     trace=trace,
                     config=config,
                     limits=ExecutionConfig.model_validate(config),
-                    run_usage=usage_in(run.usage),
+                    run_usage=_usage_of(sync_usage_of_run(session, run.id)),
                     costs=sync_cost_ledger(session),
                     month_budget=month_budget,
                 )
@@ -155,7 +160,7 @@ class RunExecution:
 
     def _month_budget(self, session: Session, run: Run) -> float | None:
         """What the user who started the run may spend in a month."""
-        budget = sync_accounts_facade(session).monthly_budget_usd(run.started_by)
+        budget = sync_budget_repository(session).limit_usd_of(run.started_by, BudgetPeriod.MONTH)
         settings = self.dependencies.runs
         return settings.default_monthly_budget_usd if budget is None else budget
 
@@ -240,7 +245,6 @@ class RunExecution:
                 ErrorCode.NODE_FAILED if error is None else error["code"],
                 (error and error["message"]) or "the workflow failed",
             )
-        run.record_usage(self.walk.run_usage)
         journal = self.walk.journal
         journal.step = None
         if failed and self.walk.failure is not None:
@@ -300,3 +304,15 @@ class RunExecution:
             [message.id for message in waiting], run.id
         )
         return run.id
+
+
+def _usage_of(totals: UsageTotals) -> Usage:
+    """The usage of the model access with the amounts of `totals`."""
+    return Usage(
+        input_tokens=totals.input_tokens,
+        output_tokens=totals.output_tokens,
+        cache_read_tokens=totals.cache_read_tokens,
+        cache_write_tokens=totals.cache_write_tokens,
+        cost_usd=totals.cost_usd,
+        duration_ms=totals.duration_ms,
+    )

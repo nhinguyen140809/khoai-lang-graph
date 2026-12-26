@@ -13,7 +13,7 @@ by the process of the API.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import structlog
@@ -37,19 +37,15 @@ from khoailanggraph.modules.runs import (
     run_store,
 )
 from khoailanggraph.modules.threads import async_thread_message_store, threads_facade
-from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, cost_ledger
 from khoailanggraph.modules.workflow import (
     ASSISTANCE,
-    ASSISTANT_ROLE,
     MAIN_WORKFLOW,
     latest_definition,
     stage_names,
 )
 from khoailanggraph.shared.jobs import LeaseLostError
 from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import RunId
-from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -166,8 +162,6 @@ class _RunWatcher(Watcher):
         self._session = session
         self._run = run
         self._message = message
-        # What the ledger of the costs holds of this reply so far.
-        self._recorded = UsageTotals()
 
     async def called(self, tool: str, subject: str | None) -> None:
         await assistant_recorder.note_call(self._session, self._run, tool, subject)
@@ -180,30 +174,8 @@ class _RunWatcher(Watcher):
         return taken
 
     async def spent(self, model_id: str, usage: Usage) -> None:
-        await assistant_recorder.record_usage(self._session, self._run, model_id, usage)
-        await self._record_cost(model_id, usage)
+        await assistant_recorder.record_cost(self._session, self._run, model_id, usage)
         await self._session.commit()  # paid, whatever happens to the reply
-
-    async def _record_cost(self, model_id: str, usage: Usage) -> None:
-        """Keep in the ledger what the reply cost since the last time: `usage` is what it cost
-        until now."""
-        total = UsageTotals(**usage)
-        added = total.minus(self._recorded)
-        if added.is_zero():
-            return
-        await cost_ledger(self._session).record(
-            CostEntry(
-                user_id=self._run.started_by,
-                project_id=self._run.project_id,
-                source=CostSource.ASSISTANT_REPLY,
-                source_id=self._message.id,
-                agent_role=ASSISTANT_ROLE,
-                model_id=ModelId(model_id) if model_id else None,
-                usage=added,
-                occurred_at=utcnow(),
-            )
-        )
-        self._recorded = total
 
 
 async def _reply_one(
@@ -250,11 +222,10 @@ async def _reply_one(
     if outcome.decision.kind != DecisionKind.WORKFLOW:
         await assistant_recorder.finish_reply(session, thread, run, outcome)
         return
-    # What deciding cost is kept apart: a message about the work has no run of the assistant.
-    cost = await assistant_recorder.record_usage(session, run, outcome.model_id, outcome.usage)
-    await assistant_recorder.record_reply_cost(
-        session, user_id, project, thread, replace(outcome, usage=cost)
-    )
+    # The costs of the run stay in the ledger when the run is removed: a message about the work has
+    # no run of the assistant.
+    await assistant_recorder.record_cost(session, run, outcome.model_id, outcome.usage)
+    await assistant_recorder.record_handed_on(session, user_id, project, thread, outcome)
     await assistant_recorder.discard_reply(session, run)
     # The assistant read the messages that came meanwhile with this one, and they all are about the
     # work: each goes to the main workflow in the order it came.

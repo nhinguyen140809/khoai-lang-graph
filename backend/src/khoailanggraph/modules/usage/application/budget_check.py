@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.usage.domain import calendar_months, messages
+from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
 from khoailanggraph.modules.usage.domain.budget_status import BudgetStatus
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.usage.application.ports import BudgetLimits, CostLedger
+    from khoailanggraph.modules.usage.application.ports import BudgetRepository, CostLedger
     from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
 
@@ -21,19 +22,19 @@ class BudgetCheck:
     def __init__(
         self,
         ledger: CostLedger,
-        limits: BudgetLimits,
+        budgets: BudgetRepository,
         *,
         default_budget_usd: float | None,
         clock: Clock,
     ) -> None:
         self._ledger = ledger
-        self._limits = limits
+        self._budgets = budgets
         self._default_budget_usd = default_budget_usd
         self._clock = clock
 
     async def budget_of(self, user_id: UserId) -> float | None:
         """The budget of a month of the user, in US dollars; None when it has no limit."""
-        own = await self._limits.monthly_budget_usd(user_id)
+        own = await self._budgets.limit_usd_of(user_id, BudgetPeriod.MONTH)
         return own if own is not None else self._default_budget_usd
 
     async def status_of(self, user_id: UserId) -> BudgetStatus:

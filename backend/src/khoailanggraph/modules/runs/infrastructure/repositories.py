@@ -9,7 +9,6 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
-from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.runs.domain.interrupt import Interrupt, InterruptStatus
 from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES, Run, RunFailure
@@ -64,7 +63,6 @@ def run_of_row(row: RunRow) -> Run:
             message=row.error_message,
             stage=row.error_stage,
         ),
-        usage=MappingProxyType(read_object(row.usage_json)),
         step_count=row.step_count,
         last_event_id=row.last_event_id,
         run_input=MappingProxyType(read_object(row.input_json)),
@@ -143,7 +141,6 @@ class SqlRunRepository(RunRepository):
                     status=RunStatus.QUEUED,
                     current_stage=new_run.current_stage,
                     run_config_json=json_bytes(dict(new_run.config)),
-                    usage_json=json_bytes(zero_usage()),
                     retry_of_run_id=new_run.retry_of_run_id,
                     input_json=json_bytes(run_config.run_input_of(new_run)),
                 ),

@@ -126,7 +126,7 @@ A word names one concept in the code, and a concept has one word, in names, para
 
 | Meaning | Word | Examples |
 |---|---|---|
-| The assistant writes a message back to a message of the user | reply | `reply_to_message`, `ReplyJob`, `ReplyCostRow`, `modules/execution/infrastructure/replying.py` |
+| The assistant writes a message back to a message of the user | reply | `reply_to_message`, `ReplyJob`, `modules/execution/infrastructure/replying.py` |
 | The user, a persona or a model responds to a question: a review, an interview, a search, the task of an agent loop | answer | the `answers` of a resume, `DecisionAnswer`, `PersonaAnswerOutput`, `StopReason.ANSWERED` |
 | A transaction holds the row of a thread, so that the writes of a thread happen one at a time | lock | `lock_thread`, `lock_run`, `lock_owned_run` |
 | What a server sends back to an HTTP request, this one or another (a search engine, a web page) | response | `problem_response`, "a missing run responds 404" |

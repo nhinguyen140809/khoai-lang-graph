@@ -215,3 +215,37 @@ def test_the_usage_of_each_old_step_and_reply_becomes_one_cost(
         ("run_step", step, user, "writer", "model-a", 7, 0, 0.25),
         ("assistant_reply", turn, user, "assistant", "model-b", 0, 3, 0.5),
     ]
+
+
+def test_the_budget_of_a_user_moves_to_the_budgets_and_back(
+    database: tuple[Config, str],
+) -> None:
+    config, url = database
+    command.upgrade(config, "b4e8d2a6c931")
+    careful, free = uuid.uuid4(), uuid.uuid4()
+    engine = sa.create_engine(url)
+    with engine.begin() as connection:
+        users = ((careful, "a@example.com", 12.5), (free, "b@example.com", None))
+        for user, email, budget in users:
+            connection.execute(
+                sa.text(
+                    "INSERT INTO users (id, email, display_name, role, status, monthly_budget_usd,"
+                    " created_at, updated_at) VALUES (:id, :email, 'A', 'user', 'active', :budget,"
+                    " CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                ).bindparams(*_ids("id")),
+                {"id": user, "email": email, "budget": budget},
+            )
+
+    command.upgrade(config, "c7f3a9d2e514")
+    with engine.connect() as connection:
+        budgets = connection.execute(
+            sa.text("SELECT user_id, period, limit_usd FROM budgets").columns(user_id=sa.Uuid())
+        ).all()
+    command.downgrade(config, "b4e8d2a6c931")
+    with engine.connect() as connection:
+        restored = connection.execute(
+            sa.text("SELECT id, monthly_budget_usd FROM users ORDER BY email").columns(id=sa.Uuid())
+        ).all()
+
+    assert [tuple(budget) for budget in budgets] == [(careful, "month", 12.5)]
+    assert [tuple(user) for user in restored] == [(careful, 12.5), (free, None)]

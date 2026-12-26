@@ -33,7 +33,6 @@ def _run(thread_id: object, workflow: str, status: str, number: int) -> RunRow:
         status=status,
         current_stage="planning",
         run_config_json=b"{}",
-        usage_json=b"{}",
         created_at=datetime.now(UTC),
     )
 

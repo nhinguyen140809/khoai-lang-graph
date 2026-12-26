@@ -1,43 +1,25 @@
-"""What the routes and the other modules take from a request about the usage: the ledger of the
-costs and the budgets that the composition root fills, read over the session of the request."""
+"""What the routes and the other modules take from a request about the usage, read over the
+session of the request."""
 
 from __future__ import annotations
 
-from collections.abc import Callable  # noqa: TC003 - the dataclass reads its annotations at run time
-from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, Request
-from sqlalchemy.ext.asyncio import AsyncSession  # noqa: TC002 - the dataclass reads its annotations at run time
+from fastapi import Depends
 
 from khoailanggraph.modules.usage.application.budget_check import BudgetCheck
-from khoailanggraph.modules.usage.application.ports import BudgetLimits  # noqa: TC001 - the dataclass reads its annotations at run time
 from khoailanggraph.modules.usage.application.usage_report import UsageReport
+from khoailanggraph.modules.usage.infrastructure.budgets import budget_repository
 from khoailanggraph.modules.usage.infrastructure.ledger import cost_ledger
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.app_state import AppKey, state_of
 from khoailanggraph.shared.system_clock import utcnow
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UsagePorts:
-    """The port of the usage that the composition root fills, built over the database session of a
-    request: the budgets that the users set."""
-
-    budget_limits: Callable[[AsyncSession], BudgetLimits]
-
-
-USAGE_PORTS: AppKey[UsagePorts] = AppKey("usage_ports")
-
-
-def budget_check(
-    request: Request, db: deps.DbSession, settings: deps.CurrentSettings
-) -> BudgetCheck:
+def budget_check(db: deps.DbSession, settings: deps.CurrentSettings) -> BudgetCheck:
     """The budget of the month of a user, read with the session of the request."""
-    ports = state_of(request.app, USAGE_PORTS)
     return BudgetCheck(
         cost_ledger(db),
-        ports.budget_limits(db),
+        budget_repository(db),
         default_budget_usd=settings.runs.default_monthly_budget_usd,
         clock=utcnow,
     )

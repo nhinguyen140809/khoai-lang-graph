@@ -68,7 +68,6 @@ def _run(*, status: RunStatus = RunStatus.RUNNING, project_id: ProjectId | None 
         config=MappingProxyType({}),
         retry_of_run_id=None,
         failure=None,
-        usage=MappingProxyType({}),
         step_count=0,
         last_event_id=0,
         run_input=MappingProxyType({}),

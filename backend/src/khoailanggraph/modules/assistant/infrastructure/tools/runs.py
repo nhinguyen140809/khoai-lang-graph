@@ -4,10 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.accounts import AccountBudgetLimits
-from khoailanggraph.modules.model_access import usage_in
-from khoailanggraph.modules.runs import project_run_reads
-from khoailanggraph.modules.usage import BudgetCheck, cost_ledger
+from khoailanggraph.modules.runs import project_run_reads, usage_of_run
+from khoailanggraph.modules.usage import BudgetCheck, budget_repository, cost_ledger
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.text import truncate
@@ -27,7 +25,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
     run = await runs.latest_run(ctx.project.id, MAIN_WORKFLOW.name)
     if run is None:
         return "This project has not run yet."
-    cost = usage_in(run.usage)["cost_usd"]
+    cost = (await usage_of_run(ctx.session, run.id)).cost_usd
     lines = [
         (
             f"run {run.number}: {run.status}, stage {run.current_stage}, {run.step_count} steps, "
@@ -72,7 +70,7 @@ async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     """What the month cost so far, against the budget of the user."""
     check = BudgetCheck(
         cost_ledger(ctx.session),
-        AccountBudgetLimits(ctx.session),
+        budget_repository(ctx.session),
         default_budget_usd=ctx.default_budget_usd,
         clock=utcnow,
     )

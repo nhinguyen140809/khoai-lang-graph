@@ -62,7 +62,6 @@ def _run(status: RunStatus) -> Run:
         config=MappingProxyType({}),
         retry_of_run_id=None,
         failure=None,
-        usage=MappingProxyType({}),
         step_count=0,
         last_event_id=0,
         run_input=MappingProxyType({}),
@@ -110,14 +109,6 @@ def test_a_finished_run_counts_no_more_steps() -> None:
     assert raised.value.code == ErrorCode.INVALID_STATE
 
 
-def test_a_cancelled_run_still_counts_what_a_call_that_ended_later_used() -> None:
-    run = _run(RunStatus.CANCELLED)
-
-    run.record_usage({"cost_usd": 0.25})
-
-    assert run.usage == {"cost_usd": 0.25}
-
-
 def test_only_a_running_run_waits_for_a_review() -> None:
     run = _run(RunStatus.QUEUED)
 
@@ -149,7 +140,6 @@ def _stored(engine: Engine, status: RunStatus) -> RunId:
                 status=status,
                 current_stage=FIRST_STAGE,
                 run_config_json=b"{}",
-                usage_json=b"{}",
                 created_at=NOW,
             )
         )
@@ -198,7 +188,7 @@ def _step() -> RunStep:
 
 def test_a_step_ends_once_with_what_it_produced() -> None:
     step = _step()
-    step.record_calls("model-a", {"cost_usd": 0.5}, 2)
+    step.record_calls("model-a", 2)
 
     step.succeed(LATER, [{"item_id": "a"}])
 

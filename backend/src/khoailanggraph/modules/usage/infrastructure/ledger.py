@@ -9,15 +9,16 @@ from sqlalchemy import func, select
 
 from khoailanggraph.modules.usage.application.ports import CostLedger, SyncCostLedger
 from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
-from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
+from khoailanggraph.modules.usage.domain.usage_totals import COST_DECIMALS, UsageTotals
 from khoailanggraph.modules.usage.infrastructure.tables import CostEntryRow
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Mapping, Sequence
     from datetime import datetime
+    from uuid import UUID
 
-    from sqlalchemy import ColumnElement, Select
+    from sqlalchemy import ColumnElement, Row, Select
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
@@ -46,6 +47,13 @@ class SqlCostLedger(CostLedger):
         """See the port."""
         return float(await self._db.scalar(_spent_statement(user_id, start, end)) or 0.0)
 
+    async def usage_of_sources(self, source_ids: Collection[UUID]) -> Mapping[UUID, UsageTotals]:
+        """See the port."""
+        if not source_ids:
+            return {}
+        rows = await self._db.execute(_sources_statement(source_ids))
+        return dict(_totals_of(row) for row in rows)
+
 
 class SyncSqlCostLedger(SyncCostLedger):
     """The costs in the database, read and written with a session that does not await."""
@@ -61,6 +69,13 @@ class SyncSqlCostLedger(SyncCostLedger):
     def spent_usd_of_user_in(self, user_id: UserId, start: datetime, end: datetime) -> float:
         """See the port."""
         return float(self._session.scalar(_spent_statement(user_id, start, end)) or 0.0)
+
+    def usage_of_sources(self, source_ids: Collection[UUID]) -> Mapping[UUID, UsageTotals]:
+        """See the port."""
+        if not source_ids:
+            return {}
+        rows = self._session.execute(_sources_statement(source_ids))
+        return dict(_totals_of(row) for row in rows)
 
 
 def cost_ledger(db: AsyncSession) -> CostLedger:
@@ -87,6 +102,38 @@ def _entries_statement(user_id: UserId, start: datetime, end: datetime) -> Selec
 
 def _spent_statement(user_id: UserId, start: datetime, end: datetime) -> Select[float]:
     return select(func.sum(CostEntryRow.cost_usd)).where(*_of_user_in(user_id, start, end))
+
+
+# The sums of the amounts of the costs of each source.
+type _SourceSums = tuple[UUID, int, int, int, int, float, int]
+
+
+def _sources_statement(source_ids: Collection[UUID]) -> Select[*_SourceSums]:
+    return (
+        select(
+            CostEntryRow.source_id,
+            func.sum(CostEntryRow.input_tokens),
+            func.sum(CostEntryRow.output_tokens),
+            func.sum(CostEntryRow.cache_read_tokens),
+            func.sum(CostEntryRow.cache_write_tokens),
+            func.sum(CostEntryRow.cost_usd),
+            func.sum(CostEntryRow.duration_ms),
+        )
+        .where(CostEntryRow.source_id.in_(list(source_ids)))
+        .group_by(CostEntryRow.source_id)
+    )
+
+
+def _totals_of(sums: Row[*_SourceSums]) -> tuple[UUID, UsageTotals]:
+    source_id, input_tokens, output_tokens, cache_read, cache_write, cost_usd, duration_ms = sums
+    return source_id, UsageTotals(
+        input_tokens=int(input_tokens),
+        output_tokens=int(output_tokens),
+        cache_read_tokens=int(cache_read),
+        cache_write_tokens=int(cache_write),
+        cost_usd=round(float(cost_usd), COST_DECIMALS),
+        duration_ms=int(duration_ms),
+    )
 
 
 def _row_of(entry: CostEntry) -> CostEntryRow:

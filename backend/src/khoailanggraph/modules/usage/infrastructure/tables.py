@@ -1,5 +1,6 @@
-"""The table of the ledger of the costs. It holds the ids of users and projects without foreign
-keys: a cost stays counted when its project or the account goes."""
+"""The tables of the usage: the ledger of the costs and the budgets. They hold the ids of users
+and projects without foreign keys: a cost stays counted, and a budget holds, when its project or
+the account goes."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, Float, Index, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
 from khoailanggraph.modules.usage.domain.cost_source import CostSource
 from khoailanggraph.shared.database.db import Base, StrEnumType
 from khoailanggraph.shared.random_ids import new_id
@@ -40,3 +42,18 @@ class CostEntryRow(Base):
     cost_usd: Mapped[float] = mapped_column(Float, nullable=False)
     duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class BudgetRow(Base):
+    """The budget that a user set for one period."""
+
+    __tablename__ = "budgets"
+    __table_args__ = (
+        # A user has at most one budget for a period.
+        Index("uq_budgets_user_period", "user_id", "period", unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    user_id: Mapped[UserId] = mapped_column(Uuid(), nullable=False)
+    period: Mapped[BudgetPeriod] = mapped_column(StrEnumType(BudgetPeriod), nullable=False)
+    limit_usd: Mapped[float] = mapped_column(Float, nullable=False)

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.modules.accounts.domain.repositories import SyncUserRepository, UserRepository
+from khoailanggraph.modules.accounts.domain.repositories import UserRepository
 from khoailanggraph.modules.accounts.domain.user import User
 from khoailanggraph.modules.accounts.infrastructure.tables import (
     UserRow,
@@ -15,7 +15,6 @@ from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
-    from sqlalchemy.orm import Session
 
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
@@ -31,7 +30,6 @@ def _user_of(row: UserRow) -> User:
         status=row.status,
         email_verified_at=assume_utc_or_none(row.email_verified_at),
         last_login_at=assume_utc_or_none(row.last_login_at),
-        monthly_budget_usd=row.monthly_budget_usd,
         created_at=assume_utc(row.created_at),
         updated_at=assume_utc(row.updated_at),
         deleted_at=assume_utc_or_none(row.deleted_at),
@@ -47,7 +45,6 @@ def _write_user(row: UserRow, user: User) -> None:
     row.status = user.status
     row.email_verified_at = user.email_verified_at
     row.last_login_at = user.last_login_at
-    row.monthly_budget_usd = user.monthly_budget_usd
     row.created_at = user.created_at
     row.updated_at = user.updated_at
     row.deleted_at = user.deleted_at
@@ -81,15 +78,3 @@ class SqlUserRepository(UserRepository):
         row = await self._db.get_one(UserRow, user.id)
         _write_user(row, user)
         await self._db.flush()
-
-
-class SyncSqlUserRepository(SyncUserRepository):
-    """The users in the `users` table, for a caller that does not await."""
-
-    def __init__(self, db: Session) -> None:
-        self._db = db
-
-    def by_id(self, user_id: UserId) -> User | None:
-        """The user with this id, deleted or not; None when there is none."""
-        row = self._db.get(UserRow, user_id)
-        return None if row is None else _user_of(row)

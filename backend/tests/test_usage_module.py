@@ -10,7 +10,8 @@ import pytest
 
 from khoailanggraph.modules.usage import (
     BudgetCheck,
-    BudgetLimits,
+    BudgetPeriod,
+    BudgetRepository,
     BudgetStatus,
     CostEntry,
     CostLedger,
@@ -24,7 +25,8 @@ from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Mapping, Sequence
+    from uuid import UUID
 
 NOW = datetime(2026, 3, 15, 12, tzinfo=UTC)
 USER = UserId(uuid4())
@@ -52,12 +54,21 @@ class InMemoryCostLedger(CostLedger):
         entries = await self.entries_of_user_in(user_id, start, end)
         return sum(entry.usage.cost_usd for entry in entries)
 
+    async def usage_of_sources(self, source_ids: Collection[UUID]) -> Mapping[UUID, UsageTotals]:
+        totals: dict[UUID, UsageTotals] = {}
+        for entry in self.entries:
+            if entry.source_id in source_ids:
+                totals[entry.source_id] = totals.get(entry.source_id, UsageTotals()).plus(
+                    entry.usage
+                )
+        return totals
 
-class FakeBudgetLimits(BudgetLimits):
+
+class FakeBudgetRepository(BudgetRepository):
     def __init__(self, budget_usd: float | None) -> None:
         self.budget_usd = budget_usd
 
-    async def monthly_budget_usd(self, user_id: UserId) -> float | None:
+    async def limit_usd_of(self, user_id: UserId, period: BudgetPeriod) -> float | None:
         return self.budget_usd
 
 
@@ -89,7 +100,7 @@ def _check(
 ) -> BudgetCheck:
     return BudgetCheck(
         ledger,
-        FakeBudgetLimits(own_budget_usd),
+        FakeBudgetRepository(own_budget_usd),
         default_budget_usd=default_budget_usd,
         clock=lambda: NOW,
     )

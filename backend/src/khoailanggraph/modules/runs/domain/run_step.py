@@ -25,8 +25,9 @@ class RunStep:
     """A step of a run, numbered from 1 in its run.
 
     A step runs until it succeeds or fails, and changes no more after that; only `undo`, which
-    takes back a step that a stopped process left, changes an ended step. `usage`, `notes` and
-    `produced` are the JSON values that the step keeps, read only."""
+    takes back a step that a stopped process left, changes an ended step. `notes` and `produced`
+    are the JSON values that the step keeps, read only. What its calls cost is kept in the ledger
+    of the usage."""
 
     id: UUID
     run_id: RunId
@@ -39,7 +40,6 @@ class RunStep:
     subject_item_id: ItemId | None
     model_id: str | None
     llm_calls: int
-    usage: Mapping[str, object]
     notes: tuple[Mapping[str, object], ...]
     produced: tuple[Mapping[str, object], ...]
     error: str | None
@@ -73,7 +73,6 @@ class RunStep:
             subject_item_id=subject_item_id,
             model_id=None,
             llm_calls=0,
-            usage=MappingProxyType({}),
             notes=(),
             produced=(),
             error=None,
@@ -86,12 +85,11 @@ class RunStep:
         """Whether the step has not ended yet."""
         return self.status is StepStatus.RUNNING
 
-    def record_calls(self, model_id: str | None, usage: Mapping[str, object], calls: int) -> None:
-        """The calls of models that the step made so far: their count, the model of the last one
-        and what they used."""
+    def record_calls(self, model_id: str | None, calls: int) -> None:
+        """The calls of models that the step made so far: their count and the model of the last
+        one."""
         self._check_running()
         self.model_id = model_id
-        self.usage = MappingProxyType(dict(usage))
         self.llm_calls = calls
 
     def keep_notes(self, notes: Sequence[Mapping[str, object]]) -> None:
