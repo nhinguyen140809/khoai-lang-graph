@@ -36,3 +36,9 @@ class ThreadsFacade:
         """The thread, when it is not deleted and the user may open its project; `not_found`
         otherwise."""
         return ThreadSnapshot.of(await self._access.open_thread(thread_id, user_id))
+
+    async def thread_of_any_owner(self, thread_id: ThreadId) -> ThreadSnapshot | None:
+        """The thread with this id, deleted or not and whoever may open it, for the work that a
+        run or a reply already started in it; None when there is none."""
+        thread = await self._access.thread_of_any_owner(thread_id)
+        return None if thread is None else ThreadSnapshot.of(thread)
