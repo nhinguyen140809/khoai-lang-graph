@@ -12,7 +12,6 @@ export const meSchema = z.object({
   status: z.enum(['active', 'disabled']),
   email_verified_at: z.iso.datetime().nullable(),
   last_login_at: z.iso.datetime().nullable(),
-  monthly_budget_usd: z.number().nullable(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 })

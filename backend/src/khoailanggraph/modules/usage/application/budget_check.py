@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.usage.domain import calendar_months, messages
 from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
 from khoailanggraph.modules.usage.domain.budget_status import BudgetStatus
+from khoailanggraph.modules.usage.domain.effective_budget import effective_budget_usd
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
@@ -35,7 +36,7 @@ class BudgetCheck:
     async def budget_of(self, user_id: UserId) -> float | None:
         """The budget of a month of the user, in US dollars; None when it has no limit."""
         own = await self._budgets.limit_usd_of(user_id, BudgetPeriod.MONTH)
-        return own if own is not None else self._default_budget_usd
+        return effective_budget_usd(own, self._default_budget_usd)
 
     async def status_of(self, user_id: UserId) -> BudgetStatus:
         """How the budget of the user stands in the current month."""

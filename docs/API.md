@@ -171,7 +171,7 @@ An artifact and an item each carry `version`. A restore or a deletion sends the 
 | Login attempts per minute | Per account, from all addresses together | `429 rate_limited`, also with the right password |
 | Unfinished runs | One per thread | A message sent meanwhile is delivered into that run. A retry answers `409 run_already_active` while any run of the project is unfinished |
 | Cost per run | `max_cost_usd` in the run configuration | The run fails with an `error` event, code `cost_limit_exceeded` |
-| Cost per user per calendar month in UTC | `monthly_budget_usd` of the user | `429 budget_exceeded` on send message and resume; a run that reaches it while working fails with code `budget_exceeded` |
+| Cost per user per calendar month in UTC | The budget of the user, set with `PUT /me/budget`, else the default of the server | `429 budget_exceeded` on send message and resume; a run that reaches it while working fails with code `budget_exceeded` |
 
 The budget is checked before every LLM call, not only when the run starts. A client handles both answers to a spent budget: the early `429 budget_exceeded` and a run that fails with `budget_exceeded`.
 
@@ -274,7 +274,8 @@ Usage of the current month, `GET /me/usage?group_by=project`:
 }
 ```
 
-- `budget_usd` is the budget that applies to the month: `monthly_budget_usd` of the user, or the server default when it is null. It is null when the month has no limit.
+- `budget_usd` is the budget that applies to the month: the one the user set with `PUT /me/budget`, or the server default when none is set. It is null when the month has no limit.
+- `PUT /me/budget` takes `{"budget_usd": number | null}` (zero or more) and answers `{"budget_usd": ...}` with the budget that applies afterwards. A null removes the budget of the user, so that the server default applies. A negative number answers `422 validation_failed`.
 - `total` and each `usage` are a [Usage](DATA_SHAPE.md#run-mvp); `groups` is empty without `group_by`, and `key` is the id, the day (`YYYY-MM-DD`), the role or the model of the group.
 - The usage of a step counts in the month and the day, in UTC, of its `started_at`. `groups` has one entry for each key with usage in the month: by `key` for `day`, by `cost_usd` descending for the others, ties broken by `key`. A step without an agent role or a model calls no LLM and is in no group of `agent_role` or `model`, so the groups add up to the tokens and the cost of `total`, and only `total` holds its time.
 - A `month` that is not `YYYY-MM`, or a `group_by` out of its list, answers `400 invalid_request`. A month without usage, such as a month to come, answers `total` at zero and no groups.

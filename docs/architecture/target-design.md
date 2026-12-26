@@ -85,7 +85,6 @@ Import một module được phép thực hiện từ module khác (mọi import
 
 | Module | Được import | Khai báo để module khác implement | Lý do |
 |---|---|---|---|
-| Accounts | Usage (tạm thời) | không | `GET /me` còn trả `monthly_budget_usd` cho đến khi field này bị bỏ (mục 4, usage) |
 | Projects | Accounts | số run chưa xong, trạng thái tổng hợp của run và có run chưa xong không (Runs, port `RunOverview` cho danh sách và `UnfinishedRuns` cho việc xóa); số item theo kind (Artifacts, port `ItemCounts`) | dữ liệu của các module khác thuộc về một project, nên các module đó import Projects, không theo chiều ngược lại |
 | Conversations | Projects | run đang chạy và trạng thái run mới nhất của một trang thread (Runs, port `ThreadRunOverview`); có run chưa xong không, khi xóa thread (Runs, port `UnfinishedThreadRuns`) | conversation thuộc một project |
 | Documents | Projects | không | document thuộc một project |
@@ -321,11 +320,12 @@ Các quyết định:
   của ledger không có foreign key. Tương tự, user đã xóa tài khoản vẫn giữ các dòng ledger.
 - Usage không import module nào, nên mọi module cần nó đều import được mà không tạo vòng.
   Model access vẫn không lưu usage.
-- Hiện chưa có endpoint để user đặt budget; budget chỉ được đặt trong database. Endpoint đặt
-  budget theo kỳ thêm khi có yêu cầu.
-- `GET /me` còn trả `monthly_budget_usd`. Field này đọc qua `UsageFacade` và được đánh dấu
-  deprecated trong schema cho đến khi bị bỏ; budget của tháng đã có trong `GET /me/usage`
-  (`budget_usd`).
+- User đặt budget của tháng bằng `PUT /me/budget`; giá trị null xóa budget của user để mặc định
+  của server áp dụng. Budget áp dụng cho tháng nằm trong `GET /me/usage` (`budget_usd`).
+- `GET /me` không còn trả `monthly_budget_usd`, nên Accounts không còn phụ thuộc Usage.
+- Quy tắc "budget của user, nếu không có thì mặc định của server" nằm một chỗ trong domain của
+  Usage (`effective_budget_usd`); `BudgetCheck` và việc kiểm tra budget trước mỗi call model của
+  Execution cùng dùng nó.
 
 Hiện trạng: module `usage` đã có ledger, bảng `budgets`, `BudgetCheck` và `UsageReport`, và
 các quyết định trên đều đã áp dụng. Phần public API khác với thiết kế ở hai điểm. Thứ nhất,

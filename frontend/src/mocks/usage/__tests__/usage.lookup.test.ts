@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import type { Usage } from '@/modules/usage/entities'
 import { openPage } from '@/test/msw'
 
-import { currentUser } from '../../account/account.store'
 import { budgetOfMonth, usageOfMonth } from '../usage.lookup'
 import { budgetCases, groupingCases, monthCases } from './usage.lookup.data'
 
@@ -60,14 +59,8 @@ describe('usageOfMonth', () => {
 })
 
 describe('budgetOfMonth', () => {
-  it('is the budget that the server gives a user without one', () => {
+  it('is the budget of the server', () => {
     expect(budgetOfMonth(4.775)).toBe(20)
-  })
-
-  it('is the budget of the user when there is one', () => {
-    currentUser.set({ ...currentUser.get(), monthly_budget_usd: 50 })
-
-    expect(budgetOfMonth(4.775)).toBe(50)
   })
 
   it.each(budgetCases)('is $budget in the $scenario scenario', ({ scenario, budget }) => {
@@ -76,7 +69,7 @@ describe('budgetOfMonth', () => {
     expect(budgetOfMonth(4.775)).toBe(budget)
   })
 
-  it('keeps the budget of the user for a month without cost', () => {
+  it('keeps the budget of the server for a month without cost', () => {
     openPage('/?mock-budget=warning')
 
     expect(budgetOfMonth(0)).toBe(20)

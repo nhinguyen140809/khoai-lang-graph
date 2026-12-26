@@ -28,6 +28,22 @@ class SqlBudgetRepository(BudgetRepository):
         """See the port."""
         return await self._db.scalar(_limit_statement(user_id, period))
 
+    async def set_limit_usd(
+        self, user_id: UserId, period: BudgetPeriod, limit_usd: float | None
+    ) -> None:
+        """See the port."""
+        row = await self._db.scalar(
+            select(BudgetRow).where(BudgetRow.user_id == user_id, BudgetRow.period == period)
+        )
+        if limit_usd is None:
+            if row is not None:
+                await self._db.delete(row)
+        elif row is None:
+            self._db.add(BudgetRow(user_id=user_id, period=period, limit_usd=limit_usd))
+        else:
+            row.limit_usd = limit_usd
+        await self._db.flush()
+
 
 class SyncSqlBudgetRepository(SyncBudgetRepository):
     """The budgets, read with a session that does not await."""

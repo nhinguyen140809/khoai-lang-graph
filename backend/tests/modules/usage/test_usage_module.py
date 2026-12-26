@@ -18,6 +18,7 @@ from khoailanggraph.modules.usage import (
     CostSource,
     UsageTotals,
 )
+from khoailanggraph.modules.usage.application.budget_setting import BudgetSetting
 from khoailanggraph.modules.usage.application.usage_report import UsageReport
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
@@ -71,6 +72,11 @@ class FakeBudgetRepository(BudgetRepository):
 
     async def limit_usd_of(self, user_id: UserId, period: BudgetPeriod) -> float | None:
         return self.budget_usd
+
+    async def set_limit_usd(
+        self, user_id: UserId, period: BudgetPeriod, limit_usd: float | None
+    ) -> None:
+        self.budget_usd = limit_usd
 
 
 def _entry(
@@ -173,3 +179,22 @@ async def test_the_report_refuses_a_bad_month_or_group(
     with pytest.raises(AppError) as raised:
         await report.of_month(USER, month, group_by)
     assert raised.value.code == ErrorCode.INVALID_REQUEST
+
+
+async def test_a_budget_that_is_set_applies_and_removing_it_brings_back_the_default() -> None:
+    budgets = FakeBudgetRepository(None)
+    check = BudgetCheck(InMemoryCostLedger(), budgets, default_budget_usd=10.0, clock=lambda: NOW)
+    setting = BudgetSetting(budgets, check)
+
+    assert await setting.set_month(USER, 25.0) == 25.0
+    assert await setting.set_month(USER, None) == 10.0
+
+
+async def test_a_negative_budget_is_refused() -> None:
+    budgets = FakeBudgetRepository(None)
+    check = BudgetCheck(InMemoryCostLedger(), budgets, default_budget_usd=None, clock=lambda: NOW)
+
+    with pytest.raises(AppError) as raised:
+        await BudgetSetting(budgets, check).set_month(USER, -1.0)
+
+    assert raised.value.code == ErrorCode.VALIDATION_FAILED

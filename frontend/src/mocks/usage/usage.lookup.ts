@@ -1,7 +1,6 @@
 import type { MonthlyUsage, Usage, UsageGroup, UsageGrouping } from '@/modules/usage/entities'
 import { collectBy } from '@/shared/lib/collections'
 
-import { currentUser } from '../account/account.store'
 import { allRuns, stepsOfRun } from '../runs/lookup/runs.lookup'
 import { pageUrlParam } from '../shared/scenario'
 import {
@@ -97,7 +96,7 @@ function groupsOf(grouping: UsageGrouping, steps: MonthStep[]): UsageGroup[] {
 }
 
 /**
- * The budget of the month: the one of the user, else the one of the server. With `?mock-budget=`
+ * The budget of the month: the one of the server. With `?mock-budget=`
  * it is `none` (no limit), or a budget that the cost of the month spends 86% (`warning`) or 95%
  * (`danger`) of, rounded down to the cent; a month without cost keeps the budget of the user.
  */
@@ -107,7 +106,7 @@ export function budgetOfMonth(costUsd: number): number | null {
   if ((scenario === 'warning' || scenario === 'danger') && costUsd > 0) {
     return Math.floor((costUsd / budgetShares[scenario]) * centsPerDollar) / centsPerDollar
   }
-  return currentUser.get().monthly_budget_usd ?? serverBudgetUsd
+  return serverBudgetUsd
 }
 
 /** The usage of a month, with its groups when `grouping` is given. */
