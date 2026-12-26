@@ -1,17 +1,17 @@
 """The recovery of the runs whose process stopped, over a session: the stores that the rule of
-`run_recovery` works with, and the rewind of the documents of a project."""
+`run_recovery` works with, and the rewind of the documents of a project to before a step."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts import Actor, Origin
-from khoailanggraph.modules.execution.application.walk.ports import RunRewind
+from khoailanggraph.modules.artifacts.adapters import restore_documents_before_steps
 from khoailanggraph.modules.execution.application.resumption.run_recovery import (
     StoppedRunDependencies,
     runs_to_start_again,
 )
-from khoailanggraph.modules.execution.infrastructure import restore
+from khoailanggraph.modules.execution.application.walk.ports import RunRewind
 from khoailanggraph.modules.runs.adapters import (
     interrupt_store,
     run_event_log,
@@ -19,6 +19,7 @@ from khoailanggraph.modules.runs.adapters import (
     run_store,
 )
 from khoailanggraph.modules.threads.adapters import thread_message_store
+from khoailanggraph.modules.trace_links.adapters import remove_links_of_steps
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.system_clock import utcnow
@@ -56,7 +57,10 @@ def stopped_run_dependencies(session: Session) -> StoppedRunDependencies:
 
 
 class SqlRunRewind(RunRewind):
-    """The rewind of the documents of a project, in the session of a walk."""
+    """The rewind of the documents of a project, in the session of a walk. The steps after the
+    chosen one changed documents that the state saved before it knows nothing about, so before the
+    walk starts again the documents are set back to how they were before those steps, and the
+    trace links that those steps wrote are removed."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -70,4 +74,9 @@ class SqlRunRewind(RunRewind):
             if by_user is None
             else Origin(actor=Actor.USER, user_id=by_user, run_id=step.run_id)
         )
-        restore.bring_back(self._session, project_id, step, by)
+        later = run_step_store(self._session).step_ids_from(step.run_id, step.sequence)
+        restore_documents_before_steps(self._session, project_id, later, by)
+        # The links that a replayed step wrote describe documents that were put back. A link that a
+        # later step removed is not brought back, because a link keeps no record of the step that
+        # removed it; the coverage view reports the gap instead.
+        remove_links_of_steps(self._session, project_id, later)
