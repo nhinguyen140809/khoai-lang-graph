@@ -6,13 +6,14 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.execution.application.ports import RunRewind
 from khoailanggraph.modules.execution.infrastructure import restore
 from khoailanggraph.modules.runs.adapters import run_event_log, run_step_store, run_store
 from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.database.origin import Origin
+from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.run_event_type import RunEventType
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.runs import Run, RunStep, RunStepStore, RunStore
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, UserId
 
 RESTARTED = "The server restarted while the run was working."
 STEP_LOST = "The process that ran the step stopped; the step runs again."
@@ -113,7 +114,17 @@ def undo_lost_step(
     return lost_step
 
 
-def last_saved_state(steps: RunStepStore, run: Run) -> dict[str, object] | None:
-    """The workflow state after the last step of the run that saved one."""
-    step = steps.last_step_with_state(run.id)
-    return None if step is None else steps.state_of(step.id)
+class SqlRunRewind(RunRewind):
+    """The undo of the steps of a run, in the session of its walk."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def undo_lost_step(self, run: Run, review_step_id: UUID | None) -> RunStep | None:
+        """Undo the last step that a stopped process began in this part of the run."""
+        return undo_lost_step(self._session, run_step_store(self._session), run, review_step_id)
+
+    def bring_back_before(self, step: RunStep, project_id: ProjectId, by_user: UserId) -> None:
+        """Set the documents of the project back to how they were before `step` ran."""
+        by = Origin(actor=Actor.USER, user_id=by_user, run_id=step.run_id)
+        restore.bring_back(self._session, project_id, step, by)

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.graph_walker import GraphWalker, NodeReturn
 from khoailanggraph.modules.execution.application.run_walk import RunWalk
+from khoailanggraph.modules.execution.application.starting_state import StartingState
 from khoailanggraph.modules.execution.application.step_execution import StepExecution
 from khoailanggraph.modules.execution.application.step_guards import (
     CancelGuard,
@@ -37,10 +38,11 @@ from khoailanggraph.modules.execution.application.step_guards import (
 )
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
+from khoailanggraph.modules.execution.infrastructure.recovery import SqlRunRewind
 from khoailanggraph.modules.execution.infrastructure.run_context_factory import RunContextFactory
-from khoailanggraph.modules.execution.infrastructure.starting_state import StartingState
 from khoailanggraph.modules.execution.infrastructure.step_results import (
     SessionWalkTransaction,
+    SqlChangeSetStore,
     SqlStepResultStore,
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
@@ -48,6 +50,7 @@ from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import ExecutionConfig, UnfinishedRunExistsError
 from khoailanggraph.modules.runs.adapters import (
     interrupt_store,
+    run_directive_sink,
     run_event_log,
     run_step_store,
     run_store,
@@ -157,7 +160,14 @@ class RunExecution:
                     # What the starting state writes is committed with the first step, so a walk
                     # that stops between the two leaves nothing that the next walk would write
                     # again.
-                    self._walk(StartingState(self.walk, session, journal).build(resume_interrupt))
+                    self._walk(
+                        StartingState(
+                            self.walk,
+                            SqlRunRewind(session),
+                            SqlChangeSetStore(session, journal),
+                            run_directive_sink(session),
+                        ).build(resume_interrupt)
+                    )
                 except Exception as exc:  # noqa: BLE001 - older than the rule
                     session.rollback()
                     self._fail_unexpected(exc)

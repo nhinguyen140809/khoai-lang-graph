@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.execution.application.ports import StepResultStore, WalkTransaction
+from khoailanggraph.modules.execution.application.ports import (
+    ChangeSetStore,
+    StepResultStore,
+    WalkTransaction,
+)
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.runs.adapters import run_directive_sink
 
@@ -13,6 +17,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
     from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
     from khoailanggraph.modules.execution.infrastructure.tracing import SpanWalkTrace
     from khoailanggraph.modules.workflow import StepResult
@@ -48,3 +53,15 @@ class SessionWalkTransaction(WalkTransaction):
     def commit(self) -> None:
         """Commit what the walk wrote until now."""
         self.session.commit()
+
+
+class SqlChangeSetStore(ChangeSetStore):
+    """The changes of a walk, saved in its session and credited by its journal."""
+
+    def __init__(self, session: Session, journal: SqlRunJournal) -> None:
+        self._session = session
+        self._journal = journal
+
+    def save(self, changes: ChangeSet) -> None:
+        """Save the changes, credited as the journal of the walk says."""
+        run_unit_of_work(self._session).save(changes, self._journal)
