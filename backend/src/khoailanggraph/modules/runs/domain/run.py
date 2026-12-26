@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.runs.domain.run_choices import RunChoices
-    from khoailanggraph.modules.workflow import StageName
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
+    from khoailanggraph.shared.kernel.stage_name import StageName
     from khoailanggraph.shared.types.errors import ErrorCode
     from khoailanggraph.shared.types.user_id import UserId
 

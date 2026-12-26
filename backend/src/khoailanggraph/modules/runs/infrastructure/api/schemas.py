@@ -8,20 +8,16 @@ from pydantic import BaseModel, Field, JsonValue
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.runs.infrastructure.artifact_refs import ArtifactRef
-from khoailanggraph.modules.workflow import (
-    CheckpointPurpose,
-    DirectiveItemRole,
-    DirectiveKind,
-    DirectiveSource,
-    NodeId,
-    QuestionSource,
-    QuestionType,
-    StageName,
-    StepStatus,
-)
+from khoailanggraph.modules.workflow import CheckpointPurpose, DirectiveItemRole, QuestionSource
 from khoailanggraph.shared.http.responses.serialization import IsoDatetime
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+from khoailanggraph.shared.kernel.node_id import NodeId
+from khoailanggraph.shared.kernel.question_type import QuestionType
 from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.stage_name import StageName
+from khoailanggraph.shared.kernel.step_status import StepStatus
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 from khoailanggraph.shared.texts.language import Language
 from khoailanggraph.shared.types.errors import ErrorCode

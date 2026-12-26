@@ -15,7 +15,6 @@ from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
 from khoailanggraph.modules.artifacts.domain.kinds.keys import SchemaItemKeys
 from khoailanggraph.modules.workflow import (
     ArtifactDirectiveRecord,
-    DirectiveItem,
     DirectiveKind,
     DirectiveSink,
     DirectiveSource,
@@ -33,6 +32,7 @@ from support.named_ids import RUN_PROJECT_ID
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
     from khoailanggraph.modules.workflow import StepResult
+    from khoailanggraph.shared.kernel.directive_item import DirectiveItem
 
 
 class InMemoryStepResults:

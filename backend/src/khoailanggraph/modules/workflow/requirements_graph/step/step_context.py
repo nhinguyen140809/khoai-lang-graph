@@ -17,7 +17,6 @@ from khoailanggraph.modules.workflow.application.step_result import (
     StepResult,
 )
 from khoailanggraph.modules.workflow.domain.run_config import RunConfig
-from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     latest_definition,
 )
@@ -31,6 +30,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import (
     brief_of,
 )
 from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.step_status import StepStatus
 from khoailanggraph.shared.types.errors import run_code_of
 
 if TYPE_CHECKING:
@@ -38,12 +38,12 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.application.ports import EntryReader
     from khoailanggraph.modules.workflow.application.run_context import RunContext
-    from khoailanggraph.modules.workflow.domain.node_id import NodeId
-    from khoailanggraph.modules.workflow.domain.stage_name import StageName
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         REState,
         REStateUpdate,
     )
+    from khoailanggraph.shared.kernel.node_id import NodeId
+    from khoailanggraph.shared.kernel.stage_name import StageName
 
 # A node as the graph calls it: the state and the context of the run, and the update of the state.
 type NodeFunction = Callable[[REState, RunContext], REStateUpdate]

@@ -9,10 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     latest_definition,
 )
+from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:

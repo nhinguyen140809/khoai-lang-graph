@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.application.run_context import RunContext
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     latest_definition,
 )
@@ -30,6 +29,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.node_id import NodeId
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.outputs.review_outputs import (

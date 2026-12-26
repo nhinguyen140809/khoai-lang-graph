@@ -17,8 +17,6 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT as ASSISTANT_RECIPE
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
-from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.prompts.prompt_registry import load_cached
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as requirements_definition,
@@ -26,6 +24,8 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
 from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
     requirements_blueprint,
 )
+from khoailanggraph.shared.kernel.node_id import NodeId
+from khoailanggraph.shared.kernel.stage_name import StageName
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.assistance.definition import AssistanceTool

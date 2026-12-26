@@ -11,10 +11,6 @@ from khoailanggraph.modules.workflow.application.run_context import (
     RunContext,
     ThreadMessages,
 )
-from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
-from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
-from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.project_holdings import (
     ProjectHoldings,
@@ -51,6 +47,10 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.agents.model_client import ModelClient
+from khoailanggraph.shared.kernel.directive_item_role import DirectiveItemRole
+from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 logger = structlog.get_logger(__name__)

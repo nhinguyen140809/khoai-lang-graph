@@ -11,13 +11,13 @@ from sqlalchemy import select
 from khoailanggraph.modules.runs.application.run_step_store import RunStepStore
 from khoailanggraph.modules.runs.domain.run_step import RunStep
 from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
-from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.shared.database.json_bytes import (
     json_bytes,
     json_bytes_with_text,
     read_object,
     read_objects,
 )
+from khoailanggraph.shared.kernel.step_status import StepStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

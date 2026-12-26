@@ -12,16 +12,13 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_defaults import DEFAULT_MAX_STEPS
 from khoailanggraph.shared.texts.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
 
 # Parameters that a run stored before their removal still carries. They are dropped on read, so
 # that such a run can still be resumed or retried; nothing reads their value.
 RETIRED_PARAMETERS = frozenset({"max_personas"})
-
-# The step limit of a run that nothing else sets. One number for the model, the resolver and the
-# executor, so a run cannot be bounded by two different limits.
-DEFAULT_MAX_STEPS = 80
 
 
 class RunParameters(BaseModel):

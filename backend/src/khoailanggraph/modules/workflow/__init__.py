@@ -9,7 +9,6 @@ from khoailanggraph.modules.workflow.application.notes import IncrementalNotePar
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactDirectiveRecord,
     ArtifactRef,
-    DirectiveItem,
     DirectiveSink,
     EntryReader,
     ItemRecord,
@@ -36,19 +35,11 @@ from khoailanggraph.modules.workflow.definition.catalogs import (
     guide_pages,
 )
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
-from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
-from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
-from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.question_source import QuestionSource
-from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.domain.run_config import (
-    DEFAULT_MAX_STEPS,
     RunConfig,
     RunParameters,
 )
-from khoailanggraph.modules.workflow.domain.stage_name import StageName
-from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt, assemble_prompt
 from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model import (
     DecisionAnswer,
@@ -131,11 +122,17 @@ from khoailanggraph.modules.workflow.workflows import (
     blueprint_of,
     workflow_named,
 )
+from khoailanggraph.shared.kernel.directive_item_role import DirectiveItemRole
+from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+from khoailanggraph.shared.kernel.node_id import NodeId
+from khoailanggraph.shared.kernel.question_type import QuestionType
+from khoailanggraph.shared.kernel.stage_name import StageName
+from khoailanggraph.shared.kernel.step_status import StepStatus
 
 __all__ = [
     "ASSISTANCE",
     "ASSISTANT_ROLE",
-    "DEFAULT_MAX_STEPS",
     "MAIN_WORKFLOW",
     "OTHER_OPTION",
     "AgentSettings",
@@ -157,7 +154,6 @@ __all__ = [
     "DecisionResult",
     "DecisionSettings",
     "DecisionSpec",
-    "DirectiveItem",
     "DirectiveItemRole",
     "DirectiveKind",
     "DirectiveSink",

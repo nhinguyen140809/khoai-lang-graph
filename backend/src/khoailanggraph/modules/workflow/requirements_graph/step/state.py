@@ -24,14 +24,14 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report
     ValidationVerdict,
 )
 from khoailanggraph.modules.workflow.application.ports import ArtifactRef  # noqa: TC001 - LangGraph reads the annotations of the state at run time
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
-from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_graph.definition import stage_names
 from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     AskedQuestion,
     ReviewOption,
 )
+from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.shared.kernel.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     ItemKind,
 )

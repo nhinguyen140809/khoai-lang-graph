@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+# The step limit of a run that nothing else sets. One number for the model, the resolver and the
+# executor, so a run cannot be bounded by two different limits.
+DEFAULT_MAX_STEPS = 80
+
 
 @dataclass(slots=True, kw_only=True)
 class RunDefaults:

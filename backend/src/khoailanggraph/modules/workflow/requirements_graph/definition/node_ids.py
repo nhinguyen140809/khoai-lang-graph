@@ -3,7 +3,7 @@ workflow definition."""
 
 from __future__ import annotations
 
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.shared.kernel.node_id import NodeId
 
 PLANNER = NodeId("planner")
 CORPUS_BUILDER = NodeId("corpus_builder")

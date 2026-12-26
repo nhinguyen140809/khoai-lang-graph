@@ -28,11 +28,11 @@ if TYPE_CHECKING:
         ArtifactDirectiveRecord,
         DirectiveSink,
     )
-    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         CheckpointOutcome,
         REState,
     )
+    from khoailanggraph.shared.kernel.node_id import NodeId
 
 HANDLED = load_text(GRAPH_PACKAGE, "_handled_directives", 1)
 

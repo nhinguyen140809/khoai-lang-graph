@@ -1,25 +1,21 @@
-"""What a walk of a run needs of the directives of the runs: what the workflow issues and reads
-through its sink, and which step received each directive."""
+"""What a walk of a run needs of the directives of the runs: what the workflow issues through
+its sink, and which step received each directive."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.modules.workflow import DirectiveSink
-
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from uuid import UUID
 
-    from khoailanggraph.modules.workflow import (
-        DirectiveItem,
-        DirectiveKind,
-        DirectiveSource,
-        NodeId,
-    )
+    from khoailanggraph.shared.kernel.directive_item import DirectiveItem
+    from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+    from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+    from khoailanggraph.shared.kernel.node_id import NodeId
 
 
-class RunDirectiveSink(DirectiveSink, Protocol):
+class RunDirectiveSink(Protocol):
     """The directives of the runs, read and written in the transaction of a walk.
 
     Part of the run state store; the package docstring lists its ports.

@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.modules.workflow import NodeId, QuestionSource
-from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_graph import checkpoints, routing
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
@@ -30,6 +29,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     ReviewBrief,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import TaskBrief
+from khoailanggraph.shared.kernel.question_type import QuestionType
 
 if TYPE_CHECKING:
     from pydantic import BaseModel

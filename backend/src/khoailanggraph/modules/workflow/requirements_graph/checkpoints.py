@@ -31,7 +31,6 @@ from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.run_context import RunContext
-    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         NodeDefinition,
     )
@@ -47,6 +46,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.step.step_context import (
         NodeFunction,
     )
+    from khoailanggraph.shared.kernel.node_id import NodeId
 
 
 def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[AskedQuestion]:

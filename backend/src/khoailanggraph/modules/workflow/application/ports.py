@@ -20,12 +20,12 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-    from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
-    from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
-    from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
-    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.directive_item import DirectiveItem
+    from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+    from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+    from khoailanggraph.shared.kernel.node_id import NodeId
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
     from khoailanggraph.shared.types.model_id import ModelId
@@ -129,13 +129,6 @@ class EntryReader(Protocol):
     def read_items(self, artifact_id: str) -> list[ItemRecord]:
         """All items of one artifact, in outline order."""
         ...
-
-
-class DirectiveItem(TypedDict):
-    """An item a directive refers to, and what it is to the directive."""
-
-    item_id: str
-    role: DirectiveItemRole
 
 
 @runtime_checkable

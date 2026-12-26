@@ -13,7 +13,6 @@ from collections.abc import Callable
 from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (
     ValidationVerdict,
 )
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     latest_definition,
@@ -23,6 +22,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     AnalystVerdict,
     REState,
 )
+from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 
 

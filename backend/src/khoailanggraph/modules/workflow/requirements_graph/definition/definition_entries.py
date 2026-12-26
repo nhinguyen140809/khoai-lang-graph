@@ -13,10 +13,10 @@ from typing import Literal, NotRequired, TypedDict
 from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
 from khoailanggraph.modules.artifacts.domain.rules.placement_rules import ArtifactKindRules
-from khoailanggraph.modules.workflow.domain.node_id import NodeId
-from khoailanggraph.modules.workflow.domain.question_type import QuestionType
-from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.node_id import NodeId
+from khoailanggraph.shared.kernel.question_type import QuestionType
+from khoailanggraph.shared.kernel.stage_name import StageName
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 # The kinds of a node of the graph.

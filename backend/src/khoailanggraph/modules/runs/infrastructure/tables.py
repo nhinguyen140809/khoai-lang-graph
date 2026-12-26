@@ -17,19 +17,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
-from khoailanggraph.modules.workflow import (
-    DirectiveKind,
-    DirectiveSource,
-    NodeId,
-    StageName,
-    StepStatus,
-)
 from khoailanggraph.shared.database.db import Base, StrEnumType
 from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import ItemId, ProjectId, RunId, ThreadId
+from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.stage_name import StageName
+from khoailanggraph.shared.kernel.step_status import StepStatus
 from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.user_id import UserId

@@ -2,13 +2,9 @@
 the interviews."""
 
 from khoailanggraph.modules.workflow.application.ports import (
-    DirectiveItem,
     ItemRecord,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
-from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
-from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
-from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_graph.context.open_issues import (
     is_open_question,
 )
@@ -27,6 +23,10 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     ReadingStep,
     safe_reading_node,
 )
+from khoailanggraph.shared.kernel.directive_item import DirectiveItem
+from khoailanggraph.shared.kernel.directive_item_role import DirectiveItemRole
+from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+from khoailanggraph.shared.kernel.directive_source import DirectiveSource
 
 
 def _rework_items(step: ReadingStep, open_issues: list[ItemRecord]) -> list[DirectiveItem]:

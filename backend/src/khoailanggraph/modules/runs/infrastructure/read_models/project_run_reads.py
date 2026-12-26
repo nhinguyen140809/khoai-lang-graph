@@ -15,8 +15,8 @@ from khoailanggraph.modules.runs.infrastructure.repositories.repositories import
 )
 from khoailanggraph.modules.runs.infrastructure.stores.run_step_store import run_step_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
-from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.step_status import StepStatus
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

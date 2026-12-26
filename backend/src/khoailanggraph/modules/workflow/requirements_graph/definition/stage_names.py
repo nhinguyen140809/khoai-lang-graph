@@ -3,7 +3,7 @@ workflow definition."""
 
 from __future__ import annotations
 
-from khoailanggraph.modules.workflow.domain.stage_name import StageName
+from khoailanggraph.shared.kernel.stage_name import StageName
 
 # The stage of the intent router, where a run starts and where a message of the user goes.
 INTENT_ROUTING = StageName("intent_routing")

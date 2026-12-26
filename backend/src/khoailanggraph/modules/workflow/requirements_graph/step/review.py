@@ -15,16 +15,15 @@ import re
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.domain.question_source import QuestionSource
-from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition,
 )
+from khoailanggraph.shared.kernel.question_type import QuestionType
 from khoailanggraph.shared.narrowing import list_or_empty
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         CheckpointOption,
         CheckpointQuestion,
@@ -41,6 +40,7 @@ if TYPE_CHECKING:
         CheckpointOutcome,
         ReviewBrief,
     )
+    from khoailanggraph.shared.kernel.node_id import NodeId
 
 _RULES = workflow_definition.latest_definition().graph.question_rules()
 MAX_QUESTIONS = _RULES["max_questions"]

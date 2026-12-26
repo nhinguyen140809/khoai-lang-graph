@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_defaults import DEFAULT_MAX_STEPS
 from khoailanggraph.shared.types.model_id import ModelId
 
 
