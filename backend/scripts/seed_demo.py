@@ -30,6 +30,7 @@ from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
 from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
 from khoailanggraph.modules.execution.infrastructure.jobs import run_job
+from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
 from khoailanggraph.modules.runs.infrastructure import config as runs_config
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
@@ -195,7 +196,7 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
                 status="queued",
                 current_stage="planning",
                 run_config_json=json.dumps(config).encode("utf-8"),
-                usage_json=json.dumps(runs_service.ZERO_USAGE).encode("utf-8"),
+                usage_json=json.dumps(zero_usage()).encode("utf-8"),
             )
         )
         session.commit()
