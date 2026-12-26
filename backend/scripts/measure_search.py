@@ -44,6 +44,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
     best_first,
     voices_of,
 )
+from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
@@ -98,7 +99,7 @@ def grade(answers: list[Answer], clients: ModelClients) -> list[Answer]:
     model = clients.of_role("corpus_builder")
 
     def chat(messages: list[ChatMessage]) -> AssistantMessage:
-        return model.turn(messages, [PageLabels], model.options_without_reasoning)
+        return model.turn(messages, [PageLabels], ReasoningMode.OFF)
 
     limits = get_settings().agents
 

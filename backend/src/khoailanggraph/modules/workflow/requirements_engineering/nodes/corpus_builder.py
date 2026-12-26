@@ -62,6 +62,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
 )
 from khoailanggraph.shared.agents.chat_messages import ChatMessage
 from khoailanggraph.shared.agents.loop import Chat
+from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.search.contract import SearchHit
 
 logger = structlog.get_logger(__name__)
@@ -79,10 +80,10 @@ def _search_for_corpus(
     idea = str(state["initial_intent"])
     client = context.client_of(roles.CORPUS_BUILDER)
 
-    def chat_with(tool: type[BaseModel], **options: str) -> Chat:
-        return lambda messages: client.turn(messages, [tool], options)
+    def chat_with(tool: type[BaseModel], reasoning: ReasoningMode = ReasoningMode.DEFAULT) -> Chat:
+        return lambda messages: client.turn(messages, [tool], reasoning)
 
-    grade_with = chat_with(page_grading.PageLabels, **client.options_without_reasoning)
+    grade_with = chat_with(page_grading.PageLabels, ReasoningMode.OFF)
 
     def grade(query: str, pages: Sequence[Mapping[str, object]]) -> list[page_grading.Voice]:
         return page_grading.voices_of(grade_with, idea, query, pages, limits)

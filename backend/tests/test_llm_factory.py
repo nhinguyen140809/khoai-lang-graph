@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
+from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
@@ -22,13 +23,16 @@ from khoailanggraph.modules.model_access.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
 )
+from khoailanggraph.shared.agents.chat_messages import UserMessage
+from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.settings import env_value
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_id import ModelId
-from support.fake_llm import FakeChatModel
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from langchain_core.language_models.chat_models import BaseChatModel
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
@@ -215,11 +219,32 @@ def test_a_model_priced_as_one_that_is_not_published_is_an_error(tmp_path: Path)
 def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
     profile: ModelProfile | None, options: dict[str, str]
 ) -> None:
+    chat = _OptionsKept()
     served = ServedModel(
-        ModelId("openai:m"), FakeChatModel(demo=None), OpenAIModelProvider(), profile
+        ModelId("openai:m"), cast("BaseChatModel", chat), OpenAIModelProvider(), profile
     )
+    client = ChatClient(served, None, max_attempts=1)
 
-    assert ChatClient(served, None, max_attempts=1).options_without_reasoning == options
+    client.turn([UserMessage("Grade.")], [ModelProfile], ReasoningMode.OFF)
+    without = chat.options
+    client.turn([UserMessage("Grade.")], [ModelProfile])
+
+    assert (without, chat.options) == (options, {})
+
+
+class _OptionsKept:
+    """A chat model that keeps the options that its tools were bound with, and answers at once."""
+
+    def __init__(self) -> None:
+        self.options: dict[str, object] = {}
+
+    def bind_tools(self, _tools: object, **options: object) -> _OptionsKept:
+        self.options = options
+        return self
+
+    def invoke(self, _messages: object, config: object = None) -> AIMessage:
+        del config
+        return AIMessage("Done.")
 
 
 def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:

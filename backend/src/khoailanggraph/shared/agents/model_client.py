@@ -6,10 +6,11 @@ model access implements it, and checks every answer before a caller reads it.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
 
     from pydantic import BaseModel
 
@@ -17,6 +18,16 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.closed_fields import ClosedField
     from khoailanggraph.shared.agents.tokens import TokenEstimator
     from khoailanggraph.shared.types.model_id import ModelId
+
+
+class ReasoningMode(StrEnum):
+    """How the model reasons before it answers a turn."""
+
+    # As the model is set up to reason.
+    DEFAULT = "default"
+    # At once, without its reasoning, for a small task. A model that cannot leave its reasoning out
+    # reasons as usual.
+    OFF = "off"
 
 
 class ModelClient(Protocol):
@@ -32,12 +43,6 @@ class ModelClient(Protocol):
         """Counts the tokens of a text for the model, before it is called."""
         ...
 
-    @property
-    def options_without_reasoning(self) -> Mapping[str, str]:
-        """The options of `turn` that make the model answer a small task at once, without its
-        reasoning. Empty for a model that cannot do that."""
-        ...
-
     def structured[T: BaseModel](
         self,
         messages: Sequence[ChatMessage],
@@ -51,7 +56,7 @@ class ModelClient(Protocol):
         self,
         messages: Sequence[ChatMessage],
         tools: Sequence[type[BaseModel]],
-        options: Mapping[str, str] | None = None,
+        reasoning: ReasoningMode = ReasoningMode.DEFAULT,
     ) -> AssistantMessage:
         """The next message of a conversation in which the model may call `tools`."""
         ...

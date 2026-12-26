@@ -33,7 +33,7 @@ from khoailanggraph.modules.model_access.langchain_messages import (
 from khoailanggraph.modules.model_access.usage import UsageHandler
 from khoailanggraph.shared.agents.chat_messages import AssistantMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import open_values
-from khoailanggraph.shared.agents.model_client import ModelClient
+from khoailanggraph.shared.agents.model_client import ModelClient, ReasoningMode
 from khoailanggraph.shared.agents.validation_issues import (
     InvalidOutputError,
     describe_issues,
@@ -115,13 +115,6 @@ class ChatClient(ModelClient):
         """Counts the tokens of a text for the model, before it is called."""
         return self._model.estimator
 
-    @property
-    def options_without_reasoning(self) -> Mapping[str, str]:
-        """The options of `turn` that make the model answer a small task at once, without its
-        reasoning. Empty for a model that cannot do that."""
-        profile = self._model.profile
-        return {} if profile is None else profile.without_reasoning
-
     def structured[T: BaseModel](
         self,
         messages: Sequence[ChatMessage],
@@ -147,11 +140,11 @@ class ChatClient(ModelClient):
         self,
         messages: Sequence[ChatMessage],
         tools: Sequence[type[BaseModel]],
-        options: Mapping[str, str] | None = None,
+        reasoning: ReasoningMode = ReasoningMode.DEFAULT,
     ) -> AssistantMessage:
         """The next message of a conversation in which the model may call `tools`. The caller
         answers a wrong call in the conversation, where the model reads the error."""
-        bound = self._model.chat.bind_tools(tools, **(options or {}))
+        bound = self._model.chat.bind_tools(tools, **self._options_of(reasoning))
         if self._call_hooks is not None:
             self._call_hooks.before_call()
         handler, started = self._handler(), time.monotonic()
@@ -162,6 +155,14 @@ class ChatClient(ModelClient):
         finally:
             self._record(handler, started)
         return assistant_message(reply)
+
+    def _options_of(self, reasoning: ReasoningMode) -> Mapping[str, str]:
+        """The options of a call for `reasoning`: those of the profile that leave the reasoning out,
+        when the model has any."""
+        profile = self._model.profile
+        if reasoning is ReasoningMode.OFF and profile is not None:
+            return profile.without_reasoning
+        return {}
 
     def _written[T: BaseModel](
         self, messages: Sequence[ChatMessage], schema: type[T]
