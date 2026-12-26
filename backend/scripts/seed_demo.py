@@ -27,7 +27,7 @@ from sqlalchemy import func, select
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.composition.settings import get_settings
+from khoailanggraph.composition.settings import Settings, get_settings
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
 from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
 from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import run_job
@@ -108,8 +108,7 @@ async def wipe(engine) -> None:
     print("database reset")
 
 
-async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
-    settings = get_settings()
+async def seed(reset: bool, settings: Settings) -> None:  # noqa: FBT001 - older than the rule
     engine = make_async_engine(settings.database)
     if reset:
         await wipe(engine)
@@ -209,7 +208,7 @@ def main() -> None:
         "--reset", action="store_true", help="drop the tables and make them again before seeding"
     )
     args = parser.parse_args()
-    asyncio.run(seed(args.reset))
+    asyncio.run(seed(args.reset, get_settings()))
 
 
 if __name__ == "__main__":

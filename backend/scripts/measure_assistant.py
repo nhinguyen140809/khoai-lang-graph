@@ -56,6 +56,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+    from khoailanggraph.composition.settings import Settings
+
 MESSAGES = Path(__file__).parent.parent / "evals" / "assistant_messages.json"
 MESSAGES_AT_ONCE = 4
 # What the assistant logs when a call fails; it then hands the message to the workflow.
@@ -237,9 +239,8 @@ async def _write_documents(
         )
 
 
-async def ask(sample: SampleProject, message: Message) -> Answer:
+async def ask(sample: SampleProject, message: Message, settings: Settings) -> Answer:
     """The answer of the assistant to one message."""
-    settings = get_settings()
     async with sample.sessions() as session:
         owner_id = (await session.get_one(ProjectRow, sample.project_id)).owner_id
         project = await projects_facade(session).open_project(sample.project_id, owner_id)
@@ -266,7 +267,7 @@ async def ask(sample: SampleProject, message: Message) -> Answer:
 
 
 async def measure(
-    trials: int, only: Sequence[str] | None = None
+    trials: int, settings: Settings, only: Sequence[str] | None = None
 ) -> list[tuple[Message, list[Answer]]]:
     project, messages = read_file()
     if only is not None:
@@ -275,7 +276,7 @@ async def measure(
 
     async def in_turn(sample: SampleProject, message: Message) -> Answer:
         async with room:
-            return await ask(sample, message)
+            return await ask(sample, message, settings)
 
     async with sample_project(project, messages) as sample:
         answers = await asyncio.gather(
@@ -318,7 +319,7 @@ def main() -> None:
     parser.add_argument("--only", nargs="+", choices=keys, metavar="KEY", help="these messages")
     options = parser.parse_args()
     with capture_logs() as logs:
-        results = asyncio.run(measure(options.trials, options.only))
+        results = asyncio.run(measure(options.trials, get_settings(), options.only))
     report(results)
     failures = [entry for entry in logs if str(entry["event"]).startswith(FAILURE_LOG)]
     for entry in failures:

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.assistant import DecisionKind, ToolName
@@ -82,7 +83,7 @@ async def test_a_message_gets_a_reply_from_the_sample_project(sample: Any) -> No
     """With the scripted model: the script asks the real assistant, tools and all."""
     message = next(message for message in MESSAGES if message.key == "known_key")
 
-    answer = await script.ask(sample, message)
+    answer = await script.ask(sample, message, get_settings())
 
     assert answer.kind == DecisionKind.GENERAL
     assert answer.tools == ("read_item",)

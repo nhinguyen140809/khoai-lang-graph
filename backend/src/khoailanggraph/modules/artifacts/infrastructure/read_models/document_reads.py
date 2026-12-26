@@ -13,7 +13,7 @@ from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
     item_entry,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.artifacts.infrastructure.views import outline_in_order
+from khoailanggraph.modules.artifacts.infrastructure.outline import outline_in_order
 
 if TYPE_CHECKING:
     from collections.abc import Collection

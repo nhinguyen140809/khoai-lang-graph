@@ -24,9 +24,11 @@ from khoailanggraph.modules.artifacts.infrastructure.views import (
     artifact_view,
     item_view,
     matches,
+    outline_item_view,
+)
+from khoailanggraph.modules.artifacts.infrastructure.outline import (
     numbering_of,
     outline_in_order,
-    outline_item_view,
     outline_of,
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object

@@ -9,12 +9,10 @@ from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
-from khoailanggraph.modules.artifacts.infrastructure import schemas
 from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
     ArtifactSnapshot,
     ItemSnapshot,
     ItemVersion,
-    artifact_snapshot,
     item_snapshot,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
@@ -23,7 +21,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.modules.artifacts.infrastructure.views import origin_view, outline_in_order
+from khoailanggraph.modules.artifacts.infrastructure.outline import outline_in_order
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
 from khoailanggraph.shared.system_clock import utcnow
@@ -121,58 +119,6 @@ def bump_artifact(
     row.updated_at = utcnow() if now is None else now
     session.flush()
     write_artifact_revision(session, row, reason, by)
-
-
-async def item_revisions(session: AsyncSession, item_id: ItemId) -> list[schemas.ItemRevision]:
-    """The versions of one item, newest first; they stay readable after the item is deleted."""
-    row = await session.get(ArtifactItemRow, item_id)
-    if row is None:
-        raise not_found(messages.ITEM_NOT_FOUND)
-    history = list(
-        (
-            await session.scalars(
-                select(ItemRevisionRow)
-                .where(ItemRevisionRow.item_id == item_id)
-                .order_by(ItemRevisionRow.version.desc())
-            )
-        ).all()
-    )
-    return [
-        schemas.ItemRevision(
-            version=entry.version,
-            change_reason=entry.change_reason,
-            changed_by=origin_view(origins.read(entry, origins.OriginColumns.CHANGED)),
-            created_at=entry.created_at,
-            content=item_snapshot(entry.snapshot_json).get("content", {}),
-        )
-        for entry in history
-    ]
-
-
-async def artifact_revisions(
-    session: AsyncSession, artifact_id: ArtifactId
-) -> list[schemas.ArtifactRevision]:
-    """The versions of one artifact, newest first, each with the content it had."""
-    row = await session.get(ArtifactRow, artifact_id)
-    if row is None or row.deleted_at is not None:
-        raise not_found(messages.ARTIFACT_NOT_FOUND)
-    history = (
-        await session.scalars(
-            select(ArtifactRevisionRow)
-            .where(ArtifactRevisionRow.artifact_id == artifact_id)
-            .order_by(ArtifactRevisionRow.version.desc())
-        )
-    ).all()
-    return [
-        schemas.ArtifactRevision(
-            version=entry.version,
-            change_reason=entry.change_reason,
-            changed_by=origin_view(origins.read(entry, origins.OriginColumns.CHANGED)),
-            created_at=entry.created_at,
-            content=artifact_snapshot(entry.snapshot_json).get("content", {}),
-        )
-        for entry in history
-    ]
 
 
 def copy_row[RowT: (ArtifactItemRow, ArtifactRow)](row: RowT, **changes: object) -> RowT:
