@@ -21,6 +21,11 @@ from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, 
 
 # The kinds of a node of the graph.
 type NodeKind = Literal["start", "end", "agent", "checkpoint", "control"]
+# How an edge is bounded: `runs` counts the runs of its source node, `uses` the times the edge was
+# taken, `node` leaves the end of the loop to the logic of the node, and `user` waits for the user.
+type EdgeLimitKind = Literal["runs", "uses", "node", "user"]
+# The name of a condition on the state of a run, in the catalog of the workflow.
+type ConditionName = str
 # The types of a question that a checkpoint puts to the user.
 
 
@@ -107,14 +112,24 @@ class NodeDefinition(TypedDict):
     asks_before: NotRequired[NodeId]
 
 
+class EdgeLimit(TypedDict):
+    """What bounds a loop that an edge closes, and the run parameter that holds the number."""
+
+    kind: EdgeLimitKind
+    parameter: str | None
+
+
 class EdgeDefinition(TypedDict):
-    """An edge of the graph, and the checkpoint option that leads along it."""
+    """An edge of the graph: the checkpoint option that leads along it, the condition on the state
+    that also has to hold, and what bounds the loop that it closes."""
 
     source: NodeId
     target: NodeId
     label: str | None
     conditional: bool
     option: str | None
+    condition: NotRequired[ConditionName | None]
+    limit: NotRequired[EdgeLimit | None]
 
 
 class QuestionRules(TypedDict):

@@ -407,9 +407,32 @@
         "option": {
           "anyOf": [{ "$ref": "#/$defs/name" }, { "type": "null" }],
           "description": "The checkpoint option that leads along the edge."
+        },
+        "condition": {
+          "anyOf": [{ "$ref": "#/$defs/name" }, { "type": "null" }],
+          "description": "The name of the condition on the state of the run that also has to hold for the edge to be taken, in the catalog of the workflow; null for an edge with no condition. The edges that leave a node are tried in the order of the list, and the first whose option and condition hold is taken."
+        },
+        "limit": {
+          "anyOf": [{ "$ref": "#/$defs/edgeLimit" }, { "type": "null" }],
+          "description": "What bounds a loop that the edge closes; null for an edge that closes none or that no limit bounds."
         }
       },
       "required": ["source", "target", "label", "conditional", "option"]
+    },
+    "edgeLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["runs", "uses", "node", "user"],
+          "description": "runs: the edge is skipped once its source node has run as many times as the parameter in one run. uses: the edge is skipped once it was taken as many times as the parameter in one run. node: the logic of the source node ends the loop, within the parameter. user: the edge waits for an answer of the user."
+        },
+        "parameter": {
+          "anyOf": [{ "$ref": "#/$defs/name" }, { "type": "null" }],
+          "description": "The run parameter that holds the number; null for the kind user."
+        }
+      },
+      "required": ["kind", "parameter"]
     },
     "artifactKind": {
       "type": "object",
