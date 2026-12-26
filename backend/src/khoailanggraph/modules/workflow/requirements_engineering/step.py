@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     )
 
 # A node as the graph calls it: the state and the context of the run, and the update of the state.
-type NodeFn = Callable[[REState, RunContext], REStateUpdate]
+type NodeFunction = Callable[[REState, RunContext], REStateUpdate]
 
 
 class ReadingStep:
@@ -94,12 +94,12 @@ type WritingNode = Callable[[REState, RunContext, StepContext], REStateUpdate]
 type ReadingNode = Callable[[REState, RunContext, ReadingStep], REStateUpdate]
 
 
-def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFn]:
+def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFunction]:
     """The node `node_id` of the definition, which writes, as the graph calls it: it reads and
     writes the kinds that the definition gives it, and its failures end its step."""
     access = access_of(node_id)
 
-    def guard(fn: WritingNode) -> NodeFn:
+    def guard(fn: WritingNode) -> NodeFunction:
         return _guarded(
             fn,
             _stage_of(node_id),
@@ -115,12 +115,12 @@ def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFn]:
     return guard
 
 
-def safe_reading_node(node_id: NodeId) -> Callable[[ReadingNode], NodeFn]:
+def safe_reading_node(node_id: NodeId) -> Callable[[ReadingNode], NodeFunction]:
     """The node `node_id` of the definition, which writes no entry, as the graph calls it: it is
     given no way to write one, and reads the kinds that the definition gives it."""
     access = access_of(node_id)
 
-    def guard(fn: ReadingNode) -> NodeFn:
+    def guard(fn: ReadingNode) -> NodeFunction:
         return _guarded(
             fn,
             _stage_of(node_id),
@@ -155,7 +155,7 @@ def _guarded[S: ReadingStep](
     fn: Callable[[REState, RunContext, S], REStateUpdate],
     stage: StageName | None,
     step_of: Callable[[REState, RunContext], S],
-) -> NodeFn:
+) -> NodeFunction:
     """Run the node in its step, and hand its result to the run. A node that succeeds moves the
     run to the stage of the node in the definition, unless it names the stage that it moves to.
 
@@ -196,7 +196,7 @@ def _guarded[S: ReadingStep](
 
 
 __all__ = [
-    "NodeFn",
+    "NodeFunction",
     "ReadingStep",
     "StepContext",
     "safe_node",

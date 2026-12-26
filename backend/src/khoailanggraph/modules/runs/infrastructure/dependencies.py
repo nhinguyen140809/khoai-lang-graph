@@ -74,7 +74,7 @@ async def count_run_request(request: Request, user: CurrentUser) -> None:
 RunRequestLimit = Depends(count_run_request)
 
 
-class RunStarts(Protocol):
+class RunDispatcher(Protocol):
     """What starts the walk of a run once a request has written it."""
 
     async def commit_and_start(
@@ -89,15 +89,15 @@ class RunStarts(Protocol):
 class RunPorts:
     """The ports of the runs that the composition root fills."""
 
-    run_starts: RunStarts
+    run_dispatcher: RunDispatcher
 
 
 RUN_PORTS: AppKey[RunPorts] = AppKey("run_ports")
 
 
-def run_starts(app: FastAPI) -> RunStarts:
+def run_dispatcher_of(app: FastAPI) -> RunDispatcher:
     """What starts the walk of the runs of the app."""
-    return state_of(app, RUN_PORTS).run_starts
+    return state_of(app, RUN_PORTS).run_dispatcher
 
 
 def run_access(db: deps.DbSession) -> RunAccess:

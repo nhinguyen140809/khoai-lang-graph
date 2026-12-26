@@ -25,8 +25,8 @@ from khoailanggraph.modules.runs.infrastructure.dependencies import (
     OwnsRun,
     RunRequestLimit,
     run_cancellation,
+    run_dispatcher_of,
     run_retry,
-    run_starts,
 )
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
 from khoailanggraph.modules.runs.infrastructure.run_usage import (
@@ -268,7 +268,7 @@ async def retry_run(
     if replayed is not None:
         return replayed
     retry = await retries.retry(run, user.id, body.from_step_id)
-    await run_starts(request.app).commit_and_start(db, retry.id)
+    await run_dispatcher_of(request.app).commit_and_start(db, retry.id)
     row = await db.get_one(RunRow, retry.id)
     await db.refresh(row)
     usage = await usage_of_run(db, row.id)

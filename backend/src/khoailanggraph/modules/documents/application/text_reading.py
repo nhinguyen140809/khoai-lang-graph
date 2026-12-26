@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.documents.application.ports import (
-        ReadFile,
+        FileReader,
         TextExtractor,
         TextQueue,
     )
@@ -94,7 +94,7 @@ class QueuedTexts:
     def __init__(
         self,
         repository: QueuedTextRepository,
-        read_file: ReadFile,
+        read_file: FileReader,
         extractors: Mapping[DocumentFormat, TextExtractor],
         max_chars: int,
     ) -> None:

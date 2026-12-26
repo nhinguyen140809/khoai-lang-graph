@@ -38,7 +38,7 @@ if TYPE_CHECKING:
         REState,
         REStateUpdate,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.step import NodeFn
+    from khoailanggraph.modules.workflow.requirements_engineering.step import NodeFunction
 
 
 def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[AskedQuestion]:
@@ -56,7 +56,7 @@ def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[AskedQuestio
 def make_checkpoint(
     node_id: NodeId,
     artifact_kind: ArtifactKind,
-) -> NodeFn:
+) -> NodeFunction:
     """Build one human-review checkpoint node from the definition's node.
 
     When the checkpoint is off (not in `run_config.review_checkpoints`, what experiment runs use)
