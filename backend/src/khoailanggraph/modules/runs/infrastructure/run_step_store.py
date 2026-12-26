@@ -100,6 +100,12 @@ class SqlRunStepStore(RunStepStore):
             )
         )
 
+    def steps_of_run(self, run_id: RunId) -> list[RunStep]:
+        """See the port."""
+        return self._steps(
+            select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
+        )
+
     def last_step_after(self, run_id: RunId, sequence: int) -> RunStep | None:
         """See the port."""
         return self._first(

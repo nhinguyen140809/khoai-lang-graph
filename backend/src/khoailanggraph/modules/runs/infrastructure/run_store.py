@@ -7,7 +7,7 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.runs.application.run_store import RunStore
@@ -21,7 +21,7 @@ from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
-from khoailanggraph.modules.runs.infrastructure.tables import RunRow
+from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 
 # The statuses of a run that a walker takes or has taken.
 _WALKED = (RunStatus.QUEUED, RunStatus.RUNNING)
@@ -77,6 +77,11 @@ class SqlRunStore(RunStore):
             return None
         self._session.refresh(row, attribute_names=["status"])
         return row.status
+
+    def unfinished_of_thread(self, thread_id: ThreadId, workflow_name: str) -> Run | None:
+        """See the port."""
+        row = self._session.scalar(service.unfinished_run(thread_id, workflow_name))
+        return None if row is None else self._read(row)
 
     def walked_runs(self) -> list[Run]:
         """See the port."""
@@ -126,8 +131,18 @@ class SqlRunStore(RunStore):
                 ),
             )
         except service.RunConflictError as conflict:
-            raise UnfinishedRunExistsError(conflict.existing.id) from conflict
+            raise UnfinishedRunExistsError(self._read(conflict.existing)) from conflict
         return self._read(row)
+
+    def discard(self, run_id: RunId) -> None:
+        """See the port."""
+        self._session.execute(delete(RunEventRow).where(RunEventRow.run_id == run_id))
+        self._session.execute(delete(RunStepRow).where(RunStepRow.run_id == run_id))
+        row = self._session.get(RunRow, run_id)
+        if row is not None:
+            self._session.delete(row)
+        self._session.flush()
+        self._as_read.pop(run_id, None)
 
     def retried_step_of(self, run: Run) -> UUID | None:  # noqa: PLR6301 - the method of a port
         """See the port."""

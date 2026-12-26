@@ -17,10 +17,14 @@ from khoailanggraph.modules.execution.infrastructure import (
     thread_messages,
 )
 from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.runs import Policy, RunChoices, RunPolicy, RunRequestLimit
-from khoailanggraph.modules.runs.infrastructure import outputs, service
-from khoailanggraph.modules.runs.infrastructure.tables import (
-    RunRow,
+from khoailanggraph.modules.runs import (
+    Policy,
+    RunChoices,
+    RunPolicy,
+    RunRequestLimit,
+    UnfinishedRunExistsError,
+    run_output,
+    run_store,
 )
 from khoailanggraph.modules.threads import (
     MessageDelivery,
@@ -46,6 +50,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.execution.infrastructure.background import RunDispatcher
+    from khoailanggraph.modules.runs import Run
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.shared.types.aggregate_ids import (
         UserId,
@@ -87,15 +92,15 @@ class MessageBody(BaseModel):
     models: dict[AgentRole, ModelId] | None = None
 
 
-def _sent(message: ThreadMessage, run: RunRow) -> message_schemas.SendMessageResponse:
+def _sent(message: ThreadMessage, run: Run) -> message_schemas.SendMessageResponse:
     """The response for a message: the message, and the run that took it."""
     return message_schemas.SendMessageResponse(
-        message=thread_messages.message_output(message), run=outputs.runs_output(run)
+        message=thread_messages.message_output(message), run=run_output(run)
     )
 
 
 async def _wait_for_run(
-    db: AsyncSession, message: ThreadMessage, run: RunRow
+    db: AsyncSession, message: ThreadMessage, run: Run
 ) -> message_schemas.SendMessageResponse:
     """The response for a message that waits in the run of its thread that is unfinished."""
     store = async_thread_message_store(db)
@@ -106,7 +111,7 @@ async def _wait_for_run(
 
 async def _start_reply_or_wait(
     db: AsyncSession, user_id: UserId, thread: ThreadSnapshot, message: ThreadMessage
-) -> RunRow | message_schemas.SendMessageResponse:
+) -> Run | message_schemas.SendMessageResponse:
     """The run of the assistant that replies to the message, or the response of a message that
     waits.
 
@@ -117,7 +122,7 @@ async def _start_reply_or_wait(
     """
     try:
         return await assistant_recorder.start_reply(db, user_id, thread, message)
-    except service.RunConflictError as conflict:
+    except UnfinishedRunExistsError as conflict:
         return await _wait_for_run(db, message, conflict.existing)
 
 
@@ -161,7 +166,8 @@ async def _send(
     # What the job wrote, when it was waited for: a message that went to the work of the project
     # names the run of the work, and the run of the assistant is gone.
     message = await async_thread_message_store(db).reads.message(message.id) or message
-    run = await db.get(RunRow, message.run_id or run.id, populate_existing=True) or run
+    taker = message.run_id or run.id
+    run = await db.run_sync(lambda sync: run_store(sync).current(taker)) or run
     return _sent(message, run)
 
 

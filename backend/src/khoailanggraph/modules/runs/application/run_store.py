@@ -1,6 +1,6 @@
-"""What a walk of a run needs of the runs: to take a run under the lock of its thread, read it as it
-is stored now, keep its changes and start the run that comes after it. A walk works in the one
-synchronous transaction it holds, so every method reads and writes in it."""
+"""The runs, read and changed in one synchronous transaction: take a run under the lock of its
+thread, read it as it is stored now, keep its changes, start a run and remove one. Every method
+reads and writes in the transaction of its caller."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.run import NewRun, Run
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
     from khoailanggraph.shared.types.run_status import RunStatus
 
 
@@ -31,6 +31,11 @@ class RunStore(Protocol):
         """The status of the run as it is stored now, such as a cancel that a request committed."""
         ...
 
+    def unfinished_of_thread(self, thread_id: ThreadId, workflow_name: str) -> Run | None:
+        """The run of the workflow in the thread that is queued, running or waiting for a review;
+        a thread has at most one for each workflow."""
+        ...
+
     def walked_runs(self) -> list[Run]:
         """The runs that are queued or running: the ones that a walker takes or has taken."""
         ...
@@ -44,6 +49,10 @@ class RunStore(Protocol):
         """Keep a new queued run with the next number of its thread. Raises
         `UnfinishedRunExistsError` when the thread already has an unfinished run of the workflow,
         and `NotNumberedError` when no number could be taken."""
+        ...
+
+    def discard(self, run_id: RunId) -> None:
+        """Remove a run that leaves nothing to show, with its steps and its log."""
         ...
 
     def retried_step_of(self, run: Run) -> UUID | None:

@@ -76,9 +76,9 @@ class UnfinishedRunExistsError(Exception):
     """The thread already has an unfinished run of the workflow, which another request started
     between the moment this one looked and the moment it wrote."""
 
-    def __init__(self, existing_run_id: RunId) -> None:
+    def __init__(self, existing: Run) -> None:
         super().__init__("the thread has an unfinished run of this workflow")
-        self.existing_run_id = existing_run_id
+        self.existing = existing
 
 
 @dataclass(slots=True, kw_only=True)
@@ -144,8 +144,8 @@ class Run:
         self.iteration_count = iteration_count
 
     def record_usage(self, usage: Mapping[str, object]) -> None:
-        """What the run has used so far: tokens, cost and time."""
-        self._check_not_finished()
+        """What the run has used so far: tokens, cost and time. A call of a model that ends after
+        the run was cancelled was paid for, so a finished run still counts it."""
         self.usage = MappingProxyType(dict(usage))
 
     def note_last_event(self, event_id: int, now: datetime) -> None:

@@ -28,6 +28,7 @@ from khoailanggraph.modules.runs.infrastructure.dependencies import Policy, RunR
 from khoailanggraph.modules.runs.infrastructure.directive_sink import run_directive_sink
 from khoailanggraph.modules.runs.infrastructure.events import run_event_log
 from khoailanggraph.modules.runs.infrastructure.interrupt_store import interrupt_store
+from khoailanggraph.modules.runs.infrastructure.outputs import run_output
 from khoailanggraph.modules.runs.infrastructure.project_activity import (
     SqlRunOverview,
     SqlUnfinishedRuns,
@@ -75,6 +76,7 @@ __all__ = [
     "resolve_run_config",
     "run_directive_sink",
     "run_event_log",
+    "run_output",
     "run_step_store",
     "run_store",
 ]

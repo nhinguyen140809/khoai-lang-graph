@@ -291,7 +291,7 @@ class RunExecution:
             run = runs.start(follow_up)
         except UnfinishedRunExistsError as conflict:
             self.walk.thread_messages.deliveries.attach_to_run(
-                [message.id for message in waiting], conflict.existing_run_id
+                [message.id for message in waiting], conflict.existing.id
             )
             return None
         except NotNumberedError:

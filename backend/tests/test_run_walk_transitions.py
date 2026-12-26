@@ -110,6 +110,14 @@ def test_a_finished_run_counts_no_more_steps() -> None:
     assert raised.value.code == ErrorCode.INVALID_STATE
 
 
+def test_a_cancelled_run_still_counts_what_a_call_that_ended_later_used() -> None:
+    run = _run(RunStatus.CANCELLED)
+
+    run.record_usage({"cost_usd": 0.25})
+
+    assert run.usage == {"cost_usd": 0.25}
+
+
 def test_only_a_running_run_waits_for_a_review() -> None:
     run = _run(RunStatus.QUEUED)
 

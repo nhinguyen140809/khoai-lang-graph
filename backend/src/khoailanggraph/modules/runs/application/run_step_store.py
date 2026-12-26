@@ -33,6 +33,10 @@ class RunStepStore(Protocol):
         """The steps of the run that have not ended."""
         ...
 
+    def steps_of_run(self, run_id: RunId) -> list[RunStep]:
+        """Every step of the run, the first one first."""
+        ...
+
     def last_step_after(self, run_id: RunId, sequence: int) -> RunStep | None:
         """The last step of the run that comes after the step numbered `sequence`; None when no
         step does. A `sequence` of 0 counts from the first step."""
