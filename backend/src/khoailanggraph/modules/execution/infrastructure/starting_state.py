@@ -13,7 +13,7 @@ from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import recovery, restore
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.project_refs import project_refs
-from khoailanggraph.modules.execution.infrastructure.sql_directive_sink import SqlDirectiveSink
+from khoailanggraph.modules.runs import run_directive_sink
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
@@ -147,7 +147,7 @@ class StartingState:
             # intent router, and the router writes the directive for the step that does the work.
             self._say_something_else(decision.feedback or "")
         elif option and not chosen.get("approves"):
-            directive = SqlDirectiveSink(self.walk.session, lambda: None).create_directive(
+            directive = run_directive_sink(self.walk.session).create_directive(
                 str(self.walk.run.id),
                 DirectiveKind.REWORK,
                 target_node=target,

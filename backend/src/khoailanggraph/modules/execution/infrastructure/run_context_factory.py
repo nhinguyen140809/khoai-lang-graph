@@ -20,8 +20,8 @@ from khoailanggraph.modules.execution.infrastructure.call_guards import (
 from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.execution.infrastructure.model_clients import HookedModelClients
 from khoailanggraph.modules.execution.infrastructure.run_elements import RunScope
-from khoailanggraph.modules.execution.infrastructure.sql_directive_sink import SqlDirectiveSink
 from khoailanggraph.modules.execution.infrastructure.tool_calls import call_tool
+from khoailanggraph.modules.runs import run_directive_sink
 from khoailanggraph.modules.workflow import RunContext
 from khoailanggraph.shared.types.run_event_type import RunEventType
 
@@ -55,7 +55,7 @@ class RunContextFactory:
             changes=self.walk.changes,
             keep_result=self.walk.results.append,
             note_stream=self.walk.journal.add_notes,
-            directive_sink=SqlDirectiveSink(
+            directive_sink=run_directive_sink(
                 self.walk.session,
                 lambda: self.steps.step.id if self.steps.step is not None else None,
             ),

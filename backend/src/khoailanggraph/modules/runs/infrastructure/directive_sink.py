@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.runs.application.run_directive_sink import RunDirectiveSink
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
-from khoailanggraph.modules.workflow import DirectiveSink, NodeId
+from khoailanggraph.modules.workflow import NodeId
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
 from khoailanggraph.shared.random_ids import UUID, new_id
 from khoailanggraph.shared.types.aggregate_ids import RunId
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from sqlalchemy.orm import Session
 
@@ -23,7 +24,11 @@ if TYPE_CHECKING:
     )
 
 
-class SqlDirectiveSink(DirectiveSink):
+def _no_step() -> UUID | None:
+    return None
+
+
+class SqlDirectiveSink(RunDirectiveSink):
     """Records the directives that the nodes issue, with the step that issued them."""
 
     def __init__(self, session: Session, step_id: Callable[[], UUID | None]) -> None:
@@ -76,3 +81,18 @@ class SqlDirectiveSink(DirectiveSink):
             "item_ids": [str(entry["item_id"]) for entry in read_objects(row.items_json)],
             "consumed": row.consumed_by_step_id is not None,
         }
+
+    def mark_received(self, directive_ids: Sequence[str], step_id: UUID | None) -> None:
+        """See the port."""
+        for directive_id in directive_ids:
+            row = self.session.get(DirectiveRow, UUID(directive_id))
+            if row is not None and row.consumed_by_step_id is None:
+                row.consumed_by_step_id = step_id
+
+
+def run_directive_sink(
+    session: Session, issuing_step: Callable[[], UUID | None] = _no_step
+) -> RunDirectiveSink:
+    """The directives of the runs through a synchronous session; a directive created through it
+    is issued by the step that `issuing_step` names when it is created, else by no step."""
+    return SqlDirectiveSink(session, issuing_step)

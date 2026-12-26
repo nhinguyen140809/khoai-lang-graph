@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
 from typing import TYPE_CHECKING
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import sqlalchemy as sa
@@ -18,11 +18,18 @@ from khoailanggraph.modules.runs import (
     Run,
     RunStep,
     interrupt_store,
+    run_directive_sink,
     run_event_log,
     run_store,
 )
-from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.workflow import NodeId, StageName, StepStatus
+from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow, RunRow
+from khoailanggraph.modules.workflow import (
+    DirectiveKind,
+    DirectiveSource,
+    NodeId,
+    StageName,
+    StepStatus,
+)
 from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -269,3 +276,28 @@ def test_an_answer_given_at_once_counts_as_no_answer_of_a_user(engine: Engine) -
             False,
             None,
         )
+
+
+def test_a_directive_keeps_the_step_that_received_it_first(engine: Engine) -> None:
+    run_id = _stored(engine, RunStatus.RUNNING)
+    first_step, later_step = uuid4(), uuid4()
+    with Session(engine) as session:
+        directives = run_directive_sink(session)
+        directive_id = directives.create_directive(
+            str(run_id),
+            DirectiveKind.REWORK,
+            target_node=NodeId("planner"),
+            source=DirectiveSource.REVIEW_FEEDBACK,
+            iteration=0,
+            instruction="Add a persona.",
+            items=[],
+        )
+
+        directives.mark_received([directive_id], first_step)
+        directives.mark_received([directive_id], later_step)
+        session.flush()
+
+        directive = directives.read_directive(directive_id)
+        stored = session.get_one(DirectiveRow, UUID(directive_id))
+        assert directive is not None
+        assert (directive["consumed"], stored.consumed_by_step_id) == (True, first_step)

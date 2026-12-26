@@ -597,8 +597,6 @@ ignore_imports = [
     "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.locking",
     "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.service",
     "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.sql_directive_sink -> khoailanggraph.modules.runs.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.step_results -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.runs.infrastructure.schemas",
     # Not split yet: the assistant writes and reads the runs of its replies; each entry goes when the
     # assistant reads the runs through their facade.
