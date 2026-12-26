@@ -228,6 +228,20 @@ def test_approving_an_artifact_approves_its_drafts_only(
     }
 
 
+def test_approving_an_approved_artifact_with_no_draft_changes_nothing(
+    saved: SavedProject, changes: ChangeSet
+) -> None:
+    artifact_id = artifact_id_of(ANALYSIS)
+    changes.approve_artifact(artifact_id)
+    approved = changes.entries.artifact(artifact_id)
+    recorded = changes.changes
+
+    again = changes.approve_artifact(artifact_id)
+
+    assert again == approved
+    assert changes.changes == recorded
+
+
 # - items -
 
 

@@ -136,13 +136,20 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         return self._bump(replace(artifact, summary=summary))
 
     def approve_artifact(self, artifact_id: ArtifactId) -> ArtifactEntry:
-        """Approve an artifact and its draft items."""
+        """Approve an artifact and its draft items. An artifact that is approved with no draft
+        item left stays as it is: it gets no change and no new version."""
         artifact = self.entries.artifact(artifact_id)
-        for item in self.entries.items_of(artifact_id):
-            if item.review_status == ReviewStatus.DRAFT:
-                self.entries.put_item(
-                    replace(item, version=item.version + 1, review_status=ReviewStatus.APPROVED)
-                )
+        drafts = [
+            item
+            for item in self.entries.items_of(artifact_id)
+            if item.review_status == ReviewStatus.DRAFT
+        ]
+        if artifact.review_status != ReviewStatus.DRAFT and not drafts:
+            return artifact
+        for item in drafts:
+            self.entries.put_item(
+                replace(item, version=item.version + 1, review_status=ReviewStatus.APPROVED)
+            )
         self._changes.append(ArtifactApproved(artifact_id))
         if artifact.review_status == ReviewStatus.DRAFT:
             artifact = replace(artifact, review_status=ReviewStatus.APPROVED)
