@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.usage.application.budget_check import BudgetCheck
     from khoailanggraph.modules.usage.application.ports import CostLedger
     from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 
 

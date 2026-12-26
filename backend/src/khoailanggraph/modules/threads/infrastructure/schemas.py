@@ -8,8 +8,8 @@ from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.threads.application.threads import ThreadChanges, ThreadField
 from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStatus
-from khoailanggraph.shared.http.field_names import given_fields
-from khoailanggraph.shared.http.serialization import IsoDatetime
+from khoailanggraph.shared.http.responses.field_names import given_fields
+from khoailanggraph.shared.http.responses.serialization import IsoDatetime
 from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:

@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_JOB
-from khoailanggraph.shared.http.app_state import AppKey
+from khoailanggraph.shared.http.state.app_state import AppKey
 
 if TYPE_CHECKING:
     import asyncio
@@ -16,10 +16,14 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.execution.infrastructure.background import BackgroundRunDispatcher
-    from khoailanggraph.modules.execution.infrastructure.change_sets import LatestWorkflowDocuments
+    from khoailanggraph.modules.execution.infrastructure.background import (
+        BackgroundRunDispatcher,
+    )
     from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
-    from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
+    from khoailanggraph.modules.execution.infrastructure.recording.change_sets import (
+        LatestWorkflowDocuments,
+    )
+    from khoailanggraph.modules.execution.infrastructure.run_context.job_dependencies import (
         ReplyJobDependencies,
         RunJobDependencies,
     )
@@ -42,8 +46,8 @@ def job_handlers(
     database: DatabaseSettings,
 ) -> Mapping[JobKind, JobHandler]:
     """What does each kind of job, for a worker; a reply opens its own engine on `database`."""
-    from khoailanggraph.modules.execution.infrastructure.jobs import RunJobHandler  # noqa: PLC0415
-    from khoailanggraph.modules.execution.infrastructure.reply_jobs import ReplyJobHandler  # noqa: PLC0415
+    from khoailanggraph.modules.execution.infrastructure.replies.reply_jobs import ReplyJobHandler  # noqa: PLC0415
+    from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import RunJobHandler  # noqa: PLC0415
 
     return {
         RUN_JOB: RunJobHandler(engine, run_job_dependencies),
@@ -52,10 +56,10 @@ def job_handlers(
 
 
 def recover_runs(engine: Engine) -> list[RunId]:
-    """See `recovery.recover_runs`."""
-    from khoailanggraph.modules.execution.infrastructure import recovery  # noqa: PLC0415
+    """See `run_recovery.recover_runs`."""
+    from khoailanggraph.modules.execution.infrastructure import run_recovery  # noqa: PLC0415
 
-    return recovery.recover_runs(engine)
+    return run_recovery.recover_runs(engine)
 
 
 def run_executor(run_execution: RunExecutionMode) -> RunExecutor:
@@ -75,7 +79,9 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
     reply_tasks: set[asyncio.Task[None]],
 ) -> BackgroundRunDispatcher:
     """What starts the runs and the replies of an API process."""
-    from khoailanggraph.modules.execution.infrastructure.background import BackgroundRunDispatcher  # noqa: PLC0415
+    from khoailanggraph.modules.execution.infrastructure.background import (  # noqa: PLC0415
+        BackgroundRunDispatcher,
+    )
 
     return BackgroundRunDispatcher(
         run_job_dependencies, reply_job_dependencies, engine, open_session, executor, reply_tasks
@@ -84,6 +90,8 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
 
 def latest_workflow_documents() -> LatestWorkflowDocuments:
     """What the version of the definition that a new run uses says of its documents."""
-    from khoailanggraph.modules.execution.infrastructure.change_sets import LatestWorkflowDocuments  # noqa: PLC0415
+    from khoailanggraph.modules.execution.infrastructure.recording.change_sets import (  # noqa: PLC0415
+        LatestWorkflowDocuments,
+    )
 
     return LatestWorkflowDocuments()

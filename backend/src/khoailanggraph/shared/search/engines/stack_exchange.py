@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
-from khoailanggraph.shared.html_text import strip_tags
 from khoailanggraph.shared.search.contract import SearchEngine
+from khoailanggraph.shared.texts.html_text import strip_tags
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchHit, SearchOptions

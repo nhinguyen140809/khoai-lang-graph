@@ -21,7 +21,7 @@ from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules
+    from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules
     from khoailanggraph.modules.trace_links.domain.traceability_views import (
         Cells,
         ChangedTarget,

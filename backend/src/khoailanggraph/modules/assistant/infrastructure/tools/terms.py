@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow import kinds
 from khoailanggraph.shared.narrowing import objects_in
-from khoailanggraph.shared.text import truncate
-from khoailanggraph.shared.types.vocabulary import Vocabulary
+from khoailanggraph.shared.texts.plain_text import truncate
+from khoailanggraph.shared.texts.vocabulary import Vocabulary
 
 from .documents import latest_artifact
 from .vocabulary import normal, singular, vocabulary

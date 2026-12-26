@@ -33,8 +33,8 @@ from typing import TYPE_CHECKING, TypedDict
 from khoailanggraph.composition.document_search import make_document_search
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
-from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
-from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
+from khoailanggraph.modules.workflow.requirements_graph.research.document_kinds import KINDS
+from khoailanggraph.modules.workflow.requirements_graph.research.page_grading import (
     HEARD,
     PageLabels,
     Voice,
@@ -42,10 +42,15 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
     voices_of,
 )
 from khoailanggraph.shared.agents.model_client import ReasoningMode
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
+    from khoailanggraph.composition.settings import Settings
     from khoailanggraph.modules.model_access import ModelClients
+    from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
+        AgentSettings,
+    )
     from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
     from khoailanggraph.shared.search.contract import SearchHit
 
@@ -73,8 +78,7 @@ class Answer(Topic):
     seconds: float
 
 
-def ask(topics: list[Topic]) -> list[Answer]:
-    settings = get_settings()
+def ask(topics: list[Topic], settings: Settings) -> list[Answer]:
     search = make_document_search(settings.research, settings.runs.tool_timeout)
 
     def answer(topic: Topic) -> Answer:
@@ -93,13 +97,11 @@ def ask(topics: list[Topic]) -> list[Answer]:
         return list(pool.map(answer, topics))
 
 
-def grade(answers: list[Answer], clients: ModelClients) -> list[Answer]:
-    model = clients.of_role("corpus_builder")
+def grade(answers: list[Answer], clients: ModelClients, limits: AgentSettings) -> list[Answer]:
+    model = clients.of_role(AgentRole("corpus_builder"))
 
     def chat(messages: list[ChatMessage]) -> AssistantMessage:
         return model.turn(messages, [PageLabels], ReasoningMode.OFF)
-
-    limits = get_settings().agents
 
     def graded(answer: Answer) -> Answer:
         voices = voices_of(chat, answer["idea"], answer["query"], answer["hits"], limits)
@@ -109,9 +111,8 @@ def grade(answers: list[Answer], clients: ModelClients) -> list[Answer]:
         return list(pool.map(graded, answers))
 
 
-def voices_shown(answer: Answer) -> tuple[float, float]:
-    """The part of the shown hits with a voice, before and after the labels order them."""
-    shown = get_settings().agents.corpus_search_max_shown_pages
+def voices_shown(answer: Answer, shown: int) -> tuple[float, float]:
+    """The part of the `shown` first hits with a voice, before and after the labels order them."""
     ordered = [voice for _, voice in best_first(answer["hits"], answer["voices"])]
     before, after = (
         mean(voice in HEARD for voice in voices[:shown]) if voices else 0.0
@@ -120,13 +121,20 @@ def voices_shown(answer: Answer) -> tuple[float, float]:
     return before, after
 
 
-def report_voices(answers: list[Answer]) -> None:
+def report_voices(answers: list[Answer], shown: int) -> None:
     row = "{:<20}{:>8}{:>8}  {}"
     print("\n" + row.format("topic", "voices", "ordered", "labels of all hits"))
     for answer in answers:
         counts = ", ".join(f"{voice} {n}" for voice, n in Counter(answer["voices"]).items())
-        print(row.format(answer["key"], *(f"{part:.2f}" for part in voices_shown(answer)), counts))
-    totals = [mean(column) for column in zip(*map(voices_shown, answers), strict=True)]
+        print(
+            row.format(
+                answer["key"], *(f"{part:.2f}" for part in voices_shown(answer, shown)), counts
+            )
+        )
+    totals = [
+        mean(column)
+        for column in zip(*(voices_shown(answer, shown) for answer in answers), strict=True)
+    ]
     print(row.format("mean", *(f"{part:.2f}" for part in totals), ""))
 
 
@@ -139,8 +147,8 @@ def is_specialist(hit: SearchHit) -> bool:
     return host_of(hit["url"]).endswith((*PAPER_HOSTS, *VOICE_HOSTS))
 
 
-def measures(answer: Answer) -> tuple[float, float, float]:
-    shown = answer["hits"][: get_settings().agents.corpus_search_max_shown_pages]
+def measures(answer: Answer, shown_pages: int) -> tuple[float, float, float]:
+    shown = answer["hits"][:shown_pages]
     if not shown:
         return 0.0, 0.0, 0.0
     return (
@@ -150,7 +158,7 @@ def measures(answer: Answer) -> tuple[float, float, float]:
     )
 
 
-def report(answers: list[Answer]) -> None:
+def report(answers: list[Answer], shown_pages: int) -> None:
     row = "{:<20}{:<15}{:>5}{:>10}{:>9}{:>13}{:>9}  {}"
     print(
         row.format(
@@ -158,7 +166,7 @@ def report(answers: list[Answer]) -> None:
         )
     )
     for answer in answers:
-        on_topic, sources, specialists = measures(answer)
+        on_topic, sources, specialists = measures(answer, shown_pages)
         print(
             row.format(
                 answer["key"],
@@ -171,7 +179,10 @@ def report(answers: list[Answer]) -> None:
                 ", ".join(answer["failed"]),
             )
         )
-    totals = [mean(column) for column in zip(*map(measures, answers), strict=True)]
+    totals = [
+        mean(column)
+        for column in zip(*(measures(answer, shown_pages) for answer in answers), strict=True)
+    ]
     print(
         row.format(
             "mean",
@@ -199,19 +210,22 @@ def main() -> None:
     parser.add_argument("--load", type=Path, help="print the hits of this file instead of asking")
     parser.add_argument("--grade", action="store_true", help="let the model say who speaks")
     options = parser.parse_args()
-    settings = get_settings().llm
+    settings = get_settings()
+    shown_pages = settings.agents.corpus_search_max_shown_pages
     if options.load:
         answers = json.loads(options.load.read_text(encoding="utf-8"))
     else:
-        answers = ask(json.loads(TOPICS.read_text(encoding="utf-8")))
+        answers = ask(json.loads(TOPICS.read_text(encoding="utf-8")), settings)
         # Kept before the model is asked, so that a failure there does not cost the searches.
         save(answers, options.save)
-    report(answers)
+    report(answers, shown_pages)
     if options.grade:
-        answers = grade(answers, model_clients(load_registry(settings), settings))
+        answers = grade(
+            answers, model_clients(load_registry(settings.llm), settings.llm), settings.agents
+        )
         save(answers, options.save)
     if any(answer["voices"] for answer in answers):
-        report_voices(answers)
+        report_voices(answers, shown_pages)
 
 
 if __name__ == "__main__":

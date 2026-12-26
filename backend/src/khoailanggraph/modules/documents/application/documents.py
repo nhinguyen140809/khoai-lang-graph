@@ -23,9 +23,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.documents.application.ports import DocumentFileStorage
     from khoailanggraph.modules.documents.application.text_reading import TextReading
     from khoailanggraph.modules.documents.domain.repositories import DocumentWriteRepository
+    from khoailanggraph.shared.ids.id_source import IdSource
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
-    from khoailanggraph.shared.types.clock import Clock
-    from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.time.clock import Clock
 
 # The version number that a new document has before its first version is kept.
 _NO_VERSION = 0

@@ -29,8 +29,8 @@ from khoailanggraph.shared.agents.validation_issues import (
     InvalidOutputError,
     describe_issues,
 )
+from khoailanggraph.shared.files.prompt_files import fill, load_text
 from khoailanggraph.shared.observability.tracing import current_span
-from khoailanggraph.shared.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

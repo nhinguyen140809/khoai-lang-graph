@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.domain import messages
-from khoailanggraph.shared.types.soft_deletion import SoftDeletable
+from khoailanggraph.shared.entities.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
     from datetime import datetime

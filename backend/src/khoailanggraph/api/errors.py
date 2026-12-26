@@ -17,8 +17,8 @@ from pydantic import BaseModel
 
 from khoailanggraph.api.error_statuses import HTTP_STATUSES
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
-from khoailanggraph.shared.http.app_state import platform_settings_of
-from khoailanggraph.shared.http.request_state import request_id_of
+from khoailanggraph.shared.http.state.app_state import platform_settings_of
+from khoailanggraph.shared.http.state.request_state import request_id_of
 from khoailanggraph.shared.types.errors import (
     ERRORS,
     AppError,

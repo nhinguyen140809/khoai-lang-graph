@@ -19,7 +19,7 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from khoailanggraph.shared.types.vocabulary import Vocabulary
+    from khoailanggraph.shared.texts.vocabulary import Vocabulary
 
 
 class NoneFits(StrEnum):

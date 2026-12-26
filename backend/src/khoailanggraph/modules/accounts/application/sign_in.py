@@ -14,7 +14,7 @@ if TYPE_CHECKING:
         UserSessions,
     )
     from khoailanggraph.modules.accounts.domain.repositories import UserWriteRepository
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.time.clock import Clock
 
 
 class SignIn:

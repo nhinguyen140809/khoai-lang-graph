@@ -9,10 +9,11 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.modules.workflow import latest_definition, shared, workflow_named
+from khoailanggraph.modules.workflow import latest_definition, workflow_named
+from khoailanggraph.modules.workflow.definition import catalogs
 from khoailanggraph.modules.workflow.infrastructure import messages
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.responses.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode, not_found
 
 router = APIRouter(tags=["workflow"])
@@ -48,7 +49,7 @@ async def get_act_catalog() -> dict[str, object]:
     A stage and a tool name acts by key in their `acts`, so the catalog belongs to the same
     contract as the definition and is served with it, instead of shipping a copy that drifts.
     """
-    catalog = shared.act_catalog()
+    catalog = catalogs.act_catalog()
     return {
         "acts": list(catalog.values()),
         "keys_by_stage": latest_definition().graph.acts_by_stage(),

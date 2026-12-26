@@ -11,7 +11,7 @@ from khoailanggraph.modules.accounts.domain.user import User
 from khoailanggraph.modules.accounts.infrastructure.tables import (
     UserRow,
 )
-from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
+from khoailanggraph.shared.time.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

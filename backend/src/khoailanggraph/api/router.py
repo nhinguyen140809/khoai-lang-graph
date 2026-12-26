@@ -18,13 +18,15 @@ from fastapi import APIRouter, Request
 from khoailanggraph.api import messages
 from khoailanggraph.api.rate_limit import RequestOfUserLimit
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
-from khoailanggraph.modules.accounts.infrastructure.profile_router import router as profile_router
-from khoailanggraph.modules.accounts.infrastructure.security_router import router as security_router
-from khoailanggraph.modules.accounts.infrastructure.settings_router import router as settings_router
-from khoailanggraph.modules.artifacts.infrastructure.router import router as artifacts_router
-from khoailanggraph.modules.documents.infrastructure.router import router as documents_router
-from khoailanggraph.modules.execution.infrastructure.message_router import (
+from khoailanggraph.modules.accounts.infrastructure.auth.router import router as auth_router
+from khoailanggraph.modules.accounts.infrastructure.profile.router import router as profile_router
+from khoailanggraph.modules.accounts.infrastructure.security.router import router as security_router
+from khoailanggraph.modules.accounts.infrastructure.user_settings.router import (
+    router as settings_router,
+)
+from khoailanggraph.modules.artifacts.infrastructure.api.router import router as artifacts_router
+from khoailanggraph.modules.documents.infrastructure.api.router import router as documents_router
+from khoailanggraph.modules.execution.infrastructure.message_api.message_router import (
     router as message_router,
 )
 from khoailanggraph.modules.exports.infrastructure.router import router as exports_router
@@ -32,14 +34,14 @@ from khoailanggraph.modules.model_catalog.infrastructure.router import (
     router as model_catalog_router,
 )
 from khoailanggraph.modules.projects.infrastructure.router import router as projects_router
-from khoailanggraph.modules.runs.infrastructure.router import router as runs_router
+from khoailanggraph.modules.runs.infrastructure.api.router import router as runs_router
 from khoailanggraph.modules.threads.infrastructure.router import router as threads_router
 from khoailanggraph.modules.trace_links.infrastructure.router import router as trace_links_router
 from khoailanggraph.modules.usage.adapters import usage_router
 from khoailanggraph.modules.workflow.infrastructure.router import router as workflow_router
-from khoailanggraph.shared.http.current_user import SignedIn
 from khoailanggraph.shared.http.deps import OriginCheck
-from khoailanggraph.shared.http.request_state import signed_in_user_of
+from khoailanggraph.shared.http.session.current_user import SignedIn
+from khoailanggraph.shared.http.state.request_state import signed_in_user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
 if TYPE_CHECKING:

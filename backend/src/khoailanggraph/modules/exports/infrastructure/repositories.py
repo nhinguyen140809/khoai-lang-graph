@@ -18,7 +18,7 @@ from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.database.paging import fetch_page
 from khoailanggraph.shared.kernel.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind  # noqa: TC001 - pydantic reads the annotations of a TypedDict at run time
-from khoailanggraph.shared.utc import assume_utc
+from khoailanggraph.shared.time.utc import assume_utc
 
 if TYPE_CHECKING:
     from uuid import UUID

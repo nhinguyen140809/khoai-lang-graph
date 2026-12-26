@@ -6,7 +6,7 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.entries import EntryLookup
-from khoailanggraph.modules.artifacts.domain.keys import KeyNumbers
+from khoailanggraph.modules.artifacts.domain.kinds.keys import KeyNumbers
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

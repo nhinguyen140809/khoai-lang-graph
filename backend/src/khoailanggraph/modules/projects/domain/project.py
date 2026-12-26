@@ -7,9 +7,9 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.projects.domain import messages
+from khoailanggraph.shared.entities.soft_deletion import SoftDeletable
 from khoailanggraph.shared.kernel.run_defaults import RunDefaults
-from khoailanggraph.shared.text import collapse_whitespace
-from khoailanggraph.shared.types.soft_deletion import SoftDeletable
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
-    from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.texts.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.user_id import UserId
 

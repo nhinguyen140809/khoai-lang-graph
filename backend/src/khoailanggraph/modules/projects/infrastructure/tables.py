@@ -10,10 +10,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.projects.domain.project import ProjectStatus
 from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
-from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.texts.language import Language
+from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.user_id import UserId
 
 

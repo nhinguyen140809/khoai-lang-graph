@@ -15,22 +15,41 @@ frontend's current client calls (`frontend/src/mocks/**`, `frontend/src/features
 
 ```
 backend/
-├── config/app.yaml             # limits, timeouts, retries and budgets, grouped by topic
-├── config/models.yaml          # model profiles + role mapping + allowlist
-├── scripts/                    # developer scripts (schema export, codegen)
+├── config/                     # app.yaml (limits, timeouts, retries, budgets), models.yaml, model prices
+├── migrations/                 # Alembic
+├── scripts/                    # developer scripts (OpenAPI export, seed, measures, sync from docs)
 ├── src/khoailanggraph/
 │   ├── main.py                 # create_app(); no side effects until lifespan
-│   ├── api/                    # HTTP wiring: routers under /api/v1, shared schemas
-│   ├── features/               # one package per business feature (vertical slice)
-│   ├── agents/                 # LangGraph graphs; never import features/ or api/
-│   ├── modules/model_access/                    # provider-agnostic model layer (role -> model)
-│   ├── shared/                 # code that knows no business: document search, logging, types
-│   ├── tools/                  # builds the document search of a run from the settings
-│   ├── platform/               # db engine, storage, run executor
-│   └── settings/               # one class per concern: environment + config/app.yaml
-├── migrations/                 # Alembic (created with the first schema)
-└── tests/                      # pytest: unit + API parity (httpx/ASGI)
+│   ├── worker.py               # entry point of the worker process
+│   ├── api/                    # HTTP edge: the router of /api/v1, error format, versions, OpenAPI
+│   ├── composition/            # composition roots: container, settings, table registry, adapters
+│   ├── modules/                # one package per business module, each with its layers
+│   │   └── <module>/
+│   │       ├── __init__.py     # public API: facade, frozen types, ports; no framework
+│   │       ├── adapters.py     # what the infrastructure and the entry points import
+│   │       ├── domain/         # entities, rules, errors; imports no framework
+│   │       ├── application/    # use cases and the ports they need from outside
+│   │       └── infrastructure/ # tables, stores, routes, schemas, clients of libraries
+│   └── shared/                 # code that knows no business, in folders by topic
+│       ├── kernel/             # the few types of the business that several modules show
+│       ├── types/ entities/    # types and base behavior that every layer may import
+│       ├── time/ ids/ texts/ files/ quantities/   # clock, ids, text, files, units
+│       ├── http/               # session, idempotent requests, state and responses of a request
+│       ├── settings/ database/ observability/ security/ jobs/       # platform
+│       └── agents/ search/     # the agent loop and the document search
+└── tests/                      # pytest; the folders follow the code
+    ├── modules/<module>/       # the tests of one module
+    ├── shared/ api/ composition/ database/ schemas/   # the other parts of the code
+    ├── e2e/                    # a whole run through the API
+    ├── architecture/           # what the linters cannot check (ratchets)
+    └── support/ model_requests/   # helpers, and the snapshots of what is sent to a model
 ```
+
+The modules are `accounts`, `artifacts`, `assistant`, `documents`, `execution`, `exports`,
+`model_access`, `model_catalog`, `projects`, `runs`, `threads`, `trace_links`, `usage` and
+`workflow`. A folder inside a layer groups the files of one responsibility (for example
+`runs/infrastructure/stores/`). The evaluation harness is outside `backend/`, in
+[`research/evals/`](../research/evals/README.md).
 
 ## Running
 
@@ -124,7 +143,7 @@ uv run python scripts/export_run.py data/demo.db ../docs/demo/run
 ## Decision layer (Jev)
 
 At three gates of the workflow, a bounded decision model
-(`modules/workflow/requirements_engineering/decisions.py`) can check the value that the LLM gave: whether an
+(`modules/workflow/requirements_graph/decisions/gate_decisions.py`) can check the value that the LLM gave: whether an
 interview stops (`interview_turn_policy`), whether a spec has the right type and priority
 (`spec_type_priority_review`), and whether the validation passed (`validation_status_review`).
 

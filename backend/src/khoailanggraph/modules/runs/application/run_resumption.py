@@ -17,9 +17,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt
     from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
     from khoailanggraph.modules.runs.domain.run import Run
+    from khoailanggraph.shared.ids.id_source import IdSource
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
-    from khoailanggraph.shared.types.clock import Clock
-    from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 
 

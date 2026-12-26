@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.http.app_state import AppKey, platform_settings_of, state_of
+from khoailanggraph.shared.http.state.app_state import AppKey, platform_settings_of, state_of
 from khoailanggraph.shared.security.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
 from khoailanggraph.shared.security.rate_limits import DatabaseRateLimitStore
 from khoailanggraph.shared.settings import RateLimitStoreKind

@@ -139,9 +139,9 @@ convention = "google"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "os.getenv".msg = "Read configuration through Settings."
 "os.environ".msg = "Read configuration through Settings."
-"datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.shared.system_clock."
-"datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.shared.system_clock, the one source of time."
-"uuid.uuid4".msg = "Use new_id() of khoailanggraph.shared.random_ids, the one source of new ids."
+"datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.shared.time.system_clock."
+"datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.shared.time.system_clock, the one source of time."
+"uuid.uuid4".msg = "Use new_id() of khoailanggraph.shared.ids.random_ids, the one source of new ids."
 "logging.getLogger".msg = "Log through structlog.get_logger(); shared/observability/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
@@ -165,9 +165,9 @@ convention = "google"
 # Configures the standard logging behind structlog.
 "src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
 # Reads the current time.
-"src/khoailanggraph/shared/system_clock.py" = ["TID251"]
+"src/khoailanggraph/shared/time/system_clock.py" = ["TID251"]
 # Makes new ids.
-"src/khoailanggraph/shared/random_ids.py" = ["TID251"]
+"src/khoailanggraph/shared/ids/random_ids.py" = ["TID251"]
 
 # Shapes that a framework sets.
 # A FastAPI endpoint takes each dependency and each part of the request as a parameter.
@@ -190,6 +190,8 @@ strict = true
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
 plugins = ["pydantic.mypy"]
+# The scripts reach the test doubles of `tests/support` through the tests directory.
+mypy_path = ["tests"]
 
 [tool.pydantic-mypy]
 # A model is built with arguments of the types of its fields, as a function is called.
@@ -208,15 +210,15 @@ disallow_any_unimported = true
 # The modules that wrote `Any` when the rule was added; a test keeps the list shrinking.
 module = [
     "khoailanggraph.modules.workflow.assistance.definition",
-    "khoailanggraph.modules.workflow.requirements_engineering.corpus_search",
-    "khoailanggraph.modules.workflow.requirements_engineering.llm_decision_model",
-    "khoailanggraph.modules.workflow.requirements_engineering.definition_sections",
-    "khoailanggraph.modules.workflow.requirements_engineering.interview_outputs",
-    "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
-    "khoailanggraph.modules.workflow.requirements_engineering.review_outputs",
-    "khoailanggraph.modules.workflow.shared.catalogs",
+    "khoailanggraph.modules.workflow.requirements_graph.research.corpus_search",
+    "khoailanggraph.modules.workflow.requirements_graph.decisions.llm_decision_model",
+    "khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections",
+    "khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs",
+    "khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs",
+    "khoailanggraph.modules.workflow.requirements_graph.outputs.review_outputs",
+    "khoailanggraph.modules.workflow.definition.catalogs",
     "khoailanggraph.modules.artifacts.domain.content.registry",
-    "khoailanggraph.modules.artifacts.domain.content_rules",
+    "khoailanggraph.modules.artifacts.domain.rules.content_rules",
     "khoailanggraph.modules.model_access.infrastructure.registry_file",
 ]
 disallow_any_explicit = false
@@ -225,10 +227,10 @@ disallow_any_explicit = false
 # The fields whose type is a review model made at run time from the definition: mypy reads such a
 # model as `Any`.
 module = [
-    "khoailanggraph.modules.workflow.requirements_engineering.intent_router_output",
-    "khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs",
-    "khoailanggraph.modules.workflow.requirements_engineering.outputs",
-    "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
+    "khoailanggraph.modules.workflow.requirements_graph.outputs.intent_router_output",
+    "khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs",
+    "khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs",
+    "khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs",
 ]
 disallow_any_unimported = false
 
@@ -328,12 +330,12 @@ forbidden_modules = [
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
     "khoailanggraph.shared.settings",
     "khoailanggraph.modules.artifacts",
     "fastapi",
@@ -373,12 +375,12 @@ forbidden_modules = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
     "khoailanggraph.shared.settings",
     "fastapi",
     "starlette",
@@ -426,12 +428,12 @@ forbidden_modules = [
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
     "khoailanggraph.shared.settings",
     "fastapi",
     "starlette",
@@ -645,9 +647,9 @@ protected_modules = [
     "khoailanggraph.modules.workflow.application",
     "khoailanggraph.modules.workflow.assistance",
     "khoailanggraph.modules.workflow.domain",
-    "khoailanggraph.modules.workflow.prompts",
-    "khoailanggraph.modules.workflow.requirements_engineering",
-    "khoailanggraph.modules.workflow.shared",
+    "khoailanggraph.modules.workflow.prompts.prompt_registry",
+    "khoailanggraph.modules.workflow.requirements_graph",
+    "khoailanggraph.modules.workflow.definition",
     "khoailanggraph.modules.workflow.workflows",
 ]
 allowed_importers = [
@@ -767,8 +769,8 @@ forbidden_modules = ["langgraph"]
 allow_indirect_imports = true
 ignore_imports = [
     # Not moved yet: the graph is built in the workflow package until the graph walker exists.
-    "khoailanggraph.modules.workflow.requirements_engineering.graph -> langgraph",
-    "khoailanggraph.modules.workflow.requirements_engineering.routing -> langgraph",
+    "khoailanggraph.modules.workflow.requirements_graph.graph -> langgraph",
+    "khoailanggraph.modules.workflow.requirements_graph.routing -> langgraph",
 ]
 
 [[tool.importlinter.contracts]]
@@ -788,7 +790,7 @@ ignore_imports = [
     "khoailanggraph.modules.model_access.infrastructure.providers.openai -> openai",
     "khoailanggraph.modules.model_access.infrastructure.providers.anthropic -> langchain_anthropic",
     # The optional provider of the decision layer, created where the decision is taken.
-    "khoailanggraph.modules.workflow.requirements_engineering.jev_decision_model -> typesafe_sdk",
+    "khoailanggraph.modules.workflow.requirements_graph.decisions.jev_decision_model -> typesafe_sdk",
 ]
 
 [[tool.importlinter.contracts]]
@@ -829,11 +831,11 @@ ignore_imports = [
     "khoailanggraph.api.** -> fastapi",
     # The container of the API application puts what it builds on the state of the app.
     "khoailanggraph.composition.container -> fastapi",
-    "khoailanggraph.modules.artifacts.infrastructure.version_router -> fastapi",
-    "khoailanggraph.modules.artifacts.infrastructure.reading_router -> fastapi",
+    "khoailanggraph.modules.artifacts.infrastructure.api.version_router -> fastapi",
+    "khoailanggraph.modules.artifacts.infrastructure.api.reading_router -> fastapi",
     "khoailanggraph.modules.*.infrastructure.** -> fastapi",
     "khoailanggraph.shared.http.** -> fastapi",
-    "khoailanggraph.shared.http.app_state -> fastapi",
+    "khoailanggraph.shared.http.state.app_state -> fastapi",
 ]
 
 [[tool.importlinter.contracts]]
@@ -861,27 +863,27 @@ name = "The shared code below the settings does not import them, nor what keeps 
 type = "forbidden"
 source_modules = [
     "khoailanggraph.shared.agents",
-    "khoailanggraph.shared.html_text",
+    "khoailanggraph.shared.texts.html_text",
     "khoailanggraph.shared.kernel",
     "khoailanggraph.shared.narrowing",
-    "khoailanggraph.shared.numbered_keys",
+    "khoailanggraph.shared.ids.numbered_keys",
     "khoailanggraph.shared.observability",
-    "khoailanggraph.shared.package_files",
-    "khoailanggraph.shared.prompt_files",
+    "khoailanggraph.shared.files.package_files",
+    "khoailanggraph.shared.files.prompt_files",
     "khoailanggraph.shared.search",
-    "khoailanggraph.shared.text",
+    "khoailanggraph.shared.texts.plain_text",
     "khoailanggraph.shared.types",
-    "khoailanggraph.shared.utc",
+    "khoailanggraph.shared.time.utc",
 ]
 forbidden_modules = [
     "khoailanggraph.shared.settings",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
 ]
 
 # The shared kernel holds the few types of the business that several modules show; the rest of the
@@ -892,23 +894,23 @@ type = "forbidden"
 source_modules = [
     "khoailanggraph.shared.agents",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
-    "khoailanggraph.shared.html_text",
+    "khoailanggraph.shared.files.file_storage",
+    "khoailanggraph.shared.texts.html_text",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
     "khoailanggraph.shared.narrowing",
-    "khoailanggraph.shared.numbered_keys",
+    "khoailanggraph.shared.ids.numbered_keys",
     "khoailanggraph.shared.observability",
-    "khoailanggraph.shared.package_files",
-    "khoailanggraph.shared.prompt_files",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.files.package_files",
+    "khoailanggraph.shared.files.prompt_files",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.search",
     "khoailanggraph.shared.security",
     "khoailanggraph.shared.settings",
-    "khoailanggraph.shared.system_clock",
-    "khoailanggraph.shared.text",
+    "khoailanggraph.shared.time.system_clock",
+    "khoailanggraph.shared.texts.plain_text",
     "khoailanggraph.shared.types",
-    "khoailanggraph.shared.utc",
+    "khoailanggraph.shared.time.utc",
 ]
 forbidden_modules = ["khoailanggraph.shared.kernel"]
 
@@ -918,12 +920,12 @@ type = "forbidden"
 source_modules = ["khoailanggraph.shared.settings"]
 forbidden_modules = [
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
 ]
 
 [[tool.importlinter.contracts]]
@@ -948,7 +950,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["pwdlib"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.modules.accounts.infrastructure.password_hashing -> pwdlib"]
+ignore_imports = ["khoailanggraph.modules.accounts.infrastructure.credentials.password_hashing -> pwdlib"]
 
 [[tool.importlinter.contracts]]
 name = "Only the reading of HTML imports the text extraction library"
@@ -956,7 +958,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["trafilatura"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.shared.html_text -> trafilatura"]
+ignore_imports = ["khoailanggraph.shared.texts.html_text -> trafilatura"]
 
 [[tool.importlinter.contracts]]
 name = "Only the shared tracing imports OpenTelemetry"

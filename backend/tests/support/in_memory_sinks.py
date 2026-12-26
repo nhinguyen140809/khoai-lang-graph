@@ -6,9 +6,13 @@ from itertools import count
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
-from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-from khoailanggraph.modules.artifacts.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
-from khoailanggraph.modules.artifacts.domain.keys import SchemaItemKeys
+from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
+from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
+    ArtifactCreated,
+    ItemAdded,
+    LinkAdded,
+)
+from khoailanggraph.modules.artifacts.domain.kinds.keys import SchemaItemKeys
 from khoailanggraph.modules.workflow import (
     ArtifactDirectiveRecord,
     DirectiveItem,
@@ -21,8 +25,8 @@ from khoailanggraph.modules.workflow import (
     StepStatus,
     latest_definition,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
-from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
+from khoailanggraph.modules.workflow.requirements_graph.step.step_changes import StepChanges
+from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 from support.named_ids import RUN_PROJECT_ID
 

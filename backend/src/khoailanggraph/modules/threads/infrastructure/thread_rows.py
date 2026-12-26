@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadStatus
-from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
+from khoailanggraph.shared.time.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow

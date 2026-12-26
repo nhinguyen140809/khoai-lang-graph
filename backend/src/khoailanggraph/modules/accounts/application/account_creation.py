@@ -13,8 +13,8 @@ if TYPE_CHECKING:
         UserSettingsWriteRepository,
         UserWriteRepository,
     )
-    from khoailanggraph.shared.types.clock import Clock
-    from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.ids.id_source import IdSource
+    from khoailanggraph.shared.time.clock import Clock
 
 
 class AccountCreation:

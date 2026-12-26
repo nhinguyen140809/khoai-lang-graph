@@ -12,9 +12,9 @@ from enum import IntEnum
 from itertools import pairwise
 from typing import TYPE_CHECKING, Protocol
 
+from khoailanggraph.shared.files.prompt_files import PLACEHOLDER
 from khoailanggraph.shared.observability.tracing import current_span
-from khoailanggraph.shared.prompt_files import PLACEHOLDER
-from khoailanggraph.shared.text import ELLIPSIS, truncate
+from khoailanggraph.shared.texts.plain_text import ELLIPSIS, truncate
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:

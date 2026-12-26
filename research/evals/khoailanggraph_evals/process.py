@@ -22,7 +22,7 @@ from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProces
 from khoailanggraph.main import create_app
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW, latest_definition
 from khoailanggraph.shared.observability.tracing import PayloadMode, start_tracing
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph_evals.client import SUCCEEDED, AppClient, CaseWalk
 from khoailanggraph_evals.paths import BACKEND
 from khoailanggraph_evals.records import Job, Record, RunError, RunFolder

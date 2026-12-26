@@ -8,8 +8,8 @@ from __future__ import annotations
 from fastapi import Depends, Request
 
 from khoailanggraph.shared.http import rate_limit
-from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 

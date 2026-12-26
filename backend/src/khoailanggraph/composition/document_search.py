@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import (
+from khoailanggraph.modules.workflow.requirements_graph.research.document_kinds import (
     ANY_KIND,
     KINDS,
     SourceGroup,
@@ -50,7 +50,7 @@ from khoailanggraph.shared.search.search_decorators import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import (
+    from khoailanggraph.modules.workflow.requirements_graph.research.document_kinds import (
         DocumentKind,
     )
     from khoailanggraph.shared.search.contract import DocumentSearch, SearchEngine

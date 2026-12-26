@@ -24,7 +24,7 @@ from khoailanggraph.modules.model_access.infrastructure.library_errors import (
 from khoailanggraph.modules.model_access.infrastructure.usage_handler import UsageHandler
 from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
-from khoailanggraph.shared.system_clock import elapsed_ms, monotonic_now
+from khoailanggraph.shared.time.system_clock import elapsed_ms, monotonic_now
 from khoailanggraph.shared.types.validation_issue import ValidationIssue
 
 if TYPE_CHECKING:

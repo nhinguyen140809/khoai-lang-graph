@@ -16,8 +16,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts.application.ports import SessionTokens
     from khoailanggraph.modules.accounts.domain.repositories import UserSessionRepository
-    from khoailanggraph.shared.types.clock import Clock
-    from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.ids.id_source import IdSource
+    from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 
 

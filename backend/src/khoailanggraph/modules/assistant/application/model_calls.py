@@ -13,7 +13,7 @@ from khoailanggraph.modules.model_access import ModelCallHooks
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.prompt_files import fill, load_text
+from khoailanggraph.shared.files.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

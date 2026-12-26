@@ -17,8 +17,7 @@ from khoailanggraph.modules.accounts.application.sign_in import SignIn
 from khoailanggraph.modules.accounts.application.user_sessions import UserSessions
 from khoailanggraph.modules.accounts.application.user_settings_service import UserSettingsService
 from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
-from khoailanggraph.modules.accounts.infrastructure.auth_settings import AuthSettings
-from khoailanggraph.modules.accounts.infrastructure.hashing import (
+from khoailanggraph.modules.accounts.infrastructure.credentials.hashing import (
     PASSWORD_HASHER,
     PASSWORD_VERIFIER,
     SESSION_TOKENS,
@@ -31,11 +30,12 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.user_settings i
     SqlUserSettingsRepository,
 )
 from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
+from khoailanggraph.modules.accounts.infrastructure.session_settings import AuthSettings
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.app_state import AppKey, state_dependency, state_of
-from khoailanggraph.shared.http.session_cookie import SessionTokenCookie
-from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.http.session.session_cookie import SessionTokenCookie
+from khoailanggraph.shared.http.state.app_state import AppKey, state_dependency, state_of
+from khoailanggraph.shared.ids.random_ids import new_id
+from khoailanggraph.shared.time.system_clock import utcnow
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.application.ports import (
