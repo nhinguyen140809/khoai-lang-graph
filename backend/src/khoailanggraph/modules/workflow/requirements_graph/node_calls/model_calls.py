@@ -11,6 +11,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     DirectiveSink,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.step_agents import StructuredOutputAgent
 from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
 from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes import (
     recipe_of,
@@ -126,4 +127,4 @@ def ask_model[T: BaseModel](
     messages = prompt_loader.assemble_prompt(
         prompt, built.texts, built.last_section_of(Stability.SLOW)
     )
-    return client.structured(messages, schema, closed_fields)
+    return StructuredOutputAgent(client, schema, closed_fields).hand_in(messages)

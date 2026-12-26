@@ -190,9 +190,46 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/name" },
           "description": "The artifact kinds that a step of the role creates or changes, its items and the links from them included. A step writes no other kind. Without it, the role writes any kind."
-        }
+        },
+        "execution": { "$ref": "#/$defs/roleExecution" }
       },
       "required": ["key", "label", "description", "prompt_version"]
+    },
+    "roleExecution": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a step of the role reaches its result. Without it, the role answers with one structured output.",
+      "properties": {
+        "mode": {
+          "enum": ["structured_output", "tool_loop"],
+          "description": "structured_output: the model answers once with the output of the step. tool_loop: the model calls the tools of the role over several turns and hands in its work with the tool that ends the loop."
+        },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/roleTool" },
+          "description": "The tools of a role that runs as a tool loop, in the order in which the model reads them; the order stays the same so that the start of each request can be cached."
+        },
+        "max_turns_parameter": {
+          "$ref": "#/$defs/name",
+          "description": "The run parameter that holds the most turns of one loop."
+        },
+        "max_tool_calls_parameter": {
+          "$ref": "#/$defs/name",
+          "description": "The run parameter that holds the most tool calls of one loop, counted call by call."
+        }
+      },
+      "required": ["mode"],
+      "if": { "properties": { "mode": { "const": "tool_loop" } } },
+      "then": { "required": ["tools", "max_turns_parameter", "max_tool_calls_parameter"] }
+    },
+    "roleTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/name" }
+      },
+      "required": ["name"]
     },
     "stage": {
       "type": "object",

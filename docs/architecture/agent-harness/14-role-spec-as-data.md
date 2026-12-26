@@ -77,7 +77,7 @@ Mỗi phần tử của `agent_roles` mở rộng như sau. Tên field là đề
   "description": "Extracts and analyzes requirements.",
   "prompt_version": 3,
   "execution": {
-    "mode": "loop",
+    "mode": "tool_loop",
     "tools": ["entries_read", "entries_search", "transcript_read", "change_add", "change_supersede", "change_review"],
     "loop": { "max_turns": 20, "max_tool_calls": 60 },
     "max_attempts": 3

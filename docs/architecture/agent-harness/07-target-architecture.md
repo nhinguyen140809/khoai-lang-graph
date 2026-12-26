@@ -118,9 +118,9 @@ Sáu mục tiếp theo trình bày sáu quyết định tạo nên cấu trúc t
 
 **Quyết định.** Nhóm chọn W2. W1 không cho model cơ hội sửa lỗi của mình, còn W3 làm mất các review point cố định mà người dùng cần. W2 đáp ứng cả hai nhóm yêu cầu, vì thứ tự các bước vẫn cố định và sự linh hoạt chỉ nằm bên trong một bước.
 
-Mỗi role khai báo kiểu chạy của nó. Role kiểu `single` gọi model một lần như hiện nay, còn role kiểu `loop` chạy thành agent loop. Một role chỉ chuyển từ `single` sang `loop` khi eval cho thấy cách này có lợi ([tools design](03-tools-design.md) mục 10, D-T1).
+Mỗi role khai báo kiểu chạy của nó. Role kiểu `structured_output` gọi model một lần như hiện nay, còn role kiểu `tool_loop` chạy thành agent loop. Một role chỉ chuyển từ `structured_output` sang `tool_loop` khi eval cho thấy cách này có lợi ([tools design](03-tools-design.md) mục 10, D-T1).
 
-**Trade-off.** Nhóm phải viết thêm agent loop, tool và change set. Khi artifact còn nhỏ, một bước kiểu `loop` có thể tốn hơn kiểu `single` vì phải gọi model nhiều lượt. Đổi lại, hệ thống không gặp các vấn đề điều phối nhiều agent được nêu ở [A1] và [M2], vì các bước vẫn chạy lần lượt và bước sau đọc kết quả đã lưu của bước trước.
+**Trade-off.** Nhóm phải viết thêm agent loop, tool và change set. Khi artifact còn nhỏ, một bước kiểu `tool_loop` có thể tốn hơn kiểu `structured_output` vì phải gọi model nhiều lượt. Đổi lại, hệ thống không gặp các vấn đề điều phối nhiều agent được nêu ở [A1] và [M2], vì các bước vẫn chạy lần lượt và bước sau đọc kết quả đã lưu của bước trước.
 
 ## 5. Quyết định A2: đường ghi kết quả của bước
 
@@ -142,11 +142,11 @@ Mỗi role khai báo kiểu chạy của nó. Role kiểu `single` gọi model m
 | Chỉ một transaction, sau khi bước xong | Không, việc ghi diễn ra rải rác trong bước | Có | Có |
 | Lỗi được trả lại cho model | Không | Chỉ bằng cách gọi lại toàn bộ | Có, ngay ở lượt sau |
 | Output không tăng theo project | Không | Không | Có |
-| Dùng được cho role kiểu `single` | Có | Có | Có, vì output được đổi thành change set trước khi lưu |
+| Dùng được cho role kiểu `structured_output` | Có | Có | Có, vì output được đổi thành change set trước khi lưu |
 
 **Quyết định.** Nhóm chọn C3, vì đây là phương án duy nhất đáp ứng cả yêu cầu của report lẫn yêu cầu trả lỗi cho model. `ChangeSet` nằm trong `domain` của Artifacts, nên agent và request của người dùng chịu cùng một bộ luật ([tools design](03-tools-design.md) mục 4).
 
-Role kiểu `single` vẫn trả về structured output. Một adapter đổi output đó thành các thao tác trên change set. Nhờ vậy cả hai kiểu bước dùng chung một cách lưu.
+Role kiểu `structured_output` vẫn trả về structured output. Một adapter đổi output đó thành các thao tác trên change set. Nhờ vậy cả hai kiểu bước dùng chung một cách lưu.
 
 **Trade-off.** Change set kiểm tra luật khi chưa truy cập DB, nên nó phải dựa trên một snapshot đọc lúc bước bắt đầu. Những luật cần dữ liệu mới hơn snapshot chỉ kiểm tra được lúc lưu. Ví dụ, nếu người dùng sửa một item trong lúc bước đang chạy, lỗi này chỉ được phát hiện ở cuối bước.
 
@@ -346,10 +346,10 @@ Các decorator bọc nhau theo thứ tự từ ngoài vào trong: Budget, Transi
 
 | Thành phần | Trách nhiệm |
 |---|---|
-| `RoleSpec` | Khai báo của một role, đọc từ definition: version của prompt, kiểu chạy, tool, giới hạn của loop và tên công thức context |
-| `AgentRole` | Interface chung của mọi role, với method `execute(context)` trả về `StepResult` |
-| `ModelRole` | Role kiểu `single`: gọi model một lần rồi đổi structured output thành các thao tác trên change set |
-| `LoopRole` | Role kiểu `loop`: chạy `AgentLoop` với các tool của role |
+| `RoleExecution` | Kiểu chạy của một role, đọc từ `execution` của role trong definition: `mode`, tên các tool, và tham số của run giữ giới hạn của loop. Role không khai báo `execution` chạy kiểu `structured_output` |
+| `StepAgent` | Interface chung của hai kiểu chạy, với method `hand_in(messages)` trả về phần việc mà agent nộp, đã kiểm tra theo schema của bước. Node của role dựng messages và đọc phần việc được nộp, nên node vẫn là nơi trả `StepResult` |
+| `StructuredOutputAgent` | Kiểu `structured_output`: gọi model một lần; structured output là phần việc được nộp. Đã có code (`modules/workflow/application/step_agents.py`) |
+| `ToolLoopAgent` | Kiểu `tool_loop`: chạy `AgentLoop` với các tool của role; tool ghi vào change set, và tham số của tool kết thúc loop là phần việc được nộp |
 | `ContextRecipe` của mỗi role | Danh sách `Section` tạo nên context của role ([context design](04-context-design.md) mục 6) |
 | `TaskBriefBuilder` | Dựng task brief từ các chỉ thị mà node chưa xử lý ([context design](04-context-design.md) mục 3) |
 | Tool gắn với domain (`entries_*`, `transcript_*`, `sources_*`, `change_*`, `step_submit`) | Gọi interface đọc dữ liệu và `ChangeSet` |
@@ -379,8 +379,8 @@ StepExecution.run(step):
   6. context  = StepContext(state, snapshot, changes, brief, run_config)
   7. result   = role.execute(context)
        ContextBuilder builds the messages from the recipe of the role
-       ModelRole: one structured call, and its output is written to changes
-       LoopRole:  AgentLoop runs, its tools write to changes,
+       StructuredOutputAgent: one structured call, and its output is written to changes
+       ToolLoopAgent: AgentLoop runs, its tools write to changes,
                   and step_submit calls changes.check_complete()
   8. In one short transaction:
        save changes (the rules and the stale check run again)
@@ -443,8 +443,8 @@ class StepResult:
     review: ReviewBrief | None
     outcome: LoopOutcome | None       # only for a role that runs as a loop
 
-class AgentRole(Protocol):
-    def execute(self, context: StepContext) -> StepResult: ...
+class StepAgent[T: BaseModel](Protocol):
+    def hand_in(self, messages: Sequence[ChatMessage]) -> T: ...
 ```
 
 Các interface để đọc dữ liệu, như `EntryReader`, `UploadReader` hay `DocumentSearch`, được truyền vào constructor của role. Mỗi role chỉ nhận những interface mà việc của nó cần. `StepContext` chỉ chứa dữ liệu của bước hiện tại.
@@ -461,7 +461,7 @@ Cho tới khi executor được tách (G27), LangGraph vẫn gọi node. Vì v�
 
 | Trong `execution-classes.md` | Thay đổi theo tài liệu này |
 |---|---|
-| `ModelRole` là cách duy nhất để một role gọi model | Thêm `LoopRole` cho kiểu `loop`. `ModelRole.build_prompt` gọi `ContextBuilder` theo công thức của role |
+| `ModelRole` là cách duy nhất để một role gọi model | Thay bằng `StepAgent` với hai kiểu `StructuredOutputAgent` và `ToolLoopAgent`. Messages được dựng bằng `ContextBuilder` theo công thức của role |
 | `MeteredModelClient` xử lý budget, retry và usage | Tách thành `BudgetDecorator`, `TransientRetryDecorator`, `TracingDecorator` và `CacheDecorator` (mục 10.2) |
 | `StepResult` có `entries`, `versions`, `links` | Ba trường này được thay bằng `changes: ChangeSet`; thêm `state_update`, `report`, `notes`, `review` và `outcome` |
 | `StepContext` có `state` và `settings` | `settings` được thay bằng `run_config`; thêm `snapshot`, `changes` và `brief` |
@@ -482,7 +482,7 @@ backend/src/khoailanggraph/
 │   ├── artifacts/domain/      # + change_set.py
 │   ├── modules/model_access/                   # + decorators: budget, cache, retry, tracing
 │   ├── workflow/
-│   │   ├── roles/             # AgentRole, ModelRole, LoopRole, ReviewRole, RoleSpec
+│   │   ├── roles/             # StepAgent, StructuredOutputAgent, ToolLoopAgent, RoleExecution
 │   │   ├── context/           # ContextRecipe từng role, TaskBriefBuilder
 │   │   ├── tools/             # domain tool; mô tả <tool>.v<n>.md
 │   │   └── ...                # definition, prompts, outputs, next_node (target-design)
@@ -529,7 +529,7 @@ Bảng này bổ sung cho bảng pattern ở [target design](../target-design.md
 | Memento | Retry và chạy lại từ một bước cần state của thời điểm đó mà không lộ cấu trúc bên trong của runtime | State điều khiển trong checkpoint, chép sang run mới | `Checkpoint`, `CheckpointStore.fork` | Mục 6.1 |
 | Idempotent Receiver | Node bị chạy lại khi process dừng sau commit nhưng trước checkpoint; tài liệu [interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) của LangGraph yêu cầu việc có tác dụng phụ trước `interrupt()` là idempotent | Commit của bước | `StepExecution` tìm khóa (`run_id`, `step_seq`) trước khi chạy | Mục 6.1 |
 | Template Method | Mọi bước đi qua cùng trình tự: kiểm tra khóa, dựng context, chạy role, kiểm tra domain, commit; chỉ phần chạy role khác nhau | Thực thi bước | `StepExecution.run` gọi `AgentRole.execute` | Mục 11 |
-| Strategy | Hai kiểu chạy của role | Role | `ModelRole` (single), `LoopRole` (loop), chọn theo `execution.mode` của definition | Mục 12.1, `14-role-spec-as-data.md` |
+| Strategy | Hai kiểu chạy của role | Role | `StructuredOutputAgent` (`structured_output`), `ToolLoopAgent` (`tool_loop`), chọn theo `execution.mode` của definition | Mục 12.1, `14-role-spec-as-data.md` |
 | Strategy | Xử lý khi một section vượt ngân sách | Dựng context | `Overflow`: `RefuseOverflow`, `LatestOverflow`, `IndexOverflow` | `04-context-design.md` mục 2 |
 | Strategy | Phạm vi đọc ký ức theo role | Dựng ký ức | `MemoryScope`: `OwnScope`, `InputsScope`, `RunScope` | `13-agent-memory.md` mục 5 |
 | Builder | Context có nhiều phần, thứ tự và ngân sách khác nhau, ghép từng bước rồi mới ra messages | Dựng request | `ContextBuilder`, `TaskBriefBuilder` | `04-context-design.md` mục 2, 3 |

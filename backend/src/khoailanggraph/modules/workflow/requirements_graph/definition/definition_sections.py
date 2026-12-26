@@ -14,6 +14,11 @@ from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LI
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.definition import definition_schema
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
+from khoailanggraph.modules.workflow.domain.role_execution import (
+    ExecutionMode,
+    RoleExecution,
+    RoleTool,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition import messages
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
@@ -201,6 +206,18 @@ class AgentRoles:
     def agent_roles(self) -> dict[AgentRole, AgentRoleDefinition]:
         """The agent roles, keyed by role."""
         return {AgentRole(entry["key"]): entry for entry in self._document.get("agent_roles", [])}
+
+    def execution_of(self, role: AgentRole) -> RoleExecution:
+        """How a step of the role runs: one structured output when the definition does not say."""
+        entry = self.agent_roles()[role].get("execution")
+        if entry is None:
+            return RoleExecution(ExecutionMode.STRUCTURED_OUTPUT)
+        return RoleExecution(
+            mode=ExecutionMode(entry["mode"]),
+            tools=tuple(RoleTool(tool["name"]) for tool in entry.get("tools", [])),
+            max_turns_parameter=entry.get("max_turns_parameter"),
+            max_tool_calls_parameter=entry.get("max_tool_calls_parameter"),
+        )
 
     def role_names(self) -> list[AgentRole]:
         """The names of the agent roles, in the order of the file."""
