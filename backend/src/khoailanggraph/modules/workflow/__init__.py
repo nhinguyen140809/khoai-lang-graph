@@ -27,7 +27,7 @@ from khoailanggraph.modules.workflow.application.run_context import (
     run_elements,
 )
 from khoailanggraph.modules.workflow.application.step_result import StepResult
-from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE
+from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE, AssistanceTool
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
@@ -42,6 +42,7 @@ from khoailanggraph.modules.workflow.domain.run_config import (
 )
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
+from khoailanggraph.modules.workflow.prompts import LoadedPrompt, assemble_prompt
 from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, stage_names
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
     WorkflowDefinition,
@@ -76,9 +77,17 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import (
     read_state_update,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import upload_hit
+from khoailanggraph.modules.workflow.shared.catalogs import (
+    CommandEntry,
+    CommandNeed,
+    command_catalog,
+    guide_page,
+    guide_pages,
+)
 from khoailanggraph.modules.workflow.workflows import (
     ASSISTANCE,
     MAIN_WORKFLOW,
+    AssistanceWorkflow,
     GraphWorkflow,
     Workflow,
     graph_of,
@@ -94,7 +103,11 @@ __all__ = [
     "ArtifactDirectiveRecord",
     "ArtifactRef",
     "AskedQuestion",
+    "AssistanceTool",
+    "AssistanceWorkflow",
     "CheckpointPurpose",
+    "CommandEntry",
+    "CommandNeed",
     "DirectiveItem",
     "DirectiveItemRole",
     "DirectiveKind",
@@ -106,6 +119,7 @@ __all__ = [
     "InterviewWindow",
     "ItemRecord",
     "ItemRef",
+    "LoadedPrompt",
     "NodeId",
     "QuestionAnswer",
     "QuestionSource",
@@ -130,13 +144,17 @@ __all__ = [
     "Workflow",
     "WorkflowDefinition",
     "answered_outcome",
+    "assemble_prompt",
     "build_re_graph",
     "checked_state",
     "checkpoint_purpose",
+    "command_catalog",
     "definition_at",
     "definition_of_run",
     "fit_note",
     "graph_of",
+    "guide_page",
+    "guide_pages",
     "kinds",
     "latest_definition",
     "latest_link_types",
