@@ -25,7 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.requirements_graph import routing
+from khoailanggraph.modules.workflow.requirements_graph import legacy_routing as routing
 from khoailanggraph.modules.workflow.requirements_graph.checkpoints import (
     ask_analysis,
     ask_message,
@@ -67,6 +67,7 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes.stakeholder_miner 
     stakeholder_miner_node,
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.validator import validator_node
+from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import router_targets
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -151,7 +152,7 @@ def requirements_blueprint() -> GraphBlueprint:
             RoutedEdge(
                 node_ids.INTENT_ROUTER,
                 routing.route_after_intent_router,
-                (*routing.router_targets(), node_ids.ASK_MESSAGE, node_ids.END),
+                (*router_targets(), node_ids.ASK_MESSAGE, node_ids.END),
             ),
             RoutedEdge(
                 node_ids.ASK_MESSAGE,

@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.modules.workflow import NodeId, QuestionSource
-from khoailanggraph.modules.workflow.requirements_graph import checkpoints, routing
+from khoailanggraph.modules.workflow.requirements_graph import checkpoints
+from khoailanggraph.modules.workflow.requirements_graph import legacy_routing as routing
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,

@@ -14,10 +14,14 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report
     ValidationVerdict,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.checkpoint_options import (
+    OTHER_OPTION,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     latest_definition,
 )
 from khoailanggraph.modules.workflow.requirements_graph.personas import orchestrator
+from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import router_targets
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     AnalystVerdict,
     REState,
@@ -43,18 +47,6 @@ def route_error(state: REState) -> str:
     return node_ids.END if _status(state) in {"failed", "interrupted"} else ""
 
 
-def router_targets() -> list[NodeId]:
-    """The steps that the intent router may send a message to: the agents that its edges lead to
-    in the definition."""
-    graph = latest_definition().graph
-    agents = graph.agent_nodes()
-    return [
-        edge["target"]
-        for edge in graph.edges()
-        if edge["source"] == node_ids.INTENT_ROUTER and edge["target"] in agents
-    ]
-
-
 def route_start(state: REState) -> str:
     """`__start__ -> intent_router`: every run begins by reading the message it starts with, which
     says that it got the message and what happens next. A walk that continues a run (a resume, a
@@ -62,11 +54,6 @@ def route_start(state: REState) -> str:
     if state.get("start_at"):
         return str(state["start_at"])
     return node_ids.INTENT_ROUTER
-
-
-# The answer of a review that none of its options say: the words of the user go to the intent
-# router as a message, and it decides which step does the work again.
-OTHER_OPTION = "other"
 
 
 def route_after_personas(state: REState) -> str:

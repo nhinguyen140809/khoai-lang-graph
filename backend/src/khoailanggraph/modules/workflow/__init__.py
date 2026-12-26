@@ -62,6 +62,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
     node_ids,
     stage_names,
 )
+from khoailanggraph.modules.workflow.requirements_graph.definition.checkpoint_options import (
+    OTHER_OPTION,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
     QuestionAnswer,
 )
@@ -85,6 +88,7 @@ from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
     RoutedEdge,
     requirements_blueprint,
 )
+from khoailanggraph.modules.workflow.requirements_graph.legacy_routing import next_after_checkpoint
 from khoailanggraph.modules.workflow.requirements_graph.personas.orchestrator import (
     next_persona,
 )
@@ -92,10 +96,6 @@ from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings 
     AgentSettings,
 )
 from khoailanggraph.modules.workflow.requirements_graph.research.upload_hits import upload_hit
-from khoailanggraph.modules.workflow.requirements_graph.routing import (
-    OTHER_OPTION,
-    next_after_checkpoint,
-)
 from khoailanggraph.modules.workflow.requirements_graph.step.refs import project_document_refs
 from khoailanggraph.modules.workflow.requirements_graph.step.review import answered_outcome
 from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (

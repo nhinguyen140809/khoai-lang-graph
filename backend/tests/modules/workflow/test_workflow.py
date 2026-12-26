@@ -19,7 +19,7 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_graph import routing
+from khoailanggraph.modules.workflow.requirements_graph import legacy_routing as routing
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.elicitation import (
     interview_coverage,
