@@ -88,7 +88,6 @@ from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
     RoutedEdge,
     requirements_blueprint,
 )
-from khoailanggraph.modules.workflow.requirements_graph.legacy_routing import next_after_checkpoint
 from khoailanggraph.modules.workflow.requirements_graph.personas.orchestrator import (
     next_persona,
 )
@@ -96,6 +95,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings 
     AgentSettings,
 )
 from khoailanggraph.modules.workflow.requirements_graph.research.upload_hits import upload_hit
+from khoailanggraph.modules.workflow.requirements_graph.routing.next_node import next_node
 from khoailanggraph.modules.workflow.requirements_graph.step.refs import project_document_refs
 from khoailanggraph.modules.workflow.requirements_graph.step.review import answered_outcome
 from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (
@@ -208,7 +208,7 @@ __all__ = [
     "latest_definition",
     "latest_link_types",
     "make_initial_state",
-    "next_after_checkpoint",
+    "next_node",
     "next_persona",
     "node_ids",
     "now_ms",

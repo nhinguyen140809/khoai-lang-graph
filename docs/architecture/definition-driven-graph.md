@@ -1,6 +1,6 @@
 # Thiết kế: definition là nguồn duy nhất của graph
 
-Trạng thái: đề xuất. Viết ngày 2026-12-06, cập nhật ngày 2026-12-18 cho khớp với [target architecture](agent-harness/07-target-architecture.md) và [target design](target-design.md). Đây là thiết kế chi tiết của giai đoạn 7 (G24) trong [migration plan](agent-harness/08-migration-plan.md).
+Trạng thái: đã thực hiện cả năm bước của mục 4 (xem mục 7 về những điểm khác với thiết kế). Viết ngày 2026-12-06, cập nhật ngày 2026-12-18 cho khớp với [target architecture](agent-harness/07-target-architecture.md) và [target design](target-design.md). Đây là thiết kế chi tiết của giai đoạn 7 (G24) trong [migration plan](agent-harness/08-migration-plan.md).
 
 Nội dung dựa trên việc đọc code ở branch `feat/epic-kind` (commit `0fc99a9ca`), branch có `definition.v3.json`; main hiện chỉ có v1 và v2, nên số node, số edge và các vòng ở mục 1 và mục 3 cần đo lại trên main khi thực hiện. Thiết kế chưa chạy thử và chưa đo.
 
@@ -186,9 +186,9 @@ Mỗi bước là một PR có thể review riêng và không làm hỏng hành 
 
 ## 5. Điểm cần quyết định
 
-- **D-1. Nghĩa của `max_iterations`.** Hiện nay tham số đếm số lần validator chạy: giá trị 2 cho phép đúng một lần quay lại. Mô tả trong schema ("how many times the results may be revised") gần với số lần quay lại hơn. Đề xuất: đếm số lần quay lại, và đổi giá trị mặc định thành 1 để giữ hành vi hiện nay. Cách khác: giữ nghĩa cũ, với giá trị mặc định 2 thành hai lần quay lại.
-- **D-2. Giới hạn cho vòng `analyst -> rework_elicitation`.** Cần một tham số riêng (ví dụ `max_reinterviews`), giá trị mặc định và khoảng cho phép, và hành vi khi hết lượt (đề xuất: đưa phân tích tới review với các conflict còn mở). Hiện chỉ `max_steps` chặn vòng này và khi chạm mức đó run lỗi.
-- **D-3. Trạng thái cuối của run.** Khi run kết thúc qua edge `otherwise` vì hết lượt, validator node không còn đặt `current_stage = "done"`. `_finish` trong `executor.py` đã coi run là thành công khi `status` không phải `failed`, nên chỉ còn `current_stage`: đặt ở executor khi walk kết thúc bình thường. Cần kiểm tra lại khi thực hiện.
+- **D-1. Nghĩa của `max_iterations`.** Đã chốt: giữ nghĩa cũ, tham số là số lần validator kiểm tra tối đa trong một run (mặc định 2, tức một lần quay lại). Mô tả của schema được sửa cho khớp. Giới hạn kiểu `runs` của edge `validator -> requirement_engineer` đếm số lần node nguồn đã chạy.
+- **D-2. Giới hạn cho vòng `analyst -> rework_elicitation`.** Đã chốt: tham số `max_reinterviews` (0 đến 5, mặc định 2), tính trong một run; hết lượt thì phân tích được đưa tới review cùng các conflict còn mở. Giới hạn kiểu `uses` của edge `analyst -> rework_elicitation` đếm số lần edge đã được đi. Người dùng chạy lại là một run mới, bộ đếm bắt đầu từ 0.
+- **D-3. Trạng thái cuối của run.** Đã chốt: khi walk kết thúc bình thường, `finish` của `WalkExecution` đặt stage của run là `done` rồi đánh dấu run thành công; validator node chỉ đặt `done` khi kết quả là pass.
 - **D-4. Version mới hay sửa version hiện tại.** Đã chốt: sửa version hiện tại trong giai đoạn phát triển, theo `docs/workflow/README.md` mục 6.
 - **D-5. Phạm vi của quy tắc vòng.** Quy tắc mục 3.4 kiểm tra từng vòng. Câu trong report ("mọi edge quay lại một step trước đó có giới hạn") chặt hơn; xem mục 6.
 
@@ -200,3 +200,17 @@ Chương 5, mục "Definition of the Workflow as Data" và phần mô tả Step,
 - Report chưa nói điều kiện là một tên trong danh sách cố định. Đề xuất sửa câu "a definition only arranges the roles that exist" thành "a definition only arranges the roles and the conditions that exist".
 - Test mô tả trong report ("every move that returns to an earlier step has a limit") nên đổi thành kiểm tra từng vòng (D-5), vì graph có nhiều vòng và không có edge quay lại duy nhất.
 - Vòng phân tích lại cuộc phỏng vấn chưa có giới hạn trong code; report (chương 3) nói mọi vòng quay lại tự động đều có giới hạn. Bước 4 đóng khoảng cách này.
+
+## 7. Những điểm thực hiện khác với thiết kế
+
+Các điểm sau khác với mục 3, theo thứ tự quan trọng của chúng.
+
+1. **`option` là trường của edge, không phải một điều kiện.** Một edge được đi khi `option` của nó là `null` hoặc bằng lựa chọn của người dùng ở node nguồn, và `condition` của nó là `null` hoặc đúng. Nhờ đó edge `checkpoint_personas -> analyst` (option `approve`, condition `interviews_complete`) và `checkpoint_personas -> interviewer` (option `approve`, không condition) cùng tồn tại. Danh mục điều kiện chỉ còn năm tên: `routed_to`, `questions_waiting`, `interviews_complete`, `analyst_needs_interviews`, `validator_failed`.
+2. **Không có điều kiện `otherwise`.** Edge không có `condition` luôn đúng. Trong các edge cùng node nguồn và cùng option, edge cuối không có `condition` và không có giới hạn kiểu `runs` hoặc `uses`; test `test_the_last_edge_of_each_choice_has_no_condition` kiểm tra điều này.
+3. **Option mặc định.** Khi review chưa có kết quả (review bị bỏ qua và chưa ghi outcome), engine dùng option có `is_default` của node.
+4. **Bốn kind của `limit`:** `runs` (bỏ qua edge khi node nguồn đã chạy đủ số lần của tham số trong run), `uses` (bỏ qua edge khi nó đã được đi đủ số lần), `node` và `user`. Hai kind đầu do engine thực thi; hai kind sau chỉ ghi nhận. Bộ đếm là trường `trail` của `REState`; một state lưu trước khi có `trail` được đọc với `trail` rỗng.
+5. **`conditional` giữ nguyên nghĩa hiển thị** ("edge chỉ được đi trong một điều kiện") và không buộc phải bằng `condition != null`.
+6. **Thứ tự edge trong file có nghĩa.** Edge được thử theo thứ tự, nên `interviewer -> analyst`, `checkpoint_personas -> analyst` và `validator -> requirement_engineer` đứng trước edge còn lại của cùng node, và `intent_router -> analyst` (đích mặc định khi router trả về một step lạ) đứng cuối. Thứ tự các giá trị của trường `target_node` trong schema gửi cho model đổi theo (`analyst` xuống cuối); snapshot của request đã được cập nhật.
+7. **Validator.** Nhánh guard bị bỏ. Directive quay lại `requirement_engineer` chỉ được tạo khi `next_node` cho biết run thật sự quay lại, nên lần kiểm tra cuối không để lại directive mà không node nào đọc.
+8. **Vị trí code.** `routing/next_node.py` (hàm thuần `next_node_in` và `next_node` của definition mới nhất) và `routing/conditions.py` (danh mục) nằm trong `modules/workflow/requirements_graph/`; blueprint (`graph_blueprint.py`) dựng node và edge từ definition, bọc mỗi hàm node để ghi `trail`, và `langgraph_graph.py` của Execution chuyển blueprint thành `StateGraph`. `routing.py`, `CHECKPOINT_ROUTES` và test tương đương đã bị xóa.
+9. **Phiên bản.** Mọi phiên bản đã công bố chạy graph dựng từ definition mới nhất, như trước đây chúng chạy graph dựng bằng code.

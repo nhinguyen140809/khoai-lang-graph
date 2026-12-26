@@ -250,7 +250,7 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `nodes/<role>.py` | mỗi file chứa node của một role: planner, corpus_builder, stakeholder_miner, persona_generator, interviewer, persona_agent, analyst, rework_elicitation, requirement_engineer, backlog_manager, validator, intent_router. Node của review point (checkpoint_plan/personas/analysis/spec, ask_*) ở `checkpoints.py`. Đã tách; các node vẫn là hàm |
 | `nodes/model_calls.py`, `nodes/asking.py`, `nodes/links.py`, `nodes/interviews.py`, `nodes/interview_coverage.py` | phần dùng chung của các node: gọi model theo prompt và context recipe của role (`invoke`, `ask`); hỏi người dùng trước khi viết; link và quote; transcript và trạng thái của interview; phần của plan mà interview còn phải hỏi. `safe_node` ở `step.py`. Phần link/quote chuyển sang dùng domain của Artifacts, phần interview chuyển sang `context/` |
 | `context/` | công thức context của từng role và các hàm thuần dựng chữ cho section: chủ đề và dữ liệu cần thu thập của plan, phần đã thu thập được, kiến thức của persona, transcript. Interviewer và persona agent dùng chung các hàm này. Hàm nhận dữ liệu đã đọc, không tự đọc, nên test được mà không cần DB |
-| `next_node` | hàm thuần chọn node kế tiếp từ definition và state, thay các hàm của `routing.py`; không import LangGraph |
+| `next_node` | hàm thuần chọn node kế tiếp từ definition và state (đã thay các hàm của `routing.py`); không import LangGraph |
 
 ### runs
 

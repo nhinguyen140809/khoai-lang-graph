@@ -60,7 +60,7 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 8 | Guards | Built in `modules/execution/application/walk/step_guards.py` before each step: `StepGuard`, `Verdict`, `CancelGuard`, `MessageGuard`, `StepLimitGuard`; and in `call_guards.py` before each call of a model: `CallGuard`, `StepTimeGuard`, `RunCostGuard`, `MonthBudgetGuard` |
 | 9 | DatabaseStateStore | `RunWalk.commit`, the step row of `StepExecution.begin` and `finish`, `RunJournal.emit` for `append_event` |
 | 10 | WorkflowDefinition, registry | `modules/workflow/requirements_graph/definition/workflow_definition.py`, `modules/workflow/workflows.py` (`workflow_named`), `modules/workflow/definition/definition.schema.json` |
-| 11 | Conditions, `next_step` | `routing.py` (the route functions, `next_after_checkpoint`), `orchestrator.interviews_complete` |
+| 11 | Conditions, `next_step` | `routing/next_node.py` and `routing/conditions.py` (the choice of the edge from the definition), `orchestrator.interviews_complete` |
 | 12 | Agent roles | `nodes/<role>.py`: each `*_node` function becomes the three methods of its `ModelRole` subclass, `make_checkpoint` becomes `ReviewRole`; `outputs.py`, `review.py`, `corpus_search.run_search_loop` |
 | 13 | PromptLoader | `modules/workflow/prompts/prompt_registry.py` (`load_cached`, `assemble_prompt`), unchanged |
 | 14 | MeteredModelClient | `call_hooks.RunCallHooks` with the call guards of row 8, `_load_budget`, the retry of `nodes/model_calls.invoke`, `features/runs/usage.py` |

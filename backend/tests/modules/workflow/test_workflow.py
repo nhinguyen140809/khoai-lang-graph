@@ -19,7 +19,6 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_graph import legacy_routing as routing
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.elicitation import (
     interview_coverage,
@@ -40,6 +39,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
     MessageLink,
     NewSource,
 )
+from khoailanggraph.modules.workflow.requirements_graph.routing.next_node import next_node
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import (
@@ -101,6 +101,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources 
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
+from khoailanggraph.shared.types.model_id import ModelId
 from support.change_sets import (
     ambiguity_content,
     message_content,
@@ -118,7 +119,7 @@ from support.fake_data import (
 from support.fake_llm import FakeChatModel
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 from support.named_ids import RUN_PROJECT_ID, project_id_of
-from support.run_context import fake_run_context
+from support.run_context import SCRIPTED_MODELS, fake_run_context
 from support.scripted_run import finished_run, run_state
 
 
@@ -273,6 +274,23 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert kinds <= {"rework", "intent"}
 
 
+def test_a_validator_that_never_passes_ends_the_run_at_the_limit_of_its_edge() -> None:
+    sink = InMemoryStepResults()
+    directives = InMemoryDirectiveSink()
+    models = dict.fromkeys(SCRIPTED_MODELS, ModelId("fake:always-fail-validation"))
+
+    final = compiled_requirements_graph().invoke(
+        run_state(), context=fake_run_context(sink, directives, models)
+    )
+
+    assert final["status"] != "failed", final.get("error")
+    # It checked as often as `max_iterations` says, and sent the work back once: after the last
+    # check nothing is left that would read a directive.
+    assert final["trail"].count("validator") == 2
+    assert final["trail"][-1] == "validator"
+    assert [row["target_node"] for row in directives.rows].count("requirement_engineer") == 1
+
+
 def test_get_graph_topology_matches_definition() -> None:
     graph = compiled_requirements_graph()
     drawn = graph.get_graph()
@@ -296,7 +314,7 @@ def test_get_graph_topology_matches_definition() -> None:
         else [(edge.source, edge.target) for edge in drawn.edges]
     )
     edges = {tuple(pair) for pair in edge_pairs}
-    # The definition's rows, error drains aside (backend-only, routing.py).
+    # The definition's rows, error drains aside.
     definition_pairs = {
         (str(row["source"]), str(row["target"])) for row in wf.latest_definition().graph.edges()
     }
@@ -752,7 +770,7 @@ def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_pla
     assert question["key"] == "login"
     assert "elicitation_plan" not in update, "no plan before the answers"
     assert sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN) is None
-    assert routing.route_after_planner({**run_state(), **update}) == "checkpoint_plan"
+    assert next_node(node_ids.PLANNER, {**run_state(), **update}) == "checkpoint_plan"
 
 
 def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothing_more() -> None:
@@ -780,7 +798,7 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
     plan = sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN)
     assert plan is not None
     assert "questions" not in plan["content"], "the questions are asked, not documented"
-    assert routing.route_after_planner({**state, **update}) == "corpus_builder"
+    assert next_node(node_ids.PLANNER, {**state, **update}) == "corpus_builder"
 
 
 def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> None:
@@ -981,8 +999,8 @@ def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the
     assert brief["message"].endswith("Change the limit")
     assert update["routed_target"] == "ask_message"
     assert "rework_directives" not in update, "no directive before the message is understood"
-    assert routing.route_after_intent_router({**run_state(), **update}) == "ask_message"
-    assert routing.next_after_checkpoint(node_ids.ASK_MESSAGE, run_state()) == "intent_router"
+    assert next_node(node_ids.INTENT_ROUTER, {**run_state(), **update}) == "ask_message"
+    assert next_node(node_ids.ASK_MESSAGE, run_state()) == "intent_router"
 
 
 def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() -> None:
@@ -1085,7 +1103,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     assert update["routed_target"] == "planner"
     assert [row["target_node"] for row in directives.rows] == ["planner"]
     assert not update["review_briefs"][node_ids.ASK_MESSAGE], "the planner asks its own questions"
-    assert routing.route_start(run_state()) == "intent_router"
+    assert next_node(node_ids.START, run_state()) == "intent_router"
 
     # Interviews are held but nothing was analyzed: the analyst comes first.
     held = finished_run()

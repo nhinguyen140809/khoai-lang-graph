@@ -143,6 +143,7 @@ class WalkExecution:
                 {"message": message, "code": code, "stage": run.current_stage},
             )
         else:
+            run.reach(workflow.stage_names.DONE, run.iteration_count)
             run.succeed(self.walk.clock())
         journal.emit(RunEventType.DONE, {"status": run.status})
         self._end_thread()

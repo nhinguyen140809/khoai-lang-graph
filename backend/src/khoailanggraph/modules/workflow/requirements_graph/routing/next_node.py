@@ -8,6 +8,9 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.domain.run_config import RunParameters
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    latest_definition,
+)
 from khoailanggraph.modules.workflow.requirements_graph.routing.conditions import CONDITIONS
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_status import RunStatus
@@ -52,6 +55,11 @@ def next_node_in(graph: DefinitionGraph, node: NodeId, state: REState) -> NodeId
         return edge["target"]
     msg = f"no edge of {node} is open for this state"
     raise LookupError(msg)
+
+
+def next_node(node: NodeId, state: REState) -> NodeId:
+    """The node after `node` in the latest definition, for the state of the run."""
+    return next_node_in(latest_definition().graph, node, state)
 
 
 def _chosen_option(graph: DefinitionGraph, node: NodeId, state: REState) -> str | None:

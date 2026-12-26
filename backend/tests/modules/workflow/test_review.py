@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.modules.workflow import NodeId, QuestionSource
 from khoailanggraph.modules.workflow.requirements_graph import checkpoints
-from khoailanggraph.modules.workflow.requirements_graph import legacy_routing as routing
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
@@ -21,6 +20,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs 
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     EngineerOutput,
 )
+from khoailanggraph.modules.workflow.requirements_graph.routing.next_node import next_node
 from khoailanggraph.modules.workflow.requirements_graph.step.review import (
     checkpoint_review,
     describe_answers,
@@ -322,14 +322,14 @@ def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
     waiting = {"checkpoint_spec": {"questions": [{"key": "limit"}]}}
     written = {"checkpoint_spec": {"prompt": "The specification holds 18 requirements."}}
 
-    assert routing.route_after_requirement_engineer(state(waiting)) == "ask_spec"
-    assert routing.route_after_requirement_engineer(state(written)) == "checkpoint_spec"
-    assert routing.route_after_requirement_engineer(state({})) == "checkpoint_spec"
-    assert routing.route_after_ask_spec(state(waiting)) == "requirement_engineer"
-    assert routing.route_after_persona_generator(state({})) == "checkpoint_personas"
-    assert routing.route_after_ask_personas(state({})) == "persona_generator"
+    assert next_node(node_ids.REQUIREMENT_ENGINEER, state(waiting)) == "ask_spec"
+    assert next_node(node_ids.REQUIREMENT_ENGINEER, state(written)) == "checkpoint_spec"
+    assert next_node(node_ids.REQUIREMENT_ENGINEER, state({})) == "checkpoint_spec"
+    assert next_node(node_ids.ASK_SPEC, state(waiting)) == "requirement_engineer"
+    assert next_node(node_ids.PERSONA_GENERATOR, state({})) == "checkpoint_personas"
+    assert next_node(node_ids.ASK_PERSONAS, state({})) == "persona_generator"
     # The questions of the analyst come after its document: they go on to the review.
-    assert routing.route_after_ask_analysis(state({})) == "checkpoint_analysis"
+    assert next_node(node_ids.ASK_ANALYSIS, state({})) == "checkpoint_analysis"
 
 
 def test_a_draft_replaces_the_questions_that_were_asked_before_it() -> None:
