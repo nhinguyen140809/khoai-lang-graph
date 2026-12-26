@@ -6,10 +6,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.assistant.application.ports import ReplyContext
+from khoailanggraph.modules.assistant.application.ports import CommandTargets, ReplyContext
 from khoailanggraph.modules.assistant.application.reply import ReplyRequest
 from khoailanggraph.modules.assistant.application.reply import decide as decide_reply
-from khoailanggraph.modules.assistant.infrastructure import commands, tools
+from khoailanggraph.modules.assistant.infrastructure import tools
+from khoailanggraph.modules.assistant.infrastructure.commands import SqlCommandTargets
 from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
@@ -21,9 +22,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.assistant.application.answers import (
-        AssistantDecision,
         ToolCall,
-        UiCommand,
     )
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
     from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
@@ -117,9 +116,10 @@ class SqlReplyContext(ReplyContext):
             return self.reads.subject
         return call.key if tool is not None and tool.key_is_words else None
 
-    async def kept_commands(self, decision: AssistantDecision) -> list[UiCommand]:
-        """The commands of the answer that the client may run in this project."""
-        return await commands.kept_commands(self._session, self._asked.project, decision)
+    @property
+    def command_targets(self) -> CommandTargets:
+        """See the port."""
+        return SqlCommandTargets(self._session)
 
 
 async def decide(

@@ -9,9 +9,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.modules.assistant.application.answers import (
-        AssistantDecision,
         ToolCall,
-        UiCommand,
     )
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
     from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
@@ -20,7 +18,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, UserId
     from khoailanggraph.shared.types.model_id import ModelId
 
 
@@ -59,8 +57,26 @@ class ReplyContext(Protocol):
         at, or the words of the user for a read that looks for them; never the key of a record."""
         ...
 
-    async def kept_commands(self, decision: AssistantDecision) -> list[UiCommand]:
-        """The commands of the answer that the client may run in this project."""
+    @property
+    def command_targets(self) -> CommandTargets:
+        """What a command of the answer may open in the project."""
+        ...
+
+
+class CommandTargets(Protocol):
+    """What a command of an answer may open in a project: its live documents and items, and a
+    review that waits for the user."""
+
+    async def has_artifact(self, project_id: ProjectId, artifact_id: ArtifactId) -> bool:
+        """Whether the document is live and belongs to the project."""
+        ...
+
+    async def has_item(self, project_id: ProjectId, item_id: ItemId) -> bool:
+        """Whether the item is live and belongs to the project."""
+        ...
+
+    async def has_review_waiting(self, project_id: ProjectId) -> bool:
+        """Whether a run of the project waits for the answer of the user to a review."""
         ...
 
 

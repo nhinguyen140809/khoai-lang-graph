@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 import structlog
 
 from khoailanggraph.modules.assistant.application.answers import AssistantDecision, AssistantStep
+from khoailanggraph.modules.assistant.application.command_checks import kept_commands
 from khoailanggraph.modules.assistant.application.model_calls import (
     MessageCallHooks,
     answered,
@@ -79,7 +80,7 @@ async def _finish(
     words = decision.text.strip() or FALLBACK_REPLIES[decision.kind][project.output_language]
     if decision.kind == DecisionKind.OUT_OF_SCOPE:
         return AssistantDecision(kind=decision.kind, text=words)
-    commands = await context.kept_commands(decision)
+    commands = await kept_commands(decision, project.id, context.command_targets)
     return decision.model_copy(update={"text": words, "commands": commands})
 
 
