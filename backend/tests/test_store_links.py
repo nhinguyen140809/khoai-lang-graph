@@ -17,7 +17,7 @@ from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.shared.types.workflow_kinds import LinkType
 from support.api_helpers import seeded_run
@@ -69,7 +69,7 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
         )
         changes = run_unit_of_work(session).change_set()
         changes.add_link(LinkEntry(LinkType(case.link_type), first, second))
-        run_unit_of_work(session).save(changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, SqlRunJournal(session))
 
         with pytest.raises(IntegrityError):
             changes.add_link(LinkEntry(LinkType(case.link_type), second, first))

@@ -11,9 +11,9 @@ from khoailanggraph.modules import model_access, workflow
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.modules.execution.infrastructure.call_guards import CallGuard
-    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
-    from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
+    from khoailanggraph.modules.execution.application.call_guards import CallGuard
+    from khoailanggraph.modules.execution.application.run_walk import RunWalk
+    from khoailanggraph.modules.execution.application.step_execution import StepExecution
     from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.shared.types.model_id import ModelId
 

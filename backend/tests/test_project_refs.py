@@ -9,8 +9,8 @@ from sqlalchemy import select
 
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
+from khoailanggraph.modules.execution.application.project_refs import project_refs
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.execution.infrastructure.project_refs import project_refs
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind

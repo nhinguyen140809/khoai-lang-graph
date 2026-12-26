@@ -12,13 +12,13 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.execution.application.model_clients import HookedModelClients
-from khoailanggraph.modules.execution.infrastructure.call_guards import (
+from khoailanggraph.modules.execution.application.call_guards import (
     MonthBudgetGuard,
     RunCostGuard,
     StepTimeGuard,
 )
-from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.application.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.application.model_clients import HookedModelClients
 from khoailanggraph.modules.execution.infrastructure.run_elements import RunScope
 from khoailanggraph.modules.execution.infrastructure.tool_calls import call_tool
 from khoailanggraph.modules.runs.adapters import run_directive_sink
@@ -30,10 +30,11 @@ if TYPE_CHECKING:
     from datetime import timedelta
 
     from sqlalchemy import Engine
+    from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.execution.application.run_walk import RunWalk
+    from khoailanggraph.modules.execution.application.step_execution import StepExecution
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import RunJobDependencies
-    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
-    from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,8 @@ class RunContextFactory:
     dependencies: RunJobDependencies
     walk: RunWalk
     steps: StepExecution
+    # The session of the walk, which the directives of its steps are written in.
+    session: Session
 
     def create(self) -> RunContext:
         """The context that every node of the walk is handed."""
@@ -56,7 +59,7 @@ class RunContextFactory:
             keep_result=self.walk.results.append,
             note_stream=self.walk.journal.add_notes,
             directive_sink=run_directive_sink(
-                self.walk.session,
+                self.session,
                 lambda: self.steps.step.id if self.steps.step is not None else None,
             ),
             model_clients=HookedModelClients(

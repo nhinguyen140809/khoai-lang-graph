@@ -1,24 +1,25 @@
-"""One walk of one run over its own database session: the rows it holds, the limits and the spending
-it checks, and how far it got. The run, its steps and its calls of models all read and change it."""
+"""One walk of one run in its own transaction: the stores it writes through, the limits and the
+spending it checks, and how far it got. The run, its steps and its calls of models all read and
+change it."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.runs.adapters import interrupt_store, run_event_log
-from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from sqlalchemy.orm import Session
-
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-    from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
-    from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
+    from khoailanggraph.modules.execution.application.ports import (
+        RunJournal,
+        StepResultStore,
+        WalkTrace,
+        WalkTransaction,
+    )
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
     from khoailanggraph.modules.runs import (
         ExecutionConfig,
@@ -39,7 +40,7 @@ if TYPE_CHECKING:
 class RunWalk:
     """What one walk of a run holds while it goes."""
 
-    session: Session
+    transaction: WalkTransaction
     # The runs in the transaction of the walk; they keep the run as the walk read it.
     run_store: RunStore
     # The steps in the transaction of the walk.
@@ -49,6 +50,13 @@ class RunWalk:
     project: ProjectSnapshot
     projects: SyncProjectsFacade
     journal: RunJournal
+    # The interrupts, the log of the run and the messages of its thread, in the transaction of the
+    # walk.
+    interrupts: InterruptStore
+    events: RunEventLog
+    thread_messages: ThreadMessageStore
+    # Where the results of a step that succeeded are kept.
+    result_store: StepResultStore
     changes: ChangeSet
     trace: WalkTrace
     config: Mapping[str, object]
@@ -75,21 +83,6 @@ class RunWalk:
             self.run = current
         return current
 
-    @property
-    def interrupts(self) -> InterruptStore:
-        """The interrupts of the runs, in the transaction of the walk."""
-        return interrupt_store(self.session)
-
-    @property
-    def events(self) -> RunEventLog:
-        """The log of the run, in the transaction of the walk."""
-        return run_event_log(self.session)
-
-    @property
-    def thread_messages(self) -> ThreadMessageStore:
-        """The messages of the thread of the run, in the transaction of the walk."""
-        return thread_message_store(self.session)
-
     def give_to_router(self, messages: list[ThreadMessage]) -> None:
         """The intent router of this walk reads `messages`, each of them."""
         self.pending_for_router[:] = [
@@ -112,4 +105,4 @@ class RunWalk:
         """Commit what the walk wrote, with the run and its last event."""
         self.run.note_last_event(self.events.last_sequence(self.run.id), utcnow())
         self.run_store.save(self.run)
-        self.session.commit()
+        self.transaction.commit()

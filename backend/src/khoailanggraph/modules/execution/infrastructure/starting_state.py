@@ -10,9 +10,9 @@ from typing import TYPE_CHECKING
 from pydantic import TypeAdapter
 
 from khoailanggraph.modules import workflow
+from khoailanggraph.modules.execution.application.project_refs import project_refs
 from khoailanggraph.modules.execution.infrastructure import recovery, restore
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.execution.infrastructure.project_refs import project_refs
 from khoailanggraph.modules.runs.adapters import run_directive_sink
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
@@ -32,7 +32,10 @@ from khoailanggraph.shared.types.run_status import RunStatus
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from sqlalchemy.orm import Session
+
+    from khoailanggraph.modules.execution.application.run_walk import RunWalk
+    from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
     from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.modules.threads import ThreadMessage
     from khoailanggraph.shared.random_ids import UUID
@@ -48,13 +51,16 @@ class StartingState:
     """Builds the state that one walk of a run begins with."""
 
     walk: RunWalk
+    # The session of the walk, and its journal as the stores of the artifacts take it.
+    session: Session
+    journal: SqlRunJournal
 
     def build(self, resume_interrupt: UUID | None) -> REState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
         retried_from = self.walk.run_store.retried_step_of(self.walk.run)
         answered = self.walk.interrupts.by_id(resume_interrupt) if resume_interrupt else None
         lost_step = recovery.undo_lost_step(
-            self.walk.session,
+            self.session,
             self.walk.step_store,
             self.walk.run,
             None if answered is None else answered.step_id,
@@ -135,11 +141,11 @@ class StartingState:
         chosen: Mapping[str, object] = next(
             (entry for entry in interrupt.options if entry["key"] == option), {}
         )
-        self.walk.journal.user_id = decision.decided_by
+        self.journal.user_id = decision.decided_by
         if chosen.get("approves"):
             for artifact_id in sorted(interrupt.reviewed_artifact_ids):
                 self.walk.changes.approve_artifact(ArtifactId(artifact_id))
-            run_unit_of_work(self.walk.session).save(self.walk.changes, self.walk.journal)
+            run_unit_of_work(self.session).save(self.walk.changes, self.journal)
         target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
         settle_asked_idea(NodeId(interrupt.node), target, state, clarifications)
         if option == workflow.OTHER_OPTION:
@@ -147,7 +153,7 @@ class StartingState:
             # intent router, and the router writes the directive for the step that does the work.
             self._say_something_else(decision.feedback or "")
         elif option and not chosen.get("approves"):
-            directive = run_directive_sink(self.walk.session).create_directive(
+            directive = run_directive_sink(self.session).create_directive(
                 str(self.walk.run.id),
                 DirectiveKind.REWORK,
                 target_node=target,
@@ -230,7 +236,7 @@ class StartingState:
                 )
         state["start_at"] = NodeId(original.node)
         restore.bring_back(
-            self.walk.session,
+            self.session,
             self.walk.project.id,
             original,
             Origin(actor=Actor.USER, user_id=self.walk.run.started_by, run_id=self.walk.run.id),

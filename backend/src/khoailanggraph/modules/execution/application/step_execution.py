@@ -9,8 +9,7 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules import workflow
-from khoailanggraph.modules.execution.infrastructure import step_results
-from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona
+from khoailanggraph.modules.execution.application.project_refs import heard_persona
 from khoailanggraph.modules.runs import ReviewRequest, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
@@ -26,7 +25,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.execution.application.graph_walker import NodeReturn
-    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from khoailanggraph.modules.execution.application.run_walk import RunWalk
+    from khoailanggraph.modules.workflow import StepResult
     from khoailanggraph.shared.types.model_id import ModelId
 
 TOKEN_GROUP_SECONDS = 0.2
@@ -138,8 +138,8 @@ class StepExecution:
         failed = self.returned.get("status") == RunStatus.FAILED
         self.store_calls()
         if not failed:
-            step_results.save_results(walk.session, walk.results, walk.journal, walk.trace)
-        step_results.forget_results(walk.results)
+            walk.result_store.save(walk.results)
+        _forget_results(walk.results)
         produced = [dict(ref) for ref in walk.journal.produced()]
         if failed:
             error = dict(self.returned.get("error") or {})
@@ -293,3 +293,10 @@ class StepExecution:
             RunEventType.TOKEN, {"node": self.step.node, "step_id": str(self.step.id), "text": text}
         )
         self.walk.commit()
+
+
+def _forget_results(results: list[StepResult]) -> None:
+    """Forget the results of a step that ended: what was not saved leaves the project as it was."""
+    for result in results:
+        result.changes.clear()
+    results.clear()

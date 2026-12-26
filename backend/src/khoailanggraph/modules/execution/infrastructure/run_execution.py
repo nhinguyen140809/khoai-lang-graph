@@ -25,6 +25,8 @@ from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session 
 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.graph_walker import GraphWalker, NodeReturn
+from khoailanggraph.modules.execution.application.run_walk import RunWalk
+from khoailanggraph.modules.execution.application.step_execution import StepExecution
 from khoailanggraph.modules.execution.application.step_guards import (
     CancelGuard,
     MessageGuard,
@@ -34,16 +36,25 @@ from khoailanggraph.modules.execution.application.step_guards import (
     verdict_of,
 )
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
 from khoailanggraph.modules.execution.infrastructure.run_context_factory import RunContextFactory
-from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from khoailanggraph.modules.execution.infrastructure.starting_state import StartingState
-from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
+from khoailanggraph.modules.execution.infrastructure.step_results import (
+    SessionWalkTransaction,
+    SqlStepResultStore,
+)
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import ExecutionConfig, UnfinishedRunExistsError
-from khoailanggraph.modules.runs.adapters import run_step_store, run_store, sync_usage_of_run
+from khoailanggraph.modules.runs.adapters import (
+    interrupt_store,
+    run_event_log,
+    run_step_store,
+    run_store,
+    sync_usage_of_run,
+)
 from khoailanggraph.modules.threads import ThreadStage
+from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
@@ -84,6 +95,9 @@ class RunExecution:
     start_next: Callable[[Session, RunId], None] | None = None
     walk: RunWalk = field(init=False)
     steps: StepExecution = field(init=False)
+    # The session of the walk, and its journal as the stores of the artifacts take it.
+    session: Session = field(init=False)
+    journal: SqlRunJournal = field(init=False)
 
     def execute(self, resume_interrupt: UUID | None = None) -> RunId | None:
         """Walk the run to its end or to the next review; returns the run that the pending
@@ -104,7 +118,10 @@ class RunExecution:
                 raise ValueError(msg)
             month_budget = self._month_budget(session, run)
             steps = run_step_store(session)
-            journal = RunJournal(session, run_id=run.id, thread_id=run.thread_id, step_store=steps)
+            journal = SqlRunJournal(
+                session, run_id=run.id, thread_id=run.thread_id, step_store=steps
+            )
+            self.session, self.journal = session, journal
             changes = run_unit_of_work(session).change_set()
             run.begin_walk(utcnow())
             with walk_trace(
@@ -115,7 +132,7 @@ class RunExecution:
                 is_resumed=resume_interrupt is not None,
             ) as trace:
                 self.walk = RunWalk(
-                    session=session,
+                    transaction=SessionWalkTransaction(session),
                     run_store=runs,
                     step_store=steps,
                     run=run,
@@ -123,6 +140,10 @@ class RunExecution:
                     project=project,
                     projects=projects,
                     journal=journal,
+                    interrupts=interrupt_store(session),
+                    events=run_event_log(session),
+                    thread_messages=thread_message_store(session),
+                    result_store=SqlStepResultStore(session, journal, trace),
                     changes=changes,
                     trace=trace,
                     config=config,
@@ -136,7 +157,7 @@ class RunExecution:
                     # What the starting state writes is committed with the first step, so a walk
                     # that stops between the two leaves nothing that the next walk would write
                     # again.
-                    self._walk(StartingState(self.walk).build(resume_interrupt))
+                    self._walk(StartingState(self.walk, session, journal).build(resume_interrupt))
                 except Exception as exc:  # noqa: BLE001 - older than the rule
                     session.rollback()
                     self._fail_unexpected(exc)
@@ -153,7 +174,9 @@ class RunExecution:
         run = self.walk.run
         graph = workflow.graph_of(run.workflow_name, run.workflow_version)
         walker = GraphWalker(graph, self.walk.limits.max_steps)
-        context = RunContextFactory(self.engine, self.dependencies, self.walk, self.steps).create()
+        context = RunContextFactory(
+            self.engine, self.dependencies, self.walk, self.steps, self.session
+        ).create()
         guards = self._guards()
         while True:
             self.walk.state = state
@@ -208,7 +231,7 @@ class RunExecution:
     def _finish(self) -> RunId | None:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
         of the thread start when this one succeeded."""
-        session = self.walk.session
+        session = self.session
         self.walk.thread_messages.writes.lock_thread(self.walk.thread_id)
         run = self.walk.reload_run()
         if run is None:
@@ -230,7 +253,7 @@ class RunExecution:
                 ErrorCode.NODE_FAILED if error is None else error["code"],
                 (error and error["message"]) or "the workflow failed",
             )
-        journal = self.walk.journal
+        journal = self.journal
         journal.step = None
         if failed and self.walk.failure is not None:
             code, message = self.walk.failure

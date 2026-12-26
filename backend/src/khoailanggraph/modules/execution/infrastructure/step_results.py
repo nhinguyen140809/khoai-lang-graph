@@ -1,9 +1,10 @@
-"""What the walk of a run does with the results of a step when the step ends."""
+"""Where the walk of a run keeps the results of a step that succeeded."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.execution.application.ports import StepResultStore, WalkTransaction
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.runs.adapters import run_directive_sink
 
@@ -12,26 +13,38 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
-    from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
+    from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
+    from khoailanggraph.modules.execution.infrastructure.tracing import SpanWalkTrace
     from khoailanggraph.modules.workflow import StepResult
 
 
-def save_results(
-    session: Session, results: Sequence[StepResult], journal: RunJournal, trace: WalkTrace
-) -> None:
-    """A step succeeded: save what it wrote, post its reports, and record that it received its
-    directives, so that no later step of its node receives them as new."""
-    for result in results:
-        trace.save(result.changes.changes)
-        run_unit_of_work(session).save(result.changes, journal)
-        for report in result.reports:
-            journal.add_report(report)
-        run_directive_sink(session).mark_received(result.directives, journal.step_id)
+class SqlStepResultStore(StepResultStore):
+    """The results of a step, saved in the transaction of the walk and told in its journal."""
+
+    def __init__(self, session: Session, journal: SqlRunJournal, trace: SpanWalkTrace) -> None:
+        self._session = session
+        self._journal = journal
+        self._trace = trace
+
+    def save(self, results: Sequence[StepResult]) -> None:
+        """Save what the step wrote, post its reports, and record that it received its
+        directives."""
+        for result in results:
+            self._trace.save(result.changes.changes)
+            run_unit_of_work(self._session).save(result.changes, self._journal)
+            for report in result.reports:
+                self._journal.add_report(report)
+            run_directive_sink(self._session).mark_received(
+                result.directives, self._journal.step_id
+            )
 
 
-def forget_results(results: list[StepResult]) -> None:
-    """Forget the results of a step that ended: what was not saved leaves the project as it was."""
-    for result in results:
-        result.changes.clear()
-    results.clear()
+class SessionWalkTransaction(WalkTransaction):
+    """The session of a walk, committed as one transaction."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def commit(self) -> None:
+        """Commit what the walk wrote until now."""
+        self.session.commit()

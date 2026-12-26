@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from khoailanggraph.modules.artifacts.adapters import ChangeJournal
+from khoailanggraph.modules.execution.application.ports import RunJournal
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.runs.adapters import run_event_log
 from khoailanggraph.modules.threads import ArtifactLink, ItemLink, MessageAuthor, NewMessage
@@ -53,7 +54,7 @@ def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
     )
 
 
-class RunJournal(ChangeJournal):
+class SqlRunJournal(ChangeJournal, RunJournal):
     """Who writes to a project now, and what the client is told of it: the notes, the reports and
     the events of a run. Without a run it keeps no events."""
 
