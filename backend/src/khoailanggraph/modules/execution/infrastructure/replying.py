@@ -28,10 +28,13 @@ from khoailanggraph.modules.assistant import (
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES
-from khoailanggraph.modules.runs.infrastructure import config as run_config_rules
+from khoailanggraph.modules.runs import (
+    UNFINISHED_RUN_STATUSES,
+    RunChoices,
+    choices_input,
+    resolve_run_config,
+)
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.runs.infrastructure.config import RunChoices
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads import async_thread_message_store, threads_facade
@@ -107,7 +110,7 @@ async def enter_workflow(
     if unfinished is not None:
         await deliveries.mark_pending([message.id], unfinished.id)
         return
-    resolved = await run_config_rules.resolve_run_config(
+    resolved = await resolve_run_config(
         session,
         project,
         user_id,
@@ -129,7 +132,7 @@ async def enter_workflow(
                 status=RunStatus.QUEUED,
                 current_stage=stage_names.INTENT_ROUTING,
                 run_config_json=json_bytes(resolved.model_dump(mode="json")),
-                input_json=json_bytes(run_config_rules.choices_input(sent.choices)),
+                input_json=json_bytes(choices_input(sent.choices)),
                 usage_json=json_bytes(zero_usage()),
             ),
         )
@@ -184,9 +187,7 @@ async def _reply_one(
         await session.commit()
     project = await projects_facade(session).open_project(thread.project_id, user_id)
     watcher = _RunWatcher(session, run, message)
-    resolved = await run_config_rules.resolve_run_config(
-        session, project, user_id, context.settings, job.choices
-    )
+    resolved = await resolve_run_config(session, project, user_id, context.settings, job.choices)
     asked = assistant_service.Asked(
         project,
         thread,

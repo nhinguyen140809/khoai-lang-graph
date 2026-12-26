@@ -17,12 +17,8 @@ from khoailanggraph.modules.execution.infrastructure import (
     thread_messages,
 )
 from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.runs.infrastructure import config as run_config
+from khoailanggraph.modules.runs import Policy, RunChoices, RunPolicy, RunRequestLimit
 from khoailanggraph.modules.runs.infrastructure import outputs, service
-from khoailanggraph.modules.runs.infrastructure.dependencies import (
-    Policy,
-    RunRequestLimit,
-)
 from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
 )
@@ -128,7 +124,7 @@ async def _start_reply_or_wait(
 async def _send(
     dispatcher: RunDispatcher,
     db: AsyncSession,
-    policy: run_config.RunPolicy,
+    policy: RunPolicy,
     thread: ThreadSnapshot,
     body: MessageBody,
 ) -> message_schemas.SendMessageResponse:
@@ -138,7 +134,7 @@ async def _send(
     A message about the application is replied to and stored, with no run; every other message
     starts a run, or waits as pending in the run that is unfinished, exactly as before.
     """
-    choices = run_config.RunChoices(run_config=body.run_config, models=body.models)
+    choices = RunChoices(run_config=body.run_config, models=body.models)
     await policy.check_message(body.content, choices)
     user_id = policy.user_id
     # The thread may name any id; only the project of the caller is read, and a thread of another

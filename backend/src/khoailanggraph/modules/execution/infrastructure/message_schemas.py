@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from khoailanggraph.modules.assistant import UiCommand
-from khoailanggraph.modules.runs.infrastructure.schemas import ArtifactRef, ItemRef, Run
+from khoailanggraph.modules.runs import ArtifactRef, ItemRef, RunSchema
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -33,4 +33,4 @@ class SendMessageResponse(BaseModel):
     assistant that is answering the message."""
 
     message: Message
-    run: Run
+    run: RunSchema
