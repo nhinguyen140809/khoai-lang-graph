@@ -9,8 +9,8 @@ from unittest.mock import patch
 from structlog.testing import capture_logs
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.workflow import build_re_graph
 from khoailanggraph.modules.workflow.requirements_graph.outputs.closed_fields import NO_STAGE
+from support.compiled_graphs import compiled_requirements_graph
 from support.fake_data import DemoData
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 from support.run_context import fake_run_context
@@ -66,7 +66,7 @@ def _spoiled(answer: dict[str, Any], entries: str) -> dict[str, Any]:
 def _run(model: DemoData) -> tuple[dict[str, Any], InMemoryStepResults]:
     sink = InMemoryStepResults()
     with patch.object(llm_factory, "make_demo_data", lambda _name: model):
-        final = build_re_graph().invoke(
+        final = compiled_requirements_graph().invoke(
             run_state(), context=fake_run_context(sink, InMemoryDirectiveSink())
         )
     return final, sink

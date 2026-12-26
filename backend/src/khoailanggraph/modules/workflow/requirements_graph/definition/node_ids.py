@@ -25,3 +25,7 @@ ASK_PERSONAS = NodeId("ask_personas")
 ASK_ANALYSIS = NodeId("ask_analysis")
 ASK_SPEC = NodeId("ask_spec")
 ASK_MESSAGE = NodeId("ask_message")
+
+# The two ends of every graph: the node that a walk starts from and the one that it stops at.
+START = NodeId("__start__")
+END = NodeId("__end__")

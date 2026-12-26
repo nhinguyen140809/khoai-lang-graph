@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.workflow import build_re_graph, latest_definition
+from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT
 from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
@@ -23,6 +23,7 @@ from khoailanggraph.shared.agents.context import ContextBuilder, Recipe, Section
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.observability.tracing import OpenSpan, span
+from support.compiled_graphs import compiled_requirements_graph
 from support.fake_data import DEMO_INTENT
 from support.fake_llm import FakeChatModel
 from support.run_context import fake_run_context
@@ -149,7 +150,9 @@ def test_the_persona_agent_reads_its_own_persona_and_no_message_of_the_user(
 
     with kept_spans() as spans:
         with span("run", {}, span_type=OpenSpan):
-            final = build_re_graph().invoke(whole_run_state(), context=fake_run_context())
+            final = compiled_requirements_graph().invoke(
+                whole_run_state(), context=fake_run_context()
+            )
         events = [event for event in named(spans, "run")[0].events if event.name == "context"]
 
     assert final["status"] == "succeeded", final.get("error")

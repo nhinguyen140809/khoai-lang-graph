@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from khoailanggraph.modules.workflow import build_re_graph, make_initial_state
+from khoailanggraph.modules.workflow import make_initial_state
+from support.compiled_graphs import compiled_requirements_graph
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 from support.named_ids import RUN_PROJECT_ID
@@ -41,7 +42,7 @@ def finished_run(max_turns: int = 6) -> InMemoryStepResults:
     """What a whole run of the demo idea wrote; the run must succeed."""
     sink = InMemoryStepResults()
     final: dict[str, Any] = {}
-    for mode, chunk in build_re_graph().stream(
+    for mode, chunk in compiled_requirements_graph().stream(
         run_state(max_turns),
         context=fake_run_context(sink, InMemoryDirectiveSink()),
         stream_mode=["updates", "values"],

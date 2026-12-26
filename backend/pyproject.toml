@@ -762,15 +762,13 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Only the graph walker imports LangGraph"
+name = "Only the LangGraph adapter of the execution imports LangGraph"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["langgraph"]
 allow_indirect_imports = true
 ignore_imports = [
-    # Not moved yet: the graph is built in the workflow package until the graph walker exists.
-    "khoailanggraph.modules.workflow.requirements_graph.graph -> langgraph",
-    "khoailanggraph.modules.workflow.requirements_graph.routing -> langgraph",
+    "khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph -> langgraph",
 ]
 
 [[tool.importlinter.contracts]]

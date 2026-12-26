@@ -76,7 +76,13 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_reader import (
     StagedEntryReader,
 )
-from khoailanggraph.modules.workflow.requirements_graph.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
+    BlueprintNode,
+    GraphBlueprint,
+    PlainEdge,
+    RoutedEdge,
+    requirements_blueprint,
+)
 from khoailanggraph.modules.workflow.requirements_graph.personas.orchestrator import (
     next_persona,
 )
@@ -104,13 +110,14 @@ from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     make_initial_state,
     read_state_update,
 )
+from khoailanggraph.modules.workflow.requirements_graph.step.step_context import NodeFunction
 from khoailanggraph.modules.workflow.workflows import (
     ASSISTANCE,
     MAIN_WORKFLOW,
     AssistanceWorkflow,
     GraphWorkflow,
     Workflow,
-    graph_of,
+    blueprint_of,
     workflow_named,
 )
 
@@ -126,6 +133,7 @@ __all__ = [
     "AskedQuestion",
     "AssistanceTool",
     "AssistanceWorkflow",
+    "BlueprintNode",
     "CheckpointPurpose",
     "CommandEntry",
     "CommandNeed",
@@ -138,13 +146,16 @@ __all__ = [
     "DirectiveSink",
     "DirectiveSource",
     "EntryReader",
+    "GraphBlueprint",
     "GraphWorkflow",
     "IncrementalNoteParser",
     "InterviewWindow",
     "ItemRecord",
     "ItemRef",
     "LoadedPrompt",
+    "NodeFunction",
     "NodeId",
+    "PlainEdge",
     "QuestionAnswer",
     "QuestionSource",
     "QuestionType",
@@ -153,6 +164,7 @@ __all__ = [
     "ResearchSources",
     "ReviewBrief",
     "RoleModelProblems",
+    "RoutedEdge",
     "RunConfig",
     "RunContext",
     "RunLimitError",
@@ -170,14 +182,13 @@ __all__ = [
     "answered_outcome",
     "asked_questions_of",
     "assemble_prompt",
-    "build_re_graph",
+    "blueprint_of",
     "checked_state",
     "checkpoint_purpose",
     "command_catalog",
     "definition_at",
     "definition_of_run",
     "fit_note",
-    "graph_of",
     "guide_page",
     "guide_pages",
     "kinds",
@@ -190,6 +201,7 @@ __all__ = [
     "project_document_refs",
     "question_answers_of",
     "read_state_update",
+    "requirements_blueprint",
     "run_elements",
     "stage_names",
     "upload_hit",

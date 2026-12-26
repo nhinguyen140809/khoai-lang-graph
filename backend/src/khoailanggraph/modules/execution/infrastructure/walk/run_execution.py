@@ -39,6 +39,7 @@ from khoailanggraph.modules.execution.infrastructure.run_context.run_context_fac
     RunContextFactory,
 )
 from khoailanggraph.modules.execution.infrastructure.run_recovery import SqlRunRewind
+from khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph import graph_of
 from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import ExecutionConfig
 from khoailanggraph.modules.runs.adapters import (
@@ -147,6 +148,7 @@ class RunExecution:
                 execution = WalkExecution(
                     self.walk,
                     self.steps,
+                    graph_of,
                     None if start_next is None else partial(start_next, session),
                 )
                 try:
