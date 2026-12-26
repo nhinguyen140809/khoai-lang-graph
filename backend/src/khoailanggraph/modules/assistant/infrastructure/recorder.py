@@ -49,8 +49,8 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.assistant.application.answers import AssistantDecision
-    from khoailanggraph.modules.assistant.infrastructure.service import AssistantOutcome
-    from khoailanggraph.modules.assistant.infrastructure.tools import ReadLog
+    from khoailanggraph.modules.assistant.application.read_log import ReadLog
+    from khoailanggraph.modules.assistant.application.reply import AssistantOutcome
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.shared.types.aggregate_ids import UserId

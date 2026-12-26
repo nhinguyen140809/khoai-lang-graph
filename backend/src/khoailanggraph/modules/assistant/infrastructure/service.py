@@ -1,142 +1,42 @@
-"""The assistant: classify one message, answer the ones about the application, keep the answer.
-
-The model sees the head of the project (what it is called and where its work stands), the last
-messages and the tools it may read with, and either answers at once or reads what it is missing: an
-item, a document, the last run, the open findings, a trace, a step of the workflow, the month's
-budget. It reads at most as many times as the assistance workflow allows, and then it answers.
-
-The commands of an answer are transient: the client runs them once, from the response. The recorder
-keeps the answer and what deciding cost.
-"""
+"""The assistant over the database session of its caller: the reads of the project, the thread and
+the tools behind the context that the reply of the application asks of them."""
 
 from __future__ import annotations
 
-import time
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import structlog
-
-from khoailanggraph.modules.assistant.application.answers import (
-    AssistantDecision,
-    AssistantStep,
-    ToolCall,
-)
-from khoailanggraph.modules.assistant.application.model_calls import (
-    MessageCallHooks,
-    answered,
-    with_words,
-)
-from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
-from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_REPLIES
-from khoailanggraph.modules.assistant.infrastructure.commands import command_lines, kept_commands
-from khoailanggraph.modules.assistant.infrastructure.tools import (
-    READ_TOOLS,
-    ReadLog,
-    ToolContext,
-    catalog_of,
-    known_tools,
-    run_tool,
-)
+from khoailanggraph.modules.assistant.application.ports import ReplyContext
+from khoailanggraph.modules.assistant.application.reply import ReplyRequest
+from khoailanggraph.modules.assistant.application.reply import decide as decide_reply
+from khoailanggraph.modules.assistant.infrastructure import commands, tools
 from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
-from khoailanggraph.modules.usage import UsageTotals
-from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
-from khoailanggraph.shared.agents.chat_messages import UserMessage
-from khoailanggraph.shared.agents.context import ContextBuilder
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.assistant.application.answers import (
+        AssistantDecision,
+        ToolCall,
+        UiCommand,
+    )
+    from khoailanggraph.modules.assistant.application.read_log import ReadLog
+    from khoailanggraph.modules.assistant.application.reply import AssistantOutcome
     from khoailanggraph.modules.assistant.application.watcher import Watcher
     from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs.adapters import RunSettings
-    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
+    from khoailanggraph.modules.threads import ThreadSnapshot
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import RunConfig
-    from khoailanggraph.shared.agents.chat_messages import ChatMessage
+    from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.aggregate_ids import UserId
-
-logger = structlog.get_logger(__name__)
-
-
-async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str:
-    """The head of the project: what it is called and where its work stands. What it holds, and the
-    rest, the assistant reads with its tools."""
-    latest = await project_run_reads(session).latest_run(project.id, MAIN_WORKFLOW.name)
-    return "\n".join(
-        [
-            f"- name: {project.name or 'not named yet'}",
-            f"- language of the documents: {project.output_language}",
-            "- the latest run: none yet"
-            if latest is None
-            else f"- the latest run: {latest.status} at {latest.current_stage}",
-        ]
-    )
-
-
-async def _history(session: AsyncSession, thread: ThreadSnapshot, settings: RunSettings) -> str:
-    latest = await async_thread_message_store(session).reads.latest_messages(
-        thread.id, settings.history_max_messages
-    )
-    limit = settings.history_max_message_chars
-    return "\n".join(message.history_line(limit) for message in reversed(latest)) or "(none)"
-
-
-def _workflow() -> AssistantDecision:
-    """The safe answer: a message nothing is certain about enters the workflow and is never lost."""
-    return AssistantDecision(kind=DecisionKind.WORKFLOW)
-
-
-@dataclass(frozen=True)
-class AssistantOutcome:
-    """What the message came to, and what finding out cost."""
-
-    decision: AssistantDecision
-    model_id: str
-    usage: UsageTotals
-    # What the reads looked at: the references of the answer.
-    reads: ReadLog
-    # The messages that came while the assistant worked and that it read in a later step.
-    arrived: tuple[ThreadMessage, ...] = ()
-
-
-async def _finish(
-    session: AsyncSession, project: ProjectSnapshot, decision: AssistantDecision | None
-) -> AssistantDecision:
-    """The decision as it leaves, one path for each kind.
-
-    Only `workflow`, or a message that nothing was decided about, enters the workflow. The others
-    are answered here, with the words of the app when the model gave none; refusals open nothing."""
-    if decision is None or decision.kind == DecisionKind.WORKFLOW:
-        return _workflow()
-    words = decision.text.strip() or FALLBACK_REPLIES[decision.kind][project.output_language]
-    if decision.kind == DecisionKind.OUT_OF_SCOPE:
-        return AssistantDecision(kind=decision.kind, text=words)
-    commands = await kept_commands(session, project, decision)
-    return decision.model_copy(update={"text": words, "commands": commands})
-
-
-def _subject_of(call: ToolCall, reads: ReadLog) -> str | None:
-    """What the note of a call says it was about: the title of the record that the tool read, or
-    the words of the user for a tool that looks for them; never the key of a record."""
-    tool = known_tools().get(call.tool)
-    if reads.subject:
-        return reads.subject
-    return call.key if tool is not None and tool.key_is_words else None
-
-
-async def _take_arrivals(
-    watcher: Watcher | None, messages: list[ChatMessage], arrivals: list[ThreadMessage]
-) -> None:
-    """Add the messages that came since the last step to what the model reads next."""
-    if watcher is None:
-        return
-    for message in await watcher.arrived():
-        arrivals.append(message)
-        messages.append(UserMessage(f"<new_message>\n{message.content}\n</new_message>"))
+    from khoailanggraph.shared.types.model_id import ModelId
 
 
 @dataclass(frozen=True)
@@ -155,108 +55,76 @@ class Asked:
     run_config: RunConfig
 
 
-async def decide(  # noqa: PLR0914 - older than the rule
+class SqlReplyContext(ReplyContext):
+    """The context of a reply, read through the session of the caller."""
+
+    def __init__(self, session: AsyncSession, asked: Asked) -> None:
+        self._session = session
+        self._asked = asked
+        budget = asked.usage.default_monthly_budget_usd
+        self._tools = tools.ToolContext(
+            session, asked.project, asked.user_id, budget, asked.run_config, asked.limits
+        )
+
+    @property
+    def reads(self) -> ReadLog:
+        """What the reads have looked at until now."""
+        return self._tools.reads
+
+    def role_models(self) -> Mapping[AgentRole, ModelId]:  # noqa: PLR6301 - a method of the port
+        """The role map of a run, read at call time."""
+        return run_role_models()
+
+    async def project_head(self) -> str:
+        """The head of the project: what it is called and where its work stands. What it holds, and
+        the rest, the assistant reads with its tools."""
+        project = self._asked.project
+        reads = project_run_reads(self._session)
+        latest = await reads.latest_run(project.id, MAIN_WORKFLOW.name)
+        return "\n".join(
+            [
+                f"- name: {project.name or 'not named yet'}",
+                f"- language of the documents: {project.output_language}",
+                "- the latest run: none yet"
+                if latest is None
+                else f"- the latest run: {latest.status} at {latest.current_stage}",
+            ]
+        )
+
+    async def history(self) -> str:
+        """The last messages of the thread, the oldest first."""
+        settings = self._asked.settings
+        latest = await async_thread_message_store(self._session).reads.latest_messages(
+            self._asked.thread.id, settings.history_max_messages
+        )
+        limit = settings.history_max_message_chars
+        return "\n".join(message.history_line(limit) for message in reversed(latest)) or "(none)"
+
+    def tool_catalog(self) -> str:
+        """The reads that the model may ask for, one line each."""
+        return tools.catalog_of(tools.READ_TOOLS, self._asked.limits)
+
+    async def run_tool(self, call: ToolCall) -> str:
+        """What one read gives the model."""
+        return await tools.run_tool(call.tool, self._tools, call.key)
+
+    def subject_of(self, call: ToolCall) -> str | None:
+        """The title of the record that the read looked at, or the words of the user for a read
+        that looks for them."""
+        tool = tools.known_tools().get(call.tool)
+        if self.reads.subject:
+            return self.reads.subject
+        return call.key if tool is not None and tool.key_is_words else None
+
+    async def kept_commands(self, decision: AssistantDecision) -> list[UiCommand]:
+        """The commands of the answer that the client may run in this project."""
+        return await commands.kept_commands(self._session, self._asked.project, decision)
+
+
+async def decide(
     session: AsyncSession, asked: Asked, watcher: Watcher | None = None
 ) -> AssistantOutcome:
-    """Which kind the message is, and for a question about the application, its answer.
-
-    The model may call the tools of the assistance definition, as many times as `max_reads` of it
-    allows; after that it answers from what it has. A message that comes into the run meanwhile is
-    read in the next step, through `watcher`. Anything a provider does with the
-    tools that this code does not expect ends the same way as a failure: the message enters the
-    workflow, where it is never lost.
-    """
-    project, thread, content = asked.project, asked.thread, asked.content
-    prompt = ASSISTANCE.agent_prompt()
-    # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
-    # script that replaces the map with scripted models answers here too.
-    models = run_role_models()
-    call_hooks = MessageCallHooks()
-    model = asked.clients.of_role(ASSISTANCE.agent_role, models, call_hooks)
-    recipe = ASSISTANCE.context_recipe
-    sections = recipe.sections_of(
-        {
-            "output_language": project.output_language.english_name,
-            "project": await _project_lines(session, project),
-            "history": await _history(session, thread, asked.settings),
-            "tools": catalog_of(READ_TOOLS, asked.limits),
-            "commands": command_lines(),
-            "max_reads": str(ASSISTANCE.max_reads),
-            "message": content,
-        }
-    )
-    built = ContextBuilder(model.token_estimator).build(sections, recipe.name)
-    built.check_order(prompt.system + prompt.user)
-    messages = assemble_prompt(prompt, built.texts)
-    budget = asked.usage.default_monthly_budget_usd
-    context = ToolContext(session, project, asked.user_id, budget, asked.run_config, asked.limits)
-    reads_allowed = ASSISTANCE.max_reads
-    work = _Work(model.model_id, call_hooks, time.monotonic(), context.reads)
-    arrivals = work.arrivals
-    try:
-        while len(context.reads.calls) < reads_allowed:
-            await _take_arrivals(watcher, messages, arrivals)
-            step = await answered(AssistantStep, model, messages)
-            await _tell_usage(watcher, work)
-            if not step.tool_calls:
-                answer = await with_words(step.answer, model, messages)
-                await _tell_usage(watcher, work)
-                return _outcome(await _finish(session, project, answer), work)
-            # The calls of a step are independent, so one call of the model asked for all of them;
-            # they run one after another on the session, and only the ones the limit still allows.
-            room = reads_allowed - len(context.reads.calls)
-            results: list[str] = []
-            for call in step.tool_calls[:room]:
-                context.reads.calls.append((call.tool, call.key))
-                context.reads.subject = None
-                result = await run_tool(call.tool, context, call.key)
-                if watcher is not None:
-                    await watcher.called(call.tool, _subject_of(call, context.reads))
-                results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
-            messages.append(UserMessage("\n".join(results)))
-        await _take_arrivals(watcher, messages, arrivals)
-        last = await answered(AssistantDecision, model, messages)
-        await _tell_usage(watcher, work)
-        final = await with_words(last, model, messages)
-        await _tell_usage(watcher, work)
-    except Exception as exc:  # a provider that fails must not lose the message  # noqa: BLE001 - older than the rule
-        logger.warning(
-            "assistant decision failed; the message goes to the workflow",
-            error=f"{type(exc).__name__}: {str(exc)[:200]}",
-        )
-        return _outcome(_workflow(), work)
-    return _outcome(await _finish(session, project, final), work)
-
-
-@dataclass
-class _Work:
-    """What a message cost the assistant while it decided, and what it looked at on the way."""
-
-    model_id: str
-    call_hooks: MessageCallHooks
-    started: float
-    reads: ReadLog
-    arrivals: list[ThreadMessage] = field(default_factory=list)
-
-
-def _usage_of(work: _Work) -> UsageTotals:
-    elapsed_ms = int((time.monotonic() - work.started) * 1000)
-    if not work.model_id:
-        return UsageTotals()
-    return replace(work.call_hooks.usage, duration_ms=elapsed_ms)
-
-
-async def _tell_usage(watcher: Watcher | None, work: _Work) -> None:
-    if watcher is not None:
-        await watcher.spent(work.model_id, _usage_of(work))
-
-
-def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
-    usage = _usage_of(work)
-    return AssistantOutcome(
-        decision=decision,
-        model_id=work.model_id,
-        usage=usage,
-        reads=work.reads,
-        arrived=tuple(work.arrivals),
-    )
+    """Which kind the message is, and for a question about the application, its answer, read
+    through `session`."""
+    request = ReplyRequest(asked.project, asked.content, asked.clients)
+    return await decide_reply(request, SqlReplyContext(session, asked), watcher)
