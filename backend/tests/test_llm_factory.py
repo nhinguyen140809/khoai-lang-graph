@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access import (
@@ -51,10 +51,10 @@ def _profile(
 
 LISTED = ModelRegistry(
     default_model=ModelId("openai:gpt-4.1"),
-    allowlist=[
+    allowlist=(
         _profile("gemini:gemini-2.5-flash", base_url=GEMINI_URL, api_key_env="TEST_GEMINI_KEY"),
         _profile("openai:gpt-4.1"),
-    ],
+    ),
 )
 
 
@@ -225,11 +225,17 @@ def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
     )
     client = ChatClient(served, None, max_attempts=1)
 
-    client.turn([UserMessage("Grade.")], [ModelProfile], ReasoningMode.OFF)
+    client.turn([UserMessage("Grade.")], [_Grade], ReasoningMode.OFF)
     without = chat.options
-    client.turn([UserMessage("Grade.")], [ModelProfile])
+    client.turn([UserMessage("Grade.")], [_Grade])
 
     assert (without, chat.options) == (options, {})
+
+
+class _Grade(BaseModel):
+    """A tool that the model may call."""
+
+    grade: int
 
 
 class _OptionsKept:
@@ -249,7 +255,7 @@ class _OptionsKept:
 
 def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:
     profile = ModelProfile(id=ModelId("a:own"), label="own", context_window=1000, chars_per_token=2)
-    built = ModelRegistry(default_model=ModelId("a:own"), chars_per_token=4, allowlist=[profile])
+    built = ModelRegistry(default_model=ModelId("a:own"), chars_per_token=4, allowlist=(profile,))
 
     assert built.token_estimator(ModelId("a:own")).chars_per_token == 2
     assert built.token_estimator(ModelId("a:not-listed")).chars_per_token == 4

@@ -7,12 +7,9 @@ from khoailanggraph.modules.model_access.application.client import (
     ModelCallHooks,
     ModelClients,
 )
+from khoailanggraph.modules.model_access.domain.model_registry import ModelProfile, ModelRegistry
 from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
-from khoailanggraph.modules.model_access.infrastructure.registry import (
-    ModelProfile,
-    ModelRegistry,
-    load_registry,
-)
+from khoailanggraph.modules.model_access.infrastructure.registry_file import load_registry
 from khoailanggraph.modules.model_access.infrastructure.tracing import turn_off_langsmith
 from khoailanggraph.modules.model_access.infrastructure.usage import (
     Usage,

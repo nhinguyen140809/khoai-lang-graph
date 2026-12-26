@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from langchain_core.messages import BaseMessage
     from langchain_core.outputs import LLMResult
 
-    from khoailanggraph.modules.model_access.infrastructure.registry import ModelFacts
+    from khoailanggraph.modules.model_access.domain.model_registry import ModelFacts
     from khoailanggraph.shared.observability.genai import Message, ModelCallSpan
 
 # The names of the roles of a message in the semantic conventions; the others are the same.

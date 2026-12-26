@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from langchain_core.outputs import ChatGenerationChunk, GenerationChunk, LLMResult
 
-    from khoailanggraph.modules.model_access.infrastructure.registry import ModelFacts
+    from khoailanggraph.modules.model_access.domain.model_registry import ModelFacts
 
 PER_MILLION = 1_000_000
 

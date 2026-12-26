@@ -45,10 +45,10 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.modules.model_access.domain.model_registry import ModelRegistry
     from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
     from khoailanggraph.modules.model_access.infrastructure.failures import CallFailure
     from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
-    from khoailanggraph.modules.model_access.infrastructure.registry import ModelRegistry
     from khoailanggraph.modules.model_access.infrastructure.usage import Usage
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue

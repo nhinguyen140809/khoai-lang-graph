@@ -217,7 +217,7 @@ module = [
     "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.modules.artifacts.domain.content.registry",
     "khoailanggraph.modules.artifacts.domain.content_rules",
-    "khoailanggraph.modules.model_access.infrastructure.registry",
+    "khoailanggraph.modules.model_access.infrastructure.registry_file",
 ]
 disallow_any_explicit = false
 
