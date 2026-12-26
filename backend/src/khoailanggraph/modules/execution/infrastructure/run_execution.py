@@ -53,12 +53,8 @@ from khoailanggraph.modules.runs import (
     sync_usage_of_run,
 )
 from khoailanggraph.modules.threads import ThreadStage
-from khoailanggraph.modules.usage import (
-    BudgetPeriod,
-    UsageTotals,
-    sync_budget_repository,
-    sync_cost_ledger,
-)
+from khoailanggraph.modules.usage import BudgetPeriod, UsageTotals
+from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id

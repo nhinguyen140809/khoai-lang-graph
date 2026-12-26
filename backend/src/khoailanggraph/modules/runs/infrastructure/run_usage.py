@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
-from khoailanggraph.modules.usage import UsageTotals, cost_ledger, sync_cost_ledger
+from khoailanggraph.modules.usage import UsageTotals
+from khoailanggraph.modules.usage.adapters import cost_ledger, sync_cost_ledger
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping

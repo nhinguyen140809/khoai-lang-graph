@@ -12,7 +12,7 @@ from khoailanggraph.modules.accounts.adapters import AuthSettings
 from khoailanggraph.modules.assistant import AssistantSettings
 from khoailanggraph.modules.model_access import LlmSettings
 from khoailanggraph.modules.runs import RunSettings
-from khoailanggraph.modules.usage import UsageSettings
+from khoailanggraph.modules.usage.adapters import UsageSettings
 from khoailanggraph.modules.workflow import AgentSettings, DecisionSettings
 from khoailanggraph.shared.settings import EnvSettings, PlatformSettings
 from khoailanggraph.shared.settings.config_file import check_file, paths_of

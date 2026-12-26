@@ -28,7 +28,8 @@ from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocum
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
-from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, cost_ledger
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
+from khoailanggraph.modules.usage.adapters import cost_ledger
 from khoailanggraph.modules.workflow import RunConfig, RunParameters, StepStatus
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
 from khoailanggraph.shared.system_clock import utcnow

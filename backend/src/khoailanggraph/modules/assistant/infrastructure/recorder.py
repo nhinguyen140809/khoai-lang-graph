@@ -35,7 +35,8 @@ from khoailanggraph.modules.threads import (
     NewMessage,
     async_thread_message_store,
 )
-from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, sync_cost_ledger
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
+from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus, fit_note
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow

@@ -12,11 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import Session
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers the tables
-from khoailanggraph.modules.usage import (
-    BudgetPeriod,
-    CostEntry,
-    CostSource,
-    UsageTotals,
+from khoailanggraph.modules.usage import BudgetPeriod, CostEntry, CostSource, UsageTotals
+from khoailanggraph.modules.usage.adapters import (
     budget_repository,
     cost_ledger,
     sync_budget_repository,

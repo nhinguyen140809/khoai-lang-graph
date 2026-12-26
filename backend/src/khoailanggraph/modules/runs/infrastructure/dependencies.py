@@ -26,7 +26,7 @@ from khoailanggraph.modules.runs.infrastructure.run_adapters import (
 )
 from khoailanggraph.modules.runs.infrastructure.run_settings import RunSettings
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.usage import CurrentBudgetCheck  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.usage.adapters import CurrentBudgetCheck  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http import (
     deps,
     rate_limit,

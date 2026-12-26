@@ -35,7 +35,7 @@ from khoailanggraph.modules.projects.infrastructure.router import router as proj
 from khoailanggraph.modules.runs.infrastructure.router import router as runs_router
 from khoailanggraph.modules.threads.infrastructure.router import router as threads_router
 from khoailanggraph.modules.trace_links.infrastructure.router import router as trace_links_router
-from khoailanggraph.modules.usage import usage_router
+from khoailanggraph.modules.usage.adapters import usage_router
 from khoailanggraph.modules.workflow.infrastructure.router import router as workflow_router
 from khoailanggraph.shared.http.current_user import SignedIn
 from khoailanggraph.shared.http.deps import OriginCheck

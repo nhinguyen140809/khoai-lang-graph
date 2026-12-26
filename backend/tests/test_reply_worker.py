@@ -20,7 +20,7 @@ from khoailanggraph.modules.assistant.infrastructure.tables import HandedOnMessa
 from khoailanggraph.modules.execution import RUN_JOB
 from khoailanggraph.modules.runs import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
-from khoailanggraph.modules.usage import sync_cost_ledger
+from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.modules.usage.infrastructure.tables import CostEntryRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs.models import JobRow
