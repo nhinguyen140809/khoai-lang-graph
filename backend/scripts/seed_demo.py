@@ -30,7 +30,7 @@ from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
 from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
-from khoailanggraph.modules.execution.infrastructure.jobs import run_job
+from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import run_job
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure import tables as run_models

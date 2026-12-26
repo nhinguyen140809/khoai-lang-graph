@@ -7,9 +7,12 @@ import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.execution.infrastructure.jobs import enqueue_run, run_job
-from khoailanggraph.modules.execution.infrastructure.reply_jobs import enqueue_reply
-from khoailanggraph.modules.execution.infrastructure.replying import ReplyProcess, message_replies
+from khoailanggraph.modules.execution.infrastructure.replies.reply_jobs import enqueue_reply
+from khoailanggraph.modules.execution.infrastructure.replies.replying import (
+    ReplyProcess,
+    message_replies,
+)
+from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import enqueue_run, run_job
 from khoailanggraph.modules.runs.adapters import RunDispatcher, RunExecutionMode
 
 if TYPE_CHECKING:
@@ -19,9 +22,9 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.execution.application.reply_job import ReplyJob
+    from khoailanggraph.modules.execution.application.replies.reply_job import ReplyJob
     from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
-    from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
+    from khoailanggraph.modules.execution.infrastructure.run_context.job_dependencies import (
         ReplyJobDependencies,
         RunJobDependencies,
     )

@@ -21,11 +21,13 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ProjectKeyCounterRow,
 )
 from khoailanggraph.modules.execution.adapters import RUN_JOB
-from khoailanggraph.modules.execution.application.call_hooks import RunCallHooks
-from khoailanggraph.modules.execution.application.run_walk import RunWalk
-from khoailanggraph.modules.execution.application.step_execution import StepExecution
-from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
-from khoailanggraph.modules.execution.infrastructure.step_results import SessionWalkTransaction
+from khoailanggraph.modules.execution.application.model_calls.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
+from khoailanggraph.modules.execution.application.walk.step_execution import StepExecution
+from khoailanggraph.modules.execution.infrastructure.recording.step_results import (
+    SessionWalkTransaction,
+)
+from khoailanggraph.modules.execution.infrastructure.walk.run_execution import RunExecution
 from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,

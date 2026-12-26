@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from khoailanggraph.modules.execution.application.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.application.model_calls.call_hooks import RunCallHooks
 from khoailanggraph.modules.workflow import IncrementalNoteParser, fit_note
 from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.execution.application.run_walk import RunWalk
-    from khoailanggraph.modules.execution.application.step_execution import StepExecution
+    from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
+    from khoailanggraph.modules.execution.application.walk.step_execution import StepExecution
 
 # Long enough that no step of the test runs out of time.
 
