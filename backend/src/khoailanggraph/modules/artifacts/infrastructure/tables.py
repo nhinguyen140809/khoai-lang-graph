@@ -32,7 +32,10 @@ if TYPE_CHECKING:
 
 def _current_schema_version(context: DefaultExecutionContext) -> int:
     """The version of the content schema of the row's kind that a new row is written with."""
-    parameters = context.get_current_parameters()  # type: ignore[no-untyped-call]
+    parameters = context.current_parameters
+    if parameters is None:
+        msg = "a default of a column is computed while a statement runs"
+        raise RuntimeError(msg)
     return schema_version(ArtifactKind(str(parameters["kind"])))
 
 

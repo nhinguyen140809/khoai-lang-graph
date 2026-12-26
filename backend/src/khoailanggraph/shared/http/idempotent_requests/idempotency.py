@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_json
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.idempotent_requests.idempotency_keys import IdempotencyKeyRow
 from khoailanggraph.shared.http.responses.guard_errors import raises
@@ -81,7 +81,7 @@ async def find_response(
         raise idempotency_conflict(OTHER_REQUEST)
     if row.request_hash is not None and row.request_hash != request.request_hash:
         raise idempotency_conflict(OTHER_BODY)
-    return row.response_status, json.loads(row.response_json.decode("utf-8"))
+    return row.response_status, read_json(row.response_json)
 
 
 async def store_response(
