@@ -14,11 +14,12 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts import AccountsFacade
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-    from khoailanggraph.modules.assistant import AssistantOutcome, ReplyRecorder, Watcher
+    from khoailanggraph.modules.assistant import AssistantOutcome, Watcher
     from khoailanggraph.modules.execution.application.reply_job import (
         ReplyJob,
         SentMessage,
     )
+    from khoailanggraph.modules.execution.application.reply_recording import ReplyRunRecording
     from khoailanggraph.modules.projects import ProjectsFacade, ProjectSnapshot
     from khoailanggraph.modules.runs import NewRun, Run, RunChoices, RunStep
     from khoailanggraph.modules.threads import AsyncThreadMessageStore, ThreadsFacade
@@ -141,7 +142,7 @@ class ReplyStores:
     threads: ThreadsFacade
     messages: AsyncThreadMessageStore
     # The run of a reply of the assistant.
-    recorder: ReplyRecorder
+    recorder: ReplyRunRecording
     runs: ReplyRuns
 
 

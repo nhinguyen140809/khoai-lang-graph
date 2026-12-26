@@ -7,11 +7,11 @@ asks for go back to the client. It never writes an artifact, never starts a run 
 the graph.
 
 The execution replies to a message through `assistant_service`, which decides and answers while a
-`Watcher` follows it, and a `ReplyRecorder`, which keeps the run of the reply; `adapters` builds
-both, with the settings and the shapes that the replies carry.
+`Watcher` follows it, and keeps the messages handed on to the workflow in a `HandedOnLog`;
+`adapters` builds both, with the settings and the shapes that the replies carry.
 """
 
-from khoailanggraph.modules.assistant.application.ports import ReplyRecorder
+from khoailanggraph.modules.assistant.application.ports import HandedOnLog
 from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
 from khoailanggraph.modules.assistant.application.watcher import Watcher
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
@@ -19,7 +19,7 @@ from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, Tool
 __all__ = [
     "AssistantOutcome",
     "DecisionKind",
-    "ReplyRecorder",
+    "HandedOnLog",
     "ToolName",
     "Watcher",
 ]

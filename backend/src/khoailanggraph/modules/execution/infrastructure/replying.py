@@ -8,13 +8,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.adapters import accounts_facade
-from khoailanggraph.modules.assistant.adapters import assistant_service, reply_recorder
+from khoailanggraph.modules.assistant.adapters import assistant_service
 from khoailanggraph.modules.execution.application.message_replies import MessageReplies
 from khoailanggraph.modules.execution.application.ports import (
     ReplyRuns,
     ReplyStores,
     ReplyTransaction,
 )
+from khoailanggraph.modules.execution.infrastructure.reply_run_recording import reply_run_recording
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.adapters import run_config_resolver, run_store
@@ -118,7 +119,7 @@ class SqlReplyTransaction(ReplyTransaction):
             projects=projects_facade(session),
             threads=threads_facade(session),
             messages=async_thread_message_store(session),
-            recorder=reply_recorder(session),
+            recorder=reply_run_recording(session),
             runs=SqlReplyRuns(session),
         )
 

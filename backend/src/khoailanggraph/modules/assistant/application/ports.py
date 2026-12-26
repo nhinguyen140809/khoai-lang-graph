@@ -12,13 +12,15 @@ if TYPE_CHECKING:
         ToolCall,
     )
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
-    from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
-    from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.runs import Run
-    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
-    from khoailanggraph.modules.usage import UsageTotals
+    from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, UserId
+    from khoailanggraph.shared.types.aggregate_ids import (
+        ArtifactId,
+        ItemId,
+        ProjectId,
+        ThreadId,
+        UserId,
+    )
     from khoailanggraph.shared.types.model_id import ModelId
 
 
@@ -80,55 +82,17 @@ class CommandTargets(Protocol):
         ...
 
 
-class ReplyRecorder(Protocol):
-    """The run of the assistance workflow that replies to a message: it starts `running` with the
-    one step of the assistant, shows the calls of its tools as they are made, and ends with the
-    reply as a message of the run, or is removed when the message belongs to the workflow."""
+class HandedOnLog(Protocol):
+    """The messages that the assistant handed on to the workflow: one entry each, with the kind of
+    the decision and the model that made it."""
 
-    async def start(self, user_id: UserId, thread: ThreadSnapshot, message: ThreadMessage) -> Run:
-        """Write the run that replies to `message`, which becomes a message of the run.
-        `UnfinishedRunExistsError` says that the thread has an unfinished reply already."""
-        ...
-
-    async def begin_again(self, run: Run, reason: str) -> None:
-        """Reply in a new step: the process that replied stopped in the last one."""
-        ...
-
-    async def record_cost(self, run: Run, model_id: str, usage: UsageTotals) -> None:
-        """Keep the model of the step, and what its calls cost since the last time: `usage` is what
-        the step has cost until now."""
-        ...
-
-    async def note_call(self, run: Run, tool: str, subject: str | None) -> None:
-        """Show a call of a tool in the run as it starts."""
-        ...
-
-    async def take_arrived(self, run: Run, first: ThreadMessage) -> list[ThreadMessage]:
-        """The messages that came into the run while it works, taken in by its step now. `first`
-        is the message that the run replies to."""
-        ...
-
-    async def finish(
-        self, thread: ThreadSnapshot, run: Run, outcome: AssistantOutcome
-    ) -> ThreadMessage:
-        """End the run with its cost and the reply as a message of the run."""
-        ...
-
-    async def record_handed_on(
+    async def record(
         self,
         user_id: UserId,
-        project: ProjectSnapshot,
-        thread: ThreadSnapshot,
-        outcome: AssistantOutcome,
+        project_id: ProjectId,
+        thread_id: ThreadId,
+        kind: DecisionKind,
+        model_id: str,
     ) -> None:
-        """Keep the message that the assistant handed on to the workflow, with its kind and
-        model."""
-        ...
-
-    async def discard(self, run: Run) -> None:
-        """Remove the run made for a message that turned out to belong to the workflow."""
-        ...
-
-    async def fail(self, run: Run, reason: str) -> None:
-        """End the run of a reply that could not be written."""
+        """Keep that the assistant handed a message of the thread on to the workflow."""
         ...
