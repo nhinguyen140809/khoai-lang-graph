@@ -1,95 +1,51 @@
-"""Replying to the messages of a thread as a job of the server.
-
-Sending a message stores it and starts the run of the assistance workflow that replies to it; the
-request ends there. The job asks the assistant what the message is. A message about the application
-is replied to in that run. A message about the work of the project takes the run away and goes where
-it always went: it starts a run of the main workflow, or waits as pending in the one that is
-unfinished. A message that came while the assistant was replying to another waits, and is replied to
-when that run ends, one after the other.
-
-`ReplyContext` says how the work that follows is started, so the same job is done by a worker and
-by the process of the API.
-"""
+"""The replies to the messages of the threads, written by a worker or by the process of the API:
+the transaction of a reply over a database session, and the use case built over it."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-import structlog
-
 from khoailanggraph.modules.accounts.adapters import accounts_facade
-from khoailanggraph.modules.assistant import DecisionKind
-from khoailanggraph.modules.assistant.adapters import Watcher, assistant_service, reply_recorder
+from khoailanggraph.modules.assistant.adapters import assistant_service, reply_recorder
+from khoailanggraph.modules.execution.application.message_replies import MessageReplies
+from khoailanggraph.modules.execution.application.ports import (
+    ReplyRuns,
+    ReplyStores,
+    ReplyTransaction,
+)
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import (
-    UNFINISHED_RUN_STATUSES,
-    NewRun,
-    RunChoices,
-    UnfinishedRunExistsError,
-)
-from khoailanggraph.modules.runs.adapters import (
-    resolve_run_config,
-    run_store,
-)
+from khoailanggraph.modules.runs.adapters import resolve_run_config, run_store
 from khoailanggraph.modules.threads.adapters import async_thread_message_store, threads_facade
-from khoailanggraph.modules.workflow import (
-    ASSISTANCE,
-    MAIN_WORKFLOW,
-    latest_definition,
-    stage_names,
-)
 from khoailanggraph.shared.jobs import LeaseLostError
 from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.types.aggregate_ids import RunId
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import AsyncIterator, Awaitable, Callable
+    from contextlib import AbstractContextManager
 
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.assistant import AssistantOutcome, Watcher
     from khoailanggraph.modules.assistant.adapters import AssistantSettings
+    from khoailanggraph.modules.execution.application.reply_job import ReplyJob, SentMessage
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.runs import Run
+    from khoailanggraph.modules.runs import NewRun, Run, RunChoices
     from khoailanggraph.modules.runs.adapters import RunSettings
-    from khoailanggraph.modules.threads import MessageId, ThreadMessage, ThreadSnapshot
-    from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.modules.usage.adapters import UsageSettings
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
-
-logger = structlog.get_logger(__name__)
-
-
-async def _run_now(session: AsyncSession, run_id: RunId, *, locked: bool = False) -> Run | None:
-    """The run as it is stored now; with `locked`, under the lock of its thread."""
-
-    def read(sync: Session) -> Run | None:
-        runs = run_store(sync)
-        return runs.locked(run_id) if locked else runs.current(run_id)
-
-    return await session.run_sync(read)
-
-
-STEP_LOST = "The process that answered stopped; the answer is written again."
+    from khoailanggraph.modules.workflow import RunConfig
+    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId, UserId
 
 
 @dataclass(frozen=True)
-class ReplyJob:
-    """A message to reply to, and the run of the assistant that replies to it."""
-
-    user_id: UserId
-    message_id: MessageId
-    run_id: RunId
-    choices: RunChoices = field(default_factory=RunChoices)
-
-
-@dataclass(frozen=True)
-class ReplyContext:
-    """What a reply needs of the process that writes it. Both starts take the session that wrote
-    the rows of what they start, and may commit it."""
+class ReplyProcess:
+    """What a reply needs of the process that writes it: its settings, its clients, how it opens a
+    session, and how it starts what follows. Both starts take the session that wrote the rows of
+    what they start, and may commit it."""
 
     settings: RunSettings
     usage: UsageSettings
@@ -100,211 +56,115 @@ class ReplyContext:
     start_reply: Callable[[AsyncSession, ReplyJob], Awaitable[None]]
 
 
-@dataclass(frozen=True)
-class MessageForWorkflow:
-    """A message about the work of the project, with who sent it, where, and what they chose."""
+def message_replies(process: ReplyProcess) -> MessageReplies:
+    """The replies to the messages, written in the sessions that `process` opens."""
 
-    user_id: UserId
-    thread: ThreadSnapshot
-    project: ProjectSnapshot
-    message: ThreadMessage
-    choices: RunChoices
+    @asynccontextmanager
+    async def open_transaction() -> AsyncIterator[ReplyTransaction]:
+        async with process.open_session() as session:
+            yield SqlReplyTransaction(session, process)
 
-
-async def enter_workflow(
-    context: ReplyContext, session: AsyncSession, sent: MessageForWorkflow
-) -> None:
-    """Hand a message about the work of the project to the main workflow: it starts a run, or
-    waits as `pending` in the run of the thread that is unfinished."""
-    user_id, thread, project, message = sent.user_id, sent.thread, sent.project, sent.message
-    deliveries = async_thread_message_store(session).deliveries
-    unfinished = await session.run_sync(
-        lambda sync: run_store(sync).unfinished_of_thread(thread.id, MAIN_WORKFLOW.name)
+    return MessageReplies(
+        open_transaction,
+        new_id=new_id,
+        trace=_reply_trace,
+        handed_over_errors=(LeaseLostError,),
     )
-    if unfinished is not None:
-        await deliveries.mark_pending([message.id], unfinished.id)
-        return
-    resolved = await resolve_run_config(
-        session,
-        project,
-        user_id,
-        context.settings,
-        sent.choices,
-    )
-    new_run = NewRun(
-        id=RunId(new_id()),
-        thread_id=thread.id,
-        project_id=thread.project_id,
-        started_by=user_id,
-        workflow_name=latest_definition().name,
-        workflow_version=latest_definition().version,
-        current_stage=stage_names.INTENT_ROUTING,
-        config=resolved.model_dump(mode="json"),
-        retry_of_run_id=None,
-        retry_from_step_id=None,
-        choices=sent.choices,
-    )
-    try:
-        run = await session.run_sync(lambda sync: run_store(sync).start(new_run))
-    except UnfinishedRunExistsError as conflict:
-        # Another request started the run of this thread first: the message waits for it.
-        await deliveries.mark_pending([message.id], conflict.existing.id)
-        return
-    await deliveries.mark_started_run([message.id], run.id)
-    await projects_facade(session).record_initial_message(project.id, message.id)
-    await context.start_run(session, run.id)
 
 
-class _RunWatcher(Watcher):
-    """What the assistant tells its run while it works, kept as the run's rows as it goes: a call of
-    a tool shows at once, and a message that came into the run is taken in for the next step."""
-
-    def __init__(self, session: AsyncSession, run: Run, message: ThreadMessage) -> None:
-        self._session = session
-        self._run = run
-        self._message = message
-
-    async def called(self, tool: str, subject: str | None) -> None:
-        await reply_recorder(self._session).note_call(self._run, tool, subject)
-        await self._session.commit()  # a page that asks for the run sees it now
-
-    async def arrived(self) -> list[ThreadMessage]:
-        taken = await reply_recorder(self._session).take_arrived(self._run, self._message)
-        if taken:
-            await self._session.commit()
-        return taken
-
-    async def spent(self, model_id: str, usage: UsageTotals) -> None:
-        await reply_recorder(self._session).record_cost(self._run, model_id, usage)
-        await self._session.commit()  # paid, whatever happens to the reply
-
-
-async def _reply_one(
-    context: ReplyContext, session: AsyncSession, job: ReplyJob, *, is_retry: bool
-) -> None:
-    user_id = job.user_id
-    has_user = await accounts_facade(session).has_user(user_id)
-    store = async_thread_message_store(session)
-    message = await store.reads.message(job.message_id)
-    run = await _run_now(session, job.run_id)
-    if not has_user or message is None or run is None or run.status not in UNFINISHED_RUN_STATUSES:
-        return
-    thread = await threads_facade(session).thread_of_any_owner(message.thread_id)
-    if thread is None:
-        return
-    if is_retry:
-        await reply_recorder(session).begin_again(run, STEP_LOST)
-        await session.commit()
-    project = await projects_facade(session).open_project(thread.project_id, user_id)
-    watcher = _RunWatcher(session, run, message)
-    resolved = await resolve_run_config(session, project, user_id, context.settings, job.choices)
-    asked = assistant_service.Asked(
-        project,
-        thread,
-        message.content,
-        user_id,
-        context.settings,
-        context.usage,
-        context.assistant,
-        context.clients,
-        resolved,
-    )
-    with walk_trace(
+def _reply_trace(run: Run) -> AbstractContextManager[object]:
+    return walk_trace(
         run_id=run.id,
         thread_id=run.thread_id,
         project_id=run.project_id,
         workflow_name=run.workflow_name,
-    ):
-        outcome = await assistant_service.decide(session, asked, watcher)
-    # The last calls of the decision are paid for, whatever comes of the reply.
-    await watcher.spent(outcome.model_id, outcome.usage)
-    run = await _run_now(session, job.run_id, locked=True)
-    if run is None or run.status not in UNFINISHED_RUN_STATUSES:
-        return  # cancelled meanwhile: neither replied to nor handed on
-    if outcome.decision.kind != DecisionKind.WORKFLOW:
-        await reply_recorder(session).finish(thread, run, outcome)
-        return
-    # The costs of the run stay in the ledger when the run is removed: a message about the work has
-    # no run of the assistant.
-    recorder = reply_recorder(session)
-    await recorder.record_cost(run, outcome.model_id, outcome.usage)
-    await recorder.record_handed_on(user_id, project, thread, outcome)
-    await recorder.discard(run)
-    # The assistant read the messages that came meanwhile with this one, and they all are about the
-    # work: each goes to the main workflow in the order it came.
-    for sent in (message, *outcome.arrived):
-        await store.deliveries.detach_from_run([sent.id])
-        await enter_workflow(
-            context, session, MessageForWorkflow(user_id, thread, project, sent, job.choices)
+    )
+
+
+class SqlReplyRuns(ReplyRuns):
+    """The runs that a reply reads and starts, over the async session of the reply."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def run_now(self, run_id: RunId, *, locked: bool = False) -> Run | None:
+        """See the port."""
+
+        def read(sync: Session) -> Run | None:
+            runs = run_store(sync)
+            return runs.locked(run_id) if locked else runs.current(run_id)
+
+        return await self._session.run_sync(read)
+
+    async def unfinished_run_of_thread(self, thread_id: ThreadId, workflow_name: str) -> Run | None:
+        """See the port."""
+        return await self._session.run_sync(
+            lambda sync: run_store(sync).unfinished_of_thread(thread_id, workflow_name)
         )
 
-
-async def _next_waiting(session: AsyncSession, thread_id: ThreadId) -> ThreadMessage | None:
-    """The oldest message of the thread that waits for a run of the assistant that has ended, or
-    that is gone because its message was about the work."""
-    for waiting in await async_thread_message_store(session).reads.pending_messages(thread_id):
-        run = None if waiting.run_id is None else await _run_now(session, waiting.run_id)
-        if run is None or (
-            run.workflow_name == ASSISTANCE.name and run.status not in UNFINISHED_RUN_STATUSES
-        ):
-            return waiting
-    return None
+    async def create_run(self, new_run: NewRun) -> Run:
+        """See the port."""
+        return await self._session.run_sync(lambda sync: run_store(sync).start(new_run))
 
 
-async def _reply_next(context: ReplyContext, job: ReplyJob) -> None:
-    """Start the reply to the message of the thread that waits longest, when one does."""
-    async with context.open_session() as session:
-        store = async_thread_message_store(session)
-        message = await store.reads.message(job.message_id)
-        thread = (
-            None
-            if message is None
-            else await threads_facade(session).thread_of_any_owner(message.thread_id)
+class SqlReplyTransaction(ReplyTransaction):
+    """The transaction of a reply, over one database session."""
+
+    def __init__(self, session: AsyncSession, process: ReplyProcess) -> None:
+        self._session = session
+        self._process = process
+        self._stores = ReplyStores(
+            accounts=accounts_facade(session),
+            projects=projects_facade(session),
+            threads=threads_facade(session),
+            messages=async_thread_message_store(session),
+            recorder=reply_recorder(session),
+            runs=SqlReplyRuns(session),
         )
-        if thread is None or not await accounts_facade(session).has_user(job.user_id):
-            return
-        await store.writes.lock_thread(thread.id)
-        waiting = await _next_waiting(session, thread.id)
-        if waiting is None:
-            return
-        await store.deliveries.mark_delivered([waiting.id])
-        try:
-            run = await reply_recorder(session).start(job.user_id, thread, waiting)
-        except UnfinishedRunExistsError:
-            # Another job replies in this thread now, and looks for the messages that wait when its
-            # run ends.
-            await session.rollback()
-            return
-        # What the sender of a message that waited chose is not kept: it takes the defaults.
-        await context.start_reply(session, ReplyJob(job.user_id, waiting.id, run.id))
-        await session.commit()
 
+    @property
+    def stores(self) -> ReplyStores:
+        """See the port."""
+        return self._stores
 
-async def reply_to_message(context: ReplyContext, job: ReplyJob, *, is_retry: bool = False) -> None:
-    """Reply to a message, then start the reply to the next one that waits in its thread.
-    `is_retry` says that a process began this reply and stopped; a reply that had ended stays."""
-    async with context.open_session() as session:
-        try:
-            await _reply_one(context, session, job, is_retry=is_retry)
-            await session.commit()
-        except LeaseLostError:
-            raise  # another worker replies now
-        except Exception as exc:
-            await session.rollback()
-            logger.exception("assistant job failed", run_id=str(job.run_id))
-            await _fail(session, job, f"{type(exc).__name__}: {str(exc)[:200]}")
-    await _reply_next(context, job)
+    async def commit(self) -> None:
+        """See the port."""
+        await self._session.commit()
 
+    async def rollback(self) -> None:
+        """See the port."""
+        await self._session.rollback()
 
-async def give_up(context: ReplyContext, job: ReplyJob, reason: str) -> None:
-    """End a reply that no process could write, and go on with the next message."""
-    async with context.open_session() as session:
-        await _fail(session, job, reason)
-    await _reply_next(context, job)
+    async def resolve_config(
+        self, project: ProjectSnapshot, user_id: UserId, choices: RunChoices
+    ) -> RunConfig:
+        """See the port."""
+        return await resolve_run_config(
+            self._session, project, user_id, self._process.settings, choices
+        )
 
+    async def decide(
+        self, sent: SentMessage, config: RunConfig, watcher: Watcher
+    ) -> AssistantOutcome:
+        """See the port."""
+        process = self._process
+        asked = assistant_service.Asked(
+            sent.project,
+            sent.thread,
+            sent.message.content,
+            sent.user_id,
+            process.settings,
+            process.usage,
+            process.assistant,
+            process.clients,
+            config,
+        )
+        return await assistant_service.decide(self._session, asked, watcher)
 
-async def _fail(session: AsyncSession, job: ReplyJob, reason: str) -> None:
-    run = await _run_now(session, job.run_id, locked=True)
-    if run is not None and run.status in UNFINISHED_RUN_STATUSES:
-        await reply_recorder(session).fail(run, reason)
-        await session.commit()
+    async def start_run(self, run_id: RunId) -> None:
+        """See the port."""
+        await self._process.start_run(self._session, run_id)
+
+    async def start_reply(self, job: ReplyJob) -> None:
+        """See the port."""
+        await self._process.start_reply(self._session, job)

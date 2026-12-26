@@ -10,14 +10,10 @@ from uuid import UUID
 
 import structlog
 
+from khoailanggraph.modules.execution.application.reply_job import ReplyJob
 from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB
 from khoailanggraph.modules.execution.infrastructure.jobs import GIVEN_UP, enqueue_run
-from khoailanggraph.modules.execution.infrastructure.replying import (
-    ReplyContext,
-    ReplyJob,
-    give_up,
-    reply_to_message,
-)
+from khoailanggraph.modules.execution.infrastructure.replying import ReplyProcess, message_replies
 from khoailanggraph.modules.runs.adapters import choices_input, choices_of
 from khoailanggraph.modules.threads import MessageId
 from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
@@ -63,15 +59,15 @@ class ReplyJobHandler(JobHandler):
     async def _run(self, claim: Claim) -> None:
         job = _reply_job_of(claim)
         with structlog.contextvars.bound_contextvars(run_id=str(job.run_id)):
-            async with self._context(claim) as context:
-                await reply_to_message(context, job, is_retry=claim.attempt > 1)
+            async with self._process(claim) as process:
+                await message_replies(process).reply_to_message(job, is_retry=claim.attempt > 1)
 
     async def _gave_up(self, claim: Claim) -> None:
-        async with self._context(claim) as context:
-            await give_up(context, _reply_job_of(claim), GIVEN_UP)
+        async with self._process(claim) as process:
+            await message_replies(process).give_up(_reply_job_of(claim), GIVEN_UP)
 
     @asynccontextmanager
-    async def _context(self, claim: Claim) -> AsyncIterator[ReplyContext]:
+    async def _process(self, claim: Claim) -> AsyncIterator[ReplyProcess]:
         """What the reply is written with. Each job has its own event loop, and the connections of
         an async engine belong to one loop, so each job has its own engine too."""
         engine = make_async_engine(self._database)
@@ -83,7 +79,7 @@ class ReplyJobHandler(JobHandler):
             return session
 
         try:
-            yield ReplyContext(
+            yield ReplyProcess(
                 self._dependencies.runs,
                 self._dependencies.usage,
                 self._dependencies.assistant,

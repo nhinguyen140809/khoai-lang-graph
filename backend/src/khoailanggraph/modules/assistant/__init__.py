@@ -6,16 +6,20 @@ the interview with Minh" or "what is the cost limit here", is answered here, and
 asks for go back to the client. It never writes an artifact, never starts a run and never touches
 the graph.
 
-The execution replies to a message through `assistant_service`, which decides and answers, and a
-`ReplyRecorder`, which keeps the run of the reply; `adapters` builds both, with the settings and the
-shapes that the replies carry.
+The execution replies to a message through `assistant_service`, which decides and answers while a
+`Watcher` follows it, and a `ReplyRecorder`, which keeps the run of the reply; `adapters` builds
+both, with the settings and the shapes that the replies carry.
 """
 
 from khoailanggraph.modules.assistant.application.ports import ReplyRecorder
+from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
+from khoailanggraph.modules.assistant.application.watcher import Watcher
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
 
 __all__ = [
+    "AssistantOutcome",
     "DecisionKind",
     "ReplyRecorder",
     "ToolName",
+    "Watcher",
 ]

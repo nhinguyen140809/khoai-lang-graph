@@ -9,11 +9,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure.jobs import enqueue_run, run_job
 from khoailanggraph.modules.execution.infrastructure.reply_jobs import enqueue_reply
-from khoailanggraph.modules.execution.infrastructure.replying import (
-    ReplyContext,
-    ReplyJob,
-    reply_to_message,
-)
+from khoailanggraph.modules.execution.infrastructure.replying import ReplyProcess, message_replies
 from khoailanggraph.modules.runs.adapters import RunDispatcher, RunExecutionMode
 
 if TYPE_CHECKING:
@@ -23,6 +19,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.execution.application.reply_job import ReplyJob
     from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
         ReplyJobDependencies,
@@ -67,7 +64,7 @@ class BackgroundRunDispatcher(RunDispatcher):
             await session.commit()
             return
         await session.commit()
-        context = ReplyContext(
+        process = ReplyProcess(
             self.reply_job_dependencies.runs,
             self.reply_job_dependencies.usage,
             self.reply_job_dependencies.assistant,
@@ -76,7 +73,7 @@ class BackgroundRunDispatcher(RunDispatcher):
             self.commit_and_start,
             self.commit_and_reply,
         )
-        reply = reply_to_message(context, job)
+        reply = message_replies(process).reply_to_message(job)
         if self.executor.inline:
             await reply
             return
