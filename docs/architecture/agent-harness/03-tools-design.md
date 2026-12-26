@@ -365,18 +365,21 @@ Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hà
 
 Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của definition, mục 10 D-T2): `max_turns` 12, `max_tool_calls` 40, cộng với kiểm tra chi phí trước mỗi lần gọi đã có.
 
-## 7. Mô tả tool là dữ liệu có version
+## 7. Mô tả tool là dữ liệu, không có version
 
-- File `modules/workflow/requirements_engineering/tools/<tool>.v<n>.md`, cùng quy ước frontmatter với prompt (hiện đã có `tools/search_web.md` không version).
-- Definition khai báo cho mỗi role: danh sách tool và version của mô tả, cạnh `prompt_version`:
+- File `modules/workflow/requirements_graph/prompts/tools/<tool>.md`, cùng quy ước với file prompt: comment cho người sửa không tới model, placeholder viết `{{ name }}`. Hiện đã có `search_web.md`, đọc bằng `load_tool_description`.
+- Mỗi tool có một mô tả duy nhất, mọi role gọi tool đó đọc cùng mô tả. Definition khai báo cho mỗi role, trong `execution.tools`, danh sách tên tool, cạnh `prompt_version`:
 
 ```json
-{ "key": "analyst", "prompt_version": 3,
-  "tools": [ { "name": "transcript_search", "version": 1 }, ... ],
-  "loop": { "max_turns_parameter": "analyst_max_turns" } }
+{ "key": "analyst", "prompt_version": 4,
+  "execution": {
+    "mode": "tool_loop",
+    "tools": [ { "name": "transcript_search" }, ... ],
+    "max_turns_parameter": "analyst_max_turns",
+    "max_tool_calls_parameter": "analyst_max_tool_calls" } }
 ```
 
-- Đổi mô tả tool là một version mới, như prompt; run cũ giữ version của nó (`nfr:old-runs`).
+- Mô tả tool không có version. Lý do: nếu có version, mỗi lần sửa mô tả một tool phải nâng version của mọi definition dùng tool đó, trong khi mô tả tool chỉ nói tool làm gì và schema của tool đã cố định phần hợp đồng. Một thay đổi về hành vi của role nằm ở prompt của role, vốn có version. Hệ quả: run cũ đọc mô tả mới nhất của tool khi chạy lại.
 - Thứ tự tool trong danh sách cố định theo definition, để phần tool definitions của request không đổi giữa các lượt (prompt cache).
 
 ## 8. Dùng lại read tool của assistant

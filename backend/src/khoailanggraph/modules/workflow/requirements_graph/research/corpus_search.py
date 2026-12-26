@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from importlib import resources
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field, create_model
@@ -33,7 +32,7 @@ from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessag
 from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords
 from khoailanggraph.shared.agents.tools import read_tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
-from khoailanggraph.shared.files.prompt_files import fill, load_text
+from khoailanggraph.shared.files.prompt_files import fill, load_text, load_tool_description
 from khoailanggraph.shared.search.contract import SearchHit
 from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
@@ -130,9 +129,7 @@ def _search_web_schema() -> type[SearchWebArguments]:
 # The key of the tool in the `tools` of the definition: its title, its words and its mark.
 SEARCH_TOOL = "search"
 
-SEARCH_TOOL_DESCRIPTION = (
-    (resources.files(__package__) / "search_web.md").read_text(encoding="utf-8").strip()
-)
+SEARCH_TOOL_DESCRIPTION = load_tool_description(workflow_definition.GRAPH_PACKAGE, "search_web")
 
 
 SearchWeb = _search_web_schema()
