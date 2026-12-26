@@ -380,8 +380,8 @@ StepExecution.run(step):
   7. result   = role.execute(context)
        ContextBuilder builds the messages from the recipe of the role
        StructuredOutputAgent: one structured call, and its output is written to changes
-       ToolLoopAgent: AgentLoop runs, its tools write to changes,
-                  and step_submit calls changes.check_complete()
+       ToolLoopAgent: AgentLoop runs, each write tool changes `changes`
+                  all or nothing, and step_submit hands in the rest
   8. In one short transaction:
        save changes (the rules and the stale check run again)
        save the report, the notes and the consumed directives
