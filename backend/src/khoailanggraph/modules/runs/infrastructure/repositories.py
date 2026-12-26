@@ -151,10 +151,12 @@ class SqlRunRepository(RunRepository):
         return run_of_row(row)
 
     async def save(self, run: Run) -> None:
-        """Keep the status of the run and when it finished."""
+        """Keep the status of the run, when it finished, and the last event it wrote."""
         row = await self._db.get_one(RunRow, run.id)
         row.status = run.status
         row.finished_at = run.finished_at
+        row.last_event_id = run.last_event_id
+        row.updated_at = run.updated_at
         await self._db.flush()
 
 

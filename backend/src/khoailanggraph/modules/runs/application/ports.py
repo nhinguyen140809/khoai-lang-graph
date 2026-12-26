@@ -7,15 +7,29 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.domain.run_choices import RunChoices
     from khoailanggraph.modules.workflow import StageName
+    from khoailanggraph.shared.types.run_event_type import RunEventType
 
 # The check of whether a user, the second argument, may open a project, the first one.
 type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]
+
+
+class RunEventsBesideWalk(Protocol):
+    """The events of a run that may be walking, written apart from the walk: the walk may hold the
+    row of the run while it waits for the next sequence, so the event is never written in a
+    transaction that also holds the run."""
+
+    async def commit_and_append(
+        self, run_id: RunId, event: RunEventType, data: Mapping[str, object]
+    ) -> int:
+        """Commit what the transaction wrote, then write and commit the next event of the run;
+        returns its sequence."""
+        ...
 
 
 class MonthlyBudget(Protocol):

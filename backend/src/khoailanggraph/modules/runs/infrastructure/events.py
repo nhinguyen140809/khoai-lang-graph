@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
+from khoailanggraph.modules.runs.application.ports import RunEventsBesideWalk
 from khoailanggraph.modules.runs.application.run_event_log import RunEventLog
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
 from khoailanggraph.shared.database.json_bytes import json_bytes
@@ -101,3 +102,17 @@ async def append_event_beside_walk(
     )
     await session.commit()
     return row.sequence
+
+
+class SqlRunEventsBesideWalk(RunEventsBesideWalk):
+    """The events of a run written apart from its walk, through the session of a request."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def commit_and_append(
+        self, run_id: RunId, event: RunEventType, data: Mapping[str, object]
+    ) -> int:
+        """See the port."""
+        await self._session.commit()
+        return await append_event_beside_walk(self._session, run_id, event, data)

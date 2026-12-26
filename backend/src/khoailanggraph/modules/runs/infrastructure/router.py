@@ -18,7 +18,7 @@ from sqlalchemy import select
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.runs.application.run_retry import RunRetry  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.runs.domain import messages
-from khoailanggraph.modules.runs.infrastructure import events, outputs, review_router, schemas
+from khoailanggraph.modules.runs.infrastructure import outputs, review_router, schemas
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     OwnedRun,
     OwnedRunRow,
@@ -57,7 +57,6 @@ from khoailanggraph.shared.types.errors import (
 )
 from khoailanggraph.shared.types.media_types import MediaType
 from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -286,11 +285,5 @@ async def cancel_run(
     """Stop an unfinished run: the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
     already written stay. A finished run responds 409. Takes the lock of the thread first."""
-    await cancellation.cancel(run_id)
-    await db.commit()
-    done = {"status": RunStatus.CANCELLED}
-    last = await events.append_event_beside_walk(db, run_id, RunEventType.DONE, done)
-    row = await db.get_one(RunRow, run_id)
-    row.last_event_id = last
-    await db.flush()
-    return outputs.run_output(run_of_row(row), await usage_of_run(db, run_id))
+    run = await cancellation.cancel(run_id)
+    return outputs.run_output(run, await usage_of_run(db, run_id))
