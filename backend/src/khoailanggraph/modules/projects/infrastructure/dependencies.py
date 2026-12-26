@@ -25,17 +25,22 @@ from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.projects.application.ports import (
         AgentRoles,
         ItemCounts,
+        ProjectDataEraser,
         RunDefaultsRules,
         RunOverview,
         UnfinishedRuns,
     )
+
+
+# Builds the eraser of a module over the database session of a deletion.
+type ProjectDataEraserFactory = Callable[[AsyncSession], ProjectDataEraser]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -47,6 +52,9 @@ class ProjectPorts:
     run_overview: Callable[[AsyncSession], RunOverview]
     unfinished_runs: Callable[[AsyncSession], UnfinishedRuns]
     item_counts: Callable[[AsyncSession], ItemCounts]
+    # The erasers of the data of a project, in the order in which they run: a module whose rows
+    # refer to the rows of another module comes first.
+    data_erasers: Sequence[ProjectDataEraserFactory]
     run_defaults_rules: RunDefaultsRules
     agent_roles: AgentRoles
 
@@ -60,6 +68,7 @@ def user_projects(request: Request, db: deps.DbSession) -> Projects:
     return Projects(
         SqlProjectRepository(db),
         runs=ports.unfinished_runs(db),
+        data_erasers=[erase(db) for erase in ports.data_erasers],
         default_output_language=accounts_facade(db).default_output_language,
         change_rules=ProjectChangeRules(
             run_defaults_rules=ports.run_defaults_rules, agent_roles=ports.agent_roles

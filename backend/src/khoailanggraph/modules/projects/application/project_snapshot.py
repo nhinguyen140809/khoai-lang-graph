@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProjectSnapshot:
-    """A project that is not deleted, as it was when it was read."""
+    """A project as it was when it was read."""
 
     id: ProjectId
     owner_id: UserId

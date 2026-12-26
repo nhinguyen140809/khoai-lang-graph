@@ -26,7 +26,7 @@ class FileStorage:
 
     async def delete(self, key: str) -> None:
         """Drop the file of a key; a key whose file is gone already is no error."""
-        await to_thread.run_sync(self._remove, key)
+        await to_thread.run_sync(self.remove, key)
 
     def read(self, key: str) -> bytes:
         """The content of the file of a key, for a caller that does not await."""
@@ -37,7 +37,8 @@ class FileStorage:
         path = self._directory / key
         return path if path.is_file() else None
 
-    def _remove(self, key: str) -> None:
+    def remove(self, key: str) -> None:
+        """Drop the file of a key without awaiting; a key whose file is gone already is no error."""
         (self._directory / key).unlink(missing_ok=True)
 
     def _write(self, key: str, content: bytes) -> None:

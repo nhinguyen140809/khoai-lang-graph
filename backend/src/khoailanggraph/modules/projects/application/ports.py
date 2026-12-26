@@ -89,3 +89,12 @@ class AgentRoles(Protocol):
     def model_problems(self, agent_role: AgentRole, model_id: ModelId) -> list[str]:
         """Why a model may not serve an agent role; empty when it may."""
         ...
+
+
+class ProjectDataEraser(Protocol):
+    """The data of a project that one module keeps, which is erased when the project is deleted.
+    It never commits: the erasers of a deletion run in one transaction."""
+
+    async def erase(self, project_id: ProjectId) -> None:
+        """Delete everything that the module keeps for the project."""
+        ...

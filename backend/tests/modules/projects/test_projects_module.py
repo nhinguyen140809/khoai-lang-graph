@@ -16,6 +16,7 @@ from khoailanggraph.modules.projects.application.first_run import FirstRunNaming
 from khoailanggraph.modules.projects.application.ports import (
     AgentRoles,
     ItemCounts,
+    ProjectDataEraser,
     RunDefaultsRules,
     RunOverview,
     UnfinishedRunCounts,
@@ -63,7 +64,6 @@ def _project(
     owner_id: UserId,
     *,
     status: ProjectStatus = ProjectStatus.ACTIVE,
-    deleted_at: datetime | None = None,
 ) -> Project:
     return Project(
         id=ProjectId(uuid4()),
@@ -76,7 +76,6 @@ def _project(
         last_activity_at=NOW,
         created_at=EARLIER,
         updated_at=EARLIER,
-        deleted_at=deleted_at,
     )
 
 
@@ -100,6 +99,9 @@ class InMemoryProjectRepository(ProjectRepository):
 
     async def save(self, project: Project) -> None:
         self.projects[project.id] = project
+
+    async def remove(self, project: Project) -> None:
+        del self.projects[project.id]
 
 
 class FakeRunActivity(RunOverview, UnfinishedRuns):
@@ -164,12 +166,24 @@ async def _vietnamese(user_id: UserId) -> Language:
     return Language.VI
 
 
+class FakeProjectDataEraser(ProjectDataEraser):
+    def __init__(self, name: str, erased: list[str]) -> None:
+        self._name = name
+        self._erased = erased
+
+    async def erase(self, project_id: ProjectId) -> None:
+        self._erased.append(self._name)
+
+
 def _projects(
-    repository: InMemoryProjectRepository, runs: FakeRunActivity | None = None
+    repository: InMemoryProjectRepository,
+    runs: FakeRunActivity | None = None,
+    erasers: Sequence[ProjectDataEraser] = (),
 ) -> Projects:
     return Projects(
         repository,
         runs=runs or FakeRunActivity(),
+        data_erasers=erasers,
         default_output_language=_vietnamese,
         change_rules=ProjectChangeRules(
             run_defaults_rules=FakeRunDefaultsRules(), agent_roles=FakeAgentRoles()
@@ -191,13 +205,13 @@ async def _code_of(awaitable: Awaitable[object]) -> ErrorCode:
     return raised.value.code
 
 
-async def test_only_the_owner_opens_a_project_that_is_not_deleted() -> None:
+async def test_only_the_owner_opens_a_project() -> None:
     owner = UserId(uuid4())
-    own, deleted = _project(owner), _project(owner, deleted_at=NOW)
-    access = ProjectAccess(InMemoryProjectRepository(own, deleted))
+    own = _project(owner)
+    access = ProjectAccess(InMemoryProjectRepository(own))
     assert await access.open_project(own.id, owner) is own
     assert await _code_of(access.open_project(own.id, UserId(uuid4()))) == ErrorCode.NOT_FOUND
-    assert await _code_of(access.open_project(deleted.id, owner)) == ErrorCode.NOT_FOUND
+    assert await _code_of(access.open_project(ProjectId(uuid4()), owner)) == ErrorCode.NOT_FOUND
 
 
 async def test_a_new_project_without_a_language_takes_the_language_of_its_owner() -> None:
@@ -302,32 +316,6 @@ async def test_a_status_that_the_project_has_already_changes_nothing() -> None:
     assert project.updated_at == EARLIER
 
 
-@pytest.mark.parametrize("operation", ["update", "delete"])
-async def test_a_deleted_project_takes_no_change(operation: str) -> None:
-    project = _project(UserId(uuid4()), deleted_at=EARLIER)
-    projects = _projects(InMemoryProjectRepository(project))
-
-    changing = (
-        projects.update(
-            project, ProjectChanges(given=frozenset({ProjectField.NAME}), name="Coaching")
-        )
-        if operation == "update"
-        else projects.delete(project)
-    )
-
-    assert await _code_of(changing) == ErrorCode.NOT_FOUND
-    assert (project.name, project.deleted_at) == ("Mentoring", EARLIER)
-
-
-async def test_a_project_with_an_unfinished_run_is_not_deleted() -> None:
-    project = _project(UserId(uuid4()))
-    deleting = _projects(
-        InMemoryProjectRepository(project), FakeRunActivity(unfinished=True)
-    ).delete(project)
-    assert await _code_of(deleting) == ErrorCode.INVALID_STATE
-    assert project.deleted_at is None
-
-
 async def test_a_list_filter_of_no_run_keeps_only_the_projects_without_a_run() -> None:
     owner = UserId(uuid4())
     summaries = _summaries(InMemoryProjectRepository(_project(owner)))
@@ -383,3 +371,28 @@ def test_every_field_of_a_change_of_the_api_is_a_project_field() -> None:
     api_names = {PROJECT_API_NAMES.get(field, field) for field in ProjectField}
     assert set(ProjectPatch.model_fields) == api_names
     assert set(PROJECT_API_NAMES) <= {str(field) for field in Project.__dataclass_fields__}
+
+
+async def test_deleting_a_project_erases_its_data_in_order_and_removes_the_project() -> None:
+    project = _project(UserId(uuid4()))
+    repository = InMemoryProjectRepository(project)
+    erased: list[str] = []
+    erasers = [FakeProjectDataEraser(name, erased) for name in ("runs", "threads")]
+
+    await _projects(repository, erasers=erasers).delete(project)
+
+    assert (erased, project.id in repository.projects) == (["runs", "threads"], False)
+
+
+async def test_a_project_with_an_unfinished_run_keeps_its_data() -> None:
+    project = _project(UserId(uuid4()))
+    erased: list[str] = []
+
+    with pytest.raises(AppError):
+        await _projects(
+            InMemoryProjectRepository(project),
+            FakeRunActivity(unfinished=True),
+            [FakeProjectDataEraser("runs", erased)],
+        ).delete(project)
+
+    assert erased == []

@@ -29,11 +29,11 @@ class ProjectsFacade:
         self._initial_messages = initial_messages
 
     async def open_project(self, project_id: ProjectId, user_id: UserId) -> ProjectSnapshot:
-        """The project, when the user owns it and it is not deleted; `not_found` otherwise."""
+        """The project, when the user owns it; `not_found` otherwise."""
         return ProjectSnapshot.of(await self._access.open_project(project_id, user_id))
 
     async def is_open_to(self, project_id: ProjectId, user_id: UserId) -> bool:
-        """Whether the user owns the project and it is not deleted."""
+        """Whether the user owns the project."""
         return await self._access.is_open_to(project_id, user_id)
 
     async def ids_open_to(self, user_id: UserId) -> Sequence[ProjectId]:
@@ -42,7 +42,7 @@ class ProjectsFacade:
 
     async def project_of_any_owner(self, project_id: ProjectId) -> ProjectSnapshot | None:
         """The project, whoever owns it, for a caller that checked the user through something of
-        the project; None when it is missing or deleted."""
+        the project; None when it is missing."""
         project = await self._access.project_of_any_owner(project_id)
         return None if project is None else ProjectSnapshot.of(project)
 
@@ -59,7 +59,7 @@ class SyncProjectsFacade:
         self._naming = naming
 
     def project_of_any_owner(self, project_id: ProjectId) -> ProjectSnapshot | None:
-        """The project of a run, whoever owns it; None when it is missing or deleted."""
+        """The project of a run, whoever owns it; None when it is missing."""
         project = self._naming.project_of_any_owner(project_id)
         return None if project is None else ProjectSnapshot.of(project)
 

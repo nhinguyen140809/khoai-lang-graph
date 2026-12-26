@@ -37,9 +37,8 @@ class FirstRunNaming:
         self._projects = projects
 
     def project_of_any_owner(self, project_id: ProjectId) -> Project | None:
-        """The project with this id, whoever owns it; None when it is missing or deleted."""
-        project = self._projects.by_id(project_id)
-        return None if project is None else project.unless_deleted()
+        """The project with this id, whoever owns it; None when it is missing."""
+        return self._projects.by_id(project_id)
 
     def name_from_idea(self, project_id: ProjectId, idea: str) -> str | None:
         """Name the project after the idea, when it has no name. The name given, or None."""
