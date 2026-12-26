@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.documents import sync_documents_facade
+from khoailanggraph.modules.documents.adapters import sync_documents_facade
 from khoailanggraph.modules.workflow import upload_hit
 
 if TYPE_CHECKING:
