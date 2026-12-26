@@ -16,7 +16,7 @@ import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
 from khoailanggraph.composition import document_search
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
-from khoailanggraph.modules.execution.application.starting_state import settle_asked_idea
+from khoailanggraph.modules.execution.application.resumption.starting_state import settle_asked_idea
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     HumanDecisionRow,

@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.execution.application.run_walk import RunWalk
+from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
 from support.api_helpers import TASK
 from support.api_runs import (
     app,

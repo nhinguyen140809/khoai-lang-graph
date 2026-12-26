@@ -13,7 +13,7 @@ from structlog.contextvars import merge_contextvars
 
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.main import create_app
-from khoailanggraph.modules.execution.infrastructure import jobs
+from khoailanggraph.modules.execution.infrastructure.walk import run_jobs
 from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from support.params import as_params
 from support.settings import make_settings
@@ -99,9 +99,9 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
             structlog.get_logger("test").info("walked")
             return following[self.run_id]
 
-    monkeypatch.setattr(jobs, "RunExecution", LoggingWalker)
+    monkeypatch.setattr(run_jobs, "RunExecution", LoggingWalker)
 
     with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
-        jobs.run_job(cast("Engine", None), first, cast("RunJobDependencies", None))
+        run_jobs.run_job(cast("Engine", None), first, cast("RunJobDependencies", None))
 
     assert [line.get("run_id") for line in lines] == [str(first), str(second)]

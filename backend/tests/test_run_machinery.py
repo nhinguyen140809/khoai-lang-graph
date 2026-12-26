@@ -16,9 +16,9 @@ from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
-from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.execution.infrastructure.journal import SqlRunJournal
-from khoailanggraph.modules.execution.infrastructure.recovery import recover_runs
+from khoailanggraph.modules.execution.infrastructure.recording.change_sets import run_unit_of_work
+from khoailanggraph.modules.execution.infrastructure.recording.journal import SqlRunJournal
+from khoailanggraph.modules.execution.infrastructure.run_recovery import recover_runs
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import analyst
