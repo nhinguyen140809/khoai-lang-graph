@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 from structlog.testing import capture_logs
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
+from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.assistant.infrastructure.service import Asked, decide
@@ -46,7 +47,6 @@ from khoailanggraph.modules.workflow.domain.run_config import RunConfig
 from khoailanggraph.shared.database.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.settings import get_settings
 from khoailanggraph.shared.settings.database import DatabaseSettings
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -251,6 +251,7 @@ async def ask(sample: SampleProject, message: Message) -> Answer:
                 content=message.message,
                 user_id=project.owner_id,
                 settings=settings.runs,
+                usage=settings.usage,
                 limits=settings.assistant,
                 clients=ModelClients(load_registry(settings.llm), settings.llm),
                 run_config=RunConfig(models={}, review_checkpoints=[]),

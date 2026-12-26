@@ -20,6 +20,7 @@ from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.domain.content.registry import all_kinds, schema_dict
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.assistant import AssistantSettings
 from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
 from khoailanggraph.modules.assistant.infrastructure.tools.guide import task_pages
 from khoailanggraph.modules.assistant.infrastructure.tools.vocabulary import normal, vocabulary
@@ -30,7 +31,6 @@ from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunR
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, cost_ledger
 from khoailanggraph.modules.workflow import RunConfig, RunParameters, StepStatus
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
-from khoailanggraph.shared.settings import AssistantSettings
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.run_status import RunStatus

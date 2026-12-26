@@ -24,7 +24,7 @@ class RunExecutionMode(StrEnum):
 
 
 class RunSettings(EnvSettings):
-    """The execution, the default reviews, the budget and the time limits of runs."""
+    """The execution, the default reviews and the time limits of runs."""
 
     run_execution: RunExecutionMode = RunExecutionMode.BACKGROUND
     # The reviews a run pauses for when neither the request, the project nor the user settings
@@ -32,9 +32,6 @@ class RunSettings(EnvSettings):
     default_review_checkpoints: Annotated[
         list[str] | None, InFile("runs.defaults.review_checkpoints")
     ]
-    # The budget of a user per calendar month in UTC (US dollars) when the user has none of
-    # their own; None means no limit.
-    default_monthly_budget_usd: Annotated[float | None, InFile("runs.defaults.monthly_budget_usd")]
     # Time limits: a node may work this long before its next call to a model is
     # refused (error code `timeout`), and a tool call (search, documents) this long.
     step_timeout: Annotated[Duration, InFile("runs.step_timeout")]

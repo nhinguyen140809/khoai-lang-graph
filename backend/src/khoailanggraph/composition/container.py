@@ -21,6 +21,7 @@ from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.modules import artifacts, execution, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
+    AUTH_SETTINGS,
     AccountPorts,
 )
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
@@ -39,17 +40,22 @@ from khoailanggraph.modules.projects.infrastructure.dependencies import (
     PROJECT_PORTS,
     ProjectPorts,
 )
-from khoailanggraph.modules.runs.infrastructure.dependencies import RUN_PORTS, RunPorts
+from khoailanggraph.modules.runs.infrastructure.dependencies import (
+    RUN_PORTS,
+    RUN_SETTINGS,
+    RunPorts,
+)
 from khoailanggraph.modules.threads.infrastructure.dependencies import THREAD_PORTS, ThreadPorts
 from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TRACE_LINK_PORTS,
     TraceLinkPorts,
 )
+from khoailanggraph.modules.usage.infrastructure.dependencies import USAGE_SETTINGS
 from khoailanggraph.modules.workflow import latest_link_types
 from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
 from khoailanggraph.shared.http.app_state import (
+    PLATFORM_SETTINGS,
     SESSION_FACTORY,
-    SETTINGS,
     SYNC_ENGINE,
     AppKey,
     AppState,
@@ -110,7 +116,10 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     """Provide each value that the app reads under its key, from the providers of the container."""
     state = AppState()
     CONTAINER.provide(state, lambda: container)
-    SETTINGS.provide(state, container.settings)
+    PLATFORM_SETTINGS.provide(state, container.settings)
+    AUTH_SETTINGS.provide(state, lambda: container.settings().auth)
+    RUN_SETTINGS.provide(state, lambda: container.settings().runs)
+    USAGE_SETTINGS.provide(state, lambda: container.settings().usage)
     SESSION_FACTORY.provide(state, container.session_factory)
     SYNC_ENGINE.provide(state, container.sync_engine)
     RATE_LIMITER.provide(state, container.rate_limiter)

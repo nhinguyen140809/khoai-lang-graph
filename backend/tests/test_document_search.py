@@ -19,8 +19,8 @@ from khoailanggraph.shared.types.language import Language
 from support.settings import make_settings
 
 if TYPE_CHECKING:
+    from khoailanggraph.composition.settings import Settings
     from khoailanggraph.shared.search.contract import DocumentSearch
-    from khoailanggraph.shared.settings import Settings
 
 TIMES = make_settings(
     research_specialist_ratio=0.5,

@@ -44,6 +44,12 @@ from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 from khoailanggraph.modules.workflow.prompts import LoadedPrompt, assemble_prompt
 from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, stage_names
+from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import AgentSettings
+from khoailanggraph.modules.workflow.requirements_engineering.decision_settings import (
+    DecisionFallback,
+    DecisionProvider,
+    DecisionSettings,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
     WorkflowDefinition,
     definition_at,
@@ -100,6 +106,7 @@ __all__ = [
     "DEFAULT_MAX_STEPS",
     "MAIN_WORKFLOW",
     "OTHER_OPTION",
+    "AgentSettings",
     "ArtifactDirectiveRecord",
     "ArtifactRef",
     "AskedQuestion",
@@ -108,6 +115,9 @@ __all__ = [
     "CheckpointPurpose",
     "CommandEntry",
     "CommandNeed",
+    "DecisionFallback",
+    "DecisionProvider",
+    "DecisionSettings",
     "DirectiveItem",
     "DirectiveItemRole",
     "DirectiveKind",

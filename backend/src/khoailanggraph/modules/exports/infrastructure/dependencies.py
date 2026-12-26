@@ -41,7 +41,7 @@ from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
-    from khoailanggraph.shared.settings import Settings
+    from khoailanggraph.shared.settings import PlatformSettings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -57,12 +57,12 @@ class ExportPorts:
 EXPORT_PORTS: AppKey[ExportPorts] = AppKey("export_ports")
 
 
-def _file_storage(settings: Settings) -> LocalExportFileStorage:
+def _file_storage(settings: PlatformSettings) -> LocalExportFileStorage:
     return LocalExportFileStorage(settings.storage.exports_dir)
 
 
 def export_creation(
-    request: Request, db: deps.DbSession, settings: deps.CurrentSettings
+    request: Request, db: deps.DbSession, settings: deps.CurrentPlatformSettings
 ) -> ExportCreation:
     """Making the file of an export from the documents of the project, into the directory of the
     settings."""
@@ -86,7 +86,7 @@ def export_queries(db: deps.DbSession) -> ExportQueries:
     return ExportQueries(SqlExportRepository(db))
 
 
-def export_access(db: deps.DbSession, settings: deps.CurrentSettings) -> ExportAccess:
+def export_access(db: deps.DbSession, settings: deps.CurrentPlatformSettings) -> ExportAccess:
     """Finding the export of a user and its file."""
     return ExportAccess(
         SqlExportRepository(db), _file_storage(settings), projects_facade(db).is_open_to

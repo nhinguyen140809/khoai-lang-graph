@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.app_state import settings_of
+from khoailanggraph.shared.http.app_state import platform_settings_of
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.idempotency_keys import IdempotencyKeyRow
 from khoailanggraph.shared.http.request_state import user_id_of
@@ -58,7 +58,7 @@ async def keyed(request: Request) -> KeyedRequest:
     except ValueError:
         body = raw
     digest = hashlib.sha256(scope.encode("utf-8") + b"\n" + body).hexdigest()
-    lifetime = settings_of(request.app).http.idempotency_key_lifetime
+    lifetime = platform_settings_of(request.app).http.idempotency_key_lifetime
     return KeyedRequest(request.headers.get("Idempotency-Key"), scope, digest, lifetime)
 
 

@@ -11,12 +11,11 @@ import pytest
 
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
-from khoailanggraph.modules.assistant import DecisionKind, ToolName
+from khoailanggraph.modules.assistant import AssistantSettings, DecisionKind, ToolName
 from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.workflow import RunConfig
 from khoailanggraph.modules.workflow.shared.catalogs import command_catalog
-from khoailanggraph.shared.settings import AssistantSettings
 from support.scripts import load_script
 
 if TYPE_CHECKING:

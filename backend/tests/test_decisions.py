@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from khoailanggraph.modules.execution import HookedModelClients
-from khoailanggraph.modules.model_access import ModelClients, load_registry
+from khoailanggraph.modules.model_access import LlmSettings, ModelClients, load_registry
+from khoailanggraph.modules.workflow import DecisionProvider, DecisionSettings
 from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
     DecisionAnswer,
     DecisionResult,
@@ -21,7 +22,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
 from khoailanggraph.modules.workflow.requirements_engineering.mock_decision_model import (
     MockDecisionModel,
 )
-from khoailanggraph.shared.settings import DecisionProvider, DecisionSettings, LlmSettings
 
 
 def test_spec_model_round_trips() -> None:

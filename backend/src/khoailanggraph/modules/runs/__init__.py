@@ -35,6 +35,7 @@ from khoailanggraph.modules.runs.infrastructure.project_activity import (
     SqlUnfinishedRuns,
 )
 from khoailanggraph.modules.runs.infrastructure.project_run_reads import project_run_reads
+from khoailanggraph.modules.runs.infrastructure.run_settings import RunExecutionMode, RunSettings
 from khoailanggraph.modules.runs.infrastructure.run_step_store import run_step_store
 from khoailanggraph.modules.runs.infrastructure.run_store import run_store
 from khoailanggraph.modules.runs.infrastructure.run_usage import sync_usage_of_run, usage_of_run
@@ -62,10 +63,12 @@ __all__ = [
     "RunChoices",
     "RunDirectiveSink",
     "RunEventLog",
+    "RunExecutionMode",
     "RunFailure",
     "RunPolicy",
     "RunRequestLimit",
     "RunSchema",
+    "RunSettings",
     "RunStep",
     "RunStepStore",
     "RunStore",

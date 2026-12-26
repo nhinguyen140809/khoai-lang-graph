@@ -11,8 +11,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import (
+        AgentSettings,
+    )
     from khoailanggraph.shared.search.contract import SearchResult
-    from khoailanggraph.shared.settings import AgentSettings
 
 _VOICE_WORDS = {
     Voice.FIRST_HAND: "the people speak",

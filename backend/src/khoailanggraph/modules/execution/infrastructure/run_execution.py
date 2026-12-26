@@ -161,7 +161,7 @@ class RunExecution:
     def _month_budget(self, session: Session, run: Run) -> float | None:
         """What the user who started the run may spend in a month."""
         budget = sync_budget_repository(session).limit_usd_of(run.started_by, BudgetPeriod.MONTH)
-        settings = self.dependencies.runs
+        settings = self.dependencies.usage
         return settings.default_monthly_budget_usd if budget is None else budget
 
     def _walk(self, state: REState) -> None:
