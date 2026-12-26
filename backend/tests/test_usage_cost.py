@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.modules.model_access import cost_of, zero_usage
+from khoailanggraph.modules.model_access import cost_of
 from khoailanggraph.modules.model_access.domain.model_registry import ModelFacts
+from khoailanggraph.modules.usage import UsageTotals
 
 MILLION = 1_000_000
-USED = zero_usage() | {
-    "input_tokens": MILLION,
-    "cache_read_tokens": MILLION,
-    "cache_write_tokens": MILLION,
-    "output_tokens": MILLION,
-}
+USED = UsageTotals(
+    input_tokens=MILLION,
+    cache_read_tokens=MILLION,
+    cache_write_tokens=MILLION,
+    output_tokens=MILLION,
+)
 
 
 @pytest.mark.parametrize(

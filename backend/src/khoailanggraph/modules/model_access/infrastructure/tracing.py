@@ -9,7 +9,7 @@ import langsmith
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.outputs import ChatGeneration
 
-from khoailanggraph.modules.model_access.infrastructure.usage import UsageHandler
+from khoailanggraph.modules.model_access.infrastructure.usage_handler import UsageHandler
 from khoailanggraph.shared.observability.genai import (
     TokenCounts,
     open_model_call,
@@ -87,7 +87,7 @@ class ModelCallTracer(BaseCallbackHandler):
                 counted.cache_write_tokens,
             ),
         )
-        span.set({"khoai.cost_usd": counted.usage(self._prices, 0)["cost_usd"]})
+        span.set({"khoai.cost_usd": counted.usage(self._prices, 0).cost_usd})
         span.end()
 
     def on_llm_error(

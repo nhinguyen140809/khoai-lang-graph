@@ -12,7 +12,7 @@ keeps the answer and what deciding cost.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import structlog
@@ -38,9 +38,9 @@ from khoailanggraph.modules.assistant.infrastructure.tools import (
     known_tools,
     run_tool,
 )
-from khoailanggraph.modules.model_access import Usage, zero_usage
 from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
+from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -96,7 +96,7 @@ class AssistantOutcome:
 
     decision: AssistantDecision
     model_id: str
-    usage: Usage
+    usage: UsageTotals
     # What the reads looked at: the references of the answer.
     reads: ReadLog
     # The messages that came while the assistant worked and that it read in a later step.
@@ -239,11 +239,11 @@ class _Work:
     arrivals: list[ThreadMessage] = field(default_factory=list)
 
 
-def _usage_of(work: _Work) -> Usage:
+def _usage_of(work: _Work) -> UsageTotals:
     elapsed_ms = int((time.monotonic() - work.started) * 1000)
     if not work.model_id:
-        return zero_usage()
-    return Usage({**work.call_hooks.usage, "duration_ms": elapsed_ms})
+        return UsageTotals()
+    return replace(work.call_hooks.usage, duration_ms=elapsed_ms)
 
 
 async def _tell_usage(watcher: Watcher | None, work: _Work) -> None:

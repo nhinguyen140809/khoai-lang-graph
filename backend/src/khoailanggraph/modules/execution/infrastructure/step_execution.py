@@ -5,13 +5,12 @@ checkpoint."""
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import step_results
 from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona
-from khoailanggraph.modules.model_access import Usage, add_usage, zero_usage
 from khoailanggraph.modules.runs import ReviewRequest, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
@@ -46,7 +45,7 @@ class StepExecution:
     step: RunStep | None = None
     # What the node of the step returned so far.
     returned: NodeReturn = field(default_factory=workflow.REStateUpdate)
-    usage: Usage = field(default_factory=zero_usage)
+    usage: UsageTotals = field(default_factory=UsageTotals)
     calls: int = 0
     model_id: ModelId | None = None
     started: float = 0.0
@@ -82,7 +81,7 @@ class StepExecution:
         self.started = time.monotonic()
         self.text_buffer = []
         self.returned = {}
-        self.usage = zero_usage()
+        self.usage = UsageTotals()
         self.calls = 0
         self.model_id = None
         journal = walk.journal
@@ -163,7 +162,7 @@ class StepExecution:
                 "node": step.node,
                 "step_id": str(step.id),
                 "status": step.status,
-                "usage": self.usage,
+                "usage": asdict(self.usage),
             },
         )
         self._record_checkpoint(step)
@@ -237,17 +236,17 @@ class StepExecution:
             review_artifacts=review_artifacts,
         )
 
-    def add_call(self, model_id: ModelId, usage: Usage) -> None:
+    def add_call(self, model_id: ModelId, usage: UsageTotals) -> None:
         """A call of a model ended: its usage counts for the step and the run, and is stored."""
         self.flush_text()
-        self.usage = add_usage(self.usage, usage)
-        self.walk.run_usage = add_usage(self.walk.run_usage, usage)
+        self.usage = self.usage.plus(usage)
+        self.walk.run_usage = self.walk.run_usage.plus(usage)
         self.calls += 1
         self.model_id = model_id
         self.store_calls()
         self.record_cost(model_id, usage)
 
-    def record_cost(self, model_id: ModelId, usage: Usage) -> None:
+    def record_cost(self, model_id: ModelId, usage: UsageTotals) -> None:
         """Keep what a call cost the user in the ledger of the costs, as a cost of its step."""
         if (step := self.step) is None:
             return
@@ -260,7 +259,7 @@ class StepExecution:
                 source_id=step.id,
                 agent_role=step.agent_role,
                 model_id=model_id,
-                usage=UsageTotals(**usage),
+                usage=usage,
                 occurred_at=utcnow(),
             )
         )

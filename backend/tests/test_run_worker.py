@@ -60,7 +60,6 @@ if TYPE_CHECKING:
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.shared.jobs import Claim, JobHandler
     from khoailanggraph.shared.types.model_id import ModelId
 
@@ -427,7 +426,7 @@ async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
     assert claim is not None
     record = RunCallHooks.after_call
 
-    def stopping(gate: RunCallHooks, model_id: ModelId, usage: Usage) -> None:
+    def stopping(gate: RunCallHooks, model_id: ModelId, usage: UsageTotals) -> None:
         record(gate, model_id, usage)
         raise _Stop
 

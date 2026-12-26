@@ -43,12 +43,11 @@ from khoailanggraph.modules.execution.infrastructure.step_guards import (
     verdict_of,
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
-from khoailanggraph.modules.model_access import Usage
 from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import ExecutionConfig, UnfinishedRunExistsError
 from khoailanggraph.modules.runs.adapters import run_step_store, run_store, sync_usage_of_run
 from khoailanggraph.modules.threads import ThreadStage
-from khoailanggraph.modules.usage import BudgetPeriod, UsageTotals
+from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.numbering import NotNumberedError
@@ -131,7 +130,7 @@ class RunExecution:
                     trace=trace,
                     config=config,
                     limits=ExecutionConfig.model_validate(config),
-                    run_usage=_usage_of(sync_usage_of_run(session, run.id)),
+                    run_usage=sync_usage_of_run(session, run.id),
                     costs=sync_cost_ledger(session),
                     month_budget=month_budget,
                 )
@@ -293,15 +292,3 @@ class RunExecution:
             [message.id for message in waiting], run.id
         )
         return run.id
-
-
-def _usage_of(totals: UsageTotals) -> Usage:
-    """The usage of the model access with the amounts of `totals`."""
-    return Usage(
-        input_tokens=totals.input_tokens,
-        output_tokens=totals.output_tokens,
-        cache_read_tokens=totals.cache_read_tokens,
-        cache_write_tokens=totals.cache_write_tokens,
-        cost_usd=totals.cost_usd,
-        duration_ms=totals.duration_ms,
-    )

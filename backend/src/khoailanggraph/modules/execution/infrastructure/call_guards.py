@@ -51,7 +51,7 @@ class RunCostGuard(CallGuard):
     def check(self) -> None:
         """Stop the run that spent its cost limit."""
         limit = self._walk.limits.max_cost_usd
-        if limit is not None and self._walk.run_usage["cost_usd"] >= limit:
+        if limit is not None and self._walk.run_usage.cost_usd >= limit:
             msg = messages.RUN_COST_LIMIT.format(limit=limit)
             raise RunLimitError(ErrorCode.COST_LIMIT_EXCEEDED, msg)
 

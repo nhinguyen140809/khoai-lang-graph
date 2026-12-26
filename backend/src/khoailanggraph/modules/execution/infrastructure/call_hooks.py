@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.execution.infrastructure.call_guards import CallGuard
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
     from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
-    from khoailanggraph.modules.model_access import Usage
+    from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.shared.types.model_id import ModelId
 
 
@@ -48,6 +48,6 @@ class RunCallHooks(model_access.ModelCallHooks):
         for note in self.notes.feed(text):
             self.steps.stream_note(note)
 
-    def after_call(self, model_id: ModelId, usage: Usage) -> None:  # noqa: D102 - older than the rule
+    def after_call(self, model_id: ModelId, usage: UsageTotals) -> None:  # noqa: D102 - older than the rule
         self.steps.add_call(model_id, usage)
         self.walk.commit()  # paid, also when the process stops before the end of the step

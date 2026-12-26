@@ -14,9 +14,10 @@ from khoailanggraph.modules.usage.domain.budget_status import BudgetStatus
 from khoailanggraph.modules.usage.domain.calendar_months import month_of
 from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
 from khoailanggraph.modules.usage.domain.cost_source import CostSource
-from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
+from khoailanggraph.modules.usage.domain.usage_totals import COST_DECIMALS, UsageTotals
 
 __all__ = [
+    "COST_DECIMALS",
     "BudgetCheck",
     "BudgetPeriod",
     "BudgetRepository",

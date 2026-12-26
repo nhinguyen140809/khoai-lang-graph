@@ -48,11 +48,12 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.assistant.adapters import AssistantSettings
-    from khoailanggraph.modules.model_access import ModelClients, Usage
+    from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs import Run
     from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.threads import MessageId, ThreadMessage, ThreadSnapshot
+    from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
 
@@ -170,7 +171,7 @@ class _RunWatcher(Watcher):
             await self._session.commit()
         return taken
 
-    async def spent(self, model_id: str, usage: Usage) -> None:
+    async def spent(self, model_id: str, usage: UsageTotals) -> None:
         await assistant_recorder.record_cost(self._session, self._run, model_id, usage)
         await self._session.commit()  # paid, whatever happens to the reply
 

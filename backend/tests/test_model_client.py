@@ -24,7 +24,7 @@ from khoailanggraph.shared.types.vocabulary import Vocabulary
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.modules.model_access import Usage
+    from khoailanggraph.modules.usage import UsageTotals
 
 ASKED: list[ChatMessage] = [SystemMessage("You sort."), UserMessage("Sort this.")]
 # What the chat model of LangChain receives for `ASKED`.
@@ -75,7 +75,7 @@ class FakeCallHooks(ModelCallHooks):
     def on_text(self, text: str) -> None:
         del text
 
-    def after_call(self, model_id: str, usage: Usage) -> None:
+    def after_call(self, model_id: str, usage: UsageTotals) -> None:
         del model_id, usage
         self.recorded += 1
 

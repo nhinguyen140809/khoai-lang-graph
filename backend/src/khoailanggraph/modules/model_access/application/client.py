@@ -30,7 +30,7 @@ from khoailanggraph.modules.model_access.infrastructure.langchain_messages impor
     assistant_message,
     langchain_messages,
 )
-from khoailanggraph.modules.model_access.infrastructure.usage import UsageHandler
+from khoailanggraph.modules.model_access.infrastructure.usage_handler import UsageHandler
 from khoailanggraph.shared.agents.chat_messages import AssistantMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.model_client import ModelClient, ReasoningMode
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
     from khoailanggraph.modules.model_access.infrastructure.failures import CallFailure
     from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
-    from khoailanggraph.modules.model_access.infrastructure.usage import Usage
+    from khoailanggraph.modules.usage import UsageTotals
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
     from khoailanggraph.shared.agents.tokens import TokenEstimator
@@ -73,7 +73,7 @@ class ModelCallHooks(Protocol):
     def on_text(self, text: str) -> None:
         """A piece of the text the model is generating."""
 
-    def after_call(self, model_id: ModelId, usage: Usage) -> None:
+    def after_call(self, model_id: ModelId, usage: UsageTotals) -> None:
         """What the call used."""
 
 
