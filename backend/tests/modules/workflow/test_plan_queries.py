@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from khoailanggraph.modules.workflow.requirements_engineering.plan_queries import research_queries
+from khoailanggraph.modules.workflow.requirements_graph.research.plan_queries import (
+    research_queries,
+)
 
 
 def test_the_queries_follow_the_plan() -> None:

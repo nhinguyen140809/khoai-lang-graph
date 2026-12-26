@@ -11,7 +11,9 @@ from jsonschema import Draft202012Validator
 from khoailanggraph.modules.assistant import ToolName
 from khoailanggraph.modules.assistant.infrastructure.tools import READ_TOOLS
 from khoailanggraph.modules.workflow.assistance import definition as assistance
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
 from khoailanggraph.modules.workflow.shared import catalogs
 
 

@@ -8,8 +8,11 @@ import pytest
 
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.modules.workflow.requirements_engineering import review, review_outputs
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
+from khoailanggraph.modules.workflow.requirements_graph.outputs import review_outputs
+from khoailanggraph.modules.workflow.requirements_graph.step import review
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from support.workflow_document import DOCUMENT
 

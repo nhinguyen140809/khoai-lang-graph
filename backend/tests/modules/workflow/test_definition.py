@@ -13,14 +13,16 @@ from jsonschema import Draft202012Validator
 from khoailanggraph.modules.artifacts.domain.content import registry
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import PerProject
 from khoailanggraph.modules.workflow import CheckpointPurpose, NodeId, checkpoint_purpose
-from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
 from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from support.workflow_document import DOCUMENT
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+    from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         NodeDefinition,
     )
 

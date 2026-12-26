@@ -16,13 +16,15 @@ from khoailanggraph.modules.artifacts.domain.rules.placement_rules import (
     check_item_tree,
     check_parent,
 )
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.change_sets import ANALYSIS, PERSONA, PROJECT, RAW, SECTION, STORY
 from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+    from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         LinkTypeDefinition,
     )
 

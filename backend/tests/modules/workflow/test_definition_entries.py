@@ -9,7 +9,9 @@ import pytest
 from khoailanggraph.modules.artifacts.domain.kinds.links import LinkPair, LinkQuotes
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
-from khoailanggraph.modules.workflow.requirements_engineering import definition_entries as entries
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    definition_entries as entries,
+)
 from khoailanggraph.modules.workflow.shared import definition_schema
 
 if TYPE_CHECKING:

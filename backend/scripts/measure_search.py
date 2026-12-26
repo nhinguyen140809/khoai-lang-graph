@@ -33,8 +33,8 @@ from typing import TYPE_CHECKING, TypedDict
 from khoailanggraph.composition.document_search import make_document_search
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
-from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
-from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
+from khoailanggraph.modules.workflow.requirements_graph.research.document_kinds import KINDS
+from khoailanggraph.modules.workflow.requirements_graph.research.page_grading import (
     HEARD,
     PageLabels,
     Voice,
@@ -48,7 +48,7 @@ from khoailanggraph.shared.search.hits import host_of
 if TYPE_CHECKING:
     from khoailanggraph.composition.settings import Settings
     from khoailanggraph.modules.model_access import ModelClients
-    from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import (
+    from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
         AgentSettings,
     )
     from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage

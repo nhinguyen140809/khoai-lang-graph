@@ -18,19 +18,19 @@ BARE_STR = {"str", "str | None", "Mapped[str]", "Mapped[str | None]"}
 
 # The fields whose name says a closed set but whose value is not one, each with the reason.
 NOT_CLOSED_SETS: dict[str, str] = {
-    "modules.workflow.requirements_engineering.state.REState.initial_intent": (
+    "modules.workflow.requirements_graph.step.state.REState.initial_intent": (
         "the words that the user wrote to start the run"
     ),
-    "modules.workflow.requirements_engineering.state.make_initial_state.initial_intent": (
+    "modules.workflow.requirements_graph.step.state.make_initial_state.initial_intent": (
         "the words that the user wrote to start the run"
     ),
-    "modules.workflow.requirements_engineering.corpus_search.task_messages.intent": (
+    "modules.workflow.requirements_graph.research.corpus_search.task_messages.intent": (
         "the words that the user wrote to start the run"
     ),
-    "modules.workflow.requirements_engineering.outputs.NewPersona.stakeholder_type": (
+    "modules.workflow.requirements_graph.outputs.version_1_outputs.NewPersona.stakeholder_type": (
         "one of the stakeholder types that the elicitation plan of the project lists"
     ),
-    "modules.workflow.requirements_engineering.persona_outputs.NewPersonaV2.stakeholder_type": (
+    "modules.workflow.requirements_graph.outputs.persona_outputs.NewPersonaV2.stakeholder_type": (
         "one of the stakeholder types that the elicitation plan of the project lists"
     ),
     "modules.artifacts.domain.content.items.persona.PersonaContent.stakeholder_type": (

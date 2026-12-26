@@ -24,7 +24,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 )
 from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.infrastructure.tables import BudgetRow
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 from support.api_helpers import TASK
 from support.api_runs import (

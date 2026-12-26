@@ -17,8 +17,10 @@ from khoailanggraph.modules.artifacts.domain.content.faces import (
     catalog_view_lines,
     sanitize_face,
 )
-from khoailanggraph.modules.workflow.requirements_engineering import outputs
-from khoailanggraph.modules.workflow.requirements_engineering.face_output import FaceOutput
+from khoailanggraph.modules.workflow.requirements_graph.outputs import (
+    version_1_outputs as outputs,
+)
+from khoailanggraph.modules.workflow.requirements_graph.outputs.face_output import FaceOutput
 
 ADULT_FACE: dict[str, Any] = {
     "style": "plain",

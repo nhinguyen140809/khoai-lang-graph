@@ -14,7 +14,9 @@ from typing import Any
 import pytest
 
 from khoailanggraph.modules.artifacts.domain.content import registry
-from khoailanggraph.modules.workflow.requirements_engineering import definition as workflow
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as workflow,
+)
 from khoailanggraph.shared.kernel.workflow_kinds import EntryKind  # noqa: TC001 - pytest reads the annotation
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -55,7 +57,7 @@ def test_every_published_definition_version_is_served_from_the_package() -> None
 
 def test_a_prompt_of_the_docs_is_the_prompt_of_the_package() -> None:
     package = REPO_ROOT / "backend" / "src" / "khoailanggraph" / "modules" / "workflow"
-    prompts = package / "requirements_engineering" / "prompts"
+    prompts = package / "requirements_graph" / "prompts"
 
     docs = sorted((DOCS_WORKFLOW / "prompts").glob("*.md"))
 

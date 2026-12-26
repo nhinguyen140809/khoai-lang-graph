@@ -27,7 +27,9 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
 from support.app import open_app
 from support.settings import make_settings
 

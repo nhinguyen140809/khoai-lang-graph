@@ -16,11 +16,11 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     make_initial_state,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model import (
     DecisionAnswer,
     DecisionResult,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
+from khoailanggraph.modules.workflow.requirements_graph.nodes import (
     interviewer,
     requirement_engineer,
     validator,
@@ -32,7 +32,9 @@ from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import RunModelClients
-    from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
+    from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_spec import (
+        DecisionSpec,
+    )
 
 
 ROLES = sorted(latest_definition().roles.agent_roles())

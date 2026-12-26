@@ -5,9 +5,14 @@ from __future__ import annotations
 import pytest
 
 from khoailanggraph.modules.artifacts.domain.rules import link_rules
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import links
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink, MessageLink
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
+from khoailanggraph.modules.workflow.requirements_graph.node_calls import links
+from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
+    ItemLink,
+    MessageLink,
+)
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from support.quote_cases import CASES, QuoteCase
 

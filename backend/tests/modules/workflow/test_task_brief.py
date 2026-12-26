@@ -5,8 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from khoailanggraph.modules.workflow import DirectiveSource
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids
-from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief, brief_of
+from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
+from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import (
+    TaskBrief,
+    brief_of,
+)
 from support.in_memory_sinks import InMemoryDirectiveSink
 
 if TYPE_CHECKING:

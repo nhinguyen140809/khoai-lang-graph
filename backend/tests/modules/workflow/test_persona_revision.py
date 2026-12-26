@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
+from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs import (
     generator_output_for,
 )
 from support.api_runs import (

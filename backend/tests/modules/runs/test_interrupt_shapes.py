@@ -7,8 +7,8 @@ import pytest
 from pydantic import BaseModel
 
 from khoailanggraph.modules.runs.infrastructure.api import schemas
-from khoailanggraph.modules.workflow.requirements_engineering import definition_entries
-from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
+from khoailanggraph.modules.workflow.requirements_graph.definition import definition_entries
+from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (
     AskedQuestion,
     ReviewOption,
 )

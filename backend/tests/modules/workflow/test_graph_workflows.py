@@ -6,7 +6,9 @@ from __future__ import annotations
 import pytest
 
 from khoailanggraph.modules import workflow
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
 from khoailanggraph.modules.workflow.workflows import REQUIREMENTS_ENGINEERING
 
 PUBLISHED_VERSIONS = range(1, wf.latest_definition().version + 1)

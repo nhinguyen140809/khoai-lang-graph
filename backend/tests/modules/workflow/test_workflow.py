@@ -19,20 +19,23 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, routing
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
+from khoailanggraph.modules.workflow.requirements_graph import routing
+from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
+from khoailanggraph.modules.workflow.requirements_graph.elicitation import (
+    interview_coverage,
+    interviews,
+    rework_elicitation,
+)
+from khoailanggraph.modules.workflow.requirements_graph.node_calls import links
+from khoailanggraph.modules.workflow.requirements_graph.nodes import (
     analyst,
     intent_router,
-    interview_coverage,
     interviewer,
-    interviews,
-    links,
     planner,
     requirement_engineer,
-    rework_elicitation,
     validator,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
+from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     EvidencedBy,
     MessageLink,
     NewSource,
@@ -46,7 +49,9 @@ if TYPE_CHECKING:
         REStateUpdate,
         RunContext,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
+    from khoailanggraph.modules.workflow.requirements_graph.step.step_changes import (
+        StepChanges,
+    )
     from khoailanggraph.shared.search.contract import SearchHit
 
 from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
@@ -66,16 +71,13 @@ from khoailanggraph.modules.workflow import (
     upload_hit,
 )
 from khoailanggraph.modules.workflow import prompts as prompt_loader
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources import (
-    origin_of,
-    with_every_upload,
+from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
+    transcript_lines,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition import GRAPH_PACKAGE
-from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
-    InterviewerTurnOutput,
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
+from khoailanggraph.modules.workflow.requirements_graph.definition.kinds import (
     ANALYZED_REQUIREMENT,
     ELICITATION_PLAN,
     EVIDENCED_BY,
@@ -85,11 +87,20 @@ from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     REQUIREMENTS_ANALYSIS,
     RESEARCH_CORPUS,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    GRAPH_PACKAGE,
+)
+from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs import (
+    InterviewerTurnOutput,
+)
+from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     ResolutionDraft,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
-from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
+from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources import (
+    origin_of,
+    with_every_upload,
+)
+from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from support.change_sets import (
     ambiguity_content,

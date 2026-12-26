@@ -9,9 +9,9 @@ import pytest
 
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import RunLimitError, StagedEntryReader
-from khoailanggraph.modules.workflow.requirements_engineering.live_items import live_items
-from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
-from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
+from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import live_items
+from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_graph.step.step_changes import StepChanges
 from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import ErrorCode
 from support.change_sets import (

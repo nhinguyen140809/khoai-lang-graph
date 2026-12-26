@@ -21,7 +21,7 @@ from khoailanggraph.modules.execution.infrastructure.recording.journal import Sq
 from khoailanggraph.modules.execution.infrastructure.run_recovery import recover_runs
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import analyst
+from khoailanggraph.modules.workflow.requirements_graph.nodes import analyst
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.ids.random_ids import new_id

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
+from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     NarratedOutput,
     StepNoteOutput,
 )

@@ -10,14 +10,16 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.modules.workflow.requirements_engineering import (
+from khoailanggraph.modules.workflow.requirements_graph.outputs import (
     interview_outputs,
-    outputs,
     review_outputs,
     validation_outputs,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs import (
+    version_1_outputs as outputs,
+)
 
-PROMPTS = Path(outputs.__file__).parent / "prompts"
+PROMPTS = Path(outputs.__file__).parent.parent / "prompts"
 FENCE = re.compile(r"```json\n(.*?)```", re.DOTALL)
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
+from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs import (
     InterviewerTurnOutput,
 )
 

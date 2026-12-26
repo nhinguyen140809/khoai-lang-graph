@@ -20,15 +20,15 @@ from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT 
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.prompts import load_cached
-from khoailanggraph.modules.workflow.requirements_engineering import (
-    definition as requirements_definition,
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as requirements_definition,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_graph.graph import build_re_graph
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.assistance.definition import AssistanceTool
     from khoailanggraph.modules.workflow.prompts import LoadedPrompt
-    from khoailanggraph.modules.workflow.requirements_engineering.graph import REGraph
+    from khoailanggraph.modules.workflow.requirements_graph.graph import REGraph
     from khoailanggraph.shared.agents.context import Recipe
     from khoailanggraph.shared.kernel.agent_role import AgentRole
 

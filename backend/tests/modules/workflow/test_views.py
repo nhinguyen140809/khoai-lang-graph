@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
+from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
+    transcript_lines,
+)
 from khoailanggraph.shared.ids.numbered_keys import nested_key
 
 PERSONA = "PER-001"

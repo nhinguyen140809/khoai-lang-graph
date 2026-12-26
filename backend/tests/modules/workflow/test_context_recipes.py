@@ -13,7 +13,7 @@ from khoailanggraph.modules.workflow import build_re_graph, latest_definition
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT
-from khoailanggraph.modules.workflow.requirements_engineering.context_recipes import (
+from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes import (
     COMMENTS,
     RECIPES,
     USER_MESSAGES,
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.prompts import LoadedPrompt
 
-RE_PACKAGE = "khoailanggraph.modules.workflow.requirements_engineering"
+RE_PACKAGE = "khoailanggraph.modules.workflow.requirements_graph"
 ESTIMATOR = TokenEstimator(4)
 
 

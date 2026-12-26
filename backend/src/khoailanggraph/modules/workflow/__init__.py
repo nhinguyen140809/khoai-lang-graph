@@ -43,41 +43,52 @@ from khoailanggraph.modules.workflow.domain.run_config import (
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 from khoailanggraph.modules.workflow.prompts import LoadedPrompt, assemble_prompt
-from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, stage_names
-from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import AgentSettings
-from khoailanggraph.modules.workflow.requirements_engineering.decision_settings import (
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
     DecisionFallback,
     DecisionProvider,
     DecisionSettings,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition import (
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    kinds,
+    node_ids,
+    stage_names,
+)
+from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
+    QuestionAnswer,
+)
+from khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections import (
+    checkpoint_purpose,
+)
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     WorkflowDefinition,
     definition_at,
     definition_of_run,
     latest_definition,
     latest_link_types,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
-    QuestionAnswer,
+from khoailanggraph.modules.workflow.requirements_graph.entries.entry_reader import (
+    StagedEntryReader,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
-    checkpoint_purpose,
+from khoailanggraph.modules.workflow.requirements_graph.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_graph.personas.orchestrator import (
+    next_persona,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader
-from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
-from khoailanggraph.modules.workflow.requirements_engineering.orchestrator import next_persona
-from khoailanggraph.modules.workflow.requirements_engineering.refs import project_document_refs
-from khoailanggraph.modules.workflow.requirements_engineering.review import answered_outcome
-from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
+from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
+    AgentSettings,
+)
+from khoailanggraph.modules.workflow.requirements_graph.research.upload_hits import upload_hit
+from khoailanggraph.modules.workflow.requirements_graph.routing import (
+    OTHER_OPTION,
+    next_after_checkpoint,
+)
+from khoailanggraph.modules.workflow.requirements_graph.step.refs import project_document_refs
+from khoailanggraph.modules.workflow.requirements_graph.step.review import answered_outcome
+from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (
     AskedQuestion,
     asked_questions_of,
     question_answers_of,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.routing import (
-    OTHER_OPTION,
-    next_after_checkpoint,
-)
-from khoailanggraph.modules.workflow.requirements_engineering.state import (
+from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     ItemRef,
     REState,
     REStateUpdate,
@@ -86,7 +97,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import (
     make_initial_state,
     read_state_update,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import upload_hit
 from khoailanggraph.modules.workflow.shared.catalogs import (
     CommandEntry,
     CommandNeed,

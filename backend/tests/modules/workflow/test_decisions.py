@@ -5,21 +5,23 @@ from __future__ import annotations
 from khoailanggraph.modules.execution.adapters import HookedModelClients
 from khoailanggraph.modules.model_access.adapters import LlmSettings, load_registry, model_clients
 from khoailanggraph.modules.workflow import DecisionProvider, DecisionSettings
-from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model import (
     DecisionAnswer,
     DecisionResult,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_policy import (
     ConfidencePolicy,
     DecisionAction,
     apply_confidence_policy,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
-from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_spec import (
+    DecisionSpec,
+)
+from khoailanggraph.modules.workflow.requirements_graph.decisions.gate_decisions import (
     get_decision_model,
     run_decision,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.mock_decision_model import (
+from khoailanggraph.modules.workflow.requirements_graph.decisions.mock_decision_model import (
     MockDecisionModel,
 )
 

@@ -6,31 +6,40 @@ from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.modules.workflow import NodeId, QuestionSource
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
-from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, node_ids, routing
-from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs import AnalystOutput
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import asking
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import EngineerOutput
-from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
+from khoailanggraph.modules.workflow.requirements_graph import checkpoints, routing
+from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as wf,
+)
+from khoailanggraph.modules.workflow.requirements_graph.node_calls import asking
+from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs import (
+    AnalystOutput,
+)
+from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs import (
     GeneratorOutputV2,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.review import (
+from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
+    EngineerOutput,
+)
+from khoailanggraph.modules.workflow.requirements_graph.step.review import (
     checkpoint_review,
     describe_answers,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.state import (
+from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     CheckpointOutcome,
     ReviewBrief,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief
+from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import TaskBrief
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
-    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+    from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         NodeDefinition,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import AskedQuestion
+    from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (
+        AskedQuestion,
+    )
 
 # The questions of the agent come with an `ask` checkpoint; its spec is the review one with them on.
 SPEC: NodeDefinition = {

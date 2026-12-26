@@ -6,11 +6,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.modules.workflow.requirements_engineering.corpus_search import (
+from khoailanggraph.modules.workflow.requirements_graph.research.corpus_search import (
     SearchSetup,
     run_search_loop,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.page_grading import Voice, voices_of
+from khoailanggraph.modules.workflow.requirements_graph.research.page_grading import (
+    Voice,
+    voices_of,
+)
 from khoailanggraph.shared.agents.chat_messages import (
     AssistantMessage,
     ChatMessage,

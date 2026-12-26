@@ -10,7 +10,7 @@ from structlog.testing import capture_logs
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
 from khoailanggraph.modules.workflow import build_re_graph
-from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import NO_STAGE
+from khoailanggraph.modules.workflow.requirements_graph.outputs.closed_fields import NO_STAGE
 from support.fake_data import DemoData
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 from support.run_context import fake_run_context

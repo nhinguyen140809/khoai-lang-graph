@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
-from khoailanggraph.modules.workflow.requirements_engineering import (
-    definition as workflow_definition,
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.corpus_search import (
+from khoailanggraph.modules.workflow.requirements_graph.research.corpus_search import (
     SEARCH_TOOL,
     SearchSetup,
     SearchWeb,
@@ -17,7 +17,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.corpus_search impo
     run_search_loop,
     search_tool,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
+from khoailanggraph.modules.workflow.requirements_graph.research.document_kinds import KINDS
 from khoailanggraph.shared.agents.chat_messages import (
     AssistantMessage,
     ChatMessage,

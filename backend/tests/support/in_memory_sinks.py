@@ -25,8 +25,8 @@ from khoailanggraph.modules.workflow import (
     StepStatus,
     latest_definition,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
-from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
+from khoailanggraph.modules.workflow.requirements_graph.step.step_changes import StepChanges
+from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 from support.named_ids import RUN_PROJECT_ID
 
