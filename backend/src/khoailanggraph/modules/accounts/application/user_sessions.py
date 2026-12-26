@@ -67,15 +67,13 @@ class UserSessions:
         )
         return token
 
-    async def close_session(self, token: str) -> bool:
-        """Revoke the session of a token; True when one was open."""
+    async def close_session(self, token: str) -> None:
+        """Revoke the session of a token; a token of no open session changes nothing."""
         now = self._clock()
         user_session = await self._sessions.live_by_token_hash(self._tokens.token_hash(token), now)
-        if user_session is None:
-            return False
-        user_session.revoke(now)
-        await self._sessions.save(user_session)
-        return True
+        if user_session is not None:
+            user_session.revoke(now)
+            await self._sessions.save(user_session)
 
     async def live_sessions(self, user_id: UserId) -> Sequence[UserSession]:
         """The sessions of the user that are neither revoked nor expired, the most recently seen
