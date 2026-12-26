@@ -21,6 +21,7 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -44,6 +45,10 @@ from khoailanggraph.shared.database.db import (
     make_sync_engine,
     make_sync_session_factory,
 )
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncEngine
 
 # The scripted storyline lives with the test doubles (the test suite is its
 # other consumer); the seed reaches them through the tests directory.
@@ -61,7 +66,7 @@ PROJECT_IDS = {
     "laundry": UUID("90aa0000-0000-4000-8000-000000000004"),
 }
 MENTOR_THREAD_ID = UUID("7f3a0000-0000-4000-8000-000000000001")
-MENTOR_RUN_ID = UUID("5f2d0000-0000-4000-8000-000000000001")
+MENTOR_RUN_ID = RunId(UUID("5f2d0000-0000-4000-8000-000000000001"))
 DEMO_INTENT = "I want to build an online platform for university students to find mentors."
 # The view that the demo user has chosen, so that the app does not ask for it first.
 DEMO_VIEW = "user"
@@ -99,7 +104,7 @@ PROJECTS = [
 ]
 
 
-async def wipe(engine) -> None:
+async def wipe(engine: AsyncEngine) -> None:
     """Drop every table, so that the tables made again have the columns of the models of now: a
     database file from before a change of the schema would lack them."""
     async with engine.begin() as connection:
@@ -179,7 +184,7 @@ async def seed(reset: bool, settings: Settings) -> None:  # noqa: FBT001 - older
         )
         session.add(message)
         session.flush()
-        project = session.get(project_models.ProjectRow, PROJECT_IDS["mentor"])
+        project = session.get_one(project_models.ProjectRow, PROJECT_IDS["mentor"])
         project.initial_message_id = message.id
         session.add(
             run_models.RunRow(

@@ -190,6 +190,8 @@ strict = true
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
 plugins = ["pydantic.mypy"]
+# The scripts reach the test doubles of `tests/support` through the tests directory.
+mypy_path = ["tests"]
 
 [tool.pydantic-mypy]
 # A model is built with arguments of the types of its fields, as a function is called.

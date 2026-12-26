@@ -42,6 +42,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
     voices_of,
 )
 from khoailanggraph.shared.agents.model_client import ReasoningMode
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
@@ -97,7 +98,7 @@ def ask(topics: list[Topic], settings: Settings) -> list[Answer]:
 
 
 def grade(answers: list[Answer], clients: ModelClients, limits: AgentSettings) -> list[Answer]:
-    model = clients.of_role("corpus_builder")
+    model = clients.of_role(AgentRole("corpus_builder"))
 
     def chat(messages: list[ChatMessage]) -> AssistantMessage:
         return model.turn(messages, [PageLabels], ReasoningMode.OFF)

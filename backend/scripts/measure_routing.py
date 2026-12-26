@@ -28,11 +28,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.intent_route
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,
 )
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.modules.model_access import ModelClient
+    from khoailanggraph.shared.agents.model_client import ModelClient
 
 REQUESTS = Path(__file__).parent.parent / "evals" / "routing_requests.json"
 MODEL_WORKERS = 4
@@ -139,7 +140,7 @@ def main() -> None:
     trials = parser.parse_args().trials
     settings = get_settings().llm
     clients = model_clients(load_registry(settings), settings)
-    report(measure(clients.of_role("intent_router"), trials))
+    report(measure(clients.of_role(AgentRole("intent_router")), trials))
 
 
 if __name__ == "__main__":
