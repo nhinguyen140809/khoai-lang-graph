@@ -233,6 +233,37 @@ def test_an_item_is_dropped_without_a_replacement(changes: ChangeSet) -> None:
     assert changes.changes == (ItemSuperseded(item_id_of("RAW-001")),)
 
 
+class _WorkFailedError(Exception):
+    """The work around the changes failed, for a reason of its own."""
+
+
+def test_the_changes_of_failed_work_are_undone_together(changes: ChangeSet) -> None:
+    def drop_then_fail() -> None:
+        with changes.all_or_nothing():
+            changes.supersede_item(item_id_of("RAW-001"))
+            raise _WorkFailedError
+
+    with pytest.raises(_WorkFailedError):
+        drop_then_fail()
+
+    assert changes.changes == ()
+    assert _status(changes, "RAW-001") != ReviewStatus.SUPERSEDED
+
+
+def test_the_summary_names_each_changed_item_once_by_key(changes: ChangeSet) -> None:
+    changes.supersede_item(item_id_of("RAW-001"))
+    changes.supersede_item(item_id_of("RAW-001"))
+    changes.supersede_item(item_id_of("RAW-002"))
+
+    summary = changes.summary()
+
+    assert (summary.added, summary.superseded, summary.links_added) == (
+        (),
+        ("RAW-001", "RAW-002"),
+        0,
+    )
+
+
 def test_an_epic_that_holds_stories_is_not_dropped(changes: ChangeSet) -> None:
     with pytest.raises(IntegrityError) as refused:
         changes.supersede_item(item_id_of("EP-001"))
