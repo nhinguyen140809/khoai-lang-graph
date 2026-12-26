@@ -11,15 +11,9 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import step_results
 from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona
-from khoailanggraph.modules.execution.infrastructure.run_json import run_json_bytes
 from khoailanggraph.modules.model_access import Usage, add_usage, zero_usage
-from khoailanggraph.modules.runs import InterruptStatus
-from khoailanggraph.modules.runs.infrastructure.tables import (
-    HumanDecisionRow,
-    InterruptRow,
-    RunStepRow,
-)
-from khoailanggraph.modules.workflow import NodeId, QuestionSource, StepStatus
+from khoailanggraph.modules.runs import ReviewRequest, RunStep
+from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -29,7 +23,7 @@ from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
     from khoailanggraph.shared.types.model_id import ModelId
@@ -48,7 +42,7 @@ class StepExecution:
     """The step in progress of one walk; between two steps it holds none."""
 
     walk: RunWalk
-    step: RunStepRow | None = None
+    step: RunStep | None = None
     # What the node of the step returned so far.
     returned: NodeReturn = field(default_factory=workflow.REStateUpdate)
     usage: Usage = field(default_factory=zero_usage)
@@ -68,22 +62,20 @@ class StepExecution:
         subject = None
         if state is not None and node in PERSONA_NODES:
             subject = heard_persona(state, walk.changes.entries)
-        step = RunStepRow(
-            id=new_id(),
+        sequence = run.begin_step(StageName(node_stage or run.current_stage))
+        agent_role = None if spec is None else spec.get("agent_role")
+        step = RunStep.begin(
+            step_id=new_id(),
             run_id=run.id,
-            sequence=run.step_count + 1,
+            sequence=sequence,
             node=node,
-            agent_role=None if spec is None else spec.get("agent_role"),
-            stage=node_stage or run.current_stage,
-            status=StepStatus.RUNNING,
+            agent_role=None if agent_role is None else AgentRole(agent_role),
+            stage=run.current_stage,
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=parse_item_id(str(subject["item_id"])) if subject else None,
-            started_at=utcnow(),
+            now=utcnow(),
         )
-        walk.session.add(step)
-        run.step_count = step.sequence
-        run.current_stage = step.stage
-        walk.session.flush()
+        walk.step_store.add(step)
         self.step = step
         walk.trace.begin_step(step)
         self.started = time.monotonic()
@@ -93,7 +85,7 @@ class StepExecution:
         self.calls = 0
         self.model_id = None
         journal = walk.journal
-        journal.begin_node(step.id, None if step.agent_role is None else AgentRole(step.agent_role))
+        journal.begin_node(step, step.agent_role)
         journal.tell(
             RunEventType.NODE_START,
             {
@@ -110,7 +102,7 @@ class StepExecution:
             self._hand_messages_to_router(step)
         walk.commit()
 
-    def _name_project(self, step: RunStepRow) -> None:
+    def _name_project(self, step: RunStep) -> None:
         """A project created without a name gets one from the intent of its first run."""
         walk = self.walk
         if walk.project.name is not None or walk.state is None:
@@ -124,7 +116,7 @@ class StepExecution:
             {"step_id": str(step.id), "project_id": str(walk.project.id), "name": name},
         )
 
-    def _hand_messages_to_router(self, step: RunStepRow) -> None:
+    def _hand_messages_to_router(self, step: RunStep) -> None:
         """The messages that wait are delivered to the intent router in this step."""
         waiting = self.walk.pending_messages()
         self.walk.thread_messages.deliveries.mark_delivered(
@@ -146,20 +138,24 @@ class StepExecution:
         if step is None or state is None:
             return False
         failed = self.returned.get("status") == RunStatus.FAILED
-        step.status = StepStatus.FAILED if failed else StepStatus.SUCCEEDED
-        step.finished_at = utcnow()
         self.store_usage()
         if not failed:
             step_results.save_results(walk.session, walk.results, walk.journal, walk.trace)
         step_results.forget_results(walk.results)
-        step.produced_json = run_json_bytes(walk.journal.produced())
-        step.state_json = run_json_bytes(state)
+        produced = [dict(ref) for ref in walk.journal.produced()]
         if failed:
             error = dict(self.returned.get("error") or {})
-            step.error = str(error.get("message") or "the step failed")
-            walk.failure = (run_code_named(error.get("code")), step.error)
-        walk.run.current_stage = state.get("current_stage", walk.run.current_stage)
-        walk.run.iteration_count = int(state.get("iteration_count", 0))
+            message = str(error.get("message") or "the step failed")
+            step.fail(utcnow(), message, produced)
+            walk.failure = (run_code_named(error.get("code")), message)
+        else:
+            step.succeed(utcnow(), produced)
+        walk.step_store.save(step)
+        walk.step_store.keep_state(step.id, state)
+        walk.run.reach(
+            StageName(state.get("current_stage", walk.run.current_stage)),
+            int(state.get("iteration_count", 0)),
+        )
         walk.journal.tell(
             RunEventType.NODE_END,
             {
@@ -172,20 +168,24 @@ class StepExecution:
         self._record_checkpoint(step)
         walk.trace.end_step(step.error if failed else None)
         self.step = None
-        walk.journal.step_id = None
+        walk.journal.step = None
         walk.commit()
         return walk.paused or failed or walk.cancelled()
 
-    def _record_checkpoint(self, step: RunStepRow) -> None:
+    def _record_checkpoint(self, step: RunStep) -> None:
         """A checkpoint step: store the interrupt it holds, or the one it resolved at once."""
         walk = self.walk
-        session = walk.session
         payload = self.returned.get("interrupt_payload")
         spec = workflow.latest_definition().graph.nodes().get(step.node)
         if payload:
-            row = self._interrupt_row(step, payload)
-            session.add(row)
-            session.flush()
+            review = self._review_request(
+                step,
+                prompt=str(payload.get("prompt", "")),
+                options=payload["options"],
+                questions=payload["questions"],
+                review_artifacts=payload["review_artifacts"],
+            )
+            interrupt_id = walk.interrupts.ask(review)
             walk.paused = True
             walk.journal.tell(
                 RunEventType.INTERRUPT,
@@ -193,8 +193,8 @@ class StepExecution:
                     "node": step.node,
                     "step_id": str(step.id),
                     "payload": {
-                        "interrupt_id": str(row.id),
-                        "prompt": row.prompt,
+                        "interrupt_id": str(interrupt_id),
+                        "prompt": review.prompt,
                         "options": payload["options"],
                         "questions": [
                             {"source": QuestionSource.DEFINITION, **question}
@@ -208,41 +208,32 @@ class StepExecution:
         for outcome in self.returned.get("checkpoint_outcomes", []):
             if not outcome.get("automatic") or outcome.get("silent"):
                 continue
-            row = self._interrupt_row(
+            review = self._review_request(
                 step,
-                {
-                    "prompt": "" if spec is None else spec.get("prompt", ""),
-                    "options": [] if spec is None else spec.get("options", []),
-                    "questions": [] if spec is None else spec.get("questions", []),
-                    "review_artifacts": [],
-                },
+                prompt="" if spec is None else spec.get("prompt", ""),
+                options=[] if spec is None else spec.get("options", []),
+                questions=[] if spec is None else spec.get("questions", []),
+                review_artifacts=[],
             )
-            row.status = InterruptStatus.RESOLVED
-            row.resolved_at = utcnow()
-            session.add(row)
-            session.flush()
-            session.add(
-                HumanDecisionRow(
-                    id=new_id(),
-                    interrupt_id=row.id,
-                    run_id=walk.run.id,
-                    decided_by=None,
-                    option=outcome["option"],
-                    feedback=None,
-                    answers_json=run_json_bytes({}),
-                )
-            )
+            walk.interrupts.answer_at_once(review, outcome["option"], utcnow())
 
-    def _interrupt_row(self, step: RunStepRow, payload: Mapping[str, object]) -> InterruptRow:
-        return InterruptRow(
-            id=new_id(),
+    def _review_request(
+        self,
+        step: RunStep,
+        *,
+        prompt: str,
+        options: Sequence[Mapping[str, object]],
+        questions: Sequence[Mapping[str, object]],
+        review_artifacts: Sequence[Mapping[str, object]],
+    ) -> ReviewRequest:
+        return ReviewRequest(
             run_id=self.walk.run.id,
             step_id=step.id,
             node=step.node,
-            prompt=str(payload.get("prompt", "")),
-            options_json=run_json_bytes(payload.get("options", [])),
-            questions_json=run_json_bytes(payload.get("questions", [])),
-            artifacts_json=run_json_bytes(payload.get("review_artifacts", [])),
+            prompt=prompt,
+            options=options,
+            questions=questions,
+            review_artifacts=review_artifacts,
         )
 
     def add_call(self, model_id: ModelId, usage: Usage) -> None:
@@ -257,9 +248,9 @@ class StepExecution:
     def store_usage(self) -> None:
         """Write what the step and the run have cost so far to their rows."""
         if (step := self.step) is not None:
-            step.usage_json, step.llm_calls = run_json_bytes(self.usage), self.calls
-            step.model_id = self.model_id
-        self.walk.run.usage_json = run_json_bytes(self.walk.run_usage)
+            step.record_calls(self.model_id, self.usage, self.calls)
+            self.walk.step_store.save(step)
+        self.walk.run.record_usage(self.walk.run_usage)
 
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
+from khoailanggraph.modules.runs.application.run_event_log import RunEventLog
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.database.numbering import insert_numbered, next_number
@@ -54,6 +55,32 @@ def append_event(
     session.add(row)
     session.flush()
     return row.sequence
+
+
+class SqlRunEventLog(RunEventLog):
+    """The log of the runs, written through the synchronous session of its caller."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def append(
+        self,
+        run_id: RunId,
+        event: RunEventType,
+        data: Mapping[str, object],
+        step_id: UUID | None = None,
+    ) -> int:
+        """See the port."""
+        return append_event(self._session, run_id, event, data, step_id)
+
+    def last_sequence(self, run_id: RunId) -> int:
+        """See the port."""
+        return int(self._session.scalar(_last_sequence(run_id)) or 0)
+
+
+def run_event_log(session: Session) -> RunEventLog:
+    """The log of the runs, written through a synchronous session."""
+    return SqlRunEventLog(session)
 
 
 async def append_event_beside_walk(

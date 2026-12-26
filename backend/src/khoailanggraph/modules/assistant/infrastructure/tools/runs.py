@@ -4,73 +4,54 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
-
 from khoailanggraph.modules.accounts import accounts_facade
-from khoailanggraph.modules.model_access import usage_of
-from khoailanggraph.modules.runs import InterruptStatus
+from khoailanggraph.modules.model_access import usage_in
+from khoailanggraph.modules.runs import project_run_reads
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage
-from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
-from khoailanggraph.modules.workflow import MAIN_WORKFLOW, StepStatus
-from khoailanggraph.shared.database.json_bytes import read_list, read_objects
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.shared.text import truncate
 
 from .text import one_line
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.runs import Interrupt
+
     from .registry import ToolContext
 
 
 async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """How the last run of the project stands: its cost, the review that waits for the user, and
     why it failed when it did."""
-    run = await ctx.session.scalar(
-        select(RunRow)
-        .where(
-            RunRow.project_id == ctx.project.id,
-            RunRow.workflow_name == MAIN_WORKFLOW.name,
-        )
-        .order_by(RunRow.created_at.desc(), RunRow.number.desc())
-        .limit(1)
-    )
+    runs = project_run_reads(ctx.session)
+    run = await runs.latest_run(ctx.project.id, MAIN_WORKFLOW.name)
     if run is None:
         return "This project has not run yet."
-    cost = usage_of(run.usage_json)["cost_usd"]
+    cost = usage_in(run.usage)["cost_usd"]
     lines = [
         (
             f"run {run.number}: {run.status}, stage {run.current_stage}, {run.step_count} steps, "
             f"cost {cost:.2f} US dollars so far"
         )
     ]
-    if run.error_message:
-        lines.append(f"error {run.error_code} at {run.error_stage}: {run.error_message}")
-    failed = await ctx.session.scalar(
-        select(RunStepRow)
-        .where(RunStepRow.run_id == run.id, RunStepRow.status == StepStatus.FAILED)
-        .order_by(RunStepRow.sequence.desc())
-        .limit(1)
-    )
+    failure = run.failure
+    if failure is not None and failure.message:
+        lines.append(f"error {failure.code} at {failure.stage}: {failure.message}")
+    failed = await runs.last_failed_step(run.id)
     if failed is not None and failed.error:
         lines.append(f"the step that failed: {failed.node} ({failed.stage}): {failed.error}")
-    lines.extend(await _waiting_review(ctx, run))
+    lines.extend(_waiting_review(await runs.pending_review(run.id)))
     return truncate("\n".join(lines), ctx.limits.assistant_item_max_chars)
 
 
-async def _waiting_review(ctx: ToolContext, run: RunRow) -> list[str]:
+def _waiting_review(review: Interrupt | None) -> list[str]:
     """What the run asks the user before it goes on, with the answers to choose from."""
-    review = await ctx.session.scalar(
-        select(InterruptRow)
-        .where(InterruptRow.run_id == run.id, InterruptRow.status == InterruptStatus.PENDING)
-        .order_by(InterruptRow.created_at.desc())
-        .limit(1)
-    )
     if review is None:
         return []
     lines = [f"a review waits for the user ({review.node}): {one_line(review.prompt)}"]
-    options = _labels(read_list(review.options_json))
+    options = _labels(list(review.options))
     if options:
         lines.append(f"options: {options}")
-    for question in read_objects(review.questions_json):
+    for question in review.questions:
         choices = _labels(question.get("choices"))
         lines.append(
             f"- question: {one_line(str(question.get('prompt', '')))}"

@@ -16,7 +16,6 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import select
 
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.commands import command_lines, kept_commands
@@ -40,8 +39,8 @@ from khoailanggraph.modules.assistant.infrastructure.tools import (
     run_tool,
 )
 from khoailanggraph.modules.model_access import Usage, zero_usage
+from khoailanggraph.modules.runs import project_run_reads
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
-from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads import async_thread_message_store
 from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -63,24 +62,14 @@ logger = structlog.get_logger(__name__)
 async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str:
     """The head of the project: what it is called and where its work stands. What it holds, and the
     rest, the assistant reads with its tools."""
-    latest = (
-        await session.execute(
-            select(RunRow.status, RunRow.current_stage)
-            .where(
-                RunRow.project_id == project.id,
-                RunRow.workflow_name == MAIN_WORKFLOW.name,
-            )
-            .order_by(RunRow.created_at.desc(), RunRow.number.desc())
-            .limit(1)
-        )
-    ).first()
+    latest = await project_run_reads(session).latest_run(project.id, MAIN_WORKFLOW.name)
     return "\n".join(
         [
             f"- name: {project.name or 'not named yet'}",
             f"- language of the documents: {project.output_language}",
             "- the latest run: none yet"
             if latest is None
-            else f"- the latest run: {latest[0]} at {latest[1]}",
+            else f"- the latest run: {latest.status} at {latest.current_stage}",
         ]
     )
 

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.assistant import UiCommand
 from khoailanggraph.modules.execution.infrastructure import message_schemas
 from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.runs.infrastructure import schemas
+from khoailanggraph.modules.runs import ArtifactRef, ItemRef
 from khoailanggraph.modules.threads import (
     MessageAuthor,
     MessageDelivery,
@@ -38,7 +38,7 @@ def message_output(message: ThreadMessage) -> message_schemas.Message:
             str(message.delivered_in_step_id) if message.delivered_in_step_id else None
         ),
         artifact_refs=[
-            schemas.ArtifactRef(
+            ArtifactRef(
                 artifact_id=str(link.artifact_id),
                 kind=link.kind,
                 title=link.title,
@@ -47,9 +47,7 @@ def message_output(message: ThreadMessage) -> message_schemas.Message:
             for link in message.artifact_links
         ],
         item_refs=[
-            schemas.ItemRef(
-                item_id=str(link.item_id), kind=link.kind, key=link.key, version=link.version
-            )
+            ItemRef(item_id=str(link.item_id), kind=link.kind, key=link.key, version=link.version)
             for link in message.item_links
         ],
         commands=[

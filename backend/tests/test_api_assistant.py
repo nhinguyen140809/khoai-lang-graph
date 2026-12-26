@@ -19,7 +19,7 @@ from khoailanggraph.modules.assistant import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
 from khoailanggraph.modules.model_access import zero_usage
-from khoailanggraph.modules.runs.infrastructure import service as runs_service
+from khoailanggraph.modules.runs.infrastructure.run_store import SqlRunStore
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
@@ -428,14 +428,14 @@ async def test_a_message_that_loses_the_race_to_start_a_run_waits_for_the_winner
     second, which then waits in the run of the first instead of failing."""
     project_id, thread_id = project_and_thread
     winner = await _seed_run(app, project_id, thread_id, status="running")
-    real = runs_service.unfinished_run_of_thread
+    real = SqlRunStore.unfinished_of_thread
     looked: list[str] = []
 
-    async def stale_first(*args: Any, **kwargs: Any) -> Any:
+    def stale_first(store: SqlRunStore, *args: Any, **kwargs: Any) -> Any:
         looked.append("looked")
-        return None if len(looked) == 1 else await real(*args, **kwargs)
+        return None if len(looked) == 1 else real(store, *args, **kwargs)
 
-    monkeypatch.setattr(runs_service, "unfinished_run_of_thread", stale_first)
+    monkeypatch.setattr(SqlRunStore, "unfinished_of_thread", stale_first)
 
     with assistant_replies(kind="workflow"):
         response = await send_message(client, thread_id, TASK)
