@@ -15,6 +15,10 @@ class AssumptionValidationStatus(StrEnum):
     INVALIDATED = "invalidated"
 
 
+# The field of the content that says whether the assumption is checked yet.
+ASSUMPTION_STATUS_FIELD = "validation_status"
+
+
 class AssumptionContent(BaseModel):
     """Something taken as true without confirmation.
 

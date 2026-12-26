@@ -16,6 +16,10 @@ from khoailanggraph.modules.artifacts.domain.content import registry
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
+from khoailanggraph.modules.artifacts.domain.content.items.assumption import (
+    ASSUMPTION_STATUS_FIELD,
+    AssumptionContent,
+)
 from khoailanggraph.shared.types.workflow_kinds import (
     EntryKind,
     ItemKind,
@@ -125,3 +129,7 @@ def test_the_requirement_types_are_the_ones_of_the_schema(kind: str) -> None:
 
     assert [member.value for member in RequirementType] == field["enum"]
     assert set(field["x-ui-values"]) == set(field["enum"])
+
+
+def test_the_status_field_of_an_assumption_is_a_field_of_its_content() -> None:
+    assert ASSUMPTION_STATUS_FIELD in AssumptionContent.model_fields

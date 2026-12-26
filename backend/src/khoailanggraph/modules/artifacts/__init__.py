@@ -14,6 +14,7 @@ from khoailanggraph.modules.artifacts.application.project_artifact_reads import 
 )
 from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
 from khoailanggraph.modules.artifacts.domain.content.items.assumption import (
+    ASSUMPTION_STATUS_FIELD,
     AssumptionValidationStatus,
 )
 from khoailanggraph.modules.artifacts.domain.content.items.validation_issue import (
@@ -37,6 +38,7 @@ from khoailanggraph.modules.artifacts.infrastructure.step_restore import (
 )
 
 __all__ = [
+    "ASSUMPTION_STATUS_FIELD",
     "ArtifactEntry",
     "ArtifactUnitOfWork",
     "AssumptionValidationStatus",

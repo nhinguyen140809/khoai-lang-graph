@@ -15,9 +15,8 @@ from yaml import safe_load
 
 from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts import (
+    ASSUMPTION_STATUS_FIELD,
     AssumptionValidationStatus,
-    IssueStatus,
-    ValidationIssueStatus,
     item_directory,
     project_artifact_reads,
 )
@@ -31,7 +30,6 @@ from khoailanggraph.modules.workflow import (
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.text import truncate
-from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .guide import page_list, read_guide
@@ -44,12 +42,24 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
     from khoailanggraph.modules.artifacts import ItemEntry
+    from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
-# The kinds of item that say something is still open, and the field that says whether it is.
-ISSUE_KINDS = tuple(
-    ItemKind(kind) for kind in ("validation_issue", "conflict", "ambiguity_issue", "assumption")
-)
-_OPEN_STATUS = {IssueStatus.OPEN, ValidationIssueStatus.OPEN, AssumptionValidationStatus.UNVERIFIED}
+# An assumption records no problem, so the definition gives it no issue rule; one that no one has
+# verified yet still needs a decision, so it counts as open here.
+_OPEN_ASSUMPTION = (ASSUMPTION_STATUS_FIELD, frozenset({AssumptionValidationStatus.UNVERIFIED}))
+
+
+def _open_rules() -> dict[ItemKind, tuple[str, frozenset[str]]]:
+    """For each kind of item that can be still open, the field that says so and its open values:
+    the issue rules of the definition, and the unverified assumptions."""
+    rules = {
+        kind: (issue["status_field"], frozenset(issue["open_values"]))
+        for kind, entry in latest_definition().documents.item_kinds().items()
+        if (issue := entry["issue"]) is not None
+    }
+    rules[kinds.ASSUMPTION] = _OPEN_ASSUMPTION
+    return rules
+
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
 # filled in from the settings, so the words never disagree with what a tool returns.
@@ -79,10 +89,13 @@ async def read_item(ctx: ToolContext, key: str | None) -> str:
     )
 
 
-def _is_open(item: ItemEntry) -> bool:
-    content = item.content
-    status = content.get("status", content.get("validation_status"))
-    return isinstance(status, str) and status in _OPEN_STATUS
+def _is_open(item: ItemEntry, rules: Mapping[ItemKind, tuple[str, frozenset[str]]]) -> bool:
+    rule = rules.get(item.kind)
+    if rule is None:
+        return False
+    status_field, open_values = rule
+    status = item.content.get(status_field)
+    return isinstance(status, str) and status in open_values
 
 
 async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
@@ -94,10 +107,12 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
         verdict = content.get("status")
         iteration = content.get("iteration")
         lines.append(f"the last validation report (iteration {iteration}): {verdict}")
+    rules = _open_rules()
     issues = await project_artifact_reads(ctx.session).recently_changed_items(
-        ctx.project.id, limit=ctx.limits.assistant_read_max_scanned_issues, kinds=ISSUE_KINDS
+        ctx.project.id, limit=ctx.limits.assistant_read_max_scanned_issues, kinds=rules.keys()
     )
-    opened = [item for item in issues if _is_open(item)][: ctx.limits.assistant_read_max_issues]
+    opened = [item for item in issues if _is_open(item, rules)]
+    opened = opened[: ctx.limits.assistant_read_max_issues]
     if not opened:
         lines.append("nothing is open")
         return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
