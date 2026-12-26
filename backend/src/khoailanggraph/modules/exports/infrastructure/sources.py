@@ -19,7 +19,7 @@ from khoailanggraph.modules.exports.domain.export_content import (
     SourceItem,
     TraceabilityMatrix,
 )
-from khoailanggraph.modules.trace_links import matrix_view
+from khoailanggraph.modules.trace_links.adapters import matrix_view
 
 if TYPE_CHECKING:
     from collections.abc import Collection

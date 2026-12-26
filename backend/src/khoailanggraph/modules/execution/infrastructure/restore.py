@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts import restore_documents_before_steps
 from khoailanggraph.modules.runs import run_step_store
-from khoailanggraph.modules.trace_links import remove_links_of_steps
+from khoailanggraph.modules.trace_links.adapters import remove_links_of_steps
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

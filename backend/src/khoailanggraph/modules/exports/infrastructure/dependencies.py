@@ -28,10 +28,7 @@ from khoailanggraph.modules.exports.infrastructure.sources import (
     TraceLinkMatrices,
 )
 from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.trace_links import (
-    WorkflowLinkTypes,
-    build_traceability,
-)
+from khoailanggraph.modules.trace_links.adapters import build_traceability
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.app_state import AppKey, state_of
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -41,6 +38,7 @@ from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.trace_links import WorkflowLinkTypes
     from khoailanggraph.shared.settings import PlatformSettings
 
 

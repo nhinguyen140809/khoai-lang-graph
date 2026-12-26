@@ -13,13 +13,13 @@ from typing import TYPE_CHECKING
 
 from yaml import safe_load
 
-from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts import (
     ASSUMPTION_STATUS_FIELD,
     AssumptionValidationStatus,
     item_directory,
     project_artifact_reads,
 )
+from khoailanggraph.modules.trace_links.adapters import build_traceability, coverage_view
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
     NodeId,
@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
     from khoailanggraph.modules.artifacts import ItemEntry
+    from khoailanggraph.modules.trace_links import Traceability
     from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 # An assumption records no problem, so the definition gives it no issue rule; one that no one has
@@ -125,9 +126,9 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
-def _traceability(ctx: ToolContext) -> trace_links.Traceability:
+def _traceability(ctx: ToolContext) -> Traceability:
     """The reads of the trace links over the session of the tool."""
-    return trace_links.build_traceability(ctx.session, latest_link_types)
+    return build_traceability(ctx.session, latest_link_types)
 
 
 async def trace_item(ctx: ToolContext, key: str | None) -> str:
@@ -216,7 +217,7 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
 async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
     """The items that lack a link they should have, or whose link is out of date, by reason."""
     reads = _traceability(ctx)
-    coverage = trace_links.coverage_view(await reads.coverage(ctx.project.id))
+    coverage = coverage_view(await reads.coverage(ctx.project.id))
     shown = ctx.limits.assistant_read_max_gap_items
     lines: list[str] = []
     for gap in coverage.gaps:
