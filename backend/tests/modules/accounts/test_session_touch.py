@@ -7,15 +7,20 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.modules.accounts.application.account_creation import AccountCreation
-from khoailanggraph.modules.accounts.application.password_sign_in import (
+from khoailanggraph.modules.accounts.application.auth.account_creation import AccountCreation
+from khoailanggraph.modules.accounts.application.auth.password_sign_in import (
     PasswordCredentials,
     PasswordSignInMethod,
 )
-from khoailanggraph.modules.accounts.application.registration import PasswordRegistration
-from khoailanggraph.modules.accounts.application.session_authentication import SessionAuthentication
-from khoailanggraph.modules.accounts.application.sign_in import SignIn
-from khoailanggraph.modules.accounts.application.user_sessions import SessionClient, UserSessions
+from khoailanggraph.modules.accounts.application.auth.registration import PasswordRegistration
+from khoailanggraph.modules.accounts.application.auth.session_authentication import (
+    SessionAuthentication,
+)
+from khoailanggraph.modules.accounts.application.auth.sign_in import SignIn
+from khoailanggraph.modules.accounts.application.auth.user_sessions import (
+    SessionClient,
+    UserSessions,
+)
 from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
 from khoailanggraph.modules.accounts.infrastructure.credentials.hashing import (
     PASSWORD_HASHER,

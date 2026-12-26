@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.modules.accounts.application.user_settings_service import (
+from khoailanggraph.modules.accounts.application.profile.user_settings_service import (
     SettingField,
     SettingsChanges,
 )

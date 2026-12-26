@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.modules.runs.application.interrupt_store import InterruptStore
+from khoailanggraph.modules.runs.application.run_state.interrupt_store import InterruptStore
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus, ReviewDecision
 from khoailanggraph.modules.runs.infrastructure.repositories.repositories import interrupt_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.runs.application.interrupt_store import ReviewRequest
+    from khoailanggraph.modules.runs.application.run_state.interrupt_store import ReviewRequest
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
 

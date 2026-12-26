@@ -8,8 +8,8 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, Response
 
 from khoailanggraph.modules.projects.adapters import OwnsProject
-from khoailanggraph.modules.threads.infrastructure import schemas
-from khoailanggraph.modules.threads.infrastructure.dependencies import (  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.threads.infrastructure.api import schemas
+from khoailanggraph.modules.threads.infrastructure.api.dependencies import (  # noqa: TC001 - FastAPI reads the annotation at run time
     OwnedThread,
     UserThreads,
     UserThreadSummaries,

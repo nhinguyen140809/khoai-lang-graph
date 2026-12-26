@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
+    from khoailanggraph.modules.usage.domain.cost.usage_totals import UsageTotals
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

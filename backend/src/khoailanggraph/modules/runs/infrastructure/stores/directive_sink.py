@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.modules.runs.application.run_directive_sink import RunDirectiveSink
+from khoailanggraph.modules.runs.application.run_state.run_directive_sink import RunDirectiveSink
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
 from khoailanggraph.modules.workflow import DirectiveSink
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects

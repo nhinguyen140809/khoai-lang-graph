@@ -27,7 +27,10 @@ from khoailanggraph.modules.threads.domain.repositories import (
     UserMessageRepository,
 )
 from khoailanggraph.modules.threads.domain.thread_user_message import ThreadUserMessage
-from khoailanggraph.modules.threads.infrastructure.message_rows import message_of, row_builder
+from khoailanggraph.modules.threads.infrastructure.messages.message_rows import (
+    message_of,
+    row_builder,
+)
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.threads.infrastructure.thread_rows import thread_of
 from khoailanggraph.shared.database.numbering import insert_numbered

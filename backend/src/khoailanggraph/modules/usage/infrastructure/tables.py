@@ -10,8 +10,8 @@ from datetime import datetime
 from sqlalchemy import DateTime, Float, Index, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
-from khoailanggraph.modules.usage.domain.cost_source import CostSource
+from khoailanggraph.modules.usage.domain.budget.budget_period import BudgetPeriod
+from khoailanggraph.modules.usage.domain.cost.cost_source import CostSource
 from khoailanggraph.shared.database.db import Base, StrEnumType
 from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.kernel.agent_role import AgentRole

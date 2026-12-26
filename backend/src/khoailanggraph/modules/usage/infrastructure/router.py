@@ -22,8 +22,8 @@ from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa:
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.usage.domain.month_usage import MonthUsage
-    from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
+    from khoailanggraph.modules.usage.domain.cost.month_usage import MonthUsage
+    from khoailanggraph.modules.usage.domain.cost.usage_totals import UsageTotals
 
 # The usage of a user belongs to the account in the schema.
 usage_router = APIRouter(tags=["account"])

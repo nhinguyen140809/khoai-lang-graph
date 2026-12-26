@@ -10,14 +10,14 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from khoailanggraph.modules.exports.application.export_creation import ExportRequest
-from khoailanggraph.modules.exports.infrastructure.dependencies import (
+from khoailanggraph.modules.exports.infrastructure.api.dependencies import (
     OwnedExport,  # noqa: TC001 - FastAPI reads the annotation at run time
     ProjectExportCreation,  # noqa: TC001 - FastAPI reads the annotation at run time
     ProjectExportQueries,  # noqa: TC001 - FastAPI reads the annotation at run time
     UserExportAccess,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
+from khoailanggraph.modules.exports.infrastructure.api.schemas import ExportBody, ExportResponse
 from khoailanggraph.modules.exports.infrastructure.renderers import FILE_TYPES
-from khoailanggraph.modules.exports.infrastructure.schemas import ExportBody, ExportResponse
 from khoailanggraph.modules.projects.adapters import OwnedProjectSnapshot, OwnsProject
 from khoailanggraph.shared.http.idempotent_requests.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.paths import path_to

@@ -7,15 +7,15 @@ import operator
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.usage.domain import calendar_months, messages
-from khoailanggraph.modules.usage.domain.month_usage import GroupUsage, MonthUsage
-from khoailanggraph.modules.usage.domain.usage_group import UsageGroup
-from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
+from khoailanggraph.modules.usage.domain.cost.month_usage import GroupUsage, MonthUsage
+from khoailanggraph.modules.usage.domain.cost.usage_group import UsageGroup
+from khoailanggraph.modules.usage.domain.cost.usage_totals import UsageTotals
 from khoailanggraph.shared.types.errors import invalid_request
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.usage.application.budget_check import BudgetCheck
     from khoailanggraph.modules.usage.application.ports import CostLedger
-    from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
+    from khoailanggraph.modules.usage.domain.cost.cost_entry import CostEntry
     from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 

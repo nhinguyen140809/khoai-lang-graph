@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.usage.application.ports import CostLedger, SyncCostLedger
-from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
-from khoailanggraph.modules.usage.domain.usage_totals import COST_DECIMALS, UsageTotals
+from khoailanggraph.modules.usage.domain.cost.cost_entry import CostEntry
+from khoailanggraph.modules.usage.domain.cost.usage_totals import COST_DECIMALS, UsageTotals
 from khoailanggraph.modules.usage.infrastructure.tables import CostEntryRow
 from khoailanggraph.shared.types.model_id import ModelId
 

@@ -6,7 +6,10 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.modules.accounts.application.profile import ProfileChanges, ProfileField
+from khoailanggraph.modules.accounts.application.profile.profiles import (
+    ProfileChanges,
+    ProfileField,
+)
 from khoailanggraph.modules.accounts.domain.user import UserRole, UserStatus
 from khoailanggraph.shared.http.responses.field_names import given_fields
 from khoailanggraph.shared.http.responses.serialization import IsoDatetime

@@ -9,8 +9,8 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.modules.usage.domain.cost_source import CostSource
-    from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
+    from khoailanggraph.modules.usage.domain.cost.cost_source import CostSource
+    from khoailanggraph.modules.usage.domain.cost.usage_totals import UsageTotals
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.model_id import ModelId
