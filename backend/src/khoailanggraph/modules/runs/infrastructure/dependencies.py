@@ -11,10 +11,11 @@ from khoailanggraph.modules.model_catalog.adapters import ServedModels  # noqa: 
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.application.run_access import RunAccess
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation
+from khoailanggraph.modules.runs.application.run_config_resolution import RunPolicy
 from khoailanggraph.modules.runs.application.run_resumption import RunResumption
 from khoailanggraph.modules.runs.application.run_retry import RunRetry
 from khoailanggraph.modules.runs.domain.run import Run
-from khoailanggraph.modules.runs.infrastructure.config import RunPolicy
+from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure.repositories import (
     SqlInterruptRepository,
     SqlRunRepository,
@@ -59,7 +60,7 @@ def run_policy(
 ) -> RunPolicy:
     """The policy for the signed-in user, by the run settings, the models the app serves and the
     budget of their month."""
-    return RunPolicy(db, user.id, settings, models, budget)
+    return run_config.run_policy(db, user.id, settings, models, UsageMonthlyBudget(budget))
 
 
 Policy = Annotated[RunPolicy, Depends(run_policy)]

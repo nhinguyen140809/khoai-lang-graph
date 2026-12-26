@@ -4,10 +4,9 @@ configuration and the settings of a run, the port of the run dispatcher and the 
 routes, and the response shapes that other routes reuse."""
 
 from khoailanggraph.modules.runs.infrastructure.config import (
-    RunPolicy,
     choices_input,
     choices_of,
-    resolve_run_config,
+    run_config_resolver,
 )
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     Policy,
@@ -42,7 +41,6 @@ __all__ = [
     "Policy",
     "RunDispatcher",
     "RunExecutionMode",
-    "RunPolicy",
     "RunRequestLimit",
     "RunSchema",
     "RunSettings",
@@ -55,7 +53,7 @@ __all__ = [
     "choices_of",
     "interrupt_store",
     "project_run_reads",
-    "resolve_run_config",
+    "run_config_resolver",
     "run_directive_sink",
     "run_event_log",
     "run_output",

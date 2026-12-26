@@ -17,7 +17,7 @@ from khoailanggraph.modules.execution.application.ports import (
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs.adapters import resolve_run_config, run_store
+from khoailanggraph.modules.runs.adapters import run_config_resolver, run_store
 from khoailanggraph.modules.threads.adapters import async_thread_message_store, threads_facade
 from khoailanggraph.shared.jobs import LeaseLostError
 from khoailanggraph.shared.random_ids import new_id
@@ -139,9 +139,8 @@ class SqlReplyTransaction(ReplyTransaction):
         self, project: ProjectSnapshot, user_id: UserId, choices: RunChoices
     ) -> RunConfig:
         """See the port."""
-        return await resolve_run_config(
-            self._session, project, user_id, self._process.settings, choices
-        )
+        resolver = run_config_resolver(self._session, self._process.settings)
+        return await resolver.resolve(project, user_id, choices)
 
     async def decide(
         self, sent: SentMessage, config: RunConfig, watcher: Watcher

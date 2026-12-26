@@ -1,9 +1,5 @@
-"""The configuration a run starts with: resolved field by field when the run starts, then frozen.
-
-Each field takes the first value set in this order: the request that starts the run, the project,
-the settings of the user, the server default. Models follow the same order with the settings of
-the user per agent role in the place of the user level.
-"""
+"""The choices of the sender of a message as the input of a run keeps them, and the resolution of
+the configuration of a run and the policy of the runs of a user, built over a session."""
 
 from __future__ import annotations
 
@@ -14,67 +10,52 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.accounts.adapters import accounts_facade
-from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.application.run_config_resolution import (
+    RunConfigResolver,
+    RunPolicy,
+    ServerRunDefaults,
+)
 from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS, NodeId, RunConfig, latest_definition
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Mapping
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.model_access import ModelRegistry
-    from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.runs.application.ports import MonthlyBudget
     from khoailanggraph.modules.runs.domain.run import NewRun
     from khoailanggraph.modules.runs.infrastructure.run_settings import RunSettings
-    from khoailanggraph.modules.usage import BudgetCheck
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
-def server_models() -> dict[AgentRole, ModelId]:
-    """The model of each agent role the server picks when nothing else does: none, so that each
-    role resolves through `config/models.yaml` when it calls a model."""
-    return {}
+def run_config_resolver(session: AsyncSession, runs: RunSettings) -> RunConfigResolver:
+    """The resolution of the configuration of runs, reading the settings of the users through
+    `session` and the defaults of the server from `runs`."""
+    defaults = ServerRunDefaults(
+        review_checkpoints=runs.default_review_checkpoints,
+        role_models=service.run_role_models,
+    )
+    return RunConfigResolver(accounts_facade(session), defaults)
 
 
-def parameter_defaults() -> dict[str, object]:
-    """The default of each run parameter in the parameter schema of the workflow definition."""
-    return latest_definition().run_defaults_rules.run_parameter_defaults()
-
-
-def server_review_checkpoints(runs: RunSettings) -> list[NodeId]:
-    """The checkpoints a run pauses at when no level names any."""
-    configured = runs.default_review_checkpoints
-    if configured is None:
-        return latest_definition().graph.checkpoint_names()
-    return [NodeId(checkpoint) for checkpoint in configured]
-
-
-def request_problems(
-    run_defaults: RunDefaults | None,
-    models: Mapping[AgentRole, ModelId] | None,
+def run_policy(
+    session: AsyncSession,
+    user_id: UserId,
+    runs: RunSettings,
     registry: ModelRegistry,
-) -> None:
-    """Answer `422 validation_failed` for the settings in a message request that are not valid;
-    the models are checked against the registry."""
-    problems: list[FieldProblem] = []
-    if run_defaults is not None:
-        problems += latest_definition().run_defaults_rules.run_defaults_problems(
-            "run_config", run_defaults
-        )
-    if models is not None:
-        problems += latest_definition().roles.model_problems(
-            "models", models, registry.role_model_problems
-        )
-    if problems:
-        raise fields_invalid(problems)
+    budget: MonthlyBudget,
+) -> RunPolicy:
+    """The policy of the runs of a user, over `session`, the run settings, the models that the app
+    serves and the budget of their month."""
+    return RunPolicy(
+        user_id, run_config_resolver(session, runs), registry.role_model_problems, budget
+    )
 
 
 class StoredChoices(BaseModel):
@@ -153,86 +134,3 @@ def choices_from_input(run_input: Mapping[str, object]) -> RunChoices:
     """The choices kept in the input of a run."""
     stored = RunInput.model_validate(run_input).choices
     return RunChoices() if stored is None else stored.choices()
-
-
-async def resolve_run_config(
-    session: AsyncSession,
-    project: ProjectSnapshot,
-    user_id: UserId,
-    runs: RunSettings,
-    choices: RunChoices,
-) -> RunConfig:
-    """The frozen configuration of a run that starts now: each setting from the choices of the
-    run, else from the project, else from the user, else its default."""
-    accounts = accounts_facade(session)
-    levels = [
-        choices.run_defaults if choices.run_defaults is not None else RunDefaults(),
-        project.run_defaults,
-        await accounts.run_defaults(user_id),
-    ]
-
-    def first[T](setting: Callable[[RunDefaults], T | None], default: T) -> T:
-        return next((value for level in levels if (value := setting(level)) is not None), default)
-
-    parameters = parameter_defaults()
-    for level in reversed(levels):
-        parameters.update(level.parameters or {})
-    chosen = await accounts.chosen_models(user_id)
-    resolved_models: dict[AgentRole, ModelId] = {
-        **service.role_models(),
-        **server_models(),
-        **chosen,
-        **project.model_overrides,
-        **(choices.models or {}),
-    }
-    return RunConfig.model_validate(
-        {
-            "models": resolved_models,
-            "review_checkpoints": first(
-                lambda level: level.review_checkpoints,
-                [str(node) for node in server_review_checkpoints(runs)],
-            ),
-            "output_language": project.output_language,
-            "max_steps": first(lambda level: level.max_steps, DEFAULT_MAX_STEPS),
-            "max_cost_usd": first(lambda level: level.max_cost_usd, None),
-            "parameters": parameters,
-        }
-    )
-
-
-class RunPolicy:
-    """Checks the budget of one user and settles the settings of their new runs."""
-
-    def __init__(
-        self,
-        session: AsyncSession,
-        user_id: UserId,
-        settings: RunSettings,
-        registry: ModelRegistry,
-        budget: BudgetCheck,
-    ) -> None:
-        self.user_id = user_id
-        self._session = session
-        self._settings = settings
-        self._registry = registry
-        self._budget = budget
-
-    async def check_message(self, content: str, choices: RunChoices) -> None:
-        """Refuse a message that is empty, chooses what does not exist or has no budget left."""
-        if not content.strip():
-            raise field_invalid(field="content", message=messages.CONTENT_EMPTY)
-        request_problems(choices.run_defaults, choices.models, self._registry)
-        await self.ensure_budget()
-
-    async def ensure_budget(self) -> None:
-        """Raise `budget_exceeded` when the month of the user has no budget left."""
-        await self._budget.ensure_left(self.user_id)
-
-    async def resolve_config(
-        self, project: ProjectSnapshot, choices: RunChoices
-    ) -> dict[str, object]:
-        """The settings a run starts with, from the choices down to the defaults, as JSON."""
-        resolved = await resolve_run_config(
-            self._session, project, self.user_id, self._settings, choices
-        )
-        return resolved.model_dump(mode="json")

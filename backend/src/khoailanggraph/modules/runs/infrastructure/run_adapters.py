@@ -20,8 +20,8 @@ from khoailanggraph.modules.threads.adapters import async_thread_message_store, 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.runs.application.run_config_resolution import RunPolicy
     from khoailanggraph.modules.runs.domain.run import Run
-    from khoailanggraph.modules.runs.infrastructure.config import RunPolicy
     from khoailanggraph.modules.usage import BudgetCheck
     from khoailanggraph.modules.workflow import StageName
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId

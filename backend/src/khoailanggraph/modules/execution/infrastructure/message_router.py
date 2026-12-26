@@ -14,10 +14,9 @@ from khoailanggraph.modules.execution.application.reply_job import ReplyJob
 from khoailanggraph.modules.execution.infrastructure import message_schemas, thread_messages
 from khoailanggraph.modules.execution.infrastructure.factories import RUN_DISPATCHER
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import RunChoices, UnfinishedRunExistsError
+from khoailanggraph.modules.runs import RunChoices, RunPolicy, UnfinishedRunExistsError
 from khoailanggraph.modules.runs.adapters import (
     Policy,
-    RunPolicy,
     RunRequestLimit,
     run_output,
     run_store,
