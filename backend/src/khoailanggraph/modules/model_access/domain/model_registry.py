@@ -16,7 +16,7 @@ from khoailanggraph.shared.agents.tokens import TokenEstimator
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_capability import ModelCapability
     from khoailanggraph.shared.types.model_id import ModelId
 

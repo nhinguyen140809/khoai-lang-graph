@@ -24,7 +24,7 @@ from khoailanggraph.modules.documents.infrastructure.tables import (
     UploadedDocumentRow,
 )
 from khoailanggraph.shared.database.db import Base
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:
     from pathlib import Path

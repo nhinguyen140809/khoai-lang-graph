@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 
 class LatestWorkflowDocuments(WorkflowDocuments):

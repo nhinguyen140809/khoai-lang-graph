@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
     from fastapi import Request
 
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 def set_request_id(request: Request, request_id: str) -> None:

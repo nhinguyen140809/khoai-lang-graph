@@ -11,6 +11,12 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.workflow import QuestionType
+from khoailanggraph.shared.narrowing import (
+    objects_in,
+    stripped_text_or_empty,
+    texts_in,
+    whole_number_or_none,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -27,26 +33,6 @@ class InterruptAnswerField(StrEnum):
     OPTION = "option"
     FEEDBACK = "feedback"
     ANSWERS = "answers"
-
-
-def _text(value: object) -> str:
-    """A text field of an entry, stripped; empty when the entry has none."""
-    return value.strip() if isinstance(value, str) else ""
-
-
-def _entries(value: object) -> list[JsonEntry]:
-    """A list of entries of an entry; empty when the entry has none."""
-    return [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
-
-
-def _count(value: object) -> int | None:
-    """A count of an entry, such as `min_selected`; none when the entry has none."""
-    return value if isinstance(value, int) else None
-
-
-def _choice_keys(answer: JsonEntry) -> list[str]:
-    keys = answer.get("choice_keys")
-    return [str(key) for key in keys] if isinstance(keys, list) else []
 
 
 def _answer_field(question_key: str) -> str:
@@ -81,16 +67,19 @@ def option_problems(
 
 def _answer_problems(question: JsonEntry, answer: JsonEntry) -> list[str]:
     kind = question.get("type")
-    keys = _choice_keys(answer)
-    text = _text(answer.get("text"))
+    keys = texts_in(answer.get("choice_keys"))
+    text = stripped_text_or_empty(answer.get("text"))
     number = answer.get("number")
-    choices = {str(choice.get("key")): choice for choice in _entries(question.get("choices"))}
+    choices = {str(choice.get("key")): choice for choice in objects_in(question.get("choices"))}
     problems: list[str] = []
     if kind in {QuestionType.SINGLE_SELECT, QuestionType.MULTI_SELECT}:
         problems += [messages.NOT_A_CHOICE.format(choice=key) for key in keys if key not in choices]
         if kind == QuestionType.SINGLE_SELECT and len(keys) != 1:
             problems.append(messages.NOT_ONE_CHOICE)
-        low, high = _count(question.get("min_selected")), _count(question.get("max_selected"))
+        low, high = (
+            whole_number_or_none(question.get("min_selected")),
+            whole_number_or_none(question.get("max_selected")),
+        )
         if kind == QuestionType.MULTI_SELECT and low is not None and len(keys) < low:
             problems.append(messages.TOO_FEW_CHOICES.format(count=low))
         if kind == QuestionType.MULTI_SELECT and high is not None and len(keys) > high:
@@ -119,7 +108,9 @@ def answer_problems(
         field = _answer_field(key)
         answer = answers.get(key) or {}
         empty = not (
-            _choice_keys(answer) or _text(answer.get("text")) or answer.get("number") is not None
+            texts_in(answer.get("choice_keys"))
+            or stripped_text_or_empty(answer.get("text"))
+            or answer.get("number") is not None
         )
         if empty:
             if question.get("required"):

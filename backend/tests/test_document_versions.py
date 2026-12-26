@@ -19,7 +19,7 @@ from khoailanggraph.modules.documents.domain.document import (
 from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
 from khoailanggraph.modules.documents.infrastructure.tables import DocumentVersionRow
 from khoailanggraph.shared.database.db import Base
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable

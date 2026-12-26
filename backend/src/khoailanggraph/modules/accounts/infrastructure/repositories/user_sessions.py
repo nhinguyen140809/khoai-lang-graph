@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 def _session_of(row: SessionRow) -> UserSession:
@@ -105,25 +105,4 @@ class SqlUserSessionRepository(UserSessionRepository):
             .where(SessionRow.id == session_id, SessionRow.last_seen_at < now - interval)
             .values(last_seen_at=now)
             .execution_options(synchronize_session=False)
-        )
-
-    async def revoke_by_token_hash(self, token_hash: str, now: datetime) -> bool:
-        """Revoke the unrevoked session of a token hash; True when there was one."""
-        result = await self._db.execute(
-            update(SessionRow)
-            .where(SessionRow.token_hash == token_hash, SessionRow.revoked_at.is_(None))
-            .values(revoked_at=now)
-            .execution_options(synchronize_session=False)
-        )
-        return bool(getattr(result, "rowcount", 0))
-
-    async def revoke_others(self, user_id: UserId, kept_id: UUID | None, now: datetime) -> None:
-        """Revoke every unrevoked session of a user but `kept_id`."""
-        statement = update(SessionRow).where(
-            SessionRow.user_id == user_id, SessionRow.revoked_at.is_(None)
-        )
-        if kept_id is not None:
-            statement = statement.where(SessionRow.id != kept_id)
-        await self._db.execute(
-            statement.values(revoked_at=now).execution_options(synchronize_session=False)
         )

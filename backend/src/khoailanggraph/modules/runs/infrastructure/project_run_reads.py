@@ -13,7 +13,7 @@ from khoailanggraph.modules.runs.infrastructure.repositories import interrupt_of
 from khoailanggraph.modules.runs.infrastructure.run_step_store import run_step_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.modules.workflow import StepStatus
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.domain.run_step import RunStep
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId
 
 
 class SqlProjectRunReads(ProjectRunReads):

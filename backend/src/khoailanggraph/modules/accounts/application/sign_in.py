@@ -42,6 +42,6 @@ class SignIn:
         await self._users.save(user)
         return await self._sessions.open_session(user.id, client)
 
-    async def sign_out(self, token: str) -> bool:
-        """Close the session of a token; True when one was open."""
-        return await self._sessions.close_session(token)
+    async def sign_out(self, token: str) -> None:
+        """Close the session of a token; a token of no open session changes nothing."""
+        await self._sessions.close_session(token)

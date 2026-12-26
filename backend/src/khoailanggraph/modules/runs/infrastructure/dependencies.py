@@ -11,10 +11,12 @@ from khoailanggraph.modules.model_catalog.adapters import ServedModels  # noqa: 
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.application.run_access import RunAccess
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation
+from khoailanggraph.modules.runs.application.run_config_resolution import RunPolicy
 from khoailanggraph.modules.runs.application.run_resumption import RunResumption
 from khoailanggraph.modules.runs.application.run_retry import RunRetry
 from khoailanggraph.modules.runs.domain.run import Run
-from khoailanggraph.modules.runs.infrastructure.config import RunPolicy
+from khoailanggraph.modules.runs.infrastructure import config as run_config
+from khoailanggraph.modules.runs.infrastructure.events import SqlRunEventsBesideWalk
 from khoailanggraph.modules.runs.infrastructure.repositories import (
     SqlInterruptRepository,
     SqlRunRepository,
@@ -34,9 +36,9 @@ from khoailanggraph.shared.http import (
 from khoailanggraph.shared.http.app_state import AppKey, state_dependency, state_of
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.kernel.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -59,16 +61,25 @@ def run_policy(
 ) -> RunPolicy:
     """The policy for the signed-in user, by the run settings, the models the app serves and the
     budget of their month."""
-    return RunPolicy(db, user.id, settings, models, budget)
+    return run_config.run_policy(db, user.id, settings, models, UsageMonthlyBudget(budget))
 
 
 Policy = Annotated[RunPolicy, Depends(run_policy)]
 
 
+# The start of the keys of the limit of the requests that start work of a model.
+RUN_REQUEST_OF_USER = "run-request-user"
+
+
 @raises(ErrorCode.RATE_LIMITED)
 async def count_run_request(request: Request, user: CurrentUser) -> None:
     """Refuse a user who started work of a model, or let it go on, too often lately."""
-    await rate_limit.count_run_request(request, user.id)
+    await rate_limit.count(
+        request,
+        RUN_REQUEST_OF_USER,
+        str(user.id),
+        rate_limit.limits_of(request).rate_limit_max_run_requests,
+    )
 
 
 # For the routes that start work of a model or let it go on.
@@ -131,6 +142,7 @@ def run_cancellation(db: deps.DbSession) -> RunCancellation:
         SqlRunRepository(db),
         SqlInterruptRepository(db),
         thread=SqlThreadOfRun(db),
+        events=SqlRunEventsBesideWalk(db),
         clock=utcnow,
     )
 

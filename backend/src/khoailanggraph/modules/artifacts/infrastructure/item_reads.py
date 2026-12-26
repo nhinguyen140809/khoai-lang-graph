@@ -20,7 +20,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class SqlItemDirectory(ItemDirectory, ItemAccess):

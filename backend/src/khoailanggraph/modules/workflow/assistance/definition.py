@@ -13,7 +13,8 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import Any
 
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.package_files import package_file_bytes
 
 # The package of the assistance, whose folders hold its definition and its prompts.
 GRAPH_PACKAGE = __package__
@@ -83,7 +84,4 @@ def definition_bytes_for(version: int | None = None) -> bytes | None:
     """The exact bytes of one published version of the definition (the current one without a
     version), None when the version was never published."""
     name = _DEFINITION_FILE if version is None else f"definition.v{version}.json"
-    try:
-        return (resources.files(GRAPH_PACKAGE) / name).read_bytes()
-    except FileNotFoundError:
-        return None
+    return package_file_bytes(GRAPH_PACKAGE, name)

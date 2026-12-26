@@ -46,9 +46,9 @@ from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRo
 from khoailanggraph.modules.workflow.domain.run_config import RunConfig
 from khoailanggraph.shared.database.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.settings.database import DatabaseSettings
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping, Sequence

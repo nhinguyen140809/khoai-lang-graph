@@ -10,16 +10,17 @@ from uuid import UUID
 from sqlalchemy import select
 
 from khoailanggraph.composition.container import container_of
+from khoailanggraph.modules.artifacts import Origin
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
-from khoailanggraph.shared.database import origin as origins
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -99,7 +100,7 @@ async def review_item(app: FastAPI, item_id: str, review_status: ReviewStatus) -
         assert item is not None
         artifact = session.get(ArtifactRow, item.artifact_id)
         assert artifact is not None
-        by = origins.Origin.of_agent(AgentRole("validator"))
+        by = Origin.of_agent(AgentRole("validator"))
         item.review_status = review_status
         item.version += 1
         origins.write(item, origins.OriginColumns.UPDATED, by)

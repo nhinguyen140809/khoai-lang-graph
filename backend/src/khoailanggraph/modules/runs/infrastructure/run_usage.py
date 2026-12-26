@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 
 async def usage_of_runs(db: AsyncSession, run_ids: Collection[RunId]) -> dict[RunId, UsageTotals]:

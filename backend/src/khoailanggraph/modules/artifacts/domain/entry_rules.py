@@ -18,7 +18,7 @@ from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
 from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
 from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES, has_cycle, is_acyclic
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
     from khoailanggraph.modules.artifacts.domain.placement_rules import ArtifactKindRules
     from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 # What an item is called in the rules before it has an id and a key. Its id is the nil UUID,
 # which no saved item has.

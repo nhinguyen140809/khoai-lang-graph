@@ -16,9 +16,9 @@ from khoailanggraph.modules.trace_links.adapters import remove_links_of_steps
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.artifacts import Origin
     from khoailanggraph.modules.runs import RunStep
-    from khoailanggraph.shared.database.origin import Origin
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 def bring_back(session: Session, project_id: ProjectId, from_step: RunStep, by: Origin) -> None:

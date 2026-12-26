@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.application.interrupt_store import ReviewRequest
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 
 class SqlInterruptStore(InterruptStore):

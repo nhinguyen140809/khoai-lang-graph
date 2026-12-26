@@ -7,8 +7,8 @@ from uuid import uuid4
 
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry
 from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ProjectId
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from support.in_memory_entries import InMemoryEntryLookup
 
 PROJECT = ProjectId(uuid4())

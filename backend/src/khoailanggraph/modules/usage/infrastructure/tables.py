@@ -13,9 +13,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
 from khoailanggraph.modules.usage.domain.cost_source import CostSource
 from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+from khoailanggraph.shared.types.user_id import UserId
 
 
 class CostEntryRow(Base):

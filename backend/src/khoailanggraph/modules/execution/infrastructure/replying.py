@@ -8,16 +8,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.adapters import accounts_facade
-from khoailanggraph.modules.assistant.adapters import assistant_service, reply_recorder
+from khoailanggraph.modules.assistant.adapters import assistant_service
 from khoailanggraph.modules.execution.application.message_replies import MessageReplies
 from khoailanggraph.modules.execution.application.ports import (
     ReplyRuns,
     ReplyStores,
     ReplyTransaction,
 )
+from khoailanggraph.modules.execution.infrastructure.reply_run_recording import reply_run_recording
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs.adapters import resolve_run_config, run_store
+from khoailanggraph.modules.runs.adapters import run_config_resolver, run_store
 from khoailanggraph.modules.threads.adapters import async_thread_message_store, threads_facade
 from khoailanggraph.shared.jobs import LeaseLostError
 from khoailanggraph.shared.random_ids import new_id
@@ -38,7 +39,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import RunConfig
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True)
@@ -118,7 +120,7 @@ class SqlReplyTransaction(ReplyTransaction):
             projects=projects_facade(session),
             threads=threads_facade(session),
             messages=async_thread_message_store(session),
-            recorder=reply_recorder(session),
+            recorder=reply_run_recording(session),
             runs=SqlReplyRuns(session),
         )
 
@@ -139,9 +141,8 @@ class SqlReplyTransaction(ReplyTransaction):
         self, project: ProjectSnapshot, user_id: UserId, choices: RunChoices
     ) -> RunConfig:
         """See the port."""
-        return await resolve_run_config(
-            self._session, project, user_id, self._process.settings, choices
-        )
+        resolver = run_config_resolver(self._session, self._process.settings)
+        return await resolver.resolve(project, user_id, choices)
 
     async def decide(
         self, sent: SentMessage, config: RunConfig, watcher: Watcher

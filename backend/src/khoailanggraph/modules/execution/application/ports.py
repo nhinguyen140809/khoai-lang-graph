@@ -14,18 +14,20 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts import AccountsFacade
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-    from khoailanggraph.modules.assistant import AssistantOutcome, ReplyRecorder, Watcher
+    from khoailanggraph.modules.assistant import AssistantOutcome, Watcher
     from khoailanggraph.modules.execution.application.reply_job import (
         ReplyJob,
         SentMessage,
     )
+    from khoailanggraph.modules.execution.application.reply_recording import ReplyRunRecording
     from khoailanggraph.modules.projects import ProjectsFacade, ProjectSnapshot
     from khoailanggraph.modules.runs import NewRun, Run, RunChoices, RunStep
     from khoailanggraph.modules.threads import AsyncThreadMessageStore, ThreadsFacade
     from khoailanggraph.modules.workflow import ItemRef, RunConfig, StepResult
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
-    from khoailanggraph.shared.types.run_event_type import RunEventType
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
+    from khoailanggraph.shared.kernel.run_event_type import RunEventType
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class WalkTransaction(Protocol):
@@ -141,7 +143,7 @@ class ReplyStores:
     threads: ThreadsFacade
     messages: AsyncThreadMessageStore
     # The run of a reply of the assistant.
-    recorder: ReplyRecorder
+    recorder: ReplyRunRecording
     runs: ReplyRuns
 
 

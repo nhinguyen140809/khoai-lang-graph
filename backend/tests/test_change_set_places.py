@@ -27,7 +27,7 @@ from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-    from khoailanggraph.shared.types.aggregate_ids import ItemId
+    from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 
 # The change reason that these changes are written with.
 REWORK = ChangeReason.REWORK

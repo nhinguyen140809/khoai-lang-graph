@@ -19,12 +19,12 @@ from khoailanggraph.modules.workflow import (
     StepStatus,
 )
 from khoailanggraph.shared.http.serialization import IsoDatetime
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_status import RunStatus
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 
 class Usage(BaseModel):  # noqa: D101 - older than the rule

@@ -25,8 +25,8 @@ from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.shared.http.paths import path_to
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import ErrorCode, invalid_request
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

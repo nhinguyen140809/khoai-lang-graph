@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Collection

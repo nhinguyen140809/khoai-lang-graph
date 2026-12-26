@@ -10,13 +10,14 @@ from khoailanggraph.modules.artifacts.domain.entries import (
     ItemEntry,
     LinkEntry,
 )
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.narrowing import texts_in
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    from khoailanggraph.shared.types.workflow_kinds import LinkType
+    from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 
 type Snapshot = tuple[dict[ArtifactId, ArtifactEntry], dict[ItemId, ItemEntry], list[LinkEntry]]
@@ -98,9 +99,7 @@ class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a wa
             kind, _, field = reference.partition(".")
             artifact = self.newest_artifact(project_id, ArtifactKind(kind))
             values = None if artifact is None else artifact.content.get(field)
-            offered[reference] = (
-                [str(value) for value in values] if isinstance(values, list) else []
-            )
+            offered[reference] = texts_in(values)
         return offered
 
     # - items -

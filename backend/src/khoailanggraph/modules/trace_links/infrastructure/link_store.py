@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
-    from khoailanggraph.shared.types.workflow_kinds import LinkType
+    from khoailanggraph.shared.kernel.aggregate_ids import ItemId, ProjectId, RunId
+    from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 
 class SqlTraceLinkStore(TraceLinkStore):

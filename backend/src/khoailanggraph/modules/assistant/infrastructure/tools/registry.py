@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.workflow import RunConfig
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True)

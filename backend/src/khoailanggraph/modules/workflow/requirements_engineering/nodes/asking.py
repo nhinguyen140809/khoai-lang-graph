@@ -27,7 +27,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import (

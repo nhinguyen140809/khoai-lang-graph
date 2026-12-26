@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.documents.domain.document import DocumentPage
     from khoailanggraph.modules.documents.domain.repositories import DocumentReadRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class DocumentQueries:

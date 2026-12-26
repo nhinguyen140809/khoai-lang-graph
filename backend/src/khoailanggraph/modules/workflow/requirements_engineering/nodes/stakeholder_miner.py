@@ -50,7 +50,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_view,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.text import collapse_whitespace, find_words
+from khoailanggraph.shared.text import collapse_whitespace, comparable_text, find_words
 
 logger = structlog.get_logger(__name__)
 
@@ -118,13 +118,9 @@ def _reading_report(readings: Sequence[tuple[str, str]]) -> str:
 def group_name(name: str, known: list[str]) -> str:
     """The name of a stakeholder group as the earlier documents wrote it: a name that differs
     from a known one only in case or spacing is that one; any other, with its spacing tidied."""
-
-    def plain(text: str) -> str:
-        return " ".join(text.casefold().split())
-
     return next(
-        (existing for existing in known if plain(existing) == plain(name)),
-        " ".join(name.split()),
+        (existing for existing in known if comparable_text(existing) == comparable_text(name)),
+        collapse_whitespace(name),
     )
 
 

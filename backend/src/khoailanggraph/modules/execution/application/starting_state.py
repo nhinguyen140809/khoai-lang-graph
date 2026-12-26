@@ -24,8 +24,8 @@ from khoailanggraph.modules.workflow import (
     StageName,
     make_initial_state,
 )
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, RunId
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, RunId
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -77,6 +77,7 @@ class StartingState:
         walk = self.walk
         return StoppedRunDependencies(
             runs=walk.run_store,
+            interrupts=walk.interrupts,
             steps=walk.step_store,
             events=walk.events,
             thread_messages=walk.thread_messages,

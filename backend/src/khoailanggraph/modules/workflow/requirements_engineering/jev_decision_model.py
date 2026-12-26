@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import (
     TYPE_CHECKING,
-    SupportsFloat,
 )
 
 from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
@@ -14,6 +13,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.decision_model imp
     DecisionResult,
     now_ms,
 )
+from khoailanggraph.shared.narrowing import number_or_none
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -27,19 +27,10 @@ if TYPE_CHECKING:
 _DEFAULT_NOUL_SPLIT = 0.5
 
 
-def _as_float(value: object) -> float | None:
-    if not isinstance(value, (SupportsFloat, str)):
-        return None
-    try:
-        return float(value)
-    except ValueError:
-        return None
-
-
 def _jev_answer(spec: DecisionSpec, raw: object) -> DecisionAnswer:
     """One parsed jev answer: a noul probability or a choice + confidence."""
     if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
-        probability = _as_float(
+        probability = number_or_none(
             getattr(raw, "noul", None) if not isinstance(raw, dict) else raw.get("noul")
         )
         if probability is None:
@@ -51,7 +42,7 @@ def _jev_answer(spec: DecisionSpec, raw: object) -> DecisionAnswer:
             confidence=max(probability, 1.0 - probability),
         )
     choice = getattr(raw, "choice", None) if not isinstance(raw, dict) else raw.get("choice")
-    confidence = _as_float(
+    confidence = number_or_none(
         getattr(raw, "confidence", None) if not isinstance(raw, dict) else raw.get("confidence")
     )
     if choice is None:

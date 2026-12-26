@@ -41,12 +41,12 @@ from khoailanggraph.modules.artifacts.domain.content.items import (
     StakeholderObservationContent,
     ValidationIssueContent,
 )
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
-    from khoailanggraph.shared.types.workflow_kinds import EntryKind
+    from khoailanggraph.shared.kernel.workflow_kinds import EntryKind
 
 _DEFAULT_SCHEMA_VERSION = 1
 

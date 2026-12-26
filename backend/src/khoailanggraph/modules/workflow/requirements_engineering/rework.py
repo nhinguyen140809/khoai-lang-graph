@@ -15,6 +15,7 @@ from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import RunLimitError
 from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
+from khoailanggraph.shared.text import comparable_text
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
-    from khoailanggraph.shared.types.workflow_kinds import ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 logger = structlog.get_logger(__name__)
 
@@ -65,13 +66,13 @@ class DraftWriter:
         named = self._current.get(ref)
         if named is not None and named["kind"] == kind:
             return named
-        wanted = _comparable(title)
+        wanted = comparable_text(str(title or ""))
         same_title = (
             item
             for item in self._current.values()
             if item["kind"] == kind
             and item["key"] not in supersedes
-            and _comparable(item["content"].get("title")) == wanted
+            and comparable_text(str(item["content"].get("title") or "")) == wanted
         )
         return next(same_title, None) if wanted else None
 
@@ -140,11 +141,6 @@ class DraftWriter:
             )
             if self._known[key]["item_id"] == replaced["item_id"]:
                 self._known[key] = item
-
-
-def _comparable(title: object) -> str:
-    """A title as a value to compare: case and spacing do not make another item."""
-    return " ".join(str(title or "").split()).casefold()
 
 
 __all__ = ["DraftWriter"]

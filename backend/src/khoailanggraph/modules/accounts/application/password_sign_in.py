@@ -41,6 +41,6 @@ class PasswordSignInMethod(SignInMethod[PasswordCredentials]):
         if not check.matches:
             raise AppError(ErrorCode.UNAUTHENTICATED, messages.SIGN_IN_FAILED)
         if check.renewed_hash is not None:
-            user.password_hash = check.renewed_hash
+            user.renew_password_hash(check.renewed_hash)
             await self._users.save(user)
         return user

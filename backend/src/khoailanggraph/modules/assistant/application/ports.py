@@ -9,19 +9,14 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.modules.assistant.application.answers import (
-        AssistantDecision,
         ToolCall,
-        UiCommand,
     )
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
-    from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
-    from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.runs import Run
-    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
-    from khoailanggraph.modules.usage import UsageTotals
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, ThreadId
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ReplyContext(Protocol):
@@ -59,60 +54,40 @@ class ReplyContext(Protocol):
         at, or the words of the user for a read that looks for them; never the key of a record."""
         ...
 
-    async def kept_commands(self, decision: AssistantDecision) -> list[UiCommand]:
-        """The commands of the answer that the client may run in this project."""
+    @property
+    def command_targets(self) -> CommandTargets:
+        """What a command of the answer may open in the project."""
         ...
 
 
-class ReplyRecorder(Protocol):
-    """The run of the assistance workflow that replies to a message: it starts `running` with the
-    one step of the assistant, shows the calls of its tools as they are made, and ends with the
-    reply as a message of the run, or is removed when the message belongs to the workflow."""
+class CommandTargets(Protocol):
+    """What a command of an answer may open in a project: its live documents and items, and a
+    review that waits for the user."""
 
-    async def start(self, user_id: UserId, thread: ThreadSnapshot, message: ThreadMessage) -> Run:
-        """Write the run that replies to `message`, which becomes a message of the run.
-        `UnfinishedRunExistsError` says that the thread has an unfinished reply already."""
+    async def has_artifact(self, project_id: ProjectId, artifact_id: ArtifactId) -> bool:
+        """Whether the document is live and belongs to the project."""
         ...
 
-    async def begin_again(self, run: Run, reason: str) -> None:
-        """Reply in a new step: the process that replied stopped in the last one."""
+    async def has_item(self, project_id: ProjectId, item_id: ItemId) -> bool:
+        """Whether the item is live and belongs to the project."""
         ...
 
-    async def record_cost(self, run: Run, model_id: str, usage: UsageTotals) -> None:
-        """Keep the model of the step, and what its calls cost since the last time: `usage` is what
-        the step has cost until now."""
+    async def has_review_waiting(self, project_id: ProjectId) -> bool:
+        """Whether a run of the project waits for the answer of the user to a review."""
         ...
 
-    async def note_call(self, run: Run, tool: str, subject: str | None) -> None:
-        """Show a call of a tool in the run as it starts."""
-        ...
 
-    async def take_arrived(self, run: Run, first: ThreadMessage) -> list[ThreadMessage]:
-        """The messages that came into the run while it works, taken in by its step now. `first`
-        is the message that the run replies to."""
-        ...
+class HandedOnLog(Protocol):
+    """The messages that the assistant handed on to the workflow: one entry each, with the kind of
+    the decision and the model that made it."""
 
-    async def finish(
-        self, thread: ThreadSnapshot, run: Run, outcome: AssistantOutcome
-    ) -> ThreadMessage:
-        """End the run with its cost and the reply as a message of the run."""
-        ...
-
-    async def record_handed_on(
+    async def record(
         self,
         user_id: UserId,
-        project: ProjectSnapshot,
-        thread: ThreadSnapshot,
-        outcome: AssistantOutcome,
+        project_id: ProjectId,
+        thread_id: ThreadId,
+        kind: DecisionKind,
+        model_id: str,
     ) -> None:
-        """Keep the message that the assistant handed on to the workflow, with its kind and
-        model."""
-        ...
-
-    async def discard(self, run: Run) -> None:
-        """Remove the run made for a message that turned out to belong to the workflow."""
-        ...
-
-    async def fail(self, run: Run, reason: str) -> None:
-        """End the run of a reply that could not be written."""
+        """Keep that the assistant handed a message of the thread on to the workflow."""
         ...

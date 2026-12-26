@@ -18,8 +18,9 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.threads.domain.repositories import ThreadReadRepository
     from khoailanggraph.modules.threads.domain.thread import Thread
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
-    from khoailanggraph.shared.types.run_status import RunStatus
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.run_status import RunStatus
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

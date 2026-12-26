@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt, ReviewDecision
     from khoailanggraph.modules.runs.domain.run import NewRun, Run
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId
 
 
 class RunRepository(Protocol):

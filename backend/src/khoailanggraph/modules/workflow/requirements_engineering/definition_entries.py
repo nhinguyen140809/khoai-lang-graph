@@ -16,8 +16,8 @@ from khoailanggraph.modules.artifacts.domain.placement_rules import ArtifactKind
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 # The kinds of a node of the graph.
 type NodeKind = Literal["start", "end", "agent", "checkpoint", "control"]

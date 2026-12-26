@@ -6,11 +6,11 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
 
 if TYPE_CHECKING:
-    from khoailanggraph.shared.types.aggregate_ids import UserId
-    from khoailanggraph.shared.types.run_status import RunStatus
+    from khoailanggraph.shared.kernel.run_status import RunStatus
+    from khoailanggraph.shared.types.user_id import UserId
 
 # The check of whether a user, the second argument, may open a project, the first one.
 type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]

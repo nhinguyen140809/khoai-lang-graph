@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.exports.domain.export import ExportFormat, ExportStatus
 from khoailanggraph.shared.http.serialization import IsoDatetime
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Callable

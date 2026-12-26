@@ -27,8 +27,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts import CurrentDocuments
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.trace_links import Traceability
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 
 def _source_artifact(entry: ArtifactEntry) -> SourceArtifact:

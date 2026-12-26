@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt, ReviewDecision
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

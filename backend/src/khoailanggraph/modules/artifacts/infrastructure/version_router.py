@@ -9,27 +9,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Response
 
-from khoailanggraph.modules.artifacts.application.user_changes import check_no_step_runs
-from khoailanggraph.modules.artifacts.infrastructure import (
-    access,
-    revisions,
-    schemas,
-    service,
-    user_versions,
-)
+from khoailanggraph.modules.artifacts.infrastructure import access, revisions, schemas, service
 from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     OwnedArtifact,
     OwnedItem,
     OwnedItemOrDeleted,
     OwnsArtifact,
-    ProjectRunsOf,
+    UserDocumentChangesOf,
 )
-from khoailanggraph.shared.database import origin as origins
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.pages import Page
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter()
@@ -56,15 +48,11 @@ async def restore_artifact(
     if_match: ReadVersion,
     user: CurrentUser,
     db: deps.DbSession,
-    project_runs: ProjectRunsOf,
+    changes: UserDocumentChangesOf,
 ) -> schemas.Artifact:
     """Make an old version of the artifact and of its items current again, as new versions."""
-    await check_no_step_runs(project_runs, artifact.project_id)
-    by = origins.Origin.of_user(user.id)
-    await db.run_sync(
-        lambda session: user_versions.restore_artifact(
-            session, artifact_id, body.version, if_match=if_match, by=by
-        )
+    await changes.restore_artifact(
+        artifact.project_id, artifact_id, body.version, if_match=if_match, user_id=user.id
     )
     return await service.get_artifact(db, artifact_id)
 
@@ -77,15 +65,12 @@ async def delete_item(
     if_match: ReadVersion,
     user: CurrentUser,
     db: deps.DbSession,
-    project_runs: ProjectRunsOf,
+    changes: UserDocumentChangesOf,
 ) -> Response:
     """Soft delete an item: it gets a new version and leaves the lists; its versions stay
     readable."""
-    await check_no_step_runs(project_runs, (await access.artifact_of(db, item, user.id)).project_id)
-    by = origins.Origin.of_user(user.id)
-    await db.run_sync(
-        lambda session: user_versions.delete_item(session, item_id, if_match=if_match, by=by)
-    )
+    project_id = (await access.artifact_of(db, item, user.id)).project_id
+    await changes.delete_item(project_id, item_id, if_match=if_match, user_id=user.id)
     return Response(status_code=HTTPStatus.NO_CONTENT)
 
 
@@ -98,14 +83,11 @@ async def restore_item(
     if_match: ReadVersion,
     user: CurrentUser,
     db: deps.DbSession,
-    project_runs: ProjectRunsOf,
+    changes: UserDocumentChangesOf,
 ) -> schemas.Item:
     """Make an old version of an item current again; it also brings back a deleted item."""
-    await check_no_step_runs(project_runs, (await access.artifact_of(db, item, user.id)).project_id)
-    by = origins.Origin.of_user(user.id)
-    await db.run_sync(
-        lambda session: user_versions.restore_item(
-            session, item_id, body.version, if_match=if_match, by=by
-        )
+    project_id = (await access.artifact_of(db, item, user.id)).project_id
+    await changes.restore_item(
+        project_id, item_id, body.version, if_match=if_match, user_id=user.id
     )
     return await service.get_item(db, item_id)

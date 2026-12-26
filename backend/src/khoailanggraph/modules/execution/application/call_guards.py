@@ -3,7 +3,6 @@ run once its limit is reached; a call is made only when none does."""
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.modules.execution.domain import messages
@@ -36,7 +35,10 @@ class StepTimeGuard(CallGuard):
     def check(self) -> None:
         """Stop the step that ran longer than its time limit."""
         limit_seconds = self._step_timeout.total_seconds()
-        if self._steps.step is not None and time.monotonic() - self._steps.started > limit_seconds:
+        if (
+            self._steps.step is not None
+            and self._steps.walk.monotonic_clock() - self._steps.started > limit_seconds
+        ):
             msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
 

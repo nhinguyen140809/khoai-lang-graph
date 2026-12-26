@@ -23,7 +23,7 @@ from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 -
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 router = APIRouter(tags=["account"])
 

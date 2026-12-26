@@ -19,7 +19,7 @@ if TYPE_CHECKING:
         UploadedDocument,
     )
     from khoailanggraph.modules.documents.domain.repositories import DocumentTextRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

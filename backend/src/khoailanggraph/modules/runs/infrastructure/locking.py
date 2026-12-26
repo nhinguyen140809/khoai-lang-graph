@@ -11,7 +11,7 @@ from khoailanggraph.modules.threads.adapters import thread_message_store
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 
 def lock_run(session: Session, run_id: RunId) -> RunRow | None:

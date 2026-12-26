@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
-    from khoailanggraph.shared.types.workflow_kinds import EntryKind
+    from khoailanggraph.shared.kernel.workflow_kinds import EntryKind
 
 
 def _ordered_content(kind: EntryKind, content: dict[str, object]) -> dict[str, object]:

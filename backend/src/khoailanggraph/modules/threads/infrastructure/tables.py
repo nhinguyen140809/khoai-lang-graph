@@ -11,10 +11,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.modules.threads.domain.message import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStatus
 from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 
 class ThreadRow(Base):

@@ -14,7 +14,8 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class InterruptStatus(StrEnum):

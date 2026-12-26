@@ -23,7 +23,7 @@ from khoailanggraph.modules.execution.infrastructure.run_elements import RunScop
 from khoailanggraph.modules.execution.infrastructure.tool_calls import call_tool
 from khoailanggraph.modules.runs.adapters import run_directive_sink
 from khoailanggraph.modules.workflow import RunContext
-from khoailanggraph.shared.types.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping

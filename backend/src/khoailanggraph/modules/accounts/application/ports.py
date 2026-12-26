@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from collections.abc import Collection
 
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 
 class SessionTokens(Protocol):

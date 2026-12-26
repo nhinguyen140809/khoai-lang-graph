@@ -23,8 +23,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.entry_access impor
 from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief, brief_of
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import run_code_of
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence

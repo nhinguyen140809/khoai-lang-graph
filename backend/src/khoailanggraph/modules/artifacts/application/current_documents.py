@@ -9,8 +9,8 @@ if TYPE_CHECKING:
     from collections.abc import Collection
 
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ProjectId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 
 class CurrentDocuments(Protocol):

@@ -34,6 +34,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
     without_superseded,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
+from khoailanggraph.shared.narrowing import texts_in
 from khoailanggraph.shared.text import shorten
 
 if TYPE_CHECKING:
@@ -157,12 +158,12 @@ def read_project(
     backlog = of_kind(live[PRODUCT_BACKLOG], BACKLOG_ITEM)
     return ProjectReading(
         holdings=ProjectHoldings(
-            topics=_terms(plan and plan["content"], "topics"),
-            stakeholder_types=_terms(plan and plan["content"], "stakeholder_types"),
+            topics=texts_in(((plan and plan["content"]) or {}).get("topics")),
+            stakeholder_types=texts_in(((plan and plan["content"]) or {}).get("stakeholder_types")),
             uncovered_types=(
                 None
                 if catalog is None
-                else _terms(catalog["content"], "uncovered_stakeholder_types")
+                else texts_in(catalog["content"].get("uncovered_stakeholder_types"))
             ),
             documents=len(of_kind(live[RESEARCH_CORPUS], SOURCE_DOCUMENT)),
             unread_uploads=[shorten(name, TITLE_LENGTH) for name in unread_uploads],
@@ -202,11 +203,6 @@ def _texts(
     if max_chars is None:
         return texts
     return {key: shorten(text, max_chars) for key, text in texts.items()}
-
-
-def _terms(content: Mapping[str, object] | None, name: str) -> list[str]:
-    value = (content or {}).get(name)
-    return [str(entry) for entry in value] if isinstance(value, list) else []
 
 
 def _listed(values: Iterable[str]) -> str:

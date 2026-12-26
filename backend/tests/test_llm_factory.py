@@ -23,8 +23,8 @@ from khoailanggraph.modules.model_access.infrastructure.providers import (
 )
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.model_client import ReasoningMode
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.settings import env_value
-from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:

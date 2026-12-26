@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.usage.domain.budget_period import BudgetPeriod
     from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
     from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class CostLedger(Protocol):

@@ -13,7 +13,7 @@ from khoailanggraph.modules.execution.application.project_refs import project_re
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from support.api_runs import app, client, open_thread, send_task
 
 if TYPE_CHECKING:

@@ -12,7 +12,7 @@ from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class UserRole(StrEnum):
@@ -77,6 +77,12 @@ class User(SoftDeletable):
         self.check_not_deleted(messages.USER_NOT_FOUND)
         self.password_hash = password_hash
         self.updated_at = now
+
+    def renew_password_hash(self, password_hash: str) -> None:
+        """Keep a hash of the same password made in a newer way; the password does not change, so
+        the time of the last change stays."""
+        self.check_not_deleted(messages.USER_NOT_FOUND)
+        self.password_hash = password_hash
 
     def record_sign_in(self, now: datetime) -> None:
         """Keep the time of the last sign-in; the account itself does not change."""

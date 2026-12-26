@@ -13,9 +13,9 @@ from uuid import UUID
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, RunId, ThreadId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, RunId, ThreadId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 MessageId = NewType("MessageId", UUID)
 

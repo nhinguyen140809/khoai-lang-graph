@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.model_access import ModelCallHooks, ModelClients
     from khoailanggraph.shared.agents.model_client import ModelClient
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
 
 

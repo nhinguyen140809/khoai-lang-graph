@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user import User
     from khoailanggraph.modules.accounts.domain.user_session import UserSession
     from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting, UserSettings
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class UserReadRepository(Protocol):
@@ -71,14 +71,6 @@ class UserSessionRepository(Protocol):
     async def touch(self, session_id: UUID, now: datetime, interval: timedelta) -> None:
         """Write `now` as the last use of a session whose last use is older than `interval`
         before it; a session used more recently is not written."""
-        ...
-
-    async def revoke_by_token_hash(self, token_hash: str, now: datetime) -> bool:
-        """Revoke the unrevoked session of a token hash; True when there was one."""
-        ...
-
-    async def revoke_others(self, user_id: UserId, kept_id: UUID | None, now: datetime) -> None:
-        """Revoke every unrevoked session of a user but `kept_id`."""
         ...
 
 

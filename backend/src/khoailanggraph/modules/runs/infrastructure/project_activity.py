@@ -12,14 +12,14 @@ from khoailanggraph.modules.projects import RunOverview, UnfinishedRunCounts, Un
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Collection
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
 
 # The status a project shows, from the one that needs the user most to the one that needs least.
 ROLLUP_ORDER = (

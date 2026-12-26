@@ -22,9 +22,10 @@ from khoailanggraph.modules.threads.domain.repositories import (
 )
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage, ThreadStatus
 from khoailanggraph.modules.threads.infrastructure.schemas import ThreadPatch, thread_changes
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.types.user_id import UserId
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence

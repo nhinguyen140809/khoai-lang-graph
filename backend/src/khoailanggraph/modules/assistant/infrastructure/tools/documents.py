@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from khoailanggraph.modules.artifacts.adapters import project_artifact_reads
 from khoailanggraph.modules.documents.adapters import documents_facade
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.narrowing import uuid_or_none
 
 from .text import fields_of, fit, title_of, whole_lines
 
@@ -38,20 +38,13 @@ def _name_and_start(key: str) -> tuple[str, int]:
     return key.strip(), 1
 
 
-def _as_id(name: str) -> UUID | None:
-    try:
-        return UUID(name)
-    except ValueError:
-        return None
-
-
 async def read_document(ctx: ToolContext, key: str | None) -> str:
     """One document of the project: its own fields, then its items, a part at a time."""
     if key is None or not key.strip():
         kinds = sorted({row.kind for row in await artifacts_of(ctx)})
         return "Name the kind of the document. This project has: " + ", ".join(kinds) + "."
     name, start = _name_and_start(key)
-    artifact_id = _as_id(name)
+    artifact_id = uuid_or_none(name)
     if artifact_id is None:
         artifact = await latest_artifact(ctx, ArtifactKind(name))
     else:

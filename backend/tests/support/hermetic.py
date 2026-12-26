@@ -16,7 +16,7 @@ from khoailanggraph.modules.model_access.infrastructure.providers import PROVIDE
 from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelProvider
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.workflow import latest_definition
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from support.fake_data import make_demo_data
 from support.fake_llm import FakeChatModel
 from support.fake_search import FakeDocumentSearch

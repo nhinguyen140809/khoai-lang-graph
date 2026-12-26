@@ -116,7 +116,7 @@ delete (`deleted_at`). Execution gom các module mà một bước dùng.
 2. Giữa các module: chỉ các import trong bảng trên; không import `infrastructure`, bảng hay
    repository interface của module khác.
 3. Không vòng giữa các module.
-4. `shared` không import module nào, và `shared/types` không import gì ngoài chính nó.
+4. `shared` không import module nào, `shared/types` không import gì ngoài chính nó, và phần còn lại của `shared` không import `shared/kernel`, nơi giữ các kiểu business mà nhiều module cùng dùng.
 5. `workflow` chỉ import `domain` của `artifacts`; không import `api`, `worker`.
 6. Package `khoailanggraph` không import evaluation harness (`khoailanggraph_research`); chiều ngược lại được phép, vì harness dùng backend như một thư viện.
 
@@ -159,7 +159,7 @@ Mỗi module có cấu trúc giống nhau:
 
 ```
 modules/<tên>/
-├── domain/           # rule và kiểu dữ liệu; chỉ import shared/types
+├── domain/           # rule và kiểu dữ liệu; chỉ import shared/types và shared/kernel
 ├── application/      # operation (use case) và interface cần dùng
 └── infrastructure/   # implement interface (bảng, adapter dịch vụ ngoài), endpoint
 ```

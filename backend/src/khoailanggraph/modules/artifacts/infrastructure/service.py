@@ -39,8 +39,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
     from khoailanggraph.modules.artifacts.infrastructure import schemas
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 
 async def search_project_items(  # noqa: PLR0913 - older than the rule

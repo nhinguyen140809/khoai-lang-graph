@@ -16,15 +16,15 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ProjectKeyCounterRow,
 )
 from khoailanggraph.shared.database.json_bytes import read_object
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.artifacts.application.ports import TraceLinkStore
     from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
-    from khoailanggraph.shared.types.workflow_kinds import LinkType
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 
 class SqlEntryLookup(EntryLookup):

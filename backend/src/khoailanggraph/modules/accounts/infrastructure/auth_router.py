@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request, Response
 
 from khoailanggraph.modules.accounts.application.password_sign_in import PasswordCredentials
 from khoailanggraph.modules.accounts.application.user_sessions import SessionClient
+from khoailanggraph.modules.accounts.infrastructure import auth_rate_limits
 from khoailanggraph.modules.accounts.infrastructure.auth_schemas import (
     LoginBody,  # noqa: TC001 - FastAPI reads the annotation at run time
     RegisterBody,  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -23,7 +24,6 @@ from khoailanggraph.modules.accounts.infrastructure.profile_schemas import (
     ProfileResponse,
     profile_response,
 )
-from khoailanggraph.shared.http import rate_limit
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode
 
@@ -41,7 +41,7 @@ def _session_client_of(request: Request) -> SessionClient:
 @router.post(
     "/auth/register",
     status_code=HTTPStatus.CREATED,
-    dependencies=[rate_limit.AuthAttempt],
+    dependencies=[auth_rate_limits.AuthAttempt],
 )
 async def register(body: RegisterBody, registration: UserRegistration) -> ProfileResponse:
     """201 with the created user (register does not open a session)."""
@@ -50,7 +50,7 @@ async def register(body: RegisterBody, registration: UserRegistration) -> Profil
 
 
 @router.post(
-    "/auth/login", status_code=HTTPStatus.NO_CONTENT, dependencies=[rate_limit.AuthAttempt]
+    "/auth/login", status_code=HTTPStatus.NO_CONTENT, dependencies=[auth_rate_limits.AuthAttempt]
 )
 @raises(ErrorCode.UNAUTHENTICATED)
 async def login(
@@ -62,7 +62,7 @@ async def login(
     cookie: SessionCookie,
 ) -> None:
     """204 with the session cookie; nothing else to read."""
-    await rate_limit.count_login(request, body.email)
+    await auth_rate_limits.count_login(request, body.email)
     token = await sign_in.sign_in(
         password,
         PasswordCredentials(email=body.email, password=body.password),

@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 # What joins the number of an item to the numbers of the items that contain it, as in `1.2`.
 OUTLINE_SEPARATOR = "."

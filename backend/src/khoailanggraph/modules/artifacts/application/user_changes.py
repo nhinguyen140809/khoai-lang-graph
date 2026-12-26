@@ -11,7 +11,8 @@ from khoailanggraph.shared.types.errors import invalid_state, version_conflict
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.application.ports import ProjectRuns
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.modules.artifacts.domain.versioned_entries import VersionedEntryKind
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 async def check_no_step_runs(project_runs: ProjectRuns, project_id: ProjectId) -> None:
@@ -20,7 +21,7 @@ async def check_no_step_runs(project_runs: ProjectRuns, project_id: ProjectId) -
         raise invalid_state(messages.STEP_MAY_RUN)
 
 
-def check_read_version(what: str, stored_version: int, if_match: str) -> None:
+def check_read_version(what: VersionedEntryKind, stored_version: int, if_match: str) -> None:
     """Refuse with `version_conflict` a change made from another version than the stored one;
     `if_match` is the version that the user read, quoted or not."""
     if if_match.strip().strip('"') != str(stored_version):

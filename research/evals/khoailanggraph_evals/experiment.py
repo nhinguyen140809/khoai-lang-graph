@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph_evals.model import DataModel, digest_of, load_yaml
 
 if TYPE_CHECKING:

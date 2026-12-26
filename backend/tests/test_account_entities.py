@@ -10,8 +10,8 @@ import pytest
 
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import Theme, default_settings
-from khoailanggraph.shared.types.aggregate_ids import UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.shared.types.user_id import UserId
 
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 LATER = CREATED_AT + timedelta(days=1)

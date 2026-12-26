@@ -19,6 +19,7 @@ from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
 )
+from khoailanggraph.shared.narrowing import list_or_empty
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -83,11 +84,6 @@ def _asked_question(question: CheckpointQuestion) -> AskedQuestion:
     }
 
 
-def _listed(value: object) -> list[object]:
-    """A list that the model wrote, or nothing when it wrote something else."""
-    return value if isinstance(value, list) else []
-
-
 def _text(value: object, limit: int) -> str:
     """A text of the model, trimmed and cut at `limit` characters."""
     return str(value or "").strip()[:limit].strip()
@@ -102,7 +98,7 @@ def checkpoint_review(spec: NodeDefinition, brief: ReviewBrief | None) -> Checkp
     prompt = _text(brief.get("prompt"), PROMPT_LENGTH) or spec.get("prompt", "")
     suggestions = {
         str(entry.get("key")): entry
-        for entry in _listed(brief.get("options"))
+        for entry in list_or_empty(brief.get("options"))
         if isinstance(entry, dict)
     }
     options: list[ReviewOption] = []
@@ -123,7 +119,7 @@ def checkpoint_review(spec: NodeDefinition, brief: ReviewBrief | None) -> Checkp
     if spec.get("agent_questions"):
         taken = {question["key"] for question in questions}
         asked = 0
-        for raw in _listed(brief.get("questions")):
+        for raw in list_or_empty(brief.get("questions")):
             question = agent_question(raw, taken)
             if question is None:
                 continue
@@ -187,7 +183,7 @@ def _choices(raw: object) -> list[QuestionChoice]:
     """The choices of a question that are valid, each key once, at most four."""
     choices: list[QuestionChoice] = []
     seen: set[str] = {OTHER_KEY}
-    for entry in _listed(raw):
+    for entry in list_or_empty(raw):
         if not isinstance(entry, dict):
             continue
         key = str(entry.get("key") or "")

@@ -8,18 +8,25 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.domain import messages
 from khoailanggraph.modules.usage import UsageTotals
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import ErrorCode
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.execution.application.ports import RunRewind
-    from khoailanggraph.modules.runs import Run, RunEventLog, RunStep, RunStepStore, RunStore
+    from khoailanggraph.modules.runs import (
+        InterruptStore,
+        Run,
+        RunEventLog,
+        RunStep,
+        RunStepStore,
+        RunStore,
+    )
     from khoailanggraph.modules.threads import ThreadMessageStore
     from khoailanggraph.modules.usage import SyncCostLedger
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.types.clock import Clock
 
 
@@ -29,6 +36,7 @@ class StoppedRunDependencies:
     that dates what they write."""
 
     runs: RunStore
+    interrupts: InterruptStore
     steps: RunStepStore
     events: RunEventLog
     thread_messages: ThreadMessageStore
@@ -48,6 +56,43 @@ def runs_to_start_again(dependencies: StoppedRunDependencies) -> list[RunId]:
             continue
         fail_stopped_run(dependencies, run, messages.SERVER_RESTARTED)
     return queued
+
+
+def run_of_job(
+    dependencies: StoppedRunDependencies, run_id: RunId, answered_interrupt_id: UUID | None
+) -> Run | None:
+    """The run that a job walks, under the lock of its thread; None when the job is over: the run
+    ended or waits for the user, or the user has answered a review since, which made a job of its
+    own. `answered_interrupt_id` is the review whose answer the job walks on from."""
+    run = dependencies.runs.locked(run_id)
+    if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
+        return None
+    last_answered = dependencies.interrupts.last_answered_by_user(run_id)
+    return run if last_answered == answered_interrupt_id else None
+
+
+def job_has_work(
+    dependencies: StoppedRunDependencies, run_id: RunId, answered_interrupt_id: UUID | None
+) -> bool:
+    """Whether the job of a run has a walk to do. A run whose review is stored but not answered
+    pauses: its process stopped after it stored the review and before it paused the run."""
+    run = run_of_job(dependencies, run_id, answered_interrupt_id)
+    if run is None:
+        return False
+    if not dependencies.interrupts.has_pending(run.id):
+        return True
+    run.pause()
+    dependencies.runs.save(run)
+    return False
+
+
+def give_up_job(
+    dependencies: StoppedRunDependencies, run_id: RunId, answered_interrupt_id: UUID | None
+) -> None:
+    """End the run of a job that was started again too many times, each time stopping early."""
+    run = run_of_job(dependencies, run_id, answered_interrupt_id)
+    if run is not None:
+        fail_stopped_run(dependencies, run, messages.GIVEN_UP)
 
 
 def fail_stopped_run(dependencies: StoppedRunDependencies, run: Run, message: str) -> None:

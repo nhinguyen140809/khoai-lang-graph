@@ -12,8 +12,8 @@ from khoailanggraph.modules.workflow import upload_hit
 if TYPE_CHECKING:
     from sqlalchemy import Engine
 
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.search.contract import SearchHit
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 def uploaded_documents_as_hits(engine: Engine, project_id: ProjectId) -> list[SearchHit]:

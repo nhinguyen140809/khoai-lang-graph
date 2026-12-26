@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects.application.ports import ItemCounts, RunOverview
     from khoailanggraph.modules.projects.domain.project import Project
     from khoailanggraph.modules.projects.domain.repositories import ProjectRepository
-    from khoailanggraph.shared.types.aggregate_ids import UserId
-    from khoailanggraph.shared.types.run_status import RunStatus
+    from khoailanggraph.shared.kernel.run_status import RunStatus
+    from khoailanggraph.shared.types.user_id import UserId
 
 # The unfinished runs of a project whose runs are all finished.
 NO_UNFINISHED_RUNS = UnfinishedRunCounts(queued=0, running=0, interrupted=0)

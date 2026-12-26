@@ -19,7 +19,7 @@ from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, orchestrator
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.state import AnalystVerdict, REState
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 
 def _latest_outcome(state: REState, node_id: NodeId) -> str:

@@ -42,9 +42,9 @@ from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import SqlJobQueue
 from khoailanggraph.shared.jobs.models import JobRow
+from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
-from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
 from support.api_runs import open_thread, pending_interrupt, resume_run
 from support.api_runs import send_task as send

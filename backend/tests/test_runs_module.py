@@ -16,7 +16,9 @@ from khoailanggraph.modules.runs.application.ports import (
     MonthlyBudget,
     RetrySettings,
     RetrySettingsResolution,
+    RunEventsBesideWalk,
     ThreadOfRun,
+    WaitingMessage,
 )
 from khoailanggraph.modules.runs.application.run_access import RunAccess
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation
@@ -41,14 +43,16 @@ from khoailanggraph.modules.runs.domain.run import (
 )
 from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.workflow import StageName
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId, RunId, ThreadId, UserId
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ProjectId, RunId, ThreadId
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.types.user_id import UserId
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 STAGE = StageName("elicitation")
@@ -174,15 +178,32 @@ class InMemoryInterruptRepository(InterruptRepository):
 
 
 class FakeThreadOfRun(ThreadOfRun):
-    def __init__(self) -> None:
+    def __init__(self, *waiting: WaitingMessage) -> None:
         self.stages: dict[UUID, StageName] = {}
+        self.waiting = list(waiting)
         self.undelivered: list[UUID] = []
 
     async def record_stage(self, thread_id: ThreadId, stage: StageName) -> None:
         self.stages[thread_id] = stage
 
-    async def undeliver_pending_messages(self, thread_id: ThreadId) -> None:
-        self.undelivered.append(thread_id)
+    async def waiting_messages(self, thread_id: ThreadId) -> list[WaitingMessage]:
+        return list(self.waiting)
+
+    async def undeliver_messages(self, message_ids: Collection[UUID]) -> None:
+        self.undelivered.extend(message_ids)
+
+
+class FakeRunEventsBesideWalk(RunEventsBesideWalk):
+    """The events written beside a walk, numbered from 1."""
+
+    def __init__(self) -> None:
+        self.appended: list[tuple[RunId, RunEventType]] = []
+
+    async def commit_and_append(
+        self, run_id: RunId, event: RunEventType, data: Mapping[str, object]
+    ) -> int:
+        self.appended.append((run_id, event))
+        return len(self.appended)
 
 
 class FakeMonthlyBudget(MonthlyBudget):
@@ -326,12 +347,22 @@ async def test_a_run_of_a_project_the_user_may_open_is_found() -> None:
 
 
 async def test_a_cancel_stops_the_run_and_its_pending_interrupt_under_the_lock() -> None:
-    run = _run(status=RunStatus.INTERRUPTED)
+    run, reply = _run(status=RunStatus.INTERRUPTED), _run(status=RunStatus.RUNNING)
     interrupt = _interrupt(run.id)
-    runs = InMemoryRunRepository(run)
-    thread = FakeThreadOfRun()
+    runs = InMemoryRunRepository(run, reply)
+    for_run, for_no_run, for_reply = (
+        WaitingMessage(id=uuid4(), run_id=run.id),
+        WaitingMessage(id=uuid4(), run_id=None),
+        WaitingMessage(id=uuid4(), run_id=reply.id),
+    )
+    thread = FakeThreadOfRun(for_run, for_no_run, for_reply)
+    events = FakeRunEventsBesideWalk()
     cancellation = RunCancellation(
-        runs, InMemoryInterruptRepository(interrupt), thread=thread, clock=lambda: NOW
+        runs,
+        InMemoryInterruptRepository(interrupt),
+        thread=thread,
+        events=events,
+        clock=lambda: NOW,
     )
 
     cancelled = await cancellation.cancel(run.id)
@@ -340,14 +371,19 @@ async def test_a_cancel_stops_the_run_and_its_pending_interrupt_under_the_lock()
     assert (cancelled.status, cancelled.finished_at) == (RunStatus.CANCELLED, NOW)
     assert interrupt.status is InterruptStatus.CANCELLED
     assert thread.stages == {run.thread_id: STAGE}
-    assert thread.undelivered == [run.thread_id]
+    assert thread.undelivered == [for_run.id, for_no_run.id], "the reply keeps what waits for it"
+    assert (events.appended, cancelled.last_event_id) == ([(run.id, RunEventType.DONE)], 1)
 
 
 async def test_a_cancel_of_a_finished_run_changes_nothing() -> None:
     run = _run(status=RunStatus.SUCCEEDED)
     thread = FakeThreadOfRun()
     cancellation = RunCancellation(
-        InMemoryRunRepository(run), InMemoryInterruptRepository(), thread=thread, clock=lambda: NOW
+        InMemoryRunRepository(run),
+        InMemoryInterruptRepository(),
+        thread=thread,
+        events=FakeRunEventsBesideWalk(),
+        clock=lambda: NOW,
     )
 
     with pytest.raises(AppError) as raised:
@@ -362,6 +398,7 @@ async def test_a_cancel_of_a_run_gone_since_reads_like_a_missing_one() -> None:
         InMemoryRunRepository(),
         InMemoryInterruptRepository(),
         thread=FakeThreadOfRun(),
+        events=FakeRunEventsBesideWalk(),
         clock=lambda: NOW,
     )
 

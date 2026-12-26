@@ -46,7 +46,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
     from khoailanggraph.shared.agents.tokens import TokenEstimator
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.validation_issue import ValidationIssue
 

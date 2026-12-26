@@ -22,7 +22,7 @@ from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.shared.database.json_bytes import json_bytes
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
 
 # The statuses of a run that a walker takes or has taken.
 _WALKED = (RunStatus.QUEUED, RunStatus.RUNNING)

@@ -16,7 +16,7 @@ from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 def _user_of(row: UserRow) -> User:

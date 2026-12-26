@@ -4,7 +4,6 @@ checkpoint."""
 
 from __future__ import annotations
 
-import time
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -13,11 +12,11 @@ from khoailanggraph.modules.execution.application.project_refs import heard_pers
 from khoailanggraph.modules.runs import ReviewRequest, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import parse_item_id
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
+from khoailanggraph.shared.kernel.run_event_type import RunEventType
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import run_code_named
-from khoailanggraph.shared.types.run_event_type import RunEventType
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -74,7 +73,7 @@ class StepExecution:
         walk.step_store.add(step)
         self.step = step
         walk.trace.begin_step(step)
-        self.started = time.monotonic()
+        self.started = walk.monotonic_clock()
         self.text_buffer = []
         self.returned = {}
         self.usage = UsageTotals()
@@ -143,7 +142,7 @@ class StepExecution:
             error = dict(self.returned.get("error") or {})
             message = str(error.get("message") or "the step failed")
             step.fail(self.walk.clock(), message, produced)
-            walk.failure = (run_code_named(error.get("code")), message)
+            walk.fail(run_code_named(error.get("code")), message)
         else:
             step.succeed(self.walk.clock(), produced)
         walk.step_store.save(step)
@@ -269,7 +268,7 @@ class StepExecution:
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""
         self.text_buffer.append(text)
-        if time.monotonic() - self.text_flushed_at >= TOKEN_GROUP_SECONDS:
+        if self.walk.monotonic_clock() - self.text_flushed_at >= TOKEN_GROUP_SECONDS:
             self.flush_text()
 
     def stream_note(self, note: Mapping[str, str]) -> None:
@@ -281,7 +280,7 @@ class StepExecution:
 
     def flush_text(self) -> None:
         """Store the text collected since the last piece as one `token` event."""
-        self.text_flushed_at = time.monotonic()
+        self.text_flushed_at = self.walk.monotonic_clock()
         if not self.text_buffer or self.step is None:
             self.text_buffer = []
             return

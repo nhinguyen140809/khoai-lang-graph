@@ -5,25 +5,31 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts import Actor, Origin
 from khoailanggraph.modules.execution.application.ports import RunRewind
 from khoailanggraph.modules.execution.application.run_recovery import (
     StoppedRunDependencies,
     runs_to_start_again,
 )
 from khoailanggraph.modules.execution.infrastructure import restore
-from khoailanggraph.modules.runs.adapters import run_event_log, run_step_store, run_store
+from khoailanggraph.modules.runs.adapters import (
+    interrupt_store,
+    run_event_log,
+    run_step_store,
+    run_store,
+)
 from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.runs import RunStep, RunStore
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, UserId
+    from khoailanggraph.modules.runs import RunStep
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 def recover_runs(engine: Engine) -> list[RunId]:
@@ -35,13 +41,11 @@ def recover_runs(engine: Engine) -> list[RunId]:
     return queued
 
 
-def stopped_run_dependencies(
-    session: Session, runs: RunStore | None = None
-) -> StoppedRunDependencies:
-    """The stores and the clock of the recovery in `session`; `runs` when the caller holds them
-    already."""
+def stopped_run_dependencies(session: Session) -> StoppedRunDependencies:
+    """The stores and the clock of the recovery in `session`."""
     return StoppedRunDependencies(
-        runs=run_store(session) if runs is None else runs,
+        runs=run_store(session),
+        interrupts=interrupt_store(session),
         steps=run_step_store(session),
         events=run_event_log(session),
         thread_messages=thread_message_store(session),

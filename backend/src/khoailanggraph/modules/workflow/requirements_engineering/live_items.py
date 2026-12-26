@@ -12,7 +12,7 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 SUPERSEDED = "superseded"
 

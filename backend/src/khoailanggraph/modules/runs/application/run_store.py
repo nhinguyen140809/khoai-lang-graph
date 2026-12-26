@@ -11,8 +11,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.run import NewRun, Run
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
-    from khoailanggraph.shared.types.run_status import RunStatus
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.kernel.run_status import RunStatus
 
 
 class RunStore(Protocol):

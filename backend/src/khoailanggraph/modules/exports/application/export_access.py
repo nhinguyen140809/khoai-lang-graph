@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.exports.domain.export import Export
     from khoailanggraph.modules.exports.domain.repositories import ExportReadRepository
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ExportAccess:

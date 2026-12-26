@@ -17,7 +17,7 @@ from khoailanggraph.modules.model_access.infrastructure.providers import (
 )
 from khoailanggraph.modules.model_access.infrastructure.tracing import with_trace
 from khoailanggraph.shared.agents.tokens import TokenEstimator
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

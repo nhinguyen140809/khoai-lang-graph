@@ -21,7 +21,8 @@ from khoailanggraph.modules.usage.adapters import (
 )
 from khoailanggraph.modules.usage.infrastructure.tables import BudgetRow, CostEntryRow
 from khoailanggraph.shared.database.db import Base
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+from khoailanggraph.shared.types.user_id import UserId
 
 if TYPE_CHECKING:
     from pathlib import Path

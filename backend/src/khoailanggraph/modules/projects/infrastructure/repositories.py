@@ -16,10 +16,10 @@ from khoailanggraph.modules.projects.domain.repositories import (
 )
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.run_defaults import RunDefaults
 from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none, to_naive_utc
 
 if TYPE_CHECKING:
@@ -29,7 +29,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.user_id import UserId
 
 # Reads the run defaults and the model overrides kept as JSON, checking each field.
 _RUN_DEFAULTS = TypeAdapter(RunDefaults)

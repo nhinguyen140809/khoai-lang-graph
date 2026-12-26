@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from khoailanggraph.modules.artifacts import KindLayout
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 # The layout of the content of a kind, as the artifacts derive it from its schema.
 type KindLayouts = Callable[[ArtifactKind | ItemKind], KindLayout]

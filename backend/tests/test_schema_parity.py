@@ -15,7 +15,7 @@ import pytest
 
 from khoailanggraph.modules.artifacts.domain.content import registry
 from khoailanggraph.modules.workflow.requirements_engineering import definition as workflow
-from khoailanggraph.shared.types.workflow_kinds import EntryKind  # noqa: TC001 - pytest reads the annotation
+from khoailanggraph.shared.kernel.workflow_kinds import EntryKind  # noqa: TC001 - pytest reads the annotation
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_SCHEMAS = REPO_ROOT / "docs" / "schemas"

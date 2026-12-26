@@ -11,15 +11,17 @@ from uuid import UUID
 import structlog
 
 from khoailanggraph.modules.execution.application.reply_job import ReplyJob
+from khoailanggraph.modules.execution.domain import messages
 from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB
-from khoailanggraph.modules.execution.infrastructure.jobs import GIVEN_UP, enqueue_run
+from khoailanggraph.modules.execution.infrastructure.jobs import enqueue_run
 from khoailanggraph.modules.execution.infrastructure.replying import ReplyProcess, message_replies
 from khoailanggraph.modules.runs.adapters import choices_input, choices_of
 from khoailanggraph.modules.threads import MessageId
 from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.jobs import JobHandler, enqueue
-from khoailanggraph.shared.types.aggregate_ids import RunId, parse_user_id
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
+from khoailanggraph.shared.types.user_id import parse_user_id
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -64,7 +66,7 @@ class ReplyJobHandler(JobHandler):
 
     async def _gave_up(self, claim: Claim) -> None:
         async with self._process(claim) as process:
-            await message_replies(process).give_up(_reply_job_of(claim), GIVEN_UP)
+            await message_replies(process).give_up(_reply_job_of(claim), messages.GIVEN_UP)
 
     @asynccontextmanager
     async def _process(self, claim: Claim) -> AsyncIterator[ReplyProcess]:

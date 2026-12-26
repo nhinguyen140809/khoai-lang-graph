@@ -9,7 +9,7 @@ from khoailanggraph.modules.workflow import StagedEntryReader, next_persona, pro
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.modules.workflow import ItemRecord, REState, REStateUpdate
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 def project_refs(entries: StagedEntryLookup, project_id: ProjectId) -> REStateUpdate:

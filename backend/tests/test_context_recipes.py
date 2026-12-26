@@ -21,8 +21,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.context_recipes im
 )
 from khoailanggraph.shared.agents.context import ContextBuilder, Recipe, SectionRule, Stability
 from khoailanggraph.shared.agents.tokens import TokenEstimator
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.observability.tracing import OpenSpan, span
-from khoailanggraph.shared.types.agent_role import AgentRole
 from support.fake_data import DEMO_INTENT
 from support.fake_llm import FakeChatModel
 from support.run_context import fake_run_context

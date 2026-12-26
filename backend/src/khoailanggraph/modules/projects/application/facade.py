@@ -16,7 +16,8 @@ if TYPE_CHECKING:
         InitialMessages,
     )
     from khoailanggraph.modules.projects.application.project_access import ProjectAccess
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class ProjectsFacade:

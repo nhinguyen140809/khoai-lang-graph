@@ -11,7 +11,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.application.ports import ProjectAccessCheck
     from khoailanggraph.modules.runs.domain.repositories import RunRepository
     from khoailanggraph.modules.runs.domain.run import Run
-    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 # Part of RunService.

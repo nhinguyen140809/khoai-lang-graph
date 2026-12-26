@@ -16,9 +16,9 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts.application.ports import SessionTokens
     from khoailanggraph.modules.accounts.domain.repositories import UserSessionRepository
-    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,11 +67,13 @@ class UserSessions:
         )
         return token
 
-    async def close_session(self, token: str) -> bool:
-        """Revoke the session of a token; True when one was open."""
-        return await self._sessions.revoke_by_token_hash(
-            self._tokens.token_hash(token), self._clock()
-        )
+    async def close_session(self, token: str) -> None:
+        """Revoke the session of a token; a token of no open session changes nothing."""
+        now = self._clock()
+        user_session = await self._sessions.live_by_token_hash(self._tokens.token_hash(token), now)
+        if user_session is not None:
+            user_session.revoke(now)
+            await self._sessions.save(user_session)
 
     async def live_sessions(self, user_id: UserId) -> Sequence[UserSession]:
         """The sessions of the user that are neither revoked nor expired, the most recently seen
@@ -88,5 +90,9 @@ class UserSessions:
         await self._sessions.save(user_session)
 
     async def revoke_others(self, user_id: UserId, kept_id: UUID | None) -> None:
-        """Revoke every session of the user but `kept_id`."""
-        await self._sessions.revoke_others(user_id, kept_id, self._clock())
+        """Revoke every live session of the user but `kept_id`."""
+        now = self._clock()
+        for user_session in await self._sessions.live_of_user(user_id, now):
+            if user_session.id != kept_id:
+                user_session.revoke(now)
+                await self._sessions.save(user_session)

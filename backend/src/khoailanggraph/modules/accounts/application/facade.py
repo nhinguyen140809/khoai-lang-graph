@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.domain.user_settings import DEFAULT_LANGUAGE
-from khoailanggraph.shared.types.run_defaults import RunDefaults
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -17,10 +17,10 @@ if TYPE_CHECKING:
         UserSettingsReadRepository,
     )
     from khoailanggraph.modules.accounts.domain.user import User
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class AccountsFacade:

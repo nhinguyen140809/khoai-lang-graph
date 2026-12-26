@@ -16,8 +16,8 @@ from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.requirements_engineering import messages
 from khoailanggraph.modules.workflow.shared import definition_schema
-from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, EntryKind, ItemKind, LinkType
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, EntryKind, ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -38,9 +38,9 @@ if TYPE_CHECKING:
         StageDefinition,
         ToolDefinition,
     )
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 # A definition file as plain JSON, checked against the definition schema.
 type Document = Mapping[str, Any]

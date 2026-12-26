@@ -22,7 +22,7 @@ from khoailanggraph.modules.documents.domain.document import (
 )
 from khoailanggraph.modules.documents.domain.repositories import QueuedTextRepository
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from support.documents import InMemoryDocumentFileStorage, InMemoryDocumentRepository
 
 NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)

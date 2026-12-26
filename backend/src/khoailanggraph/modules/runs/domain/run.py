@@ -7,8 +7,8 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import invalid_state
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -17,13 +17,29 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.run_choices import RunChoices
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId, ThreadId
     from khoailanggraph.shared.types.errors import ErrorCode
+    from khoailanggraph.shared.types.user_id import UserId
 
 # A run that has not ended: a thread has at most one such run of each workflow.
 UNFINISHED_RUN_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.INTERRUPTED})
 # A run that has ended and never changes again.
 FINISHED_RUN_STATUSES = frozenset(RunStatus) - UNFINISHED_RUN_STATUSES
+
+
+def takes_waiting_message(
+    run_id: RunId, waited_run_id: RunId | None, waited_run_status: RunStatus | None
+) -> bool:
+    """Whether a run takes a message of the user that waits for the run `waited_run_id`, whose
+    status is `waited_run_status` (None when it is gone): a message that waits for this run or for
+    no run that is unfinished. A message that waits for another run that is not finished, such as
+    a reply of the assistant, stays for that run."""
+    return (
+        waited_run_id is None
+        or waited_run_id == run_id
+        or waited_run_status not in UNFINISHED_RUN_STATUSES
+    )
+
 
 # The statuses that a run may move to from each status; a finished run moves to none.
 RUN_TRANSITIONS: Mapping[RunStatus, frozenset[RunStatus]] = MappingProxyType(

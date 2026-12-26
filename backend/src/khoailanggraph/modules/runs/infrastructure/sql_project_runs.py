@@ -8,12 +8,12 @@ from sqlalchemy import exists, select
 
 from khoailanggraph.modules.artifacts import ProjectRuns
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class SqlProjectRuns(ProjectRuns):

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from uuid import NAMESPACE_URL, uuid5
 
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 def project_id_of(name: str) -> ProjectId:

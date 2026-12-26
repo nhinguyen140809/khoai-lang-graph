@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import HEARD, Voice
+from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -85,5 +86,5 @@ def _shown_pages(
 
 
 def _page_line(index: int, page: Mapping[str, object], mark: str, max_chars: int) -> str:
-    text = " ".join(str(page["text"]).split())[:max_chars]
+    text = collapse_whitespace(str(page["text"]))[:max_chars]
     return f"[{index}] {page['title']} | {page['publisher']} | {page['url']}{mark}\n    {text}"

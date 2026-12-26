@@ -12,6 +12,12 @@ def collapse_whitespace(text: str) -> str:
     return " ".join(text.split())
 
 
+def comparable_text(text: str) -> str:
+    """The text on one line in lower case, so that two texts that differ only in case or spacing
+    are equal."""
+    return collapse_whitespace(text).casefold()
+
+
 def tidy_lines(text: str) -> str:
     """The text with its lines and their indentation kept: no space at the end of a line, and no
     more than one empty line in a row."""

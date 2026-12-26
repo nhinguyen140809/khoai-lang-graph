@@ -8,7 +8,7 @@ from khoailanggraph.modules.artifacts.domain import link_rules
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import links
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink, MessageLink
-from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from support.quote_cases import CASES, QuoteCase
 
 

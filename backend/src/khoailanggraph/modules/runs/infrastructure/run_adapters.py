@@ -12,19 +12,24 @@ from khoailanggraph.modules.runs.application.ports import (
     RetrySettings,
     RetrySettingsResolution,
     ThreadOfRun,
+    WaitingMessage,
 )
 from khoailanggraph.modules.runs.infrastructure import config as run_config
-from khoailanggraph.modules.threads import ThreadStage
+from khoailanggraph.modules.threads import MessageId, ThreadStage
 from khoailanggraph.modules.threads.adapters import async_thread_message_store, threads_facade
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+    from uuid import UUID
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.runs.application.run_config_resolution import RunPolicy
     from khoailanggraph.modules.runs.domain.run import Run
-    from khoailanggraph.modules.runs.infrastructure.config import RunPolicy
     from khoailanggraph.modules.usage import BudgetCheck
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 class SqlThreadOfRun(ThreadOfRun):
@@ -39,9 +44,16 @@ class SqlThreadOfRun(ThreadOfRun):
             thread_id, ThreadStage(stage)
         )
 
-    async def undeliver_pending_messages(self, thread_id: ThreadId) -> None:
-        """Mark the messages that waited for a run of the thread as not delivered."""
-        await async_thread_message_store(self._db).deliveries.mark_pending_undelivered(thread_id)
+    async def waiting_messages(self, thread_id: ThreadId) -> list[WaitingMessage]:
+        """See the port."""
+        pending = await async_thread_message_store(self._db).reads.pending_messages(thread_id)
+        return [WaitingMessage(id=message.id, run_id=message.run_id) for message in pending]
+
+    async def undeliver_messages(self, message_ids: Collection[UUID]) -> None:
+        """See the port."""
+        await async_thread_message_store(self._db).deliveries.mark_undelivered(
+            [MessageId(message_id) for message_id in message_ids]
+        )
 
 
 class UsageMonthlyBudget(MonthlyBudget):

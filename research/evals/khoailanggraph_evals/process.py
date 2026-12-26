@@ -29,7 +29,7 @@ from khoailanggraph_evals.records import Job, Record, RunError, RunFolder
 from khoailanggraph_evals.spans import cost_of
 
 if TYPE_CHECKING:
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 SERVICE_NAME = "khoailanggraph-evals"
 BASE_URL = "http://evals"

@@ -6,7 +6,7 @@ import pytest
 
 from khoailanggraph.modules.workflow.requirements_engineering import definition, kinds
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import NO_STAGE
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.workflow_document import DOCUMENT
 
 NAMED = {name: value for name, value in vars(kinds).items() if name.isupper()}

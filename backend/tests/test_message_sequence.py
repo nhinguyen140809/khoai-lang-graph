@@ -17,7 +17,7 @@ from khoailanggraph.modules.threads.adapters import async_thread_message_store, 
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.shared.database import numbering
 from khoailanggraph.shared.database.db import Base
-from khoailanggraph.shared.types.aggregate_ids import ThreadId
+from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

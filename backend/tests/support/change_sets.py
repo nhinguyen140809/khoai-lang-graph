@@ -11,14 +11,14 @@ from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemE
 from khoailanggraph.modules.artifacts.domain.keys import SchemaItemKeys
 from khoailanggraph.modules.artifacts.domain.links import SECTION_KIND
 from khoailanggraph.modules.workflow import latest_definition
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 from support.named_ids import artifact_id_of, item_id_of, project_id_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 PROJECT = project_id_of("project-1")
 OTHER_PROJECT = project_id_of("project-2")

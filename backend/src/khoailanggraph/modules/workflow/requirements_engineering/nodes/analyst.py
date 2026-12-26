@@ -62,7 +62,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
     transcript_lines,
 )
-from khoailanggraph.shared.types.workflow_kinds import ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 logger = structlog.get_logger(__name__)
 

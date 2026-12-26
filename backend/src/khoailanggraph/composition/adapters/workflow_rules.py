@@ -9,14 +9,14 @@ from khoailanggraph.modules.accounts.application import ports as account_ports
 from khoailanggraph.modules.exports.domain.export_template import ExportTemplate, ExportTemplateKey
 from khoailanggraph.modules.projects.application import ports as project_ports
 from khoailanggraph.modules.workflow import latest_definition
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelRegistry
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.run_defaults import RunDefaults
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 
 class LatestAgentRoles(account_ports.AgentRoles, project_ports.AgentRoles):

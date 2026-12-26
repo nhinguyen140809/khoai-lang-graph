@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from khoailanggraph.modules.threads.application.thread_access import ThreadAccess
     from khoailanggraph.modules.threads.domain.thread import Thread
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

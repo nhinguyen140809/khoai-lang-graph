@@ -8,7 +8,7 @@ from khoailanggraph.modules.assistant.adapters import UiCommand
 from khoailanggraph.modules.runs.adapters import ArtifactRef, ItemRef, RunSchema
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.shared.http.serialization import IsoDatetime
-from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 
 class Message(BaseModel):  # noqa: D101 - older than the rule

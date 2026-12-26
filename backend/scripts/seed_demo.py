@@ -32,7 +32,6 @@ from khoailanggraph.modules.accounts.infrastructure import tables as account_tab
 from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
 from khoailanggraph.modules.execution.infrastructure.jobs import run_job
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
-from khoailanggraph.modules.runs.infrastructure import config as runs_config
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure import tables as run_models
 from khoailanggraph.modules.threads.infrastructure import tables as thread_models
@@ -168,7 +167,7 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
         "output_language": "en",
         "max_steps": 400,
         "max_cost_usd": None,
-        "parameters": runs_config.parameter_defaults(),
+        "parameters": latest_definition().run_defaults_rules.run_parameter_defaults(),
     }
     with make_sync_session_factory(sync_engine)() as session:
         message = thread_models.MessageRow(

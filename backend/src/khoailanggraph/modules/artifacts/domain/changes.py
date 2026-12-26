@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId
 
 
 @dataclass(frozen=True, slots=True)

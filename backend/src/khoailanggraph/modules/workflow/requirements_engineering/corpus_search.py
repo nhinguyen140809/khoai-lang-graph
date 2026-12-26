@@ -33,6 +33,7 @@ from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords, 
 from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.prompt_files import fill, load_text
 from khoailanggraph.shared.search.contract import SearchHit
+from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -179,7 +180,7 @@ def note_of(note: str | None, query: str) -> dict[str, str]:
     """The note that tells the user what is being searched: the sentence of the agent, or, when
     it wrote none, the query on its own after a short fixed word. It is a note of the tool, so
     that the searches of a step can be shown together."""
-    text = " ".join((note or "").split()) or f"Searching: {query}"
+    text = collapse_whitespace(note or "") or f"Searching: {query}"
     return {"kind": "tool", "tool": SEARCH_TOOL, "text": fit_note(text)}
 
 

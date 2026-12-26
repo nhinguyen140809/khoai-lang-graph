@@ -19,7 +19,7 @@ if TYPE_CHECKING:
         ThreadMessage,
     )
     from khoailanggraph.modules.threads.domain.thread import ThreadStage
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
 
 
 class ThreadMessageReads(Protocol):
@@ -77,10 +77,6 @@ class MessageDeliveries(Protocol):
 
     def mark_undelivered(self, message_ids: Collection[MessageId]) -> None:
         """The run that the messages waited for ended before a step read them."""
-        ...
-
-    def mark_pending_undelivered(self, thread_id: ThreadId) -> None:
-        """Every message that waits in the thread: its run ended before a step read it."""
         ...
 
     def take_back_from_step(self, step_id: UUID) -> None:
@@ -165,10 +161,6 @@ class AsyncMessageDeliveries(Protocol):
 
     async def mark_undelivered(self, message_ids: Collection[MessageId]) -> None:
         """See `MessageDeliveries.mark_undelivered`."""
-        ...
-
-    async def mark_pending_undelivered(self, thread_id: ThreadId) -> None:
-        """See `MessageDeliveries.mark_pending_undelivered`."""
         ...
 
     async def take_back_from_step(self, step_id: UUID) -> None:

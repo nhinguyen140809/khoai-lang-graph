@@ -10,7 +10,8 @@ from khoailanggraph.modules.runs import RunChoices
 if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.threads import MessageId, ThreadMessage, ThreadSnapshot
-    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
+    from khoailanggraph.shared.kernel.aggregate_ids import RunId
+    from khoailanggraph.shared.types.user_id import UserId
 
 
 @dataclass(frozen=True)

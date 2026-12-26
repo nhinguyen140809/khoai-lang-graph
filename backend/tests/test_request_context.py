@@ -14,7 +14,7 @@ from structlog.contextvars import merge_contextvars
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.main import create_app
 from khoailanggraph.modules.execution.infrastructure import jobs
-from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from support.params import as_params
 from support.settings import make_settings
 

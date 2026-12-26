@@ -11,8 +11,8 @@ from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+    from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 
 @dataclass(frozen=True, slots=True)

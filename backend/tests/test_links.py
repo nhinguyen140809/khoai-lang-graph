@@ -9,7 +9,7 @@ import pytest
 
 from khoailanggraph.modules.artifacts.domain.links import has_cycle, link_pair_allowed
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from links_cases import CYCLE_CASES, PAIR_CASES, CycleCase, PairCase
 from support.named_ids import item_id_of
 from support.params import as_params

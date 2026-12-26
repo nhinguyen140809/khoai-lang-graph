@@ -13,7 +13,7 @@ if TYPE_CHECKING:
         TraceabilityMatrices,
     )
     from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class ExportContentReader:

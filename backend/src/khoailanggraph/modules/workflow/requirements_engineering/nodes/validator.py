@@ -76,7 +76,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.validation_outputs
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
-from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.kernel.run_status import RunStatus
 
 logger = structlog.get_logger(__name__)
 

@@ -14,7 +14,7 @@ from khoailanggraph.shared.http.request_state import (
     signed_in_user_of,
     user_id_of,
 )
-from khoailanggraph.shared.types.aggregate_ids import UserId
+from khoailanggraph.shared.types.user_id import UserId
 
 
 def _request() -> Request:

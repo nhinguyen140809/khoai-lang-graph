@@ -9,7 +9,7 @@ from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.workflow.application.ports import ArtifactRef
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
 from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
-from khoailanggraph.shared.types.aggregate_ids import (
+from khoailanggraph.shared.kernel.aggregate_ids import (
     parse_artifact_id,
     parse_item_id,
     parse_project_id,
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.modules.workflow.requirements_engineering.entry_access import EntryAccess
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 
 class StepChanges:
