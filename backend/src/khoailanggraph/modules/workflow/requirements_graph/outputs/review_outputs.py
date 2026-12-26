@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import ConfigDict, Field, create_model
 
-from khoailanggraph.modules.workflow.domain.question_type import QuestionType  # noqa: TC001 - pydantic resolves the annotations of a model at run time
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     node_ids,
     workflow_definition,
@@ -28,10 +27,11 @@ from khoailanggraph.modules.workflow.requirements_graph.step.review import (
     PROMPT_LENGTH,
     QUESTION_LENGTH,
 )
+from khoailanggraph.shared.kernel.question_type import QuestionType  # noqa: TC001 - pydantic resolves the annotations of a model at run time
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_graph.step.state import ReviewBrief
+    from khoailanggraph.shared.kernel.node_id import NodeId
 
 # The number of choices of a selection, as the descriptions say it.
 _CHOICES = f"{MIN_CHOICES} to {MAX_CHOICES}"

@@ -2,33 +2,37 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.modules.runs.application.run_directive_sink import RunDirectiveSink
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
-from khoailanggraph.modules.workflow import NodeId
+from khoailanggraph.modules.workflow import DirectiveSink
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
 from khoailanggraph.shared.ids.random_ids import UUID, new_id
 from khoailanggraph.shared.kernel.aggregate_ids import RunId
+from khoailanggraph.shared.kernel.node_id import NodeId
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.workflow import (
-        ArtifactDirectiveRecord,
-        DirectiveItem,
-        DirectiveKind,
-        DirectiveSource,
-    )
+    from khoailanggraph.modules.workflow import ArtifactDirectiveRecord
+    from khoailanggraph.shared.kernel.directive_item import DirectiveItem
+    from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
+    from khoailanggraph.shared.kernel.directive_source import DirectiveSource
 
 
 def _no_step() -> UUID | None:
     return None
 
 
-class SqlDirectiveSink(RunDirectiveSink):
+class DirectiveStore(RunDirectiveSink, DirectiveSink, Protocol):
+    """The directives of the runs as both sides use them: the workflow issues and reads them, and
+    the runs record which step received each one."""
+
+
+class SqlDirectiveStore(DirectiveStore):
     """Records the directives that the nodes issue, with the step that issued them."""
 
     def __init__(self, session: Session, step_id: Callable[[], UUID | None]) -> None:
@@ -92,7 +96,7 @@ class SqlDirectiveSink(RunDirectiveSink):
 
 def run_directive_sink(
     session: Session, issuing_step: Callable[[], UUID | None] = _no_step
-) -> RunDirectiveSink:
+) -> DirectiveStore:
     """The directives of the runs through a synchronous session; a directive created through it
     is issued by the step that `issuing_step` names when it is created, else by no step."""
-    return SqlDirectiveSink(session, issuing_step)
+    return SqlDirectiveStore(session, issuing_step)

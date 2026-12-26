@@ -16,8 +16,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.domain.run_choices import RunChoices
-    from khoailanggraph.modules.workflow import StageName
     from khoailanggraph.shared.kernel.run_event_type import RunEventType
+    from khoailanggraph.shared.kernel.stage_name import StageName
 
 # The check of whether a user, the second argument, may open a project, the first one.
 type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]

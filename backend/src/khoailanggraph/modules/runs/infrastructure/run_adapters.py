@@ -27,8 +27,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.application.run_config_resolution import RunPolicy
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.usage import BudgetCheck
-    from khoailanggraph.modules.workflow import StageName
     from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
+    from khoailanggraph.shared.kernel.stage_name import StageName
     from khoailanggraph.shared.types.user_id import UserId
 
 

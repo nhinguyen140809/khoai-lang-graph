@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from khoailanggraph.modules.runs.domain.execution_config import ExecutionConfig
-from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS
+from khoailanggraph.shared.kernel.run_defaults import DEFAULT_MAX_STEPS
 
 
 def test_a_config_without_limits_takes_the_defaults() -> None:

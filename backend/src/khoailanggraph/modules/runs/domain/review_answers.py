@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
-from khoailanggraph.modules.workflow import QuestionType
+from khoailanggraph.shared.kernel.question_type import QuestionType
 from khoailanggraph.shared.narrowing import (
     objects_in,
     stripped_text_or_empty,

@@ -7,7 +7,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
-from khoailanggraph.modules.workflow import StepStatus
+from khoailanggraph.shared.kernel.step_status import StepStatus
 from khoailanggraph.shared.types.errors import invalid_state
 
 if TYPE_CHECKING:
@@ -15,9 +15,10 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.modules.workflow import NodeId, StageName
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.aggregate_ids import ItemId, RunId
+    from khoailanggraph.shared.kernel.node_id import NodeId
+    from khoailanggraph.shared.kernel.stage_name import StageName
 
 
 @dataclass(slots=True, kw_only=True)

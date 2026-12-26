@@ -13,14 +13,14 @@ from khoailanggraph.modules.runs.infrastructure.api import schemas
 from khoailanggraph.modules.runs.infrastructure.artifact_refs import ArtifactRef
 from khoailanggraph.modules.workflow import (
     DirectiveItemRole,
-    NodeId,
     QuestionSource,
-    StageName,
     checkpoint_purpose,
     definition_of_run,
 )
 from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.kernel.aggregate_ids import ItemId
+from khoailanggraph.shared.kernel.node_id import NodeId
+from khoailanggraph.shared.kernel.stage_name import StageName
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

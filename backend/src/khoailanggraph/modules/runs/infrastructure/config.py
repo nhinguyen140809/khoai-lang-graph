@@ -10,13 +10,14 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.accounts.adapters import accounts_facade
-from khoailanggraph.modules.runs.application.run_config_resolution import (
-    RunConfigResolver,
-    RunPolicy,
-    ServerRunDefaults,
-)
+from khoailanggraph.modules.runs.application.run_config_resolution import RunPolicy
 from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.runs.infrastructure import service
+from khoailanggraph.modules.runs.infrastructure.run_config_resolver import (
+    ServerRunDefaults,
+    SettingsRunConfigResolver,
+    WorkflowChoiceRules,
+)
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.run_defaults_schema import RunDefaultsSchema
@@ -34,14 +35,14 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.user_id import UserId
 
 
-def run_config_resolver(session: AsyncSession, runs: RunSettings) -> RunConfigResolver:
+def run_config_resolver(session: AsyncSession, runs: RunSettings) -> SettingsRunConfigResolver:
     """The resolution of the configuration of runs, reading the settings of the users through
     `session` and the defaults of the server from `runs`."""
     defaults = ServerRunDefaults(
         review_checkpoints=runs.default_review_checkpoints,
         role_models=service.run_role_models,
     )
-    return RunConfigResolver(accounts_facade(session), defaults)
+    return SettingsRunConfigResolver(accounts_facade(session), defaults)
 
 
 def run_policy(
@@ -54,7 +55,11 @@ def run_policy(
     """The policy of the runs of a user, over `session`, the run settings, the models that the app
     serves and the budget of their month."""
     return RunPolicy(
-        user_id, run_config_resolver(session, runs), registry.role_model_problems, budget
+        user_id,
+        run_config_resolver(session, runs),
+        WorkflowChoiceRules(),
+        registry.role_model_problems,
+        budget,
     )
 
 

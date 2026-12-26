@@ -29,8 +29,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.workflow import StageName
     from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.kernel.stage_name import StageName
 
 # The statuses of a run that a walker takes or has taken.
 _WALKED = (RunStatus.QUEUED, RunStatus.RUNNING)

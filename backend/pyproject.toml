@@ -343,13 +343,9 @@ forbidden_modules = [
     "sqlalchemy",
     "pydantic",
 ]
-# The runs may import the domain of the workflow, which the workflow package exports: the stages,
-# the statuses of a step, the sources of a directive and the default step limit. The config of a
-# run is a model read from the JSON of the run: the parameters of the workflow, and the limits that
-# the execution of the run reads.
+# The config of a run is a model read from the JSON of the run: the parameters of the workflow, and
+# the limits that the execution of the run reads.
 ignore_imports = [
-    "khoailanggraph.modules.runs.domain.** -> khoailanggraph.modules.workflow",
-    "khoailanggraph.modules.runs.application.** -> khoailanggraph.modules.workflow",
     "khoailanggraph.modules.workflow.domain.run_config -> pydantic",
     "khoailanggraph.modules.runs.domain.execution_config -> pydantic",
 ]
