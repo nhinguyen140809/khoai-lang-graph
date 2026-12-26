@@ -13,12 +13,13 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.runs import Run, RunStep, run_store
+from khoailanggraph.modules.runs import Run, RunStep, run_event_log, run_store
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import NodeId, StageName, StepStatus
 from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -201,3 +202,17 @@ def test_a_lost_step_is_taken_back_even_when_it_had_ended() -> None:
         "the process stopped",
         LATER,
     )
+
+
+def test_the_log_of_a_run_numbers_its_events_from_one(engine: Engine) -> None:
+    run_id = _stored(engine, RunStatus.RUNNING)
+    with Session(engine) as session:
+        events = run_event_log(session)
+        before = events.last_sequence(run_id)
+
+        sequences = [
+            events.append(run_id, RunEventType.NODE_START, {}),
+            events.append(run_id, RunEventType.NODE_END, {}),
+        ]
+
+        assert (before, sequences, events.last_sequence(run_id)) == (0, [1, 2], 2)

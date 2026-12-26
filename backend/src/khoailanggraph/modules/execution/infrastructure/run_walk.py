@@ -6,9 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select
-
-from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
+from khoailanggraph.modules.runs import run_event_log
 from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -23,7 +21,13 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
-    from khoailanggraph.modules.runs import ExecutionConfig, Run, RunStepStore, RunStore
+    from khoailanggraph.modules.runs import (
+        ExecutionConfig,
+        Run,
+        RunEventLog,
+        RunStepStore,
+        RunStore,
+    )
     from khoailanggraph.modules.threads import ThreadMessage, ThreadMessageStore
     from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.types.aggregate_ids import ThreadId
@@ -70,6 +74,11 @@ class RunWalk:
         return current
 
     @property
+    def events(self) -> RunEventLog:
+        """The log of the run, in the transaction of the walk."""
+        return run_event_log(self.session)
+
+    @property
     def thread_messages(self) -> ThreadMessageStore:
         """The messages of the thread of the run, in the transaction of the walk."""
         return thread_message_store(self.session)
@@ -94,9 +103,6 @@ class RunWalk:
 
     def commit(self) -> None:
         """Commit what the walk wrote, with the run and its last event."""
-        top = self.session.scalar(
-            select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == self.run.id)
-        )
-        self.run.note_last_event(int(top or 0), utcnow())
+        self.run.note_last_event(self.events.last_sequence(self.run.id), utcnow())
         self.run_store.save(self.run)
         self.session.commit()

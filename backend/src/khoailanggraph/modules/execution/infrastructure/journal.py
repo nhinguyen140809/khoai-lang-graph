@@ -10,11 +10,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import func, select
-
 from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
+from khoailanggraph.modules.runs import run_event_log
 from khoailanggraph.modules.threads import (
     ArtifactLink,
     ItemLink,
@@ -23,8 +21,6 @@ from khoailanggraph.modules.threads import (
     thread_message_store,
 )
 from khoailanggraph.modules.workflow import ItemRef, fit_note, latest_definition
-from khoailanggraph.shared.database.json_bytes import json_bytes
-from khoailanggraph.shared.database.numbering import next_number
 from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ItemId
@@ -76,6 +72,7 @@ class RunJournal(ChangeJournal):
         step_store: RunStepStore | None = None,
     ) -> None:
         self.session = session
+        self._events = run_event_log(session)
         self.run_id = run_id
         self._step_store = step_store
         self.thread_id = thread_id
@@ -176,18 +173,7 @@ class RunJournal(ChangeJournal):
         run, and return its sequence; a journal without a run keeps none."""
         if self.run_id is None:
             return 0
-        sequence = self.next_sequence()
-        self.session.add(
-            RunEventRow(
-                run_id=self.run_id,
-                sequence=sequence,
-                step_id=step_id,
-                type=event_type,
-                data_json=json_bytes(data),
-            )
-        )
-        self.session.flush()
-        return sequence
+        return self._events.append(self.run_id, event_type, data, step_id)
 
     def tell(self, event: RunEventType, data: dict[str, object]) -> None:
         """One event of the step that writes."""
@@ -209,12 +195,3 @@ class RunJournal(ChangeJournal):
             ItemRef(item_id=str(entry.id), kind=entry.kind, key=entry.key, version=entry.version)
             for entry in sorted((e for e in written if e is not None), key=lambda e: e.key)
         ]
-
-    def next_sequence(self) -> int:
-        """The next run-event id (increasing per run; resume start)."""
-        if self.run_id is None:
-            return 0
-        return next_number(
-            self.session,
-            select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == self.run_id),
-        )

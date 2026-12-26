@@ -7,8 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure import restore
 from khoailanggraph.modules.model_access import usage_in
-from khoailanggraph.modules.runs import run_step_store, run_store
-from khoailanggraph.modules.runs.infrastructure.events import append_event
+from khoailanggraph.modules.runs import run_event_log, run_step_store, run_store
 from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.origin import Origin
@@ -53,13 +52,13 @@ def fail_stopped_run(session: Session, runs: RunStore, run: Run, message: str) -
     steps = run_step_store(session)
     for step in steps.running_steps_of_run(run.id):
         _undo(session, steps, run, step, message)
-    append_event(
-        session,
+    events = run_event_log(session)
+    events.append(
         run.id,
         RunEventType.ERROR,
         {"message": message, "code": ErrorCode.SERVER_RESTARTED, "stage": run.current_stage},
     )
-    done = append_event(session, run.id, RunEventType.DONE, {"status": RunStatus.FAILED})
+    done = events.append(run.id, RunEventType.DONE, {"status": RunStatus.FAILED})
     run.note_last_event(done, utcnow())
     runs.save(run)
 
@@ -94,8 +93,7 @@ def undo_lost_step(
     # The state after it counts no more; a step begins with the state of the last step that has one.
     steps.keep_state(lost_step.id, None)
     thread_message_store(session).deliveries.take_back_from_step(lost_step.id)
-    append_event(
-        session,
+    run_event_log(session).append(
         run.id,
         RunEventType.NODE_END,
         {
