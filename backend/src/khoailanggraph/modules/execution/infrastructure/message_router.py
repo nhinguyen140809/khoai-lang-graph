@@ -10,11 +10,8 @@ from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the an
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.assistant.adapters import reply_recorder
-from khoailanggraph.modules.execution.infrastructure import (
-    message_schemas,
-    replying,
-    thread_messages,
-)
+from khoailanggraph.modules.execution.application.reply_job import ReplyJob
+from khoailanggraph.modules.execution.infrastructure import message_schemas, thread_messages
 from khoailanggraph.modules.execution.infrastructure.factories import RUN_DISPATCHER
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs import RunChoices, UnfinishedRunExistsError
@@ -163,7 +160,7 @@ async def _send(
         return run
     await dispatcher.commit_and_reply(
         db,
-        replying.ReplyJob(
+        ReplyJob(
             user_id=user_id,
             message_id=message.id,
             run_id=run.id,

@@ -1,20 +1,30 @@
 """What the walk of a run needs from outside: the transaction it commits, the journal that tells of
 its work, the trace of its steps, the stores that keep what a step produced, and the rewind of a
-run to before one of its steps."""
+run to before one of its steps. And what the reply of the assistant to a message needs: the
+transaction that it reads, writes and starts what follows in."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from uuid import UUID
 
+    from khoailanggraph.modules.accounts import AccountsFacade
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
-    from khoailanggraph.modules.runs import RunStep
-    from khoailanggraph.modules.workflow import ItemRef, StepResult
+    from khoailanggraph.modules.assistant import AssistantOutcome, ReplyRecorder, Watcher
+    from khoailanggraph.modules.execution.application.reply_job import (
+        ReplyJob,
+        SentMessage,
+    )
+    from khoailanggraph.modules.projects import ProjectsFacade, ProjectSnapshot
+    from khoailanggraph.modules.runs import NewRun, Run, RunChoices, RunStep
+    from khoailanggraph.modules.threads import AsyncThreadMessageStore, ThreadsFacade
+    from khoailanggraph.modules.workflow import ItemRef, RunConfig, StepResult
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
     from khoailanggraph.shared.types.run_event_type import RunEventType
 
 
@@ -101,4 +111,74 @@ class RunRewind(Protocol):
     ) -> None:
         """Set the documents of the project back to how they were before `step` ran: as the user
         `by_user` asked, or without one as the agent of the step that is undone."""
+        ...
+
+
+class ReplyRuns(Protocol):
+    """The runs that a reply reads, and the runs of the main workflow that it starts."""
+
+    async def run_now(self, run_id: RunId, *, locked: bool = False) -> Run | None:
+        """The run as it is stored now; with `locked`, under the lock of its thread."""
+        ...
+
+    async def unfinished_run_of_thread(self, thread_id: ThreadId, workflow_name: str) -> Run | None:
+        """The run of the workflow in the thread that has not finished; None when there is none."""
+        ...
+
+    async def create_run(self, new_run: NewRun) -> Run:
+        """Store a new queued run; raises `UnfinishedRunExistsError` when another request started
+        the run of the thread first."""
+        ...
+
+
+@dataclass(frozen=True)
+class ReplyStores:
+    """The stores that a reply reads and writes, all in its one transaction."""
+
+    # The accounts, to know whether the sender still exists.
+    accounts: AccountsFacade
+    projects: ProjectsFacade
+    threads: ThreadsFacade
+    messages: AsyncThreadMessageStore
+    # The run of a reply of the assistant.
+    recorder: ReplyRecorder
+    runs: ReplyRuns
+
+
+class ReplyTransaction(Protocol):
+    """The one transaction that the reply to a message reads and writes in, with the assistant that
+    decides and the starts of what follows the reply. Both starts write the rows of what they start
+    in this transaction, and may commit it."""
+
+    @property
+    def stores(self) -> ReplyStores:
+        """The stores that the reply reads and writes in this transaction."""
+        ...
+
+    async def commit(self) -> None:
+        """Commit what the reply wrote until now."""
+        ...
+
+    async def rollback(self) -> None:
+        """Take back what the reply wrote since the last commit."""
+        ...
+
+    async def resolve_config(
+        self, project: ProjectSnapshot, user_id: UserId, choices: RunChoices
+    ) -> RunConfig:
+        """The configuration of a run that starts now, from the choices down to the defaults."""
+        ...
+
+    async def decide(
+        self, sent: SentMessage, config: RunConfig, watcher: Watcher
+    ) -> AssistantOutcome:
+        """Ask the assistant what the message is, and its reply when it is about the application."""
+        ...
+
+    async def start_run(self, run_id: RunId) -> None:
+        """Start the walk of a run of the main workflow that this transaction wrote."""
+        ...
+
+    async def start_reply(self, job: ReplyJob) -> None:
+        """Start the reply to a message that waited, whose run this transaction wrote."""
         ...
