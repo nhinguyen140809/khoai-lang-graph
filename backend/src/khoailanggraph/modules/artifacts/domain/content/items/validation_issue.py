@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
+
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity
+
+
+class ValidationIssueStatus(StrEnum):
+    """Where a validation issue stands: still open, fixed in the documents, or dismissed."""
+
+    OPEN = "open"
+    FIXED = "fixed"
+    DISMISSED = "dismissed"
 
 
 class ValidationIssueContent(BaseModel):
@@ -20,7 +30,7 @@ class ValidationIssueContent(BaseModel):
 
     title: str
     category: str
-    severity: Literal["low", "medium", "high"]
+    severity: IssueSeverity
     description: str
     suggestion: str | None
-    status: Literal["open", "fixed", "dismissed"]
+    status: ValidationIssueStatus

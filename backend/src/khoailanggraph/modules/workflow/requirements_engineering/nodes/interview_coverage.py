@@ -6,12 +6,17 @@ from typing import TypedDict
 
 from pydantic import TypeAdapter
 
+from khoailanggraph.modules.artifacts.domain.content.items import AssumptionContent
+from khoailanggraph.modules.artifacts.domain.content.items.assumption import (
+    AssumptionValidationStatus,
+)
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
 )
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -33,13 +38,16 @@ def open_assumptions_lines(step: ReadingStep) -> str:
     analysis = step.entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
     if analysis is None:
         return ""
-    lines = [
-        f"{entry['key']} {entry['content'].get('statement', '')} "
-        f"To confirm: {entry['content'].get('validation_plan', '')}"
+    assumptions = [
+        (entry["key"], content_of(entry, AssumptionContent))
         for entry in live_items(step.entries, analysis)
         if entry["kind"] == kinds.ASSUMPTION
-        and str(entry["content"].get("validation_status")) == "unverified"  # noqa: PLR2004 - older than the rule
-        and str(entry["content"].get("validation_plan", "")).strip()
+    ]
+    lines = [
+        f"{key} {assumption.statement} To confirm: {assumption.validation_plan}"
+        for key, assumption in assumptions
+        if assumption.validation_status is AssumptionValidationStatus.UNVERIFIED
+        and assumption.validation_plan.strip()
     ]
     return "\n".join(lines)
 

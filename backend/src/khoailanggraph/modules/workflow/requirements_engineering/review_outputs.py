@@ -31,6 +31,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.review import (
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
+    from khoailanggraph.modules.workflow.requirements_engineering.state import ReviewBrief
 
 # The number of choices of a selection, as the descriptions say it.
 _CHOICES = f"{MIN_CHOICES} to {MAX_CHOICES}"
@@ -135,6 +136,13 @@ class ReviewBriefOutput(OutputModel):
         description="Suggestions for the options of the review, only for the ones that exist.",
     )
 
+    def brief(self) -> ReviewBrief:
+        """What the checkpoint after the node reads of this review."""
+        return {
+            "prompt": self.prompt,
+            "options": [option.model_dump(mode="json") for option in self.options],
+        }
+
 
 class ReviewOutput(ReviewBriefOutput):
     """The review of a node whose questions come with it, before the review: the few decisions
@@ -153,14 +161,23 @@ class ReviewOutput(ReviewBriefOutput):
         ),
     )
 
+    def brief(self) -> ReviewBrief:
+        """What the checkpoint after the node reads of this review, its questions included."""
+        return {
+            **super().brief(),
+            "questions": [question.model_dump(mode="json") for question in self.questions],
+        }
 
-def _review_for(checkpoint: NodeId, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:  # noqa: ANN401 - older than the rule
+
+def _review_for(
+    checkpoint: NodeId, base: type[ReviewBriefOutput] = ReviewOutput
+) -> type[ReviewBriefOutput]:
     """The review of one checkpoint: the key of each suggestion is one of the options that the
     checkpoint has, which the schema tells the model with what each one is."""
     options = workflow_definition.latest_definition().graph.nodes()[checkpoint]["options"]
     keys: Any = Literal[tuple(str(option["key"]) for option in options)]
     meaning = "; ".join(f'`{option["key"]}` is "{option["label"]}"' for option in options)
-    option_model: Any = create_model(
+    option_model = create_model(
         f"ReviewOptionOf_{checkpoint}",
         __base__=ReviewOptionOutput,
         key=(keys, Field(description=f"The option this is about: {meaning}.")),
@@ -180,12 +197,19 @@ def _review_for(checkpoint: NodeId, base: type[ReviewBriefOutput] = ReviewOutput
 
 
 # The personas and the specification ask before they are written, so their reviews hold no question.
-PersonasReview = _review_for(node_ids.CHECKPOINT_PERSONAS, ReviewBriefOutput)
-AnalysisReview = _review_for(node_ids.CHECKPOINT_ANALYSIS)
-SpecificationReview = _review_for(node_ids.CHECKPOINT_SPEC, ReviewBriefOutput)
+# The type checker reads each review as its base model; at run time it is the model whose option
+# keys can only be the options of its checkpoint.
+if TYPE_CHECKING:
+    PersonasReview = ReviewBriefOutput
+    AnalysisReview = ReviewOutput
+    SpecificationReview = ReviewBriefOutput
+else:
+    PersonasReview = _review_for(node_ids.CHECKPOINT_PERSONAS, ReviewBriefOutput)
+    AnalysisReview = _review_for(node_ids.CHECKPOINT_ANALYSIS)
+    SpecificationReview = _review_for(node_ids.CHECKPOINT_SPEC, ReviewBriefOutput)
 
 
-class _QuestionsOutput(NarratedOutput):
+class QuestionsOutput(NarratedOutput):
     """What an agent asks the user before it writes its document: the questions that what it read
     leaves open, or none. The questions are not a part of the document."""
 
@@ -203,7 +227,7 @@ _ASK_HOW = (
 )
 
 
-class PersonaQuestionsOutput(_QuestionsOutput):
+class PersonaQuestionsOutput(QuestionsOutput):
     """What the persona generator asks before it writes the personas."""
 
     questions: list[ReviewQuestionOutput] = Field(
@@ -218,7 +242,7 @@ class PersonaQuestionsOutput(_QuestionsOutput):
     )
 
 
-class SpecificationQuestionsOutput(_QuestionsOutput):
+class SpecificationQuestionsOutput(QuestionsOutput):
     """What the requirement engineer asks before it writes the specification."""
 
     questions: list[ReviewQuestionOutput] = Field(
@@ -233,7 +257,7 @@ class SpecificationQuestionsOutput(_QuestionsOutput):
     )
 
 
-class PlannerQuestionsOutput(_QuestionsOutput):
+class PlannerQuestionsOutput(QuestionsOutput):
     """What the planner asks the user before it writes the plan."""
 
     questions: list[ReviewQuestionOutput] = Field(

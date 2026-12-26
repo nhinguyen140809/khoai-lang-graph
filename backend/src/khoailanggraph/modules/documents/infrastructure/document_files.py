@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from khoailanggraph.modules.documents.application.ports import DocumentFileStore
-from khoailanggraph.shared.file_storage import FileStore
+from khoailanggraph.modules.documents.application.ports import DocumentFileStorage
+from khoailanggraph.shared.file_storage import FileStorage
 
 
-class LocalDocumentFileStore(FileStore, DocumentFileStore):
+class LocalDocumentFileStorage(FileStorage, DocumentFileStorage):
     """The files of one directory of the local disk, as the store of the bytes of the
     documents."""

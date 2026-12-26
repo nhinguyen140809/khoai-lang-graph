@@ -18,6 +18,7 @@ from khoailanggraph.modules.workflow.application.step_result import (
 )
 from khoailanggraph.modules.workflow.domain.run_config import RunConfig
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
+from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import access_of
 from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
@@ -31,10 +32,14 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import EntryReader
     from khoailanggraph.modules.workflow.application.run_context import RunContext
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
-    from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow.domain.stage_name import StageName
+    from khoailanggraph.modules.workflow.requirements_engineering.state import (
+        REState,
+        REStateUpdate,
+    )
 
 # A node as the graph calls it: the state and the context of the run, and the update of the state.
-type NodeFn = Callable[[REState, RunContext], dict[str, object]]
+type NodeFn = Callable[[REState, RunContext], REStateUpdate]
 
 
 class ReadingStep:
@@ -85,8 +90,8 @@ class StepContext(ReadingStep):
         self.brief = brief or TaskBrief()
 
 
-type WritingNode = Callable[[REState, RunContext, StepContext], dict[str, object]]
-type ReadingNode = Callable[[REState, RunContext, ReadingStep], dict[str, object]]
+type WritingNode = Callable[[REState, RunContext, StepContext], REStateUpdate]
+type ReadingNode = Callable[[REState, RunContext, ReadingStep], REStateUpdate]
 
 
 def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFn]:
@@ -97,6 +102,7 @@ def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFn]:
     def guard(fn: WritingNode) -> NodeFn:
         return _guarded(
             fn,
+            _stage_of(node_id),
             lambda state, context: StepContext(
                 StagedEntryReader(context.changes.entries, access),
                 context.note_stream,
@@ -117,6 +123,7 @@ def safe_reading_node(node_id: NodeId) -> Callable[[ReadingNode], NodeFn]:
     def guard(fn: ReadingNode) -> NodeFn:
         return _guarded(
             fn,
+            _stage_of(node_id),
             lambda state, context: ReadingStep(
                 StagedEntryReader(context.changes.entries, access),
                 context.note_stream,
@@ -132,6 +139,11 @@ class _Run(TypedDict):
     run_config: RunConfig
 
 
+def _stage_of(node_id: NodeId) -> StageName | None:
+    """The stage of a node in the definition; none for a node outside every stage."""
+    return latest_definition().graph.nodes()[node_id].get("stage")
+
+
 def _run_of(state: REState) -> _Run:
     """The project of the run and its settings, which a step reads instead of the state."""
     return _Run(
@@ -140,17 +152,19 @@ def _run_of(state: REState) -> _Run:
 
 
 def _guarded[S: ReadingStep](
-    fn: Callable[[REState, RunContext, S], dict[str, object]],
+    fn: Callable[[REState, RunContext, S], REStateUpdate],
+    stage: StageName | None,
     step_of: Callable[[REState, RunContext], S],
 ) -> NodeFn:
-    """Run the node in its step, and hand its result to the run.
+    """Run the node in its step, and hand its result to the run. A node that succeeds moves the
+    run to the stage of the node in the definition, unless it names the stage that it moves to.
 
     Any exception becomes `error` and `status: failed` in the state, so the conditional edges drain
     the run to the graph exit, and the result of the step is a failure.
     """
 
     @wraps(fn)
-    def run(state: REState, context: RunContext) -> dict[str, object]:
+    def run(state: REState, context: RunContext) -> REStateUpdate:
         step = step_of(state, context)
         status = StepStatus.SUCCEEDED
         try:
@@ -161,10 +175,12 @@ def _guarded[S: ReadingStep](
                 "error": {
                     "code": run_code_of(exc),
                     "message": f"{fn.__name__}: {exc}",
-                    "stage": str(state.get("current_stage", "")),
+                    "stage": state["current_stage"],
                 },
                 "status": RunStatus.FAILED,
             }
+        if status == StepStatus.SUCCEEDED and stage is not None:
+            update.setdefault("current_stage", stage)
         given: tuple[str, ...] = ()
         # A step that only reads is no step that a directive is for.
         if status == StepStatus.SUCCEEDED and isinstance(step, StepContext):

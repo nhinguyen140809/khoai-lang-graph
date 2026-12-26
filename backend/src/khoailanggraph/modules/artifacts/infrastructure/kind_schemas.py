@@ -3,7 +3,7 @@ the allowed values of each field that names a value list filled in."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.domain.content.registry import kind_named, schema_dict_at
@@ -27,7 +27,7 @@ def artifact_kinds_response(workflow_documents: WorkflowDocuments) -> dict[str, 
     item_versions = {
         kind: _schema_version(entry) for kind, entry in workflow_documents.item_kinds().items()
     }
-    artifact_kinds: list[dict[str, Any]] = []
+    artifact_kinds: list[dict[str, object]] = []
     for artifact_kind, artifact in rules.artifact_kinds.items():
         item_kinds = [
             {
@@ -53,7 +53,7 @@ def artifact_kinds_response(workflow_documents: WorkflowDocuments) -> dict[str, 
 
 def content_schema_at(
     workflow_documents: WorkflowDocuments, kind_name: str, version: int
-) -> dict[str, Any]:
+) -> dict[str, object]:
     """The content schema of an artifact kind or an item kind at one version, as the client
     shows what was stored with it; 404 when the kind or the version does not exist."""
     kind = kind_named(kind_name)

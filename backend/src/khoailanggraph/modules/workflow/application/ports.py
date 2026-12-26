@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
+    from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
     from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
@@ -118,7 +119,7 @@ class DirectiveItem(TypedDict):
     """An item a directive refers to, and what it is to the directive."""
 
     item_id: str
-    role: str
+    role: DirectiveItemRole
 
 
 @runtime_checkable

@@ -10,7 +10,12 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.modules.workflow.requirements_engineering import outputs, review_outputs
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    interview_outputs,
+    outputs,
+    review_outputs,
+    validation_outputs,
+)
 
 PROMPTS = Path(outputs.__file__).parent / "prompts"
 FENCE = re.compile(r"```json\n(.*?)```", re.DOTALL)
@@ -60,13 +65,13 @@ def test_the_interviewer_examples_are_valid_turns() -> None:
 
     assert len(turns) == 2
     for turn in turns:
-        outputs.InterviewerTurnOutput.model_validate(turn)
+        interview_outputs.InterviewerTurnOutput.model_validate(turn)
 
 
 def test_the_validator_example_has_valid_checks_and_issues() -> None:
     (example,) = _examples("validator.v2.md")
 
     for check in example["checks"]:
-        outputs.ValidationCheckDraft.model_validate(check)
+        validation_outputs.ValidationCheckDraft.model_validate(check)
     for issue in example["issues"]:
-        outputs.ValidationIssueDraft.model_validate(issue)
+        validation_outputs.ValidationIssueDraft.model_validate(issue)

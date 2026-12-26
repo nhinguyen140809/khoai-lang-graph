@@ -21,9 +21,11 @@ from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.application.step_result import StepResult
 from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
+from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.domain.question_source import QuestionSource
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.domain.run_config import (
     DEFAULT_MAX_STEPS,
@@ -32,13 +34,16 @@ from khoailanggraph.modules.workflow.domain.run_config import (
 )
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids, stage_names
+from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, stage_names
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
     WorkflowDefinition,
     definition_at,
     definition_of_run,
     latest_definition,
     latest_link_types,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+    QuestionAnswer,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
     checkpoint_purpose,
@@ -47,6 +52,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.entry_reader impor
 from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
 from khoailanggraph.modules.workflow.requirements_engineering.orchestrator import next_persona
 from khoailanggraph.modules.workflow.requirements_engineering.review import answered_outcome
+from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import AskedQuestion
 from khoailanggraph.modules.workflow.requirements_engineering.routing import (
     OTHER_OPTION,
     next_after_checkpoint,
@@ -55,7 +61,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     ItemRef,
     REState,
+    REStateUpdate,
+    ReviewBrief,
+    checked_state,
     make_initial_state,
+    read_state_update,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import upload_hit
 from khoailanggraph.modules.workflow.workflows import (
@@ -75,8 +85,10 @@ __all__ = [
     "OTHER_OPTION",
     "ArtifactDirectiveRecord",
     "ArtifactRef",
+    "AskedQuestion",
     "CheckpointPurpose",
     "DirectiveItem",
+    "DirectiveItemRole",
     "DirectiveKind",
     "DirectiveSink",
     "DirectiveSource",
@@ -86,8 +98,12 @@ __all__ = [
     "ItemRecord",
     "ItemRef",
     "NodeId",
+    "QuestionAnswer",
+    "QuestionSource",
     "QuestionType",
     "REState",
+    "REStateUpdate",
+    "ReviewBrief",
     "RoleModelProblems",
     "RunConfig",
     "RunContext",
@@ -103,17 +119,20 @@ __all__ = [
     "WorkflowDefinition",
     "answered_outcome",
     "build_re_graph",
+    "checked_state",
     "checkpoint_purpose",
     "definition_at",
     "definition_of_run",
     "fit_note",
     "graph_of",
+    "kinds",
     "latest_definition",
     "latest_link_types",
     "make_initial_state",
     "next_after_checkpoint",
     "next_persona",
     "node_ids",
+    "read_state_update",
     "stage_names",
     "upload_hit",
     "workflow_named",

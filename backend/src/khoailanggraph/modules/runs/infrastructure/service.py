@@ -7,7 +7,7 @@ The walk of a run lives in `executor`; the settings a run starts with are resolv
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -18,14 +18,22 @@ from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import NodeId, checkpoint_purpose, definition_of_run
-from khoailanggraph.shared.database.json_bytes import read_list, read_object
+from khoailanggraph.modules.workflow import (
+    DirectiveItemRole,
+    NodeId,
+    QuestionSource,
+    StageName,
+    checkpoint_purpose,
+    definition_of_run,
+)
+from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.database.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from pydantic import JsonValue
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
@@ -45,15 +53,6 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-
-ZERO_USAGE: dict[str, Any] = {
-    "input_tokens": 0,
-    "output_tokens": 0,
-    "cache_read_tokens": 0,
-    "cache_write_tokens": 0,
-    "cost_usd": 0.0,
-    "duration_ms": 0,
-}
 
 
 def role_models() -> dict[AgentRole, ModelId]:
@@ -80,9 +79,9 @@ def runs_output(row: RunRow) -> schemas.Run:
         retry_of_run_id=str(row.retry_of_run_id) if row.retry_of_run_id else None,
         error=(
             schemas.RunError(
-                code=str(row.error_code),
+                code=row.error_code,
                 message=str(row.error_message),
-                stage=str(row.error_stage),
+                stage=StageName(str(row.error_stage)),
             )
             if row.error_code
             else None
@@ -100,7 +99,7 @@ def interrupt_output(
 ) -> schemas.Interrupt:
     """An interrupt with its options, questions and decision, its purpose read from the definition
     version of its run; a question written without a source is one of the definition."""
-    questions = read_list(row.questions_json)
+    questions = read_objects(row.questions_json)
     return schemas.Interrupt(
         id=str(row.id),
         run_id=str(row.run_id),
@@ -110,8 +109,15 @@ def interrupt_output(
             definition_of_run(workflow_version).graph.nodes().get(NodeId(row.node))
         ),
         prompt=row.prompt,
-        options=read_list(row.options_json),
-        questions=[{"source": "definition", **question} for question in questions],
+        options=[
+            schemas.InterruptOption.model_validate(option) for option in read_list(row.options_json)
+        ],
+        questions=[
+            schemas.InterruptQuestion.model_validate(
+                {"source": QuestionSource.DEFINITION, **question}
+            )
+            for question in questions
+        ],
         review_artifacts=[
             schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)
         ],
@@ -133,15 +139,16 @@ def interrupt_output(
     )
 
 
-def workflow_state_values(state: Mapping[str, Any], workflow_version: int) -> dict[str, Any]:
+def workflow_state_values(
+    state: Mapping[str, object], workflow_version: int
+) -> dict[str, JsonValue]:
     """The values of the workflow state that a run shows: the fields of the `state_schema` of
     the definition version of the run, as plain JSON. They hold references to artifacts and items,
     never copies."""
     fields = definition_of_run(workflow_version).graph.state_schema()["properties"]
-    return cast(
-        "dict[str, Any]",
-        json.loads(json.dumps({k: v for k, v in state.items() if k in fields}, default=str)),
-    )
+    shown = {key: value for key, value in state.items() if key in fields}
+    values: dict[str, JsonValue] = json.loads(json.dumps(shown, default=str))
+    return values
 
 
 def run_step_output(row: RunStepRow) -> schemas.RunStep:
@@ -182,7 +189,7 @@ def run_step_output(row: RunStepRow) -> schemas.RunStep:
 
 async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.Directive:
     """A directive with the items it refers to, each as the reference of the item now."""
-    entries = read_list(row.items_json)
+    entries = read_objects(row.items_json)
     items: list[schemas.DirectiveItem] = []
     for entry in entries:
         item = await session.get(ArtifactItemRow, UUID(str(entry["item_id"])))
@@ -192,7 +199,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
                     item=schemas.ItemRef(
                         item_id=str(item.id), kind=item.kind, key=item.key, version=item.version
                     ),
-                    role=str(entry["role"]),
+                    role=DirectiveItemRole(str(entry["role"])),
                 )
             )
     return schemas.Directive(

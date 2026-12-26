@@ -3,7 +3,6 @@ may ask, and revises them after a review."""
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any
 
 from khoailanggraph.modules.artifacts.domain.content.faces import catalog_view_lines
 from khoailanggraph.modules.workflow.application.run_context import RunContext
@@ -63,6 +62,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.single_artifacts i
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -79,7 +79,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     """The persona step (MAJ-EVAL step 2): ground every persona in evidence. When the project has
     personas, only those that the request touches are written again or removed.
 
@@ -125,7 +125,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     }
     asked = ask_before_writing(state, context, step, PERSONAS_ASK, inputs)
     if asked.waits:
-        return {**asked.update, "current_stage": "persona_generation"}
+        return asked.update
     current_keys = [item["key"] for item in current]
     draft: GeneratorOutputV2 | PersonaRevisionOutput = invoke(
         roles.PERSONA_GENERATOR,
@@ -185,12 +185,8 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         f"{len(kept) + len(personas)} personas, "
         f"grounded in {len(observation_records)} observations",
     )
-    return {
-        **interviews_to_hold(entries, step.project_id, kept, adds=bool(personas)),
-        "current_stage": "persona_generation",
-        **asked.update,
-        **review_for(state, node_ids.CHECKPOINT_PERSONAS, draft),
-    }
+    held = interviews_to_hold(entries, step.project_id, kept, adds=bool(personas))
+    return held | asked.update | review_for(state, node_ids.CHECKPOINT_PERSONAS, draft)
 
 
 PERSONAS_ASK_TASK = load_text(GRAPH_PACKAGE, "_personas_questions", 1)

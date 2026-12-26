@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
@@ -32,7 +32,7 @@ def month_bounds(month: str | None = None) -> tuple[datetime, datetime]:
     return calendar_months.month_bounds(now.year, now.month)
 
 
-def runs_of_user_in(user_id: UserId, start: datetime, end: datetime) -> Select[Any]:
+def runs_of_user_in(user_id: UserId, start: datetime, end: datetime) -> Select[RunRow]:
     """The runs the user started in a period of time, by the time they were created."""
     return select(RunRow).where(
         RunRow.started_by == user_id,

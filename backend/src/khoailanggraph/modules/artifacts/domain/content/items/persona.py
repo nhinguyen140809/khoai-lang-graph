@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -75,7 +74,5 @@ class PersonaContent(BaseModel):
     behavioral_tendencies: str
     scores: list[PersonaScore] = Field(default_factory=list)
     evidence: list[PersonaEvidence]
-    interview_status: Literal[
-        InterviewStatus.NOT_STARTED, InterviewStatus.IN_PROGRESS, InterviewStatus.COMPLETED
-    ]
+    interview_status: InterviewStatus
     face: FaceSpec | None = None

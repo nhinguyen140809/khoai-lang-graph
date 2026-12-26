@@ -7,6 +7,7 @@ from typing import Any, cast
 from khoailanggraph.modules.workflow.requirements_engineering.persona_knowledge import (
     persona_knowledge,
 )
+from support.change_sets import persona_content
 from support.named_ids import RUN_PROJECT_ID
 from support.run_context import AGENT_LIMITS
 
@@ -48,7 +49,7 @@ RECORDS = {
         "OBS-003", "parking office staff", "enforcement", "We cannot check every lot."
     ),
 }
-PERSONA: Any = {"key": "PER-001", "content": {"grounded_in": ["OBS-001"]}}
+PERSONA: Any = {"key": "PER-001", "content": persona_content("Minh", ["OBS-001"])}
 
 
 def _knowledge(observations: list[str], persona: Any = PERSONA) -> str:

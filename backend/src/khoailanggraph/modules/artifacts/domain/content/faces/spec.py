@@ -110,7 +110,7 @@ def _kept_colors(
     colors: dict[str, str] = {}
     notes: list[str] = []
     for role, token_key in spec.colors.items():
-        token = catalog.token_of(role, token_key)
+        token = catalog.token_of(catalog.ColorRoleName(role), token_key)
         if token is None:
             notes.append(f"'{token_key}' is not a token of the color '{role}'")
             continue

@@ -7,10 +7,10 @@ continues the run from the node that the answer leads to.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids, review
+from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, review
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
     checkpoint_purpose,
@@ -18,7 +18,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
     stop_prior_failure,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, REState
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    ArtifactRef,
+    InterruptPayload,
+    REState,
+    REStateUpdate,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext, safe_node
 from khoailanggraph.shared.types.run_status import RunStatus
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
@@ -29,10 +34,14 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         NodeDefinition,
     )
+    from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
+        AskedQuestion,
+        CheckpointReview,
+    )
     from khoailanggraph.modules.workflow.requirements_engineering.step import NodeFn
 
 
-def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[review.AskedQuestion]:
+def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[AskedQuestion]:
     """The questions of an `ask` checkpoint, which the agent chose.
 
     They are in the brief that an agent wrote for the review that follows (`asks_before`), or, with
@@ -46,7 +55,7 @@ def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[review.Asked
 
 def make_checkpoint(
     node_id: NodeId,
-    artifact_kind: str,
+    artifact_kind: ArtifactKind,
 ) -> NodeFn:
     """Build one human-review checkpoint node from the definition's node.
 
@@ -59,7 +68,6 @@ def make_checkpoint(
     a resume needs and no process has to stay alive while the user thinks.
     """
     spec = latest_definition().graph.nodes()[node_id]
-    stage = str(spec.get("stage", ""))
     options = list(spec.get("options", []))
 
     @safe_node(node_id)
@@ -67,7 +75,7 @@ def make_checkpoint(
         state: REState,
         _context: RunContext,
         step: StepContext,
-    ) -> dict[str, Any]:
+    ) -> REStateUpdate:
         # A checkpoint sits on a plain edge in places (checkpoint_plan right after the
         # planner), so a failure earlier in the chain must not become a wait for the user.
         if stop_prior_failure(state):
@@ -94,14 +102,14 @@ def make_checkpoint(
                 if not questions:
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
                     outcome = review.unasked_outcome(node_id)
-                    return {"checkpoint_outcomes": [outcome], "current_stage": stage}
-                asked: review.CheckpointReview = {
+                    return {"checkpoint_outcomes": [outcome]}
+                asked: CheckpointReview = {
                     **review.checkpoint_review(spec, None),
                     "questions": questions,
                 }
             else:
                 asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
-            payload: dict[str, object] = {
+            payload: InterruptPayload = {
                 "node": node_id,
                 "prompt": asked["prompt"],
                 "options": asked["options"],
@@ -110,7 +118,6 @@ def make_checkpoint(
             }
             return {
                 "status": RunStatus.INTERRUPTED,
-                "current_stage": stage,
                 "interrupt_payload": payload,
             }
 
@@ -127,16 +134,16 @@ def make_checkpoint(
         if chosen is not None and chosen["approves"]:
             for record in records:
                 step.changes.approve_artifact(record["artifact_id"])
-        return {"checkpoint_outcomes": [outcome], "current_stage": stage}
+        return {"checkpoint_outcomes": [outcome]}
 
     return node
 
 
-checkpoint_plan = make_checkpoint(node_ids.CHECKPOINT_PLAN, "elicitation_plan")
-ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, "persona_catalog")
-ask_analysis = make_checkpoint(node_ids.ASK_ANALYSIS, "requirements_analysis")
-ask_spec = make_checkpoint(node_ids.ASK_SPEC, "requirement_specification")
-ask_message = make_checkpoint(node_ids.ASK_MESSAGE, "elicitation_plan")
-checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, "persona_catalog")
-checkpoint_analysis = make_checkpoint(node_ids.CHECKPOINT_ANALYSIS, "requirements_analysis")
-checkpoint_spec = make_checkpoint(node_ids.CHECKPOINT_SPEC, "requirement_specification")
+checkpoint_plan = make_checkpoint(node_ids.CHECKPOINT_PLAN, kinds.ELICITATION_PLAN)
+ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, kinds.PERSONA_CATALOG)
+ask_analysis = make_checkpoint(node_ids.ASK_ANALYSIS, kinds.REQUIREMENTS_ANALYSIS)
+ask_spec = make_checkpoint(node_ids.ASK_SPEC, kinds.REQUIREMENT_SPECIFICATION)
+ask_message = make_checkpoint(node_ids.ASK_MESSAGE, kinds.ELICITATION_PLAN)
+checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, kinds.PERSONA_CATALOG)
+checkpoint_analysis = make_checkpoint(node_ids.CHECKPOINT_ANALYSIS, kinds.REQUIREMENTS_ANALYSIS)
+checkpoint_spec = make_checkpoint(node_ids.CHECKPOINT_SPEC, kinds.REQUIREMENT_SPECIFICATION)

@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class ValidationVerdict(StrEnum):
+    """Whether the documents pass the validation."""
+
+    PASS = "pass"  # noqa: S105 - a verdict, not a password
+    FAIL = "fail"
 
 
 class ValidationCheck(BaseModel):
@@ -27,5 +34,5 @@ class ValidationReportContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     iteration: int = Field(ge=0)
-    status: Literal["pass", "fail"]
+    status: ValidationVerdict
     checks: list[ValidationCheck] = Field(default_factory=list)

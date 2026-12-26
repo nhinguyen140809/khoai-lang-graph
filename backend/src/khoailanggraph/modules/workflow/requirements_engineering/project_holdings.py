@@ -33,6 +33,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
     of_kind,
     without_superseded,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.shared.text import shorten
 
 if TYPE_CHECKING:
@@ -48,7 +49,6 @@ StageKey = NewType("StageKey", str)
 
 # The longest name or title in the overview.
 TITLE_LENGTH = 120
-OPEN = "open"
 # The items of these kinds are in documents that the router does not read.
 UNREAD_KINDS = (SECTION_KIND, VALIDATION_ISSUE)
 UNREAD_PREFIXES = tuple(f"{prefix}-" for kind in UNREAD_KINDS for prefix in key_prefixes(kind))
@@ -151,7 +151,7 @@ def read_project(
     open_points = [
         item
         for item in [*of_kind(analysis, AMBIGUITY_ISSUE), *of_kind(analysis, CONFLICT)]
-        if item["content"]["status"] == OPEN
+        if is_open_question(item)
     ]
     specification = of_kind(live[REQUIREMENT_SPECIFICATION], SPEC_REQUIREMENT)
     backlog = of_kind(live[PRODUCT_BACKLOG], BACKLOG_ITEM)

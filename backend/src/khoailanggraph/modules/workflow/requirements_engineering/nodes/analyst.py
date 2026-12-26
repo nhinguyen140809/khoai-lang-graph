@@ -1,10 +1,13 @@
 """The analyst: turns the interviews into raw requirements and concerns, each linked to the messages
 that say it, and decides whether the stakeholders are interviewed again."""
 
-from typing import Any
+from collections.abc import Sequence
+from typing import Protocol
 
 import structlog
 
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
+from khoailanggraph.modules.artifacts.domain.content.items import InterviewMessageContent
 from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
@@ -15,9 +18,11 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     node_ids,
     orchestrator,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs import AnalystOutput
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     analysis_fields,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -41,14 +46,13 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
     read_stored_plan,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    AnalystOutput,
-    ItemLink,
-)
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import EvidencedBy, ItemLink
 from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    AnalystVerdict,
     ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -72,16 +76,27 @@ def _answer_to(entries: EntryReader, known: Known, key: str) -> str:
     if key not in known or reply not in known:
         return key
     speakers = [
-        entries.read_item(known[name]["item_id"])["content"]["speaker"] for name in (key, reply)
+        content_of(entries.read_item(known[name]["item_id"]), InterviewMessageContent).speaker
+        for name in (key, reply)
     ]
     return reply if speakers[0] == INTERVIEWER_KEY != speakers[1] else key
+
+
+class _Draft(Protocol):
+    """A draft of the analyst that may write again an item the analysis holds."""
+
+    @property
+    def ref(self) -> str: ...
+
+    @property
+    def supersedes(self) -> Sequence[str]: ...
 
 
 def _evidence_links(
     step: StepContext,
     source_id: str,
     known: Known,
-    evidence: list[Any],
+    evidence: Sequence[EvidencedBy],
 ) -> None:
     """One `evidenced_by` link per answer, with the words of the answer that it quotes."""
     seen: set[str] = set()
@@ -148,7 +163,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -215,8 +230,8 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
 
     def write(
         kind: ItemKind,
-        draft: Any,  # noqa: ANN401 - older than the rule
-        content: dict[str, Any],
+        draft: _Draft,
+        content: dict[str, object],
     ) -> ItemRef:
         """Write one item of the response, or write one the analysis already holds again."""
         return drafts.write(kind, content, ref=str(draft.ref), supersedes=draft.supersedes)
@@ -295,11 +310,11 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     unresolved = [
         issue
         for issue in analysis.conflicts
-        if issue.status == "open" and not issue.proposed_resolutions  # noqa: PLR2004 - older than the rule
+        if issue.status is IssueStatus.OPEN and not issue.proposed_resolutions
     ]
     tell_user(context, step, analysis)
-    return {
-        "response_analyst_status": "needs_interviews" if unresolved else "ok",
-        "current_stage": "analysis",
-        **review_for(state, node_ids.CHECKPOINT_ANALYSIS, analysis),
-    }
+    update = review_for(state, node_ids.CHECKPOINT_ANALYSIS, analysis)
+    update["response_analyst_status"] = (
+        AnalystVerdict.NEEDS_INTERVIEWS if unresolved else AnalystVerdict.OK
+    )
+    return update

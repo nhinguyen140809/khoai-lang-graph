@@ -2,7 +2,7 @@
 a node writes."""
 
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import Literal, NotRequired, TypedDict, Unpack
 
 import structlog
 
@@ -129,14 +129,26 @@ def held_quote(
     return None
 
 
-def add_link(step: StepContext, **link: Any) -> None:  # noqa: ANN401 - older than the rule
+class NewTraceLink(TypedDict):
+    """The fields of a trace link that an agent asked for."""
+
+    source_id: str
+    target_id: str
+    link_type: LinkType
+    source_quote: NotRequired[str | None]
+    target_quote: NotRequired[str | None]
+    note: NotRequired[str | None]
+
+
+def add_link(step: StepContext, **link: Unpack[NewTraceLink]) -> None:
     """Write a link an agent asked for, or leave it out and say so when it breaks a rule of the
     definition, such as a link of an item to itself: one link is not worth the work of the step."""
     try:
         step.changes.add_link(**link)
     except IntegrityError as exc:
         source, target = (
-            step.entries.read_item(link[end])["key"] for end in ("source_id", "target_id")
+            step.entries.read_item(item_id)["key"]
+            for item_id in (link["source_id"], link["target_id"])
         )
         rules = ", ".join(sorted({violation.rule for violation in exc.violations}))
         _report_dropped(

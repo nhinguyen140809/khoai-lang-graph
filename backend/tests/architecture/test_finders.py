@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from architecture.closed_sets import NOT_CLOSED_SETS, bare_str_fields
 from architecture.implementation_names import misnamed_in
 from architecture.model_text import model_texts_in
 from architecture.policy_constants import policy_constants_in
@@ -208,3 +209,7 @@ def test_a_page_cut_by_hand_is_found(code: str, count: int) -> None:
 )
 def test_a_limit_of_a_run_read_from_a_dict_is_found(code: str, count: int) -> None:
     assert run_limit_reads_in(ast.parse(code)) == count
+
+
+def test_every_field_that_is_not_a_closed_set_is_still_there() -> None:
+    assert NOT_CLOSED_SETS.keys() <= bare_str_fields()

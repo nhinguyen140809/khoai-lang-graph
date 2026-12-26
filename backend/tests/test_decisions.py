@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from khoailanggraph.modules.execution import HookedModelClients
 from khoailanggraph.modules.model_access import ModelClients, load_registry
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
+    ConfidencePolicy,
+    DecisionAction,
+    apply_confidence_policy,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
-    ConfidencePolicy,
     DecisionAnswer,
     DecisionResult,
     MockDecisionModel,
-    apply_confidence_policy,
     get_decision_model,
     run_decision,
 )
@@ -45,7 +48,7 @@ def test_confidence_policy_auto() -> None:
     )
     spec = DecisionSpec(name="stop", kind="noul", default=False)
     applied = apply_confidence_policy(result, spec, False, policy)  # noqa: FBT003 - older than the rule
-    assert applied.action == "auto"
+    assert applied.action is DecisionAction.AUTO
     assert applied.chosen is True
     assert applied.needs_human is False
 
@@ -61,7 +64,7 @@ def test_confidence_policy_needs_review() -> None:
     )
     spec = DecisionSpec(name="stop", kind="noul", default=False)
     applied = apply_confidence_policy(result, spec, "current", policy)
-    assert applied.action == "needs_review"
+    assert applied.action is DecisionAction.NEEDS_REVIEW
     assert applied.needs_human is True
 
 
@@ -76,7 +79,7 @@ def test_confidence_policy_kept_low() -> None:
     )
     spec = DecisionSpec(name="stop", kind="noul", default=False)
     applied = apply_confidence_policy(result, spec, "llm_value", policy)
-    assert applied.action == "kept_low_confidence"
+    assert applied.action is DecisionAction.KEPT_LOW_CONFIDENCE
     assert applied.chosen == "llm_value"
     assert applied.needs_human is False
 

@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
-from khoailanggraph.modules.workflow import StagedEntryReader, next_persona
+from khoailanggraph.modules.workflow import StagedEntryReader, next_persona, read_state_update
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
-    from khoailanggraph.modules.workflow import ItemRecord, REState
+    from khoailanggraph.modules.workflow import ItemRecord, REState, REStateUpdate
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 # The state fields that hold an artifact. The items of an artifact are read when a step runs.
@@ -24,7 +24,7 @@ TRANSCRIPT = "interview_transcript"
 
 def project_refs(
     session: Session, entries: StagedEntryLookup, project_id: ProjectId
-) -> dict[str, object]:
+) -> REStateUpdate:
     """The state fields that refer to the documents the project holds now, as `entries` reads
     them."""
     reader = StagedEntryReader(entries)
@@ -53,7 +53,7 @@ def project_refs(
         }
         for row in transcripts
     ]
-    return refs
+    return read_state_update(refs)
 
 
 def heard_persona(state: REState, entries: StagedEntryLookup) -> ItemRecord | None:

@@ -12,12 +12,14 @@ from __future__ import annotations
 
 import json
 import operator
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.shared.numbered_keys import nested_number
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
     from khoailanggraph.shared.types.workflow_kinds import EntryKind
 
@@ -34,9 +36,9 @@ def _ordered_content(kind: EntryKind, content: dict[str, object]) -> dict[str, o
     return ordered
 
 
-def prompt_view(item: ItemRecord) -> dict[str, Any]:
+def prompt_view(item: ItemRecord) -> dict[str, object]:
     """One item in prompt-view form: key, content, outgoing links."""
-    view: dict[str, Any] = {"key": item["key"]}
+    view: dict[str, object] = {"key": item["key"]}
     view.update(_ordered_content(item["kind"], dict(item["content"])))
     for link in item["links"]:
         view.setdefault(link["link_type"], link["targets"])
@@ -64,7 +66,7 @@ def summary_lines(items: list[ItemRecord], fields: tuple[str, ...]) -> str:
 def transcript_lines(
     persona_key: str,
     items: list[ItemRecord],
-    participants: list[dict[str, Any]] | None = None,
+    participants: Sequence[Mapping[str, object]] | None = None,
 ) -> list[str]:
     """Interview messages as `<key> <role>: <content>`, in transcript order.
 

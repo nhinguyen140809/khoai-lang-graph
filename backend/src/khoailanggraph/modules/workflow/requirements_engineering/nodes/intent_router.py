@@ -1,14 +1,13 @@
 """The intent router: reads the messages of the user and decides which node does the work they ask
 for, with the directive for it."""
 
-from typing import Any
-
 import structlog
 
 from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
@@ -16,7 +15,6 @@ from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
-    stage_names,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources import (
     new_pages,
@@ -43,6 +41,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.project_holdings i
 from khoailanggraph.modules.workflow.requirements_engineering.routing import router_targets
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
+    ReviewBrief,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -129,14 +129,14 @@ def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
     step: ReadingStep,
-) -> dict[str, object]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     pending = [dict(entry) for entry in context.pending_messages]
     # What the user answered when the router asked about a message: the message with the answers,
     # which stands in for the pending ones this once.
-    clarified = str(
-        state.get("review_briefs", {}).get("ask_message", {}).get("answered_message", "")
+    clarified = (
+        state.get("review_briefs", {}).get(node_ids.ASK_MESSAGE, {}).get("answered_message", "")
     )
     if not pending and not clarified:
         msg = (
@@ -172,16 +172,13 @@ def intent_router_node(  # noqa: D103 - older than the rule
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
         tell_user(context, step, directive)
-        briefs = {
-            **state.get("review_briefs", {}),
-            "ask_message": {
-                "questions": [q.model_dump(mode="json") for q in directive.questions],
-                "message": messages,
-            },
+        asked: ReviewBrief = {
+            "questions": [q.model_dump(mode="json") for q in directive.questions],
+            "message": messages,
         }
+        briefs = {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: asked}
         return {
             "review_briefs": briefs,
-            "current_stage": stage_names.INTENT_ROUTING,
             "routed_target": node_ids.ASK_MESSAGE,
         }
     directive_id = directive_sink(context).create_directive(
@@ -192,16 +189,15 @@ def intent_router_node(  # noqa: D103 - older than the rule
         iteration=int(state["iteration_count"]),
         instruction=directive.instruction,
         items=[
-            {"item_id": project.item_ids[key], "role": "about"}
+            {"item_id": project.item_ids[key], "role": DirectiveItemRole.ABOUT}
             for key in dict.fromkeys(directive.about)
             if key in project.item_ids
         ],
     )
     tell_user(context, step, directive)
-    update: dict[str, Any] = {
+    update: REStateUpdate = {
         # What was asked about this message is settled: the next message starts clean.
-        "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},
-        "current_stage": stage_names.INTENT_ROUTING,
+        "review_briefs": {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: ReviewBrief()},
         "routed_target": target,
     }
     # The first message is the idea itself. Its directive is kept with the run, but it is not an

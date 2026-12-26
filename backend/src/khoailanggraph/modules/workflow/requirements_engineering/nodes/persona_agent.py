@@ -1,14 +1,19 @@
 """The persona agent: answers the question of the interviewer as the persona of the interview."""
 
 import json
-from typing import Any
 
+from khoailanggraph.modules.artifacts.domain.content.items import InterviewMessageContent
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
     orchestrator,
+    value_lists,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
+from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
+    PersonaAnswerOutput,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews import (
     INTERVIEWER_KEY,
@@ -19,14 +24,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews i
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    PersonaAnswerOutput,
-)
 from khoailanggraph.modules.workflow.requirements_engineering.persona_knowledge import (
     persona_knowledge,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -45,7 +48,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     persona = orchestrator.active_persona(state, entries)
@@ -54,9 +57,11 @@ def persona_agent_node(  # noqa: D103 - older than the rule
 
     question = next(
         (
-            str(entry["content"]["content"])
-            for entry in reversed(messages)
-            if entry["content"]["speaker"] == INTERVIEWER_KEY
+            message.content
+            for message in (
+                content_of(entry, InterviewMessageContent) for entry in reversed(messages)
+            )
+            if message.speaker == INTERVIEWER_KEY
         ),
         None,
     )
@@ -87,8 +92,8 @@ def persona_agent_node(  # noqa: D103 - older than the rule
             "speaker": str(persona["key"]),
             "content": shorten_to_sentence(answer.answer, context.limits.persona_max_answer_chars),
             "iteration": int(state["iteration_count"]),
-            "topic": messages[-1]["content"].get("topic"),
-            "message_kind": "answer",
+            "topic": content_of(messages[-1], InterviewMessageContent).topic,
+            "message_kind": value_lists.ANSWER_MESSAGE,
             "follows_up_on": None,
             "covers": [],
         },

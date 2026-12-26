@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from typing import Annotated, Literal
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
@@ -14,6 +14,7 @@ from khoailanggraph.modules.runs.application.run_resumption import (
     InterruptAnswer,
     RunResumption,
 )
+from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.runs.infrastructure import schemas, service
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     OwnedRun,
@@ -46,7 +47,7 @@ async def list_interrupts(
     run_id: RunId,
     run: OwnedRun,
     db: deps.DbSession,
-    status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
+    status: Annotated[InterruptStatus | None, Query()] = None,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.Interrupt]:

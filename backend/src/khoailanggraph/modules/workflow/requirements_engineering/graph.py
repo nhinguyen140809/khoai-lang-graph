@@ -21,7 +21,7 @@ typed context of the run, which the walk of a run builds.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from langgraph.graph import END, START, StateGraph
 
@@ -128,7 +128,7 @@ def _given_context(node: NodeFn) -> GraphNode:
 
 
 def build_re_graph(  # noqa: PLR0915 - older than the rule
-    checkpointer: BaseCheckpointSaver[Any] | None = None,
+    checkpointer: BaseCheckpointSaver[str] | None = None,
 ) -> REGraph:
     """Assemble and compile the workflow graph, with an optional checkpointer."""
     builder = StateGraph(REState, context_schema=RunContext)

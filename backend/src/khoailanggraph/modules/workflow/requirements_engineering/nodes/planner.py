@@ -2,7 +2,6 @@
 The research and the personas read the plan through `plan_terms`."""
 
 import json
-from typing import Any
 
 from khoailanggraph.modules.workflow.application.ports import ArtifactRecord
 from khoailanggraph.modules.workflow.application.run_context import RunContext
@@ -35,6 +34,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.single_artifacts i
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -51,7 +51,7 @@ def planner_node(
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     """Plan the elicitation, in one or two rounds.
 
     A round first asks whether what the planner knows (the idea, what the user asked to change
@@ -62,7 +62,7 @@ def planner_node(
     known = _planner_context(state, step)
     asked = ask_before_writing(state, context, step, PLANNER_ASKS, known)
     if asked.waits:
-        return {**asked.update, "current_stage": "planning"}
+        return asked.update
     plan: PlannerOutput = invoke(
         roles.PLANNER,
         context,
@@ -80,12 +80,11 @@ def planner_node(
     )
     tell_user(context, step, plan)
     # Nothing waits to be asked any more: a later planning round must not ask what is settled.
-    return {
-        **asked.update,
-        "elicitation_plan": dict(created),
+    update: REStateUpdate = {
+        "elicitation_plan": created,
         "review_briefs": with_questions(state, node_ids.CHECKPOINT_PLAN, []),
-        "current_stage": "planning",
     }
+    return asked.update | update
 
 
 PLANNER_CLARIFY_TASK = load_text(GRAPH_PACKAGE, "_planner_questions", 1)

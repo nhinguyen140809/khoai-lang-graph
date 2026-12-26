@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 from yaml import safe_load
 
 from khoailanggraph.modules.workflow.shared.catalogs import SHARED_PACKAGE
@@ -44,6 +44,9 @@ class PromptInput(BaseModel):
     name: str
     part: str
     description: str = ""
+
+
+_PROMPT_INPUTS = TypeAdapter(list[PromptInput])
 
 
 class LoadedPrompt(BaseModel):
@@ -119,10 +122,7 @@ def load_prompt(graph_package: str, role: AgentRole, version: int) -> LoadedProm
         )
         raise ValueError(msg)
 
-    inputs = [
-        PromptInput.model_validate(item)
-        for item in cast("list[dict[str, object]]", front.get("inputs", []))
-    ]
+    inputs = _PROMPT_INPUTS.validate_python(front.get("inputs", []))
     if "output" not in front:  # noqa: PLR2004 - older than the rule
         msg = f"prompt for '{role}' v{version} must name its output model"
         raise ValueError(msg)

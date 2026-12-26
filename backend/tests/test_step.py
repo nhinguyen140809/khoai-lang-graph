@@ -7,7 +7,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.changes import ArtifactCreated
-from khoailanggraph.modules.workflow import StepStatus
+from khoailanggraph.modules.workflow import StageName, StepStatus
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import writers_of
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
@@ -34,7 +34,7 @@ from support.scripted_run import run_state
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.modules.workflow import REState, RunContext
+    from khoailanggraph.modules.workflow import REState, REStateUpdate, RunContext
     from khoailanggraph.modules.workflow.application.step_result import Note
 
 NOTE = {"kind": "finding", "text": "The plan has two topics."}
@@ -44,7 +44,7 @@ def test_a_node_that_only_reads_is_given_no_way_to_write() -> None:
     given: list[ReadingStep] = []
 
     @safe_reading_node(node_ids.INTENT_ROUTER)
-    def reads(state: REState, context: RunContext, step: ReadingStep) -> dict[str, object]:
+    def reads(state: REState, context: RunContext, step: ReadingStep) -> REStateUpdate:
         given.append(step)
         return {}
 
@@ -66,7 +66,7 @@ def test_a_step_hands_back_what_it_wrote_and_said_and_sends_its_notes_at_once() 
     sent: list[Sequence[Note]] = []
 
     @safe_node(node_ids.CORPUS_BUILDER)
-    def writes(state: REState, context: RunContext, step: StepContext) -> dict[str, object]:
+    def writes(state: REState, context: RunContext, step: StepContext) -> REStateUpdate:
         step.add_notes([NOTE])
         assert sent == [[NOTE]], "a note is sent before the step ends"
         step.changes.create_artifact(
@@ -76,7 +76,7 @@ def test_a_step_hands_back_what_it_wrote_and_said_and_sends_its_notes_at_once() 
             content={"selection_rationale": "The two guides of the library."},
         )
         step.add_report("I gathered the documents.")
-        return {"current_stage": "planning"}
+        return {"current_stage": StageName("planning")}
 
     update = writes(run_state(), replace(fake_run_context(steps), note_stream=sent.append))
 
@@ -92,7 +92,7 @@ def test_a_step_that_fails_hands_back_a_failure_and_its_update_drains_the_run() 
     steps = InMemoryStepResults()
 
     @safe_node(node_ids.PLANNER)
-    def breaks(state: REState, context: RunContext, step: StepContext) -> dict[str, object]:
+    def breaks(state: REState, context: RunContext, step: StepContext) -> REStateUpdate:
         step.add_report("I am about to fail.")
         msg = "no model answered"
         raise RuntimeError(msg)
@@ -110,7 +110,7 @@ def test_a_step_that_writes_a_kind_its_role_does_not_declare_fails() -> None:
     steps = InMemoryStepResults()
 
     @safe_node(node_ids.PLANNER)
-    def strays(state: REState, context: RunContext, step: StepContext) -> dict[str, object]:
+    def strays(state: REState, context: RunContext, step: StepContext) -> REStateUpdate:
         step.changes.create_artifact(
             str(state["project_id"]),
             RESEARCH_CORPUS,
@@ -131,7 +131,7 @@ def test_a_step_that_reads_a_kind_its_role_does_not_declare_fails() -> None:
     steps = InMemoryStepResults()
 
     @safe_reading_node(node_ids.INTENT_ROUTER)
-    def peeks(state: REState, context: RunContext, step: ReadingStep) -> dict[str, object]:
+    def peeks(state: REState, context: RunContext, step: ReadingStep) -> REStateUpdate:
         step.entries.read_artifact(str(state["project_id"]), VALIDATION_REPORT)
         return {}
 

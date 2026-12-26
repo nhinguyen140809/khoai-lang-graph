@@ -15,12 +15,18 @@ from sqlalchemy import func, select
 from yaml import safe_load
 
 from khoailanggraph.modules import trace_links
+from khoailanggraph.modules.artifacts import (
+    AssumptionValidationStatus,
+    IssueStatus,
+    ValidationIssueStatus,
+)
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
     NodeId,
     checkpoint_purpose,
+    kinds,
     latest_definition,
     latest_link_types,
 )
@@ -39,7 +45,7 @@ if TYPE_CHECKING:
 
 # The kinds of item that say something is still open, and the field that says whether it is.
 ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
-_OPEN_STATUS = {"open", "unverified"}
+_OPEN_STATUS = {IssueStatus.OPEN, ValidationIssueStatus.OPEN, AssumptionValidationStatus.UNVERIFIED}
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
 # filled in from the settings, so the words never disagree with what a tool returns.
@@ -87,7 +93,7 @@ def _is_open(row: ArtifactItemRow) -> bool:
 
 async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What still blocks the work: the open findings and the last validation verdict."""
-    report = await latest_artifact(ctx, "validation_report")
+    report = await latest_artifact(ctx, kinds.VALIDATION_REPORT)
     lines: list[str] = []
     if report is not None:
         content = read_object(report.content_json)

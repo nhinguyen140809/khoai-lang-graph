@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import copy
+from types import GenericAlias
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import Field, create_model, model_validator
@@ -162,8 +163,7 @@ def _one_of(keys: Sequence[str]) -> Any:  # noqa: ANN401 - a type made at run ti
 
 def _some_of(keys: Sequence[str]) -> Any:  # noqa: ANN401 - a type made at run time
     """The type of a field that takes a list of these keys."""
-    key: Any = _one_of(keys)
-    return list[key]
+    return GenericAlias(list, (_one_of(keys),))
 
 
 def _described(model: type[OutputModel], name: str) -> FieldInfo:
@@ -193,12 +193,12 @@ def generator_output_for(
     output_fields: dict[str, Any] = {}
     if observation_keys:
         keys = _some_of(observation_keys)
-        evidence: Any = create_model(
+        evidence = create_model(
             "PersonaEvidence",
             __base__=PersonaEvidence,
             observation=(_one_of(observation_keys), ...),
         )
-        group: Any = create_model(
+        group = create_model(
             "StakeholderGroup",
             __base__=StakeholderGroup,
             observations=(keys, Field(min_length=1)),
@@ -209,7 +209,7 @@ def generator_output_for(
     validators: dict[str, Any] = {}
     if aspect_keys:
         aspect = _one_of(aspect_keys)
-        score: Any = create_model(
+        score = create_model(
             "PersonaScoreOutput", __base__=PersonaScoreOutput, aspect=(aspect, ...)
         )
         persona_fields["scores"] = (
@@ -223,7 +223,9 @@ def generator_output_for(
             ),
         )
 
-        def _one_score_for_each_aspect(self: Any) -> Any:  # noqa: ANN401 - older than the rule
+        def _one_score_for_each_aspect(
+            self: GeneratorOutputV2 | PersonaRevisionOutput,
+        ) -> GeneratorOutputV2 | PersonaRevisionOutput:
             for persona in self.personas:
                 given = [entry.aspect for entry in persona.scores]
                 if sorted(given) != sorted(aspect_keys):
@@ -246,7 +248,7 @@ def generator_output_for(
             return self
 
         validators["_someone_is_left"] = model_validator(mode="after")(_someone_is_left)
-    persona: Any = create_model(persona_base.__name__, __base__=persona_base, **persona_fields)
+    persona = create_model(persona_base.__name__, __base__=persona_base, **persona_fields)
     output_fields["personas"] = (list[persona], _described(base, "personas"))
     return create_model(
         base.__name__,

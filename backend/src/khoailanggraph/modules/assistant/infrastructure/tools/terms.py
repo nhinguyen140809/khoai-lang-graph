@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow import kinds
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.vocabulary import Vocabulary
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from .vocabulary import Word
 
 # The document whose definitions are those of the project.
-DEFINING_DOCUMENT = "requirement_specification"
+DEFINING_DOCUMENT = kinds.REQUIREMENT_SPECIFICATION
 # How many words with a similar name are offered when the app has none of the name.
 SIMILAR_WORDS = 5
 
@@ -30,9 +31,9 @@ async def _project_meaning(ctx: ToolContext, name: str) -> str | None:
     document = await latest_artifact(ctx, DEFINING_DOCUMENT)
     if document is None:
         return None
-    content = read_object(document.content_json)
-    for entry in content.get("definitions") or []:
-        if normal(str(entry.get("term", ""))) == name:
+    definitions = read_object(document.content_json).get("definitions")
+    for entry in definitions if isinstance(definitions, list) else []:
+        if isinstance(entry, dict) and normal(str(entry.get("term", ""))) == name:
             ctx.reads.note_artifact(document)
             return str(entry.get("definition", ""))
     return None

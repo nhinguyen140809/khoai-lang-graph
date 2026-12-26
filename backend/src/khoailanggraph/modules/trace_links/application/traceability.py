@@ -23,7 +23,7 @@ if TYPE_CHECKING:
         TraceLinkReadRepository,
         WorkflowLinkTypes,
     )
-    from khoailanggraph.modules.trace_links.domain.traceability import TraceabilityView
+    from khoailanggraph.modules.trace_links.domain.traceability_views import Coverage, Matrix
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
@@ -76,13 +76,13 @@ class Traceability:
         item_keys = await self._items.live_item_keys(project_id)
         return live_links_in_order(await self._links.current_links(project_id, chosen), item_keys)
 
-    async def matrix(self, project_id: ProjectId) -> TraceabilityView:
+    async def matrix(self, project_id: ProjectId) -> Matrix:
         """Rows of `derived_from` chains from the top of the derivation to the interview; the
         columns come from the workflow definition."""
         project = await self._graph_of(project_id)
         return traceability.matrix(project.graph, self._chain())
 
-    async def coverage(self, project_id: ProjectId) -> TraceabilityView:
+    async def coverage(self, project_id: ProjectId) -> Coverage:
         """The items of a project that need attention, by the reason."""
         project = await self._graph_of(project_id)
         return traceability.coverage(project.graph, self._chain())

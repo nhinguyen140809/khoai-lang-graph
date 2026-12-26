@@ -207,8 +207,7 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
     note = _note_of(tool, subject)
     if step is None or note is None:
         return
-    notes = read_list(step.notes_json)
-    notes.append(note)
+    notes: list[object] = [*read_list(step.notes_json), note]
     step.notes_json = json_bytes(notes)
     step.llm_calls = len(notes)
     _add_event(session, run, RunEventType.STEP_NOTE, {"step_id": str(step.id), **note}, step)

@@ -1,12 +1,12 @@
 """The rework of the elicitation: the directive that sends the open issues of the analysis back to
 the interviews."""
 
-from typing import Any
-
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,
+    ItemRecord,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -19,8 +19,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     directive_sink,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -28,11 +30,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 )
 
 
-def _rework_items(step: ReadingStep, open_issues: list[dict[str, Any]]) -> list[DirectiveItem]:
-    """The items a rework directive refers to: the open issues that caused it (`about`) and the
-    personas that those issues involve, to interview again (`addressed_to`)."""
+def _rework_items(step: ReadingStep, open_issues: list[ItemRecord]) -> list[DirectiveItem]:
+    """The items a rework directive refers to: the open issues that caused it, and the personas that
+    those issues involve, to interview again."""
     items: list[DirectiveItem] = [
-        {"item_id": str(issue["item_id"]), "role": "about"} for issue in open_issues
+        {"item_id": str(issue["item_id"]), "role": DirectiveItemRole.ABOUT} for issue in open_issues
     ]
     catalog = step.entries.read_artifact(step.project_id, kinds.PERSONA_CATALOG)
     if catalog is None:
@@ -46,7 +48,9 @@ def _rework_items(step: ReadingStep, open_issues: list[dict[str, Any]]) -> list[
         for key in link["targets"]
     )
     items += [
-        {"item_id": personas[key], "role": "addressed_to"} for key in involved if key in personas
+        {"item_id": personas[key], "role": DirectiveItemRole.ADDRESSED_TO}
+        for key in involved
+        if key in personas
     ]
     return items
 
@@ -56,7 +60,7 @@ def rework_elicitation_node(
     state: REState,
     context: RunContext,
     step: ReadingStep,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     """The control node behind `analyst --not OK-->` (mapping §2.1).
 
     Gathers the open issues of the requirements analysis and records a rework
@@ -65,13 +69,9 @@ def rework_elicitation_node(
     """
     entries = step.entries
     analysis = entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
-    open_issues: list[dict[str, Any]] = []
+    open_issues: list[ItemRecord] = []
     if analysis is not None:
-        open_issues = [
-            dict(entry)
-            for entry in live_items(entries, analysis)
-            if str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
-        ]
+        open_issues = [entry for entry in live_items(entries, analysis) if is_open_question(entry)]
 
     if open_issues:
         listing = "; ".join(
@@ -89,4 +89,4 @@ def rework_elicitation_node(
         instruction=instruction,
         items=_rework_items(step, open_issues),
     )
-    return {"rework_directives": [directive_id], "current_stage": "rework_planning"}
+    return {"rework_directives": [directive_id]}

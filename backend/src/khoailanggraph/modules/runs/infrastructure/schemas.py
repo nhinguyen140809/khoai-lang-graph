@@ -2,17 +2,29 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, JsonValue
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
-from khoailanggraph.modules.workflow import CheckpointPurpose, DirectiveSource, StepStatus
+from khoailanggraph.modules.workflow import (
+    CheckpointPurpose,
+    DirectiveItemRole,
+    DirectiveKind,
+    DirectiveSource,
+    NodeId,
+    QuestionSource,
+    QuestionType,
+    StageName,
+    StepStatus,
+)
 from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 
 class Usage(BaseModel):  # noqa: D101 - older than the rule
@@ -30,18 +42,18 @@ class RunConfig(BaseModel):  # noqa: D101 - older than the rule
     output_language: Language
     max_steps: int
     max_cost_usd: float | None
-    parameters: dict[str, Any]
+    parameters: dict[str, JsonValue]
 
 
 class RunError(BaseModel):  # noqa: D101 - older than the rule
-    code: str
+    code: ErrorCode
     message: str
-    stage: str
+    stage: StageName
 
 
 class ItemRef(BaseModel):  # noqa: D101 - older than the rule
     item_id: str
-    kind: str
+    kind: ItemKind
     key: str
     version: int
 
@@ -60,9 +72,9 @@ class RunStep(BaseModel):  # noqa: D101 - older than the rule
     id: str
     run_id: str
     sequence: int
-    node: str
+    node: NodeId
     agent_role: AgentRole | None
-    stage: str
+    stage: StageName
     status: StepStatus
     iteration: int
     subject_item_id: str | None
@@ -85,7 +97,7 @@ class Run(BaseModel):  # noqa: D101 - older than the rule
     workflow_name: str
     workflow_version: int
     status: RunStatus
-    current_stage: str
+    current_stage: StageName
     iteration_count: int
     run_config: RunConfig
     retry_of_run_id: str | None
@@ -99,7 +111,7 @@ class Run(BaseModel):  # noqa: D101 - older than the rule
 
 class ArtifactRef(BaseModel):  # noqa: D101 - older than the rule
     artifact_id: str
-    kind: str
+    kind: ArtifactKind
     title: str
     version: int
 
@@ -111,6 +123,48 @@ class QuestionAnswer(BaseModel):
     choice_keys: list[str] = []
     text: str | None = None
     number: float | None = None
+
+
+def _is_absent(value: object) -> bool:
+    """Whether an optional field has no value, so that a response leaves it out instead of giving
+    null."""
+    return value is None
+
+
+class InterruptOption(BaseModel):
+    """An option that the user picks to resolve an interrupt, with the words that the review of
+    this case adds to it."""
+
+    key: str
+    label: str
+    requires_feedback: bool
+    approves: bool
+    is_default: bool
+    description: str | None = Field(default=None, exclude_if=_is_absent)
+    suggested_feedback: str | None = Field(default=None, exclude_if=_is_absent)
+
+
+class QuestionChoice(BaseModel):
+    """A choice of a selection question."""
+
+    key: str
+    label: str
+    description: str | None = Field(default=None, exclude_if=_is_absent)
+    requires_text: bool
+
+
+class InterruptQuestion(BaseModel):
+    """A question that the user answers to resolve an interrupt, and who asks it."""
+
+    key: str
+    type: QuestionType
+    prompt: str
+    required: bool
+    choices: list[QuestionChoice]
+    min_selected: int | None
+    max_selected: int | None
+    default_answer: QuestionAnswer | None
+    source: QuestionSource
 
 
 class InterruptDecision(BaseModel):
@@ -131,11 +185,11 @@ class Interrupt(BaseModel):
     id: str
     run_id: str
     step_id: str | None
-    node: str
+    node: NodeId
     purpose: Literal[CheckpointPurpose.REVIEW, CheckpointPurpose.ASK]
     prompt: str
-    options: list[dict[str, Any]]
-    questions: list[dict[str, Any]]
+    options: list[InterruptOption]
+    questions: list[InterruptQuestion]
     review_artifacts: list[ArtifactRef]
     status: InterruptStatus
     created_at: IsoDatetime
@@ -147,7 +201,7 @@ class DirectiveItem(BaseModel):
     """An item a directive refers to, and what it is to the directive."""
 
     item: ItemRef
-    role: str
+    role: DirectiveItemRole
 
 
 class Directive(BaseModel):
@@ -156,17 +210,17 @@ class Directive(BaseModel):
 
     id: str
     run_id: str
-    kind: str
+    kind: DirectiveKind
     issued_by_step_id: str | None
     human_decision_id: str | None
-    target_node: str
+    target_node: NodeId
     source: DirectiveSource
     # The step of the target node that received it; none while no step of the node has.
     consumed_by_step_id: str | None
     iteration: int
     instruction: str
     items: list[DirectiveItem]
-    details: dict[str, Any]
+    details: dict[str, JsonValue]
     created_at: IsoDatetime
 
 
@@ -176,4 +230,4 @@ class RunState(BaseModel):
     run_id: str
     step_id: str | None
     workflow_version: int
-    values: dict[str, Any]
+    values: dict[str, JsonValue]

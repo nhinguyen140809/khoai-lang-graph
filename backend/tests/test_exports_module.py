@@ -39,7 +39,7 @@ from khoailanggraph.modules.exports.domain.export_content import (
     TraceabilityMatrix,
     numbered_in_outline,
 )
-from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
+from khoailanggraph.modules.exports.domain.export_template import ExportTemplate, ExportTemplateKey
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
@@ -52,13 +52,13 @@ NOW = datetime(2026, 12, 24, 9, 0, tzinfo=UTC)
 SPECIFICATION = ArtifactKind("requirement_specification")
 REQUIREMENT = ItemKind("spec_requirement")
 TEMPLATE = ExportTemplate(
-    key="requirement_specification",
+    key=ExportTemplateKey("requirement_specification"),
     title="Requirement specification",
     artifact_kinds=(SPECIFICATION,),
     formats=("markdown", "pdf"),
 )
 MATRIX_TEMPLATE = ExportTemplate(
-    key="traceability_matrix",
+    key=ExportTemplateKey("traceability_matrix"),
     title="Traceability matrix",
     artifact_kinds=(SPECIFICATION,),
     formats=("csv",),

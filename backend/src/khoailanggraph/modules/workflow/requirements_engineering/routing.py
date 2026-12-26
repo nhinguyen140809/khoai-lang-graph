@@ -12,10 +12,13 @@ from collections.abc import Callable
 
 from langgraph.graph import END
 
+from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (
+    ValidationVerdict,
+)
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, orchestrator
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
-from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+from khoailanggraph.modules.workflow.requirements_engineering.state import AnalystVerdict, REState
 from khoailanggraph.shared.types.run_status import RunStatus
 
 
@@ -88,8 +91,7 @@ def route_after_analyst(state: REState) -> str:
     self-trigger, now keyed to v1's artifacts (heuristic until §C.6)."""
     if route_error(state):
         return route_error(state)
-    review_pending = state.get("response_analyst_status", "")
-    if review_pending == "needs_interviews":  # noqa: PLR2004 - older than the rule
+    if state.get("response_analyst_status") == AnalystVerdict.NEEDS_INTERVIEWS:
         return node_ids.REWORK_ELICITATION
     return node_ids.ASK_ANALYSIS
 
@@ -127,8 +129,7 @@ def route_after_validator(state: REState) -> str:
         return route_error(state)
     if state.get("status") == RunStatus.SUCCEEDED:
         return END
-    verdict = str(state.get("response_validator_status", ""))
-    if verdict == "fail":  # noqa: PLR2004 - older than the rule
+    if state.get("response_validator_status") == ValidationVerdict.FAIL:
         return node_ids.REQUIREMENT_ENGINEER
     return END
 

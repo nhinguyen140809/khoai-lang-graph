@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from khoailanggraph.modules.exports.application.ports import ExportFileStorage
-from khoailanggraph.shared.file_storage import FileStore
+from khoailanggraph.shared.file_storage import FileStorage
 
 
-class LocalExportFileStorage(FileStore, ExportFileStorage):
+class LocalExportFileStorage(FileStorage, ExportFileStorage):
     """The files of one directory of the local disk, as the storage of the files of the exports."""

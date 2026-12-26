@@ -2,17 +2,22 @@
 out of the source documents."""
 
 import json
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 import structlog
 
+from khoailanggraph.modules.artifacts.domain.content.items import (
+    SourceDocumentContent,
+    StakeholderObservationContent,
+)
+from khoailanggraph.modules.workflow.application.ports import ItemRecord
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
     of_kind,
@@ -32,7 +37,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 )
 from khoailanggraph.modules.workflow.requirements_engineering.refs import item_ref
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -47,8 +54,6 @@ from khoailanggraph.shared.text import collapse_whitespace, find_words
 logger = structlog.get_logger(__name__)
 
 
-ItemRefDict = dict[str, Any]
-
 SALVAGE_SENTENCE_MIN = 60
 
 SALVAGE_SENTENCE_MAX = 400
@@ -57,8 +62,8 @@ SALVAGE_SENTENCE_MAX = 400
 def _salvage_observations(
     step: StepContext,
     artifact_id: str,
-    source_records: Sequence[Mapping[str, Any]],
-    observations: list[dict[str, Any]],
+    source_records: Sequence[ItemRecord],
+    observations: list[ItemRef],
 ) -> None:
     """Keep one verbatim sentence per document when the model quoted loosely on every source.
 
@@ -68,7 +73,9 @@ def _salvage_observations(
         sentence = next(
             (
                 part.strip()
-                for part in collapse_whitespace(str(record["content"].get("text", ""))).split(". ")
+                for part in collapse_whitespace(
+                    content_of(record, SourceDocumentContent).text
+                ).split(". ")
                 if SALVAGE_SENTENCE_MIN <= len(part.strip()) <= SALVAGE_SENTENCE_MAX
             ),
             "",
@@ -91,7 +98,7 @@ def _salvage_observations(
             target_id=record["item_id"],
             link_type=kinds.EVIDENCED_BY,
         )
-        observations.append(dict(item))
+        observations.append(item)
         logger.warning("miner salvaged a sentence", source=str(record["key"]))
 
 
@@ -120,12 +127,22 @@ def group_name(name: str, known: list[str]) -> str:
     )
 
 
+def _mined_before(read_before: Sequence[ItemRecord]) -> tuple[set[str], list[str]]:
+    """The documents that earlier rounds mined, and the stakeholder groups that their
+    observations name, each once."""
+    observed = [content_of(entry, StakeholderObservationContent) for entry in read_before]
+    return (
+        {observation.source for observation in observed},
+        list(dict.fromkeys(observation.stakeholder_name for observation in observed)),
+    )
+
+
 @safe_node(node_ids.STAKEHOLDER_MINER)
 def stakeholder_miner_node(
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     """The mining step (MAJ-EVAL): stakeholder tuples with verbatim evidence.
 
     One structured call per source document; every observation must quote the
@@ -144,20 +161,17 @@ def stakeholder_miner_node(
         raise ValueError(msg)
     items = live_items(entries, entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS))
     read_before = of_kind(items, kinds.STAKEHOLDER_OBSERVATION)
-    mined_sources = {str(entry["content"]["source"]) for entry in read_before}
+    mined_sources, known_groups = _mined_before(read_before)
     source_records = [
         record
         for record in of_kind(items, kinds.SOURCE_DOCUMENT)
         if record["key"] not in mined_sources
     ]
 
-    observations: list[ItemRefDict] = [dict(item_ref(entry)) for entry in read_before]
+    observations = [item_ref(entry) for entry in read_before]
     readings: list[tuple[str, str]] = []
-    known_groups = list(
-        dict.fromkeys(str(entry["content"]["stakeholder_name"]) for entry in read_before)
-    )
     for record in source_records:
-        document = str(record["content"].get("text", ""))
+        source = content_of(record, SourceDocumentContent)
         draft: MinerOutput = invoke(
             roles.STAKEHOLDER_MINER,
             context,
@@ -167,7 +181,7 @@ def stakeholder_miner_node(
                 "intent": state["initial_intent"],
                 "known_groups": json.dumps(known_groups, ensure_ascii=False),
                 "source": json.dumps(prompt_view(record), ensure_ascii=False),
-                "document": document,
+                "document": source.text,
             },
             SCHEMA_SAYS_ALL,
         )
@@ -182,7 +196,7 @@ def stakeholder_miner_node(
                 continue
             # The model may quote with another case or across a line break: the document says how
             # the words are written.
-            quoted = find_words(document, str(mined.evidence))
+            quoted = find_words(source.text, str(mined.evidence))
             if quoted is None:
                 logger.warning(
                     "miner observation skipped: evidence not verbatim",
@@ -213,12 +227,12 @@ def stakeholder_miner_node(
                     item_id=record["item_id"],
                 ),
             )
-            observations.append(dict(item))
+            observations.append(item)
         step.add_notes(draft.first_notes(context.limits.max_notes_per_answer))
-        readings.append((str(record["content"].get("title", "")), draft.report))
+        readings.append((source.title, draft.report))
     if not observations:
         _salvage_observations(step, corpus["artifact_id"], source_records, observations)
 
     if readings:
         step.add_report(_reading_report(readings))
-    return {"current_stage": "research"}
+    return {}

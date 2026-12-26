@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+
+
+class VerificationMethod(StrEnum):
+    """How it is checked that a requirement holds."""
+
+    TEST = "test"
+    INSPECTION = "inspection"
+    DEMONSTRATION = "demonstration"
+    ANALYSIS = "analysis"
 
 
 class SpecRequirementContent(BaseModel):
@@ -27,8 +37,8 @@ class SpecRequirementContent(BaseModel):
     statement: str
     type: RequirementType
     quality_category: str | None
-    priority: str
+    priority: ListedKey
     rationale: str
     acceptance_criteria: list[str]
     fit_criterion: str | None
-    verification_method: Literal["test", "inspection", "demonstration", "analysis"]
+    verification_method: VerificationMethod

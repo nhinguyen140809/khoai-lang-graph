@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
 
 from pydantic import BaseModel, ConfigDict
 
@@ -36,7 +36,7 @@ class TraceItem(BaseModel):
     kind: ItemKind
     version: int
     review_status: ReviewStatus
-    content: dict[str, Any]
+    content: Mapping[str, object]
 
 
 class Trace(BaseModel):

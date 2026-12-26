@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 
-class DocumentFileStore(Protocol):
+class DocumentFileStorage(Protocol):
     """Where the bytes of the uploads are kept, each under a key that the store gives."""
 
     async def save(self, content: bytes) -> str:
@@ -56,7 +56,7 @@ class TextQueue(Protocol):
         ...
 
 
-# The bytes kept under a key of the file store, for a caller that does not await.
+# The bytes kept under a key of the file storage, for a caller that does not await.
 type ReadFile = Callable[[str], bytes]
 
 # The check of whether a user, the second argument, may open a project, the first one.

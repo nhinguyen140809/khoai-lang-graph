@@ -7,12 +7,14 @@ step.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.faces import age_tag_of, sanitize_face
+from khoailanggraph.modules.artifacts.domain.content.items import StakeholderObservationContent
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -60,7 +62,7 @@ def check_groups(
 
 
 def check_persona_grounding(
-    persona: Any,  # noqa: ANN401 - older than the rule
+    persona: NewPersonaV2,
     known_observations: dict[str, ItemRecord],
 ) -> None:
     """A persona's evidence is the mined record, word for word, and its
@@ -73,14 +75,14 @@ def check_persona_grounding(
         if record is None:
             msg = f"persona '{persona.name}' cites unknown observation key '{entry.observation}'"
             raise ValueError(msg)
-        content = record["content"]
-        if entry.quote != str(content["evidence"]):
+        observation = content_of(record, StakeholderObservationContent)
+        if entry.quote != observation.evidence:
             msg = f"persona '{persona.name}' altered the evidence quote of {entry.observation}"
             raise ValueError(msg)
-        if entry.source != str(content["source"]):
+        if entry.source != observation.source:
             msg = (
                 f"persona '{persona.name}' names source '{entry.source}' but "
-                f"{entry.observation} was mined from '{content['source']}'"
+                f"{entry.observation} was mined from '{observation.source}'"
             )
             raise ValueError(msg)
     for key in persona.grounded_in:

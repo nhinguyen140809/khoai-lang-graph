@@ -8,7 +8,7 @@ and the type that the registry gives it.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, NewType
+from typing import TYPE_CHECKING, NewType
 
 import structlog
 from fastapi.exceptions import RequestValidationError
@@ -57,10 +57,10 @@ def problem_type(code: ErrorCode, base_url: str | None) -> str:
     return f"{base_url}{code}" if base_url else BLANK_PROBLEM_TYPE
 
 
-def problem_body(error: AppError, base_url: str | None = None) -> dict[str, Any]:
+def problem_body(error: AppError, base_url: str | None = None) -> dict[str, object]:
     """The Problem Details of an error."""
     spec = ERRORS[error.code]
-    body: dict[str, Any] = {
+    body: dict[str, object] = {
         "type": problem_type(error.code, base_url),
         "title": spec.title,
         "status": HTTP_STATUSES.get(error.code),

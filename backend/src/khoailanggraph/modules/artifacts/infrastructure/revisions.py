@@ -9,6 +9,13 @@ from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure import schemas
+from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
+    ArtifactSnapshot,
+    ItemSnapshot,
+    ItemVersion,
+    artifact_snapshot,
+    item_snapshot,
+)
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -40,13 +47,13 @@ def item_revision_row(entry: ArtifactItemRow, reason: ChangeReason, by: Origin) 
         item_id=entry.id,
         version=entry.version,
         snapshot_json=json_bytes(
-            {
-                "content": read_object(entry.content_json),
-                "position": entry.position,
-                "parent_item_id": str(entry.parent_item_id) if entry.parent_item_id else None,
-                "review_status": entry.review_status,
-                "deleted": entry.deleted_at is not None,
-            }
+            ItemSnapshot(
+                content=read_object(entry.content_json),
+                position=entry.position,
+                parent_item_id=str(entry.parent_item_id) if entry.parent_item_id else None,
+                review_status=entry.review_status,
+                deleted=entry.deleted_at is not None,
+            )
         ),
         change_reason=reason,
         **_changed(by),
@@ -75,19 +82,19 @@ def write_artifact_revision(
         )
     ).all()
     item_versions = [
-        {"item_id": str(item.id), "version": item.version}
+        ItemVersion(item_id=str(item.id), version=item.version)
         for item in outline_in_order(list(item_rows))
     ]
     revision = ArtifactRevisionRow(
         artifact_id=row.id,
         version=row.version,
         snapshot_json=json_bytes(
-            {
-                "title": row.title,
-                "summary": row.summary,
-                "content": read_object(row.content_json),
-                "review_status": row.review_status,
-            }
+            ArtifactSnapshot(
+                title=row.title,
+                summary=row.summary,
+                content=read_object(row.content_json),
+                review_status=row.review_status,
+            )
         ),
         item_versions_json=json_bytes(item_versions),
         change_reason=reason,
@@ -102,7 +109,7 @@ def bump_artifact(session: Session, row: ArtifactRow, reason: ChangeReason, by: 
     """The artifact or one of its items changed: a new version of the artifact, with its
     revision."""
     row.version += 1
-    origins.write(row, "updated", by)
+    origins.write(row, origins.OriginColumns.UPDATED, by)
     row.updated_at = utcnow()
     session.flush()
     write_artifact_revision(session, row, reason, by)
@@ -126,9 +133,9 @@ async def item_revisions(session: AsyncSession, item_id: ItemId) -> list[schemas
         schemas.ItemRevision(
             version=entry.version,
             change_reason=entry.change_reason,
-            changed_by=origin_view(origins.read(entry, "changed")),
+            changed_by=origin_view(origins.read(entry, origins.OriginColumns.CHANGED)),
             created_at=entry.created_at,
-            content=read_object(entry.snapshot_json).get("content", {}),
+            content=item_snapshot(entry.snapshot_json).get("content", {}),
         )
         for entry in history
     ]
@@ -152,9 +159,9 @@ async def artifact_revisions(
         schemas.ArtifactRevision(
             version=entry.version,
             change_reason=entry.change_reason,
-            changed_by=origin_view(origins.read(entry, "changed")),
+            changed_by=origin_view(origins.read(entry, origins.OriginColumns.CHANGED)),
             created_at=entry.created_at,
-            content=read_object(entry.snapshot_json).get("content", {}),
+            content=artifact_snapshot(entry.snapshot_json).get("content", {}),
         )
         for entry in history
     ]
@@ -170,7 +177,7 @@ def changed_columns(
     prefix: str, revision: ArtifactRevisionRow | ItemRevisionRow
 ) -> dict[str, object]:
     """The `<prefix>_*` origin columns holding who made a revision."""
-    by = origins.read(revision, "changed")
+    by = origins.read(revision, origins.OriginColumns.CHANGED)
     return {
         f"{prefix}_actor": by.actor,
         f"{prefix}_agent_role": by.agent_role,
@@ -182,7 +189,7 @@ def changed_columns(
 
 def item_at_revision(row: ArtifactItemRow, revision: ItemRevisionRow) -> ArtifactItemRow:
     """The item as it was at one of its versions."""
-    snapshot = read_object(revision.snapshot_json)
+    snapshot = item_snapshot(revision.snapshot_json)
     parent = snapshot.get("parent_item_id")
     return copy_row(
         row,

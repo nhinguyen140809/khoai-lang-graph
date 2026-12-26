@@ -2,15 +2,17 @@
 questions it may ask, and closes the issues that the new version resolves."""
 
 from collections.abc import Sequence
-from typing import Any, get_args
 
 import structlog
 
+from khoailanggraph.modules.artifacts.domain.content.items import LatentNeedContent
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
-from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.content.items.latent_need import LatentNeedDisposition
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
+from khoailanggraph.modules.artifacts.domain.kind_layouts import value_meanings
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
@@ -25,16 +27,19 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     specification_fields,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
+    AppliedDecision,
+    apply_confidence_policy,
+    confidence_policy,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import (
     DecisionOption,
     DecisionSpec,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
-    AppliedDecision,
-    apply_confidence_policy,
-    confidence_policy,
     run_decision,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -56,6 +61,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     log_decision,
     tell_user,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     EngineerOutput,
     ResolutionDraft,
@@ -67,6 +73,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.rework import Draf
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -81,18 +88,15 @@ from khoailanggraph.shared.prompt_files import load_text
 logger = structlog.get_logger(__name__)
 
 
-# The field of the content schema of a requirement whose values say what each type means.
+# The field of an analyzed requirement that holds its type.
 _TYPE_FIELD = "type"
 
 
 def _type_options() -> list[DecisionOption]:
     """The types of a requirement, as options of the decision that reviews them, with what each
     means as the content schema of an analyzed requirement says it."""
-    meanings = schema_dict(kinds.ANALYZED_REQUIREMENT)["properties"][_TYPE_FIELD]["x-ui-values"]
-    return [
-        {"value": kind, "what": str(meanings[kind]["description"])}
-        for kind in get_args(RequirementType)
-    ]
+    meanings = value_meanings(kinds.ANALYZED_REQUIREMENT, _TYPE_FIELD)
+    return [{"value": kind.value, "what": meanings[kind]} for kind in RequirementType]
 
 
 def _priority_options() -> list[DecisionOption]:
@@ -103,8 +107,9 @@ def _priority_options() -> list[DecisionOption]:
     ]
 
 
-def _priority_values() -> set[str]:
-    return {option["value"] for option in _priority_options()}
+def _priority_values() -> set[ListedKey]:
+    """The keys of the priority list of the definition."""
+    return {ListedKey(option["value"]) for option in _priority_options()}
 
 
 def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> None:
@@ -146,10 +151,7 @@ def _close_resolved(
     left as it is.
     """
     open_questions: dict[str, ItemRecord] = {
-        str(entry["key"]): entry
-        for entry in analysis_items
-        if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-        and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
+        str(entry["key"]): entry for entry in analysis_items if is_open_question(entry)
     }
     for resolution in resolutions:
         entry = open_questions.get(str(resolution.ambiguity))
@@ -187,7 +189,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -219,7 +221,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
                 entry
                 for entry in analysis_items
                 if entry["kind"] == kinds.LATENT_NEED
-                and entry["content"].get("disposition") == "open"  # noqa: PLR2004 - older than the rule
+                and content_of(entry, LatentNeedContent).disposition is LatentNeedDisposition.OPEN
             ]
         )
         or "(none)",
@@ -231,17 +233,12 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] == kinds.CONFLICT and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
+                if is_open_question(entry, of_kinds=frozenset({kinds.CONFLICT}))
             ]
         )
         or "(none)",
         "open_questions": prompt_views(
-            [
-                entry
-                for entry in analysis_items
-                if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-                and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
-            ]
+            [entry for entry in analysis_items if is_open_question(entry)]
         )
         or "(none)",
         "current_specification": current_lines,
@@ -252,7 +249,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     }
     asked = ask_before_writing(state, context, step, SPEC_ASKS, inputs)
     if asked.waits:
-        return {**asked.update, "current_stage": "specification"}
+        return asked.update
     draft: EngineerOutput = invoke(
         roles.REQUIREMENT_ENGINEER,
         context,
@@ -316,22 +313,19 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             )
         for index, spec_draft in enumerate(draft.requirements):
             type_choice = decision_applied.get(f"req_{index + 1:03d}_type")
-            if type_choice is not None and type_choice.action in {"auto", "applied_unrated"}:
+            if type_choice is not None and type_choice.is_applied:
                 spec_draft.type = next(
-                    (kind for kind in get_args(RequirementType) if kind == type_choice.chosen),
+                    (kind for kind in RequirementType if kind == type_choice.chosen),
                     spec_draft.type,
                 )
             priority_choice = decision_applied.get(f"req_{index + 1:03d}_priority")
             if (
                 priority_choice is not None
-                and priority_choice.action
-                in {
-                    "auto",
-                    "applied_unrated",
-                }
-                and priority_choice.chosen in _priority_values()
+                and priority_choice.is_applied
+                and isinstance(priority_choice.chosen, str)
+                and ListedKey(priority_choice.chosen) in _priority_values()
             ):
-                spec_draft.priority = priority_choice.chosen
+                spec_draft.priority = ListedKey(priority_choice.chosen)
         log_decision(
             node_ids.REQUIREMENT_ENGINEER,
             "spec_type_priority_review",
@@ -391,8 +385,4 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
 
     _close_resolved(step, analysis_items, draft.resolutions)
     tell_user(context, step, draft)
-    return {
-        "current_stage": "specification",
-        **asked.update,
-        **review_for(state, node_ids.CHECKPOINT_SPEC, draft),
-    }
+    return asked.update | review_for(state, node_ids.CHECKPOINT_SPEC, draft)

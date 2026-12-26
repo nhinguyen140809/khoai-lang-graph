@@ -4,15 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.modules.workflow import NodeId
+from khoailanggraph.modules.workflow import NodeId, QuestionSource
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs import AnalystOutput
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import asking
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    AnalystOutput,
-    EngineerOutput,
-)
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import EngineerOutput
 from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
     GeneratorOutputV2,
 )
@@ -20,7 +18,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.review import (
     checkpoint_review,
     describe_answers,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.state import CheckpointOutcome
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    CheckpointOutcome,
+    ReviewBrief,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief
 
 if TYPE_CHECKING:
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         NodeDefinition,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.review import AskedQuestion
+    from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import AskedQuestion
 
 # The questions of the agent come with an `ask` checkpoint; its spec is the review one with them on.
 SPEC: NodeDefinition = {
@@ -61,7 +62,7 @@ def test_without_a_brief_the_words_of_the_definition_stand() -> None:
 
 
 def test_the_prompt_fits_the_case_and_an_option_may_suggest_what_to_say() -> None:
-    brief = {
+    brief: ReviewBrief = {
         "prompt": "I found two conflicts that still need your say.",
         "options": [
             {
@@ -105,7 +106,9 @@ def test_a_question_of_the_agent_has_its_default_and_a_way_to_say_something_else
 
 
 def test_a_multiple_choice_defaults_to_the_first_choice_when_the_default_is_not_one() -> None:
-    brief = {"questions": [_question(kind="multi_select", default_choice_keys=["nope"])]}
+    brief: ReviewBrief = {
+        "questions": [_question(kind="multi_select", default_choice_keys=["nope"])]
+    }
 
     (question,) = checkpoint_review(SPEC, brief)["questions"]
 
@@ -117,7 +120,7 @@ def test_a_multiple_choice_defaults_to_the_first_choice_when_the_default_is_not_
 
 
 def test_a_free_text_question_is_optional() -> None:
-    brief = {"questions": [_question(kind="free_text", choices=[])]}
+    brief: ReviewBrief = {"questions": [_question(kind="free_text", choices=[])]}
 
     (question,) = checkpoint_review(SPEC, brief)["questions"]
 
@@ -178,7 +181,7 @@ def test_questions_of_the_definition_are_not_repeated_in_the_decisions() -> None
         "min_selected": None,
         "max_selected": None,
         "default_answer": None,
-        "source": "definition",
+        "source": QuestionSource.DEFINITION,
     }
 
     assert (
@@ -202,7 +205,7 @@ def test_the_suggestions_of_a_review_can_only_name_the_options_of_its_checkpoint
 
 
 def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> None:
-    brief = {
+    brief: ReviewBrief = {
         "options": [
             {
                 "key": "other",
@@ -225,7 +228,7 @@ def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> Non
 def test_the_questions_before_the_research_are_choices_with_the_assumption_of_the_planner() -> None:
     ask = wf.latest_definition().graph.nodes()[NodeId("checkpoint_plan")]
     # The brief as the planner leaves it: what it asks the user before the research begins.
-    brief = {
+    brief: ReviewBrief = {
         "questions": [
             {
                 "key": "login",

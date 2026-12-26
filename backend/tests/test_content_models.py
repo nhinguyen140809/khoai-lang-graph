@@ -6,6 +6,7 @@ written together or not at all.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Any, get_args, get_type_hints
 
 import pytest
@@ -22,6 +23,27 @@ from khoailanggraph.shared.types.workflow_kinds import (
 from support.workflow_document import DOCUMENT
 
 _JSON_TYPE_TO_PY = {"string": "str", "integer": "int", "array": "list", "object": "dict"}
+
+
+def _closed_values(annotation: object) -> set[str]:
+    """The values that an annotation allows: the members of an enum, or the strings of a
+    Literal, also inside a union with None."""
+    if isinstance(annotation, type) and issubclass(annotation, StrEnum):
+        return {member.value for member in annotation}
+    found: set[str] = set()
+    for arg in get_args(annotation):
+        if isinstance(arg, str):
+            found.add(arg)
+        elif isinstance(arg, type) and issubclass(arg, StrEnum):
+            found |= {member.value for member in arg}
+    return found
+
+
+def _without_new_type(annotation: object) -> object:
+    """The type that a NewType names, for a field typed with one."""
+    while (supertype := getattr(annotation, "__supertype__", None)) is not None:
+        annotation = supertype
+    return annotation
 
 
 @pytest.mark.parametrize("kind", sorted(registry.CONTENT_MODELS))
@@ -49,10 +71,10 @@ def test_model_fields_match_schema_properties(kind: EntryKind) -> None:
         model_nullable = "NoneType" in args or str(annotation).endswith("| None")
         assert schema_nullable == model_nullable, f"{kind}.{field}: nullability differs"
 
-        # Enum values: a Literal annotation lists exactly the schema's values.
+        # Enum values: the enum or the Literal of the annotation lists exactly the schema's values.
         enum_values = spec.get("enum")
         if isinstance(enum_values, list) and None not in enum_values:
-            literals = {arg for arg in get_args(annotation) if isinstance(arg, str)}
+            literals = _closed_values(annotation)
             assert literals == {str(value) for value in enum_values}, (
                 f"{kind}.{field}: literals {literals} != enum {enum_values}"
             )
@@ -61,7 +83,7 @@ def test_model_fields_match_schema_properties(kind: EntryKind) -> None:
         # model of it (a nested object mirrored by its own BaseModel).
         if enum_values is None or spec.get("x-value-list"):
             expected = {_JSON_TYPE_TO_PY[value] for value in type_list if value in _JSON_TYPE_TO_PY}
-            signature = repr(annotation)
+            signature = repr(_without_new_type(annotation))
             nested = "object" in type_list and any(
                 isinstance(arg, type) and issubclass(arg, BaseModel)
                 for arg in [*get_args(annotation), annotation]
@@ -101,5 +123,5 @@ def test_schema_versions_mirror_the_definition() -> None:
 def test_the_requirement_types_are_the_ones_of_the_schema(kind: str) -> None:
     field = registry.schema_dict(ItemKind(kind))["properties"]["type"]
 
-    assert list(get_args(RequirementType)) == field["enum"]
+    assert [member.value for member in RequirementType] == field["enum"]
     assert set(field["x-ui-values"]) == set(field["enum"])

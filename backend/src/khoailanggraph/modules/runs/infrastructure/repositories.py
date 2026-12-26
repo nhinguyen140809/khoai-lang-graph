@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
+from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.runs.domain.interrupt import Interrupt, InterruptStatus
 from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES, Run, RunFailure
@@ -23,7 +24,12 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunStepRow,
 )
 from khoailanggraph.modules.workflow import StageName
-from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.database.json_bytes import (
+    json_bytes,
+    read_list,
+    read_object,
+    read_objects,
+)
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -76,8 +82,8 @@ def _interrupt_of_row(row: InterruptRow) -> Interrupt:
         step_id=row.step_id,
         node=row.node,
         prompt=row.prompt,
-        options=tuple(read_list(row.options_json)),
-        questions=tuple(read_list(row.questions_json)),
+        options=tuple(read_objects(row.options_json)),
+        questions=tuple(read_objects(row.questions_json)),
         reviewed_artifact_ids=frozenset(
             UUID(ArtifactRef.model_validate(ref).artifact_id)
             for ref in read_list(row.artifacts_json)
@@ -136,7 +142,7 @@ class SqlRunRepository(RunRepository):
                     status=RunStatus.QUEUED,
                     current_stage=new_run.current_stage,
                     run_config_json=json_bytes(dict(new_run.config)),
-                    usage_json=json_bytes(service.ZERO_USAGE),
+                    usage_json=json_bytes(zero_usage()),
                     retry_of_run_id=new_run.retry_of_run_id,
                     input_json=json_bytes(run_config.run_input_of(new_run)),
                 ),

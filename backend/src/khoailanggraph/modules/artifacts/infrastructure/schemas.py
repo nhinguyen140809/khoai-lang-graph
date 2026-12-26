@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -45,7 +45,7 @@ class Item(BaseModel):
     updated_by: Origin
     created_at: IsoDatetime
     updated_at: IsoDatetime
-    content: dict[str, Any]
+    content: Mapping[str, object]
 
 
 class OutlineItem(Item):
@@ -71,7 +71,7 @@ class Artifact(BaseModel):
     title: str
     summary: str | None
     schema_version: int
-    content: dict[str, Any]
+    content: Mapping[str, object]
     subject_item_id: str | None
     version: int
     review_status: ReviewStatus
@@ -91,7 +91,7 @@ class ItemRevision(BaseModel):
     change_reason: ChangeReason
     changed_by: Origin
     created_at: IsoDatetime
-    content: dict[str, Any]
+    content: Mapping[str, object]
 
 
 class ArtifactRevision(ItemRevision):

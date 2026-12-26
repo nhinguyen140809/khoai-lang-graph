@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# Who a person of an interview is: the one who asks, or the persona who answers.
-ParticipantRole = Literal["interviewer", "persona"]
+
+class ParticipantRole(StrEnum):
+    """Who a person of an interview is: the interviewer who asks, or the persona who answers."""
+
+    INTERVIEWER = "interviewer"
+    PERSONA = "persona"
 
 
 class TranscriptStatus(StrEnum):
@@ -58,16 +61,9 @@ class InterviewTranscriptContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     participants: list[Participant] = Field(min_length=2)
-    status: Literal[TranscriptStatus.IN_PROGRESS, TranscriptStatus.COMPLETED]
+    status: TranscriptStatus
     turn_count: int = Field(ge=0)
-    stop_reason: (
-        Literal[
-            InterviewStopReason.MAX_TURNS,
-            InterviewStopReason.INTERVIEWER_STOPPED,
-            InterviewStopReason.STOPPING_CONDITION_MET,
-        ]
-        | None
-    )
+    stop_reason: InterviewStopReason | None
     data_coverage: list[DataCoverage] = Field(default_factory=list)
     top_findings: list[str] = Field(default_factory=list)
     follow_ups: list[str] = Field(default_factory=list)

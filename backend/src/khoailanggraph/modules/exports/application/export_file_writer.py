@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.exports.application.ports import ExportFileStorage, ExportRenderers
     from khoailanggraph.modules.exports.domain.export import ExportFormat
     from khoailanggraph.modules.exports.domain.export_content import ExportContent
+    from khoailanggraph.modules.exports.domain.export_template import ExportTemplateKey
 
 # What separates the name of a file from its extension.
 EXTENSION_SEPARATOR = "."
@@ -23,7 +24,7 @@ class ExportFileWriter:
         self._files = files
 
     async def write(
-        self, template: str, export_format: ExportFormat, content: ExportContent
+        self, template: ExportTemplateKey, export_format: ExportFormat, content: ExportContent
     ) -> StoredFile:
         """The stored file, named after the template with the extension of the format."""
         payload = self._renderers.render(export_format, content)

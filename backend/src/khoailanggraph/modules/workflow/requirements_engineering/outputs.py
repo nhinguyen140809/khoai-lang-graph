@@ -10,20 +10,19 @@ them into trace-link rows.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
-
 from pydantic import (
     Field,
-    create_model,
-    model_validator,
 )
 
 from khoailanggraph.modules.artifacts.domain.content.artifacts import ElicitationPlanContent
-from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
-    RequirementType,  # noqa: TC001 - pydantic resolves the annotations of a model at run time
+from khoailanggraph.modules.artifacts.domain.content.items import (
+    BacklogItemType,
+    RequirementType,
+    SourceOrigin,
+    VerificationMethod,
 )
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey  # noqa: TC001 - pydantic reads the annotations of the model at run time
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
-    ItemTitle,
     NarratedOutput,
     OutputModel,
     Rationale,
@@ -34,17 +33,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.output_base import
 
 # Pydantic resolves the field annotations at run time, so these stay out of a type-checking block.
 from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import (  # noqa: TC001
-    AnalysisReview,
     SpecificationReview,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.value_lists import (  # noqa: TC001
-    AmbiguityType,
-    ConflictType,
+from khoailanggraph.modules.workflow.requirements_engineering.value_lists import (
+    SOURCE_TYPE_VALUE_LIST,
     Priority,
 )
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
 
 DEFAULT_QUALITY = None
 
@@ -120,14 +114,14 @@ class NewSource(OutputModel):
     title: str
     url: str
     publisher: str
-    source_type: str = Field(
-        description="What kind of document this is: one of " + keys_of("source_type") + "."
+    source_type: ListedKey = Field(
+        description=f"What kind of document this is: one of {keys_of(SOURCE_TYPE_VALUE_LIST)}."
     )
     year: str = ""
     excerpt: str
     text: str = ""
     relevance_reason: Rationale
-    origin: Literal["web", "upload"] = "web"
+    origin: SourceOrigin = SourceOrigin.WEB
 
 
 class CorpusBuilderOutput(NarratedOutput):
@@ -163,267 +157,6 @@ class PlannerOutput(ElicitationPlanContent, NarratedOutput):
     summary: Summary
 
 
-class InterviewerTurnOutput(OutputModel):  # noqa: D101 - older than the rule
-    question: str
-    stop: bool = False
-    summary: str | None = Field(
-        default=None,
-        description=(
-            "When you stop: one sentence, at most 160 characters, about what the interviewee said "
-            "(who they are, then what they care about), using only what they said. Null when you "
-            "ask a question."
-        ),
-    )
-
-    report: str | None = Field(
-        default=None,
-        description=(
-            "When you stop: one to three sentences to the user, in the output language, about "
-            "what this interview showed: who the person is and what matters most to them. The "
-            "summary is for the document; this is for the user, so say it in your own words and "
-            "do not copy the summary. Name things by what they say, never by their key. You may "
-            "use Markdown for **bold**, *italic* and a short list; never headings, tables, "
-            "links or code. When you name three or more things side by side, put them in a "
-            "list with one `- ` bullet per thing. Null when you ask a question."
-        ),
-    )
-
-    covered_by_last_answer: list[str] = Field(
-        default_factory=list,
-        description=(
-            "The data of the plan that the last answer of the person gave, each copied exactly as "
-            "the plan lists it. Judge by what the person actually said, not by what they might "
-            "know. Empty on the first turn and when the answer gave none."
-        ),
-    )
-    topic: str | None = Field(
-        default=None,
-        description="The topic of the plan that your question is about, copied as written.",
-    )
-    question_kind: Literal["opening", "follow_up", "new_topic"] | None = Field(
-        default=None,
-        description=(
-            "`opening` for the question that starts the interview, `follow_up` when it digs into "
-            "what the person just said, `new_topic` when it moves on. Null when you stop."
-        ),
-    )
-    follows_up_on: str | None = Field(
-        default=None,
-        description=(
-            "For a follow-up, the key of the message that it digs into, as it is listed in the "
-            "transcript. Null otherwise."
-        ),
-    )
-    top_findings: list[str] = Field(
-        default_factory=list,
-        description=(
-            "When you stop: the three or four problems or wishes that this interview raised, one "
-            "plain sentence each, in the output language, using only what the person said."
-        ),
-    )
-    follow_ups: list[str] = Field(
-        default_factory=list,
-        description=(
-            "When you stop: questions that the interview left open for a later round, in the "
-            "output language. Empty when nothing is left open."
-        ),
-    )
-
-    @model_validator(mode="after")
-    def _a_question_has_its_kind(self) -> InterviewerTurnOutput:
-        if not self.stop and self.question_kind is None:
-            msg = "say what kind of question you ask"
-            raise ValueError(msg)
-        return self
-
-    @model_validator(mode="after")
-    def _a_stop_comes_with_a_summary_and_a_report(self) -> InterviewerTurnOutput:
-        if self.stop and not (self.summary and self.summary.strip()):
-            msg = "write the summary of the interview when you stop"
-            raise ValueError(msg)
-        if self.stop and not (self.report and self.report.strip()):
-            msg = "write the report of the interview when you stop"
-            raise ValueError(msg)
-        return self
-
-
-def interviewer_output_for(
-    data_items: Sequence[str], topics: Sequence[str], message_keys: Sequence[str]
-) -> type[InterviewerTurnOutput]:
-    """`InterviewerTurnOutput` whose data, topic and message keys can only be the ones given.
-
-    The schema lists them as the allowed values of the fields that name one, so what the
-    interviewer ties to the plan and to the transcript always exists there.
-    """
-    fields: dict[str, Any] = {}
-    if data_items:
-        data: Any = Literal[tuple(data_items)]
-        fields["covered_by_last_answer"] = (
-            list[data],
-            Field(
-                default_factory=list,
-                description=InterviewerTurnOutput.model_fields[
-                    "covered_by_last_answer"
-                ].description,
-            ),
-        )
-    if topics:
-        topic: Any = Literal[tuple(topics)]
-        fields["topic"] = (
-            topic | None,
-            Field(
-                default=None, description=InterviewerTurnOutput.model_fields["topic"].description
-            ),
-        )
-    if message_keys:
-        key: Any = Literal[tuple(message_keys)]
-        fields["follows_up_on"] = (
-            key | None,
-            Field(
-                default=None,
-                description=InterviewerTurnOutput.model_fields["follows_up_on"].description,
-            ),
-        )
-    if not fields:
-        return InterviewerTurnOutput
-    schema: Any = create_model("InterviewerTurnOutput", __base__=InterviewerTurnOutput, **fields)
-    return schema
-
-
-class PersonaAnswerOutput(OutputModel):  # noqa: D101 - older than the rule
-    answer: str = Field(
-        description=(
-            "What the person says, in first person, in one to three sentences and at most 400 "
-            "characters, as in a real interview. Say more only when asked to walk through "
-            "something."
-        )
-    )
-
-
-class RawRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
-    title: ItemTitle
-    statement: str
-    topic: str | None
-    stated_by: str
-    evidenced_by: list[EvidencedBy] = Field(min_length=1)
-    supersedes: list[str] = Field(default_factory=list)
-
-
-class AnalyzedRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
-    title: ItemTitle
-    statement: str
-    type: RequirementType
-    quality_category: str | None = DEFAULT_QUALITY
-    priority: Priority  # type: ignore[valid-type]
-    rationale: str
-    derived_from: list[LinkRef] = Field(min_length=1)
-    involves: list[str]
-    supersedes: list[str] = Field(default_factory=list)
-
-
-class LatentNeedDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
-    title: ItemTitle
-    description: str
-    reasoning: str
-    confidence: Literal["low", "medium", "high"]
-    disposition: Literal["open", "promoted", "dismissed"] = "open"
-    evidenced_by: list[EvidencedBy] = Field(min_length=1)
-    involves: list[str]
-    supersedes: list[str] = Field(default_factory=list)
-
-
-class AssumptionDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
-    title: ItemTitle
-    statement: str
-    reasoning: str
-    impact_if_wrong: str
-    impact: int = Field(
-        ge=1,
-        le=5,
-        description=(
-            "From 1 to 5: how much the work would change if the assumption were wrong. Use 5 for "
-            "an assumption that the whole design rests on, and 1 for one that changes a detail."
-        ),
-    )
-    validation_status: Literal["unverified", "confirmed", "invalidated"]
-    validation_plan: str = Field(
-        description=(
-            "One sentence, in the output language, that says how the assumption can be checked and "
-            "who can confirm it, such as asking the coordinator at the next interview."
-        )
-    )
-    concerns: list[LinkRef]
-    supersedes: list[str] = Field(default_factory=list)
-
-
-class AmbiguityIssueDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
-    title: ItemTitle
-    description: str
-    ambiguity_type: AmbiguityType  # type: ignore[valid-type]
-    ambiguous_text: str
-    interpretations: list[str] = Field(
-        description=(
-            "The different ways the wording can be read, one in each entry, in the output "
-            "language, so that the user can settle the issue by choosing one. Two or more; "
-            "leave it empty only for missing information, where nothing can be chosen yet."
-        )
-    )
-    clarifying_question: str
-    status: Literal["open", "resolved", "dismissed"]
-    resolution: str | None
-    concerns: list[LinkRef]
-    resolved_by: str | MessageLink | None
-    supersedes: list[str] = Field(default_factory=list)
-
-
-class ConflictDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
-    title: ItemTitle
-    description: str
-    conflict_type: ConflictType  # type: ignore[valid-type]
-    severity: Literal["low", "medium", "high"]
-    proposed_resolutions: list[str]
-    status: Literal["open", "resolved", "dismissed"]
-    resolution: str | None
-    resolution_strategy: str | None = Field(
-        default=None,
-        description=(
-            "When the conflict is resolved, how it was settled: one of "
-            + keys_of("resolution_strategy")
-            + ". Null while it is open."
-        ),
-    )
-    concerns: list[LinkRef]
-    involves: list[str]
-    resolved_by: str | MessageLink | None
-    supersedes: list[str] = Field(default_factory=list)
-
-
-class AnalystOutput(NarratedOutput):  # noqa: D101 - older than the rule
-    report: Report
-    review: AnalysisReview | None = Field(
-        default=None,
-        description=(
-            "The review that follows this step: what the user is asked. Leave it out when the "
-            "review has nothing to add to its usual question."
-        ),
-    )
-    summary: Summary
-    raw_requirements: list[RawRequirementDraft]
-    analyzed_requirements: list[AnalyzedRequirementDraft]
-    latent_needs: list[LatentNeedDraft]
-    assumptions: list[AssumptionDraft]
-    ambiguity_issues: list[AmbiguityIssueDraft]
-    conflicts: list[ConflictDraft]
-    key_findings: list[str]
-    open_questions: list[str]
-
-
 class Definition(OutputModel):  # noqa: D101 - older than the rule
     term: str
     definition: str
@@ -450,11 +183,11 @@ class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
     statement: str
     type: RequirementType
     quality_category: str | None = DEFAULT_QUALITY
-    priority: Priority  # type: ignore[valid-type]
+    priority: Priority
     rationale: str
     acceptance_criteria: list[str]
     fit_criterion: str | None
-    verification_method: Literal["test", "inspection", "demonstration", "analysis"]
+    verification_method: VerificationMethod
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
     supersedes: list[str] = Field(default_factory=list)
@@ -494,13 +227,13 @@ class AcceptanceCriterionDraft(OutputModel):  # noqa: D101 - older than the rule
 
 class NewBacklogItem(OutputModel):  # noqa: D101 - older than the rule
     ref: str
-    item_type: Literal["epic", "user_story"]
+    item_type: BacklogItemType
     title: str
     as_a: str | None
     i_want: str | None
     so_that: str | None
     acceptance_criteria: list[AcceptanceCriterionDraft]
-    priority: Priority  # type: ignore[valid-type]
+    priority: Priority
     story_points: int | None
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
@@ -522,38 +255,3 @@ class BacklogOutput(NarratedOutput):
         )
     )
     items: list[NewBacklogItem]
-
-
-class ValidationIssueDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
-    title: ItemTitle
-    category: str
-    severity: Literal["low", "medium", "high"]
-    description: str
-    suggestion: str | None
-    flags: list[LinkRef]
-
-
-class ValidationCheckDraft(OutputModel):  # noqa: D101 - older than the rule
-    check: str = Field(
-        description=(
-            "What you checked, in the output language, such as that every requirement can be "
-            "tested or that every story implements a requirement."
-        )
-    )
-    result: str = Field(
-        description="How the check came out: one of " + keys_of("check_result") + "."
-    )
-    note: str = Field(description="One sentence, in the output language, that says why.")
-
-
-class ValidatorOutput(NarratedOutput):  # noqa: D101 - older than the rule
-    report: Report
-    status: Literal["pass", "fail"]
-    checks: list[ValidationCheckDraft] = Field(
-        description=(
-            "Every check that you made, one entry each, so that a pass says what it passed. "
-            "Cover completeness, consistency, testability and traceability."
-        )
-    )
-    issues: list[ValidationIssueDraft]

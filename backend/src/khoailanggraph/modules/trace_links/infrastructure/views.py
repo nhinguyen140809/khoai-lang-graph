@@ -9,7 +9,7 @@ from khoailanggraph.modules.trace_links.infrastructure import schemas
 if TYPE_CHECKING:
     from khoailanggraph.modules.trace_links.application.traceability import ChainTrace
     from khoailanggraph.modules.trace_links.domain.trace_link import TraceLink
-    from khoailanggraph.modules.trace_links.domain.traceability import TraceabilityView
+    from khoailanggraph.modules.trace_links.domain.traceability_views import Coverage, Matrix
 
 
 def link_view(link: TraceLink) -> schemas.TraceLink:
@@ -45,11 +45,11 @@ def trace_view(trace: ChainTrace) -> schemas.Trace:
     )
 
 
-def matrix_view(matrix: TraceabilityView) -> schemas.Matrix:
+def matrix_view(matrix: Matrix) -> schemas.Matrix:
     """The matrix of a project as the client reads it."""
     return schemas.Matrix.model_validate(matrix)
 
 
-def coverage_view(coverage: TraceabilityView) -> schemas.Coverage:
+def coverage_view(coverage: Coverage) -> schemas.Coverage:
     """The coverage of a project as the client reads it."""
     return schemas.Coverage.model_validate(coverage)

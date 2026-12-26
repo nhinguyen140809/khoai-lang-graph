@@ -90,6 +90,73 @@ def backlog_content(title: str, item_type: str = "user_story") -> dict[str, obje
     }
 
 
+def persona_content(
+    name: str, grounded_in: list[str], interview_status: str = "not_started"
+) -> dict[str, object]:
+    return {
+        "name": name,
+        "stakeholder_type": "Student",
+        "evaluative_dimension": "speed of booking",
+        "grounded_in": grounded_in,
+        "background": f"{name} studies at the university.",
+        "expertise": "Booking a room.",
+        "goals": ["Book fast"],
+        "interests": ["Rooms"],
+        "constraints": ["Classes all day"],
+        "priorities": ["speed"],
+        "concerns": ["Lost time"],
+        "behavioral_tendencies": "Answers briefly.",
+        "evidence": [
+            {"observation": key, "source": "SRC-001", "quote": "I wait too long."}
+            for key in grounded_in
+        ],
+        "interview_status": interview_status,
+    }
+
+
+def ambiguity_content(title: str, status: str = "open") -> dict[str, object]:
+    return {
+        "title": title,
+        "description": f"The {title} thing can be read two ways.",
+        "ambiguity_type": "vague_term",
+        "ambiguous_text": title,
+        "clarifying_question": f"What does {title} mean?",
+        "status": status,
+        "resolution": None,
+    }
+
+
+def conflict_content(title: str, status: str = "open") -> dict[str, object]:
+    return {
+        "title": title,
+        "description": f"Two wishes about {title} cannot both hold.",
+        "conflict_type": "goal",
+        "severity": "medium",
+        "proposed_resolutions": [],
+        "status": status,
+        "resolution": None,
+    }
+
+
+def spec_requirement_content(
+    title: str,
+    acceptance_criteria: list[str],
+    requirement_type: str = "functional",
+    fit_criterion: str | None = None,
+) -> dict[str, object]:
+    return {
+        "title": title,
+        "statement": f"The system shall {title}.",
+        "type": requirement_type,
+        "quality_category": None,
+        "priority": "must",
+        "rationale": "The users asked for it.",
+        "acceptance_criteria": acceptance_criteria,
+        "fit_criterion": fit_criterion,
+        "verification_method": "test",
+    }
+
+
 def message_content(words: str) -> dict[str, object]:
     return {
         "turn": 1,

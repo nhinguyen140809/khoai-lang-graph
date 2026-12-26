@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts.domain.content.items import SourceDocumentContent
+from khoailanggraph.modules.artifacts.domain.content.items.source_document import SourceOrigin
+from khoailanggraph.modules.workflow.requirements_engineering import value_lists
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import NewSource
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import (
     UPLOAD_PUBLISHER,
@@ -23,7 +27,7 @@ def new_pages[PageT: Mapping[str, object]](
     pages: Sequence[PageT], held: Sequence[ItemRecord]
 ) -> list[PageT]:
     """The pages that are not in the corpus yet, told by their address."""
-    known = {str(source["content"].get("url", "")) for source in held}
+    known = {content_of(source, SourceDocumentContent).url for source in held}
     return [page for page in pages if str(page.get("url", "")) not in known]
 
 
@@ -61,9 +65,9 @@ def best_pages(pages: Sequence[Mapping[str, object]], wanted: int) -> list[NewSo
     ]
 
 
-def origin_of(url: str) -> Literal["web", "upload"]:
+def origin_of(url: str) -> SourceOrigin:
     """Where a document comes from, told by its address."""
-    return "upload" if url.startswith(UPLOAD_SCHEME) else "web"
+    return SourceOrigin.UPLOAD if url.startswith(UPLOAD_SCHEME) else SourceOrigin.WEB
 
 
 def _source_of(
@@ -76,7 +80,7 @@ def _source_of(
         title=str(hit.get("title", "") or title),
         url=url,
         publisher=str(hit.get("publisher", "") or publisher),
-        source_type="other",
+        source_type=value_lists.OTHER_SOURCE_TYPE,
         year=str(hit.get("year", "") or ""),
         excerpt=text[:SOURCE_EXCERPT_LENGTH],
         text=text,

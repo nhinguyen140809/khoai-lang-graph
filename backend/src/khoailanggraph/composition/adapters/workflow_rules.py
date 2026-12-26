@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.application import ports as account_ports
-from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
+from khoailanggraph.modules.exports.domain.export_template import ExportTemplate, ExportTemplateKey
 from khoailanggraph.modules.projects.application import ports as project_ports
 from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
@@ -47,12 +47,12 @@ class LatestRunDefaultsRules(account_ports.RunDefaultsRules, project_ports.RunDe
         return latest_definition().run_defaults_rules.run_defaults_problems(prefix, defaults)
 
 
-def latest_export_templates() -> dict[str, ExportTemplate]:
+def latest_export_templates() -> dict[ExportTemplateKey, ExportTemplate]:
     """The export templates of the latest definition, by their key."""
     documents = latest_definition().documents
     return {
-        key: ExportTemplate(
-            key=key,
+        ExportTemplateKey(key): ExportTemplate(
+            key=ExportTemplateKey(key),
             title=str(template["title"]),
             artifact_kinds=tuple(ArtifactKind(str(kind)) for kind in template["artifact_kinds"]),
             formats=tuple(str(name) for name in template["formats"]),

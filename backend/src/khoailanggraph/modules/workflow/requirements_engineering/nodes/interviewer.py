@@ -2,15 +2,19 @@
 each answer gave, and closes the interview."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcript import (
     InterviewStopReason,
+    ParticipantRole,
     TranscriptStatus,
+)
+from khoailanggraph.modules.artifacts.domain.content.items import (
+    InterviewMessageContent,
+    PersonaContent,
 )
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
@@ -26,12 +30,20 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
     orchestrator,
+    value_lists,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
+    apply_confidence_policy,
+    confidence_policy,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
-    apply_confidence_policy,
-    confidence_policy,
     run_decision,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
+from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
+    InterviewerTurnOutput,
+    interviewer_output_for,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.interview_coverage import (
     DataCoverage,
@@ -57,14 +69,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
     read_stored_plan,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    InterviewerTurnOutput,
-    interviewer_output_for,
-)
 from khoailanggraph.modules.workflow.requirements_engineering.refs import artifact_ref
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -83,7 +92,7 @@ logger = structlog.get_logger(__name__)
 
 def _role_of(transcript: ArtifactRecord, message: ItemRecord) -> str:
     """The role (`interviewer` or `persona`) of the participant who says a message."""
-    speaker = message["content"]["speaker"]
+    speaker = content_of(message, InterviewMessageContent).speaker
     for participant in participants_of(transcript):
         if participant["key"] == speaker:
             return participant["role"]
@@ -181,7 +190,7 @@ def _close_interview(
         },
     )
     for participant in participants_of(transcript):
-        if participant["role"] == "persona" and participant["item_id"] is not None:  # noqa: PLR2004 - older than the rule
+        if participant["role"] == ParticipantRole.PERSONA and participant["item_id"] is not None:
             set_interview_status(step, participant["item_id"], InterviewStatus.COMPLETED)
     if turn.summary:
         step.changes.set_artifact_summary(transcript["artifact_id"], turn.summary)
@@ -192,9 +201,9 @@ def _close_interview(
     return closed
 
 
-def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
+def _merged(state: REState, updates: REStateUpdate) -> REState:
     """The state with a partial update applied (LangGraph merges these the same way)."""
-    return {**state, **updates}  # type: ignore[typeddict-item]
+    return {**state, **updates}
 
 
 @safe_node(node_ids.INTERVIEWER)
@@ -202,11 +211,11 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     max_turns = step.run_config.parameters.max_turns
     entries = step.entries
     # Cursor changes survive this invocation: they all go into one update dict.
-    cursor: dict[str, Any] = {}
+    cursor: REStateUpdate = {}
     if orchestrator.interviews_complete(state):
         cursor.update(orchestrator.open_cycle_update())
         state = _merged(state, cursor)
@@ -248,6 +257,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             ),
             default=turn.stop,
         )
+        profile = content_of(persona, PersonaContent)
         decision_result = run_decision(
             context.decisions,
             context.model_clients,
@@ -255,13 +265,13 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             {
                 "persona": {
                     "key": persona["key"],
-                    "name": persona["content"].get("name"),
-                    "stakeholder_type": persona["content"].get("stakeholder_type"),
+                    "name": profile.name,
+                    "stakeholder_type": profile.stakeholder_type,
                 },
                 "transcript": [
                     {
                         "role": _role_of(transcript, entry),
-                        "content": entry["content"]["content"],
+                        "content": content_of(entry, InterviewMessageContent).content,
                     }
                     for entry in recent_messages(context, messages)
                 ],
@@ -279,7 +289,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 decision_result, done_spec, turn.stop, confidence_policy(context.decisions)
             )
             verdict = decision_result.value("persona_complete")
-            if verdict is not None and applied.action in {"auto", "applied_unrated"}:
+            if verdict is not None and applied.is_applied:
                 stop = stop or bool(verdict)
             log_decision(
                 node_ids.INTERVIEWER,
@@ -320,22 +330,20 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 "content": turn.question,
                 "iteration": int(state["iteration_count"]),
                 "topic": turn.topic,
-                "message_kind": "opening" if not messages else (turn.question_kind or "follow_up"),
+                "message_kind": (
+                    value_lists.OPENING_MESSAGE
+                    if not messages
+                    else (turn.question_kind or value_lists.FOLLOW_UP_MESSAGE)
+                ),
                 "follows_up_on": turn.follows_up_on,
                 "covers": [],
             },
         )
-        return {
-            **cursor,
-            "interview_transcripts": merge_transcripts(state, artifact_ref(transcript)),
-            "current_stage": "interviewing",
-        }
-    return {
-        **cursor,
-        "interviewer_stop": True,
-        "interview_transcripts": transcripts,
-        "current_stage": "interviewing",
-    }
+        cursor["interview_transcripts"] = merge_transcripts(state, artifact_ref(transcript))
+        return cursor
+    cursor["interviewer_stop"] = True
+    cursor["interview_transcripts"] = transcripts
+    return cursor
 
 
 ITEM_WRITE_ATTEMPTS = 3
@@ -351,7 +359,7 @@ def _record_what_the_last_answer_gave(
     version it read and is tried again with a fresh read; a message that keeps moving fails the run
     with `item_conflict` (runtime.md §6).
     """
-    if not messages or messages[-1]["content"]["speaker"] == INTERVIEWER_KEY:
+    if not messages or content_of(messages[-1], InterviewMessageContent).speaker == INTERVIEWER_KEY:
         return
     answer_id = str(messages[-1]["item_id"])
     current = messages[-1]

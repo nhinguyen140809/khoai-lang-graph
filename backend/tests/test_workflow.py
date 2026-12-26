@@ -19,7 +19,7 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.modules.model_access.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids, routing
+from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
     analyst,
     intent_router,
@@ -39,12 +39,19 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow import EntryReader, ItemRecord, REState, RunContext
+    from khoailanggraph.modules.workflow import (
+        EntryReader,
+        ItemRecord,
+        REState,
+        REStateUpdate,
+        RunContext,
+    )
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
     from khoailanggraph.shared.search.contract import SearchHit
 
 from khoailanggraph.modules.artifacts.domain import rules as domain_rules
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, StaleItemError
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import (
     DirectiveSource,
@@ -62,6 +69,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources imp
     with_every_upload,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.definition import GRAPH_PACKAGE
+from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
+    InterviewerTurnOutput,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     ANALYZED_REQUIREMENT,
     ELICITATION_PLAN,
@@ -73,12 +83,16 @@ from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     RESEARCH_CORPUS,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    InterviewerTurnOutput,
     ResolutionDraft,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
 from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from support.change_sets import (
+    ambiguity_content,
+    message_content,
+    spec_requirement_content,
+)
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -370,7 +384,7 @@ def test_an_upload_the_curation_left_out_is_still_read() -> None:
         title="A page",
         url="https://example.org/page",
         publisher="web",
-        source_type="other",
+        source_type=ListedKey("other"),
         excerpt="words",
         relevance_reason="on the topic",
     )
@@ -649,7 +663,7 @@ def test_a_link_of_an_item_to_itself_is_left_out() -> None:
         sink.step(),
         source_id=str(raw["item_id"]),
         target_id=str(raw["item_id"]),
-        link_type="derived_from",
+        link_type=kinds.DERIVED_FROM,
     )
 
     assert len(sink.links) == before
@@ -713,15 +727,15 @@ def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_pla
     sink = InMemoryStepResults()
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
-        update: dict[str, Any] = planner.planner_node(
+        update: REStateUpdate = planner.planner_node(
             _state_asking_before_the_plan(), fake_run_context(sink, InMemoryDirectiveSink())
         )
 
-    (question,) = update["review_briefs"]["checkpoint_plan"]["questions"]
+    (question,) = update["review_briefs"][node_ids.CHECKPOINT_PLAN]["questions"]
     assert question["key"] == "login"
     assert "elicitation_plan" not in update, "no plan before the answers"
     assert sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN) is None
-    assert routing.route_after_planner({**run_state(), **update}) == "checkpoint_plan"  # type: ignore[typeddict-item]
+    assert routing.route_after_planner({**run_state(), **update}) == "checkpoint_plan"
 
 
 def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothing_more() -> None:
@@ -732,22 +746,24 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
         {"node": node_ids.CHECKPOINT_PLAN, "option": "", "feedback": "", "automatic": False}
     ]
     state["review_briefs"] = {
-        "checkpoint_plan": {"questions": [{"key": "login", "kind": "free_text", "prompt": "?"}]}
+        node_ids.CHECKPOINT_PLAN: {
+            "questions": [{"key": "login", "kind": "free_text", "prompt": "?"}]
+        }
     }
     sink = InMemoryStepResults()
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
-        update: dict[str, Any] = planner.planner_node(
+        update: REStateUpdate = planner.planner_node(
             state, fake_run_context(sink, InMemoryDirectiveSink())
         )
 
     assert "elicitation_plan" in update
-    assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
+    assert update["review_briefs"][node_ids.CHECKPOINT_PLAN] == {"questions": []}
     assert "How do students sign in?: own" in _AskingPlannerData.seen_by_the_plan[0]
     plan = sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN)
     assert plan is not None
     assert "questions" not in plan["content"], "the questions are asked, not documented"
-    assert routing.route_after_planner({**state, **update}) == "corpus_builder"  # type: ignore[typeddict-item]
+    assert routing.route_after_planner({**state, **update}) == "corpus_builder"
 
 
 def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> None:
@@ -755,16 +771,16 @@ def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> N
     waiting in the brief, or a later plan would re-ask what the user already settled."""
     state = run_state()
     state["review_briefs"] = {
-        "checkpoint_plan": {
+        node_ids.CHECKPOINT_PLAN: {
             "questions": [{"key": "stale", "kind": "free_text", "prompt": "An old question?"}]
         }
     }
 
-    update: dict[str, Any] = planner.planner_node(
+    update: REStateUpdate = planner.planner_node(
         state, fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
     )
 
-    assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
+    assert update["review_briefs"][node_ids.CHECKPOINT_PLAN] == {"questions": []}
 
 
 def _transcripts(sink: InMemoryStepResults) -> list[dict[str, object]]:
@@ -803,7 +819,7 @@ def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_a
     analysis = sink.entries.read_artifact(RUN_PROJECT_ID, REQUIREMENTS_ANALYSIS)
     assert analysis is not None
     conflicts = [
-        dict(entry)
+        entry
         for entry in sink.entries.read_items(analysis["artifact_id"])
         if entry["kind"] == "conflict"
     ]
@@ -940,23 +956,23 @@ def _router_state(*, asks_on: bool) -> REState:
 
 def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the_answers() -> None:
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        update: dict[str, Any] = intent_router.intent_router_node(
+        update: REStateUpdate = intent_router.intent_router_node(
             _router_state(asks_on=True), _router_context("Change the limit")
         )
 
-    brief = update["review_briefs"]["ask_message"]
+    brief = update["review_briefs"][node_ids.ASK_MESSAGE]
     assert [question["key"] for question in brief["questions"]] == ["limit"]
     assert brief["message"].endswith("Change the limit")
     assert update["routed_target"] == "ask_message"
     assert "rework_directives" not in update, "no directive before the message is understood"
-    assert routing.route_after_intent_router({**run_state(), **update}) == "ask_message"  # type: ignore[typeddict-item]
+    assert routing.route_after_intent_router({**run_state(), **update}) == "ask_message"
     assert routing.next_after_checkpoint(node_ids.ASK_MESSAGE, run_state()) == "intent_router"
 
 
 def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() -> None:
     state = _router_state(asks_on=True)
     state["review_briefs"] = {
-        "ask_message": {
+        node_ids.ASK_MESSAGE: {
             "questions": [],
             "message": "1. Change the limit",
             "answered_message": (
@@ -967,10 +983,10 @@ def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() 
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
         context = fake_run_context(finished_run(), InMemoryDirectiveSink())
-        update: dict[str, Any] = intent_router.intent_router_node(state, context)
+        update: REStateUpdate = intent_router.intent_router_node(state, context)
 
     assert update["routed_target"] == "requirement_engineer"
-    assert update["review_briefs"]["ask_message"] == {}, "the next message starts clean"
+    assert update["review_briefs"][node_ids.ASK_MESSAGE] == {}, "the next message starts clean"
     assert update["rework_directives"]
 
 
@@ -1040,7 +1056,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
 
     def routed(
         state: REState, *, asks_on: bool = True, steps: InMemoryStepResults | None = None
-    ) -> tuple[dict[str, Any], InMemoryDirectiveSink]:
+    ) -> tuple[REStateUpdate, InMemoryDirectiveSink]:
         state["run_config"]["review_checkpoints"] = ["ask_message"] if asks_on else []
         directives = InMemoryDirectiveSink()
         context = fake_run_context(steps or InMemoryStepResults(), directives)
@@ -1052,7 +1068,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     update, directives = routed(run_state())
     assert update["routed_target"] == "planner"
     assert [row["target_node"] for row in directives.rows] == ["planner"]
-    assert not update["review_briefs"]["ask_message"], "the planner asks its own questions"
+    assert not update["review_briefs"][node_ids.ASK_MESSAGE], "the planner asks its own questions"
     assert routing.route_start(run_state()) == "intent_router"
 
     # Interviews are held but nothing was analyzed: the analyst comes first.
@@ -1097,7 +1113,7 @@ class _AnswerThatKeepsMoving:
             "key": "MSG-002",
             "version": self.reads,
             "review_status": ReviewStatus.DRAFT,
-            "content": {"speaker": "Minh", "text": "I book on my phone."},
+            "content": {**message_content("I book on my phone."), "speaker": "Minh"},
             "links": [],
         }
 
@@ -1123,7 +1139,7 @@ def _answer_messages() -> list[ItemRecord]:
             "key": "MSG-002",
             "version": 1,
             "review_status": ReviewStatus.DRAFT,
-            "content": {"speaker": "Minh", "text": "I book on my phone."},
+            "content": {**message_content("I book on my phone."), "speaker": "Minh"},
             "links": [],
         }
     ]
@@ -1173,12 +1189,7 @@ def _spec_item(key: str, *, kind: str, criteria: list[str], fit: str | None) -> 
         "key": key,
         "version": 1,
         "review_status": ReviewStatus.APPROVED,
-        "content": {
-            "title": f"{key} title",
-            "type": kind,
-            "acceptance_criteria": criteria,
-            "fit_criterion": fit,
-        },
+        "content": spec_requirement_content(f"{key} title", criteria, kind, fit),
         "links": [],
     }
 
@@ -1236,11 +1247,7 @@ def test_the_requirement_that_answers_an_open_question_closes_it() -> None:
         "key": "AMB-001",
         "version": 3,
         "review_status": "approved",
-        "content": {
-            "title": "How long a session lasts",
-            "status": "open",
-            "resolution": None,
-        },
+        "content": ambiguity_content("How long a session lasts"),
         "links": [],
     }
     sink = _RecordingSink(question)
@@ -1265,8 +1272,7 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
         "version": 1,
         "review_status": "approved",
         "content": {
-            "title": "Who verifies a mentor",
-            "status": "resolved",
+            **ambiguity_content("Who verifies a mentor", "resolved"),
             "resolution": "An admin.",
         },
         "links": [],

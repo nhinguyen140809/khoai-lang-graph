@@ -131,7 +131,7 @@ class _ItemFields(TypedDict):
     updated_by: schemas.Origin
     created_at: datetime
     updated_at: datetime
-    content: dict[str, object]
+    content: Mapping[str, object]
 
 
 def _item_fields(row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]]) -> _ItemFields:
@@ -147,8 +147,8 @@ def _item_fields(row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]])
         "schema_version": row.schema_version,
         "version": row.version,
         "review_status": row.review_status,
-        "created_by": origin_view(origins.read(row, "created")),
-        "updated_by": origin_view(origins.read(row, "updated")),
+        "created_by": origin_view(origins.read(row, origins.OriginColumns.CREATED)),
+        "updated_by": origin_view(origins.read(row, origins.OriginColumns.UPDATED)),
         "created_at": row.created_at,
         "updated_at": row.updated_at,
         "content": read_object(row.content_json),
@@ -180,8 +180,8 @@ def artifact_view(row: ArtifactRow, item_count: int) -> schemas.Artifact:
         version=row.version,
         review_status=row.review_status,
         item_count=item_count,
-        created_by=origin_view(origins.read(row, "created")),
-        updated_by=origin_view(origins.read(row, "updated")),
+        created_by=origin_view(origins.read(row, origins.OriginColumns.CREATED)),
+        updated_by=origin_view(origins.read(row, origins.OriginColumns.UPDATED)),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )

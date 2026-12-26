@@ -2,10 +2,20 @@
 the node that wrote them, or ends a still-failing run at the iteration limit."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import structlog
 
+from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (
+    ValidationVerdict,
+)
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity
+from khoailanggraph.modules.artifacts.domain.content.items import SpecRequirementContent
+from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
+    RequirementType,
+)
+from khoailanggraph.modules.artifacts.domain.content.items.validation_issue import (
+    ValidationIssueStatus,
+)
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
 )
@@ -16,18 +26,22 @@ from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
+    stage_names,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     validation_fields,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
-from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
     AppliedDecision,
     apply_confidence_policy,
     confidence_policy,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
+from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     run_decision,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import writers_of
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -42,21 +56,24 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     log_decision,
     tell_user,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import value_lines
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    ValidationIssueDraft,
-    ValidatorOutput,
-)
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.validation_outputs import (
+    ValidationIssueDraft,
+    ValidatorOutput,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
+from khoailanggraph.shared.types.run_status import RunStatus
 
 logger = structlog.get_logger(__name__)
 
@@ -67,7 +84,7 @@ def _fail_on_untestable(draft: ValidatorOutput, spec_items: Sequence[ItemRecord]
     if not unchecked:
         return
     draft.issues = [*draft.issues, *unchecked]
-    draft.status = "fail"
+    draft.status = ValidationVerdict.FAIL
 
 
 def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueDraft]:
@@ -80,15 +97,13 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
     """
     issues: list[ValidationIssueDraft] = []
     for index, item in enumerate(spec_items, start=1):
-        content = item["content"]
-        raw_criteria = content.get("acceptance_criteria")
-        listed = raw_criteria if isinstance(raw_criteria, list) else []
-        criteria = [str(entry).strip() for entry in listed if str(entry).strip()]
-        fit = str(content.get("fit_criterion") or "").strip()
+        requirement = content_of(item, SpecRequirementContent)
+        criteria = [line.strip() for line in requirement.acceptance_criteria if line.strip()]
+        fit = (requirement.fit_criterion or "").strip()
         missing: list[str] = []
         if not criteria:
             missing.append("no acceptance criterion")
-        if str(content.get("type")) == "non_functional" and not fit:  # noqa: PLR2004 - older than the rule
+        if requirement.type is RequirementType.NON_FUNCTIONAL and not fit:
             missing.append("no fit criterion with a number to check it against")
         if not missing:
             continue
@@ -98,8 +113,8 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
                 ref=f"check{index:03d}",
                 title=f"{key} cannot be tested",
                 category="specification",
-                severity="high",
-                description=f"{key} '{content.get('title')}' has {' and '.join(missing)}.",
+                severity=IssueSeverity.HIGH,
+                description=f"{key} '{requirement.title}' has {' and '.join(missing)}.",
                 suggestion=(
                     "Write the criterion a tester can run, with the number the sources gave; "
                     "when no number was given, say at the review what has to be decided."
@@ -115,7 +130,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
 
@@ -129,12 +144,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     analysis_record = entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
     if analysis_record is not None:
         analysis_items = live_items(entries, analysis_record)
-    open_issues = [
-        entry
-        for entry in analysis_items
-        if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-        and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
-    ]
+    open_issues = [entry for entry in analysis_items if is_open_question(entry)]
 
     iteration = int(state["iteration_count"]) + 1
     draft: ValidatorOutput = invoke(
@@ -167,7 +177,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             "(completeness, consistency, ambiguity, correctness, feasibility, "
             "testability, traceability, stakeholder coverage, conflicts) — true passes"
         ),
-        default=(draft.status == "pass"),  # noqa: PLR2004 - older than the rule
+        default=(draft.status is ValidationVerdict.PASS),
     )
     human_spec = DecisionSpec(
         name="needs_human_attention",
@@ -206,11 +216,11 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
         human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)  # noqa: FBT003 - older than the rule
         verdict = decision_result.value("validation_passes")
-        if status_applied.action in {"auto", "applied_unrated"} and verdict is not None:
-            final_status = "pass" if verdict else "fail"
-        applied_items = [item for item in (status_applied, human_applied) if item is not None]  # type: ignore[redundant-expr]
+        if status_applied.is_applied and verdict is not None:
+            final_status = ValidationVerdict.PASS if verdict else ValidationVerdict.FAIL
+        applied_items = [status_applied, human_applied]
         bits = [f"llm={draft.status}", f"final={final_status}"]
-        if human_applied is not None and human_applied.needs_human:  # type: ignore[redundant-expr]
+        if human_applied.needs_human:
             bits.append("flagged for human attention")
         log_decision(
             node_ids.VALIDATOR,
@@ -242,7 +252,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     )
     for issue in draft.issues:
         content = issue.model_dump(mode="json", exclude={"ref", "flags"})
-        content["status"] = "open"  # the schema's readOnly lifecycle field (§2.3)
+        content["status"] = ValidationIssueStatus.OPEN  # the schema's readOnly lifecycle field
         item_ref = step.changes.add_item(
             report["artifact_id"],
             kinds.VALIDATION_ISSUE,
@@ -262,19 +272,19 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             )
         link_each(step, str(item["item_id"]), kinds.FLAGS, known, valid_flags)
 
-    updates: dict[str, Any] = {"validation_report": dict(report), "iteration_count": iteration}
-    if final_status == "pass":  # noqa: PLR2004 - older than the rule
-        updates["status"] = "succeeded"
-        updates["current_stage"] = "done"
+    updates: REStateUpdate = {"validation_report": report, "iteration_count": iteration}
+    if final_status is ValidationVerdict.PASS:
+        updates["status"] = RunStatus.SUCCEEDED
+        updates["current_stage"] = stage_names.DONE
     elif iteration >= run_config.parameters.max_iterations:
-        # §2.1: the guard ends a still-failing run quietly, without failing it.
-        updates["status"] = "succeeded"
-        updates["current_stage"] = "done"
+        # The guard ends a still-failing run quietly, without failing it.
+        updates["status"] = RunStatus.SUCCEEDED
+        updates["current_stage"] = stage_names.DONE
     else:
-        updates["current_stage"] = "validation"
         updates["rework_directives"] = _validation_directives(context, iteration, draft)
     tell_user(context, step, draft)
-    return {**updates, "response_validator_status": final_status}
+    updates["response_validator_status"] = final_status
+    return updates
 
 
 # The documents that a failed validation sends back to be written again.

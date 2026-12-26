@@ -117,10 +117,10 @@ class DefinitionGraph:
         rules: QuestionRules = self._document["question_rules"]
         return rules
 
-    def question_brief_key(self, ask_node: str) -> str:
+    def question_brief_key(self, ask_node: str) -> NodeId:
         """The review brief where the questions of an `ask` checkpoint wait: the brief of the
         review that it comes before (`asks_before`), or its own when no review follows it."""
-        return self.nodes()[NodeId(ask_node)].get("asks_before") or ask_node
+        return NodeId(self.nodes()[NodeId(ask_node)].get("asks_before") or ask_node)
 
     def state_schema(self) -> JsonSchema:
         """The JSON Schema of the state that a run of the graph carries from step to step."""

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import partial
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
@@ -57,7 +57,6 @@ from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.execution.infrastructure.uploaded_hits import uploaded_documents_as_hits
 from khoailanggraph.modules.model_access import usage_of, zero_usage
 from khoailanggraph.modules.projects import (
-    ProjectSnapshot,
     sync_projects_facade,
 )
 from khoailanggraph.modules.runs import ExecutionConfig
@@ -82,12 +81,12 @@ from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
-from khoailanggraph.shared.types.errors import run_code_named, run_code_of
+from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from sqlalchemy import Engine
 
@@ -121,9 +120,13 @@ class RunExecution:
             run = lock_run(session, self.run_id)
             if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
-            thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
+            thread = session.get_one(ThreadRow, run.thread_id)
             projects = sync_projects_facade(session)
             config = read_object(run.run_config_json)
+            project = projects.project_of_any_owner(run.project_id)
+            if project is None:
+                msg = "the project of the run is missing or deleted"
+                raise ValueError(msg)
             month_budget, month_before = self._month_budget(session, run)
             journal = RunJournal(session, run_id=run.id, thread_id=thread.id)
             changes = run_unit_of_work(session).change_set()
@@ -134,7 +137,7 @@ class RunExecution:
                     session=session,
                     run=run,
                     thread=thread,
-                    project=cast("ProjectSnapshot", projects.project_of_any_owner(run.project_id)),
+                    project=project,
                     projects=projects,
                     journal=journal,
                     changes=changes,
@@ -182,7 +185,7 @@ class RunExecution:
             )
             if verdict is not Verdict.REDIRECT:
                 return
-            state = cast("REState", dict(self.walk.state))
+            state = self.walk.state.copy()
             state["start_at"] = INTENT_ROUTER
 
     def _guards(self) -> list[StepGuard]:
@@ -267,13 +270,13 @@ class RunExecution:
             for row in reversed(rows[: runs.history_max_messages])
         ]
 
-    def tool(
-        self, name: str, call: Callable[..., Any], describe: Callable[..., dict[str, Any]]
-    ) -> Callable[..., Any]:
+    def tool[**P, R](
+        self, name: str, call: Callable[P, R], describe: Callable[P, Mapping[str, object]]
+    ) -> Callable[P, R]:
         """A tool of the run: each call is an event, and it may take only so long."""
 
-        def run(*args: Any) -> Any:  # noqa: ANN401 - older than the rule
-            described = describe(*args)
+        def run(*args: P.args, **kwargs: P.kwargs) -> R:
+            described = describe(*args, **kwargs)
             step = self.steps.step
             if step is not None:
                 self.walk.journal.tell(
@@ -282,13 +285,13 @@ class RunExecution:
                 )
                 self.walk.commit()
             return call_tool(
-                name, described, self.dependencies.runs.tool_timeout, partial(call, *args)
+                name, described, self.dependencies.runs.tool_timeout, partial(call, *args, **kwargs)
             )
 
         return run
 
     def _fail_unexpected(self, exc: Exception) -> None:
-        self.walk.run = cast("RunRow", self.walk.session.get(RunRow, self.run_id))
+        self.walk.run = self.walk.session.get_one(RunRow, self.run_id)
         if self.steps.step is not None:
             step = self.walk.session.get(RunStepRow, self.steps.step.id)
             if step is not None:
@@ -314,14 +317,14 @@ class RunExecution:
             run.status = RunStatus.INTERRUPTED
             self.walk.commit()
             return None
-        current = cast("dict[str, Any]", self.walk.state or {})
-        final = current.get("status", RunStatus.SUCCEEDED)
+        current = self.walk.state
+        final = RunStatus.SUCCEEDED if current is None else current["status"]
         failed = self.walk.failure is not None or final == RunStatus.FAILED
         if failed and self.walk.failure is None:
-            error = dict(current.get("error") or {})
+            error = None if current is None else current["error"]
             self.walk.failure = (
-                run_code_named(error.get("code")),
-                str(error.get("message") or "the workflow failed"),
+                ErrorCode.NODE_FAILED if error is None else error["code"],
+                (error and error["message"]) or "the workflow failed",
             )
         run.status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED
         run.finished_at = utcnow()

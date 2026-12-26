@@ -18,7 +18,10 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow.requirements_engineering.state import (
+        REState,
+        REStateUpdate,
+    )
 
 
 def personas_of(entries: EntryReader, project_id: str) -> list[ItemRecord]:
@@ -54,7 +57,7 @@ def interviews_complete(state: REState) -> bool:
     return bool(state["interviewer_stop"])
 
 
-def open_cycle_update() -> dict[str, object]:
+def open_cycle_update() -> REStateUpdate:
     """Cursor writes that re-open a completed round at its first persona and turn; transcripts are
     kept, and the new round appends to them."""
     return {"heard_personas": [], "interview_turn": 0, "interviewer_stop": False}
@@ -65,7 +68,7 @@ def exceeded_max_turns(state: REState, *, turns_per_persona: int) -> bool:
     return int(state["interview_turn"]) >= turns_per_persona
 
 
-def advance_update(state: REState, persona: ItemRecord) -> dict[str, object]:
+def advance_update(state: REState, persona: ItemRecord) -> REStateUpdate:
     """Cursor writes that count `persona` as heard and begin the next one at its first turn."""
     return {
         "heard_personas": [*state.get("heard_personas", []), persona["key"]],

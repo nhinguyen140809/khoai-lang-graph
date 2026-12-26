@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
-class FileStore:
+class FileStorage:
     """The files of one directory, which is created with the first of them."""
 
     def __init__(self, directory: Path) -> None:

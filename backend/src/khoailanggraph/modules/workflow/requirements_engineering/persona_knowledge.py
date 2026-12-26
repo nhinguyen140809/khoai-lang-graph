@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts.domain.content.items import (
+    PersonaContent,
+    StakeholderObservationContent,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     RESEARCH_CORPUS,
     STAKEHOLDER_OBSERVATION,
@@ -28,24 +33,20 @@ def persona_knowledge(
     records = project_items(entries, project_id, RESEARCH_CORPUS, STAKEHOLDER_OBSERVATION)
     if not records:
         return "(none)"
-    grounded_in = persona["content"].get("grounded_in")
-    grounded = set(grounded_in) if isinstance(grounded_in, list) else set()
-    groups = {
-        str(record["content"]["stakeholder_name"])
-        for record in records
-        if record["key"] in grounded
-    }
-    own = [record for record in records if record["key"] in grounded]
-    others = [
-        record
-        for record in records
-        if record["key"] not in grounded and str(record["content"]["stakeholder_name"]) in groups
+    grounded = set(content_of(persona, PersonaContent).grounded_in)
+    observations = [
+        (record["key"], content_of(record, StakeholderObservationContent)) for record in records
     ]
-    lines: list[str] = []
-    for record in [*own, *others][: limits.persona_max_knowledge_lines]:
-        content = record["content"]
-        lines.append(
-            f"- {content['stakeholder_name']}, judging by {content['dimension']}: "
-            f'{content["description"]} In a research document: "{content["evidence"]}"'
-        )
+    groups = {observation.stakeholder_name for key, observation in observations if key in grounded}
+    own = [observation for key, observation in observations if key in grounded]
+    others = [
+        observation
+        for key, observation in observations
+        if key not in grounded and observation.stakeholder_name in groups
+    ]
+    lines = [
+        f"- {observation.stakeholder_name}, judging by {observation.dimension}: "
+        f'{observation.description} In a research document: "{observation.evidence}"'
+        for observation in [*own, *others][: limits.persona_max_knowledge_lines]
+    ]
     return "\n".join(lines)[: limits.persona_max_knowledge_chars] or "(none)"

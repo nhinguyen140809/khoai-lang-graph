@@ -23,7 +23,7 @@ from khoailanggraph.modules.documents.domain.document import (
 from khoailanggraph.modules.documents.domain.repositories import QueuedTextRepository
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
-from support.documents import InMemoryDocumentRepository, InMemoryFileStore
+from support.documents import InMemoryDocumentFileStorage, InMemoryDocumentRepository
 
 NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
 MAX_CHARS = 20
@@ -65,7 +65,9 @@ class InMemorySyncRepository(QueuedTextRepository):
 
 
 def _documents(
-    repository: InMemoryDocumentRepository, files: InMemoryFileStore, queue: InMemoryTextQueue
+    repository: InMemoryDocumentRepository,
+    files: InMemoryDocumentFileStorage,
+    queue: InMemoryTextQueue,
 ) -> Documents:
     return Documents(
         repository,
@@ -83,9 +85,9 @@ def _upload(filename: str, text: str) -> Upload:
 async def test_a_format_that_the_queue_takes_is_kept_without_text_and_queued() -> None:
     queue = InMemoryTextQueue(frozenset({DocumentFormat.MD}))
 
-    version = await _documents(InMemoryDocumentRepository(), InMemoryFileStore(), queue).upload(
-        ProjectId(uuid4()), _upload("notes.md", "# Notes")
-    )
+    version = await _documents(
+        InMemoryDocumentRepository(), InMemoryDocumentFileStorage(), queue
+    ).upload(ProjectId(uuid4()), _upload("notes.md", "# Notes"))
 
     assert version.content.text == ""
     assert version.content.text_status == TextStatus.PENDING
@@ -95,9 +97,9 @@ async def test_a_format_that_the_queue_takes_is_kept_without_text_and_queued() -
 async def test_a_format_that_the_queue_does_not_take_is_read_during_the_upload() -> None:
     queue = InMemoryTextQueue(frozenset({DocumentFormat.MD}))
 
-    version = await _documents(InMemoryDocumentRepository(), InMemoryFileStore(), queue).upload(
-        ProjectId(uuid4()), _upload("notes.txt", "plain notes")
-    )
+    version = await _documents(
+        InMemoryDocumentRepository(), InMemoryDocumentFileStorage(), queue
+    ).upload(ProjectId(uuid4()), _upload("notes.txt", "plain notes"))
 
     assert version.content.text == "plain notes"
     assert version.content.text_status == TextStatus.READY
@@ -105,7 +107,7 @@ async def test_a_format_that_the_queue_does_not_take_is_read_during_the_upload()
 
 
 async def test_the_worker_reads_the_queued_text_once_and_cuts_it() -> None:
-    repository, files = InMemoryDocumentRepository(), InMemoryFileStore()
+    repository, files = InMemoryDocumentRepository(), InMemoryDocumentFileStorage()
     queue = InMemoryTextQueue(frozenset({DocumentFormat.MD}))
     version = await _documents(repository, files, queue).upload(
         ProjectId(uuid4()), _upload("notes.md", "# Notes " + "x" * MAX_CHARS)
@@ -124,7 +126,7 @@ async def test_the_worker_reads_the_queued_text_once_and_cuts_it() -> None:
 
 
 async def test_a_queued_file_that_cannot_be_read_is_marked_failed() -> None:
-    repository, files = InMemoryDocumentRepository(), InMemoryFileStore()
+    repository, files = InMemoryDocumentRepository(), InMemoryDocumentFileStorage()
     queue = InMemoryTextQueue(frozenset({DocumentFormat.MD}))
     version = await _documents(repository, files, queue).upload(
         ProjectId(uuid4()), _upload("a.md", "# A")
@@ -142,7 +144,7 @@ async def test_a_queued_file_that_cannot_be_read_is_marked_failed() -> None:
 
 
 async def test_the_worker_gives_up_on_a_text_by_marking_it_failed() -> None:
-    repository, files = InMemoryDocumentRepository(), InMemoryFileStore()
+    repository, files = InMemoryDocumentRepository(), InMemoryDocumentFileStorage()
     queue = InMemoryTextQueue(frozenset({DocumentFormat.MD}))
     version = await _documents(repository, files, queue).upload(
         ProjectId(uuid4()), _upload("a.md", "# A")

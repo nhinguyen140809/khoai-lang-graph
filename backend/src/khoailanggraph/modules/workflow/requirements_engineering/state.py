@@ -15,16 +15,30 @@ the run's routed target, so the edges stay pure functions of the state.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, NotRequired, TypedDict
+from enum import StrEnum
+from typing import TYPE_CHECKING, Annotated, NotRequired, TypedDict
 
+from pydantic import TypeAdapter
+
+from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
+    ValidationVerdict,
+)
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_engineering import stage_names
+from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
+    AskedQuestion,
+    ReviewOption,
+)
+from khoailanggraph.shared.types.errors import ErrorCode  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.shared.types.run_status import RunStatus
 from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     ArtifactKind,
     ItemKind,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class ItemRef(TypedDict):  # noqa: D101 - older than the rule
@@ -41,10 +55,42 @@ class ArtifactRef(TypedDict):  # noqa: D101 - older than the rule
     version: int
 
 
+class InterruptPayload(TypedDict):
+    """What a checkpoint asks the user when the run pauses there: the prompt, the options, the
+    questions, and the documents under review."""
+
+    node: NodeId
+    prompt: str
+    options: list[ReviewOption]
+    questions: list[AskedQuestion]
+    review_artifacts: list[ArtifactRef]
+
+
 class RunError(TypedDict):  # noqa: D101 - older than the rule
-    code: str
+    code: ErrorCode
     message: str
     stage: StageName
+
+
+class AnalystVerdict(StrEnum):
+    """Whether the analysis can go to its review, or needs more interviews first."""
+
+    OK = "ok"
+    NEEDS_INTERVIEWS = "needs_interviews"
+
+
+class ReviewBrief(TypedDict, total=False):
+    """What a checkpoint reads when it pauses the run, left by the node before it. Each key is
+    there only when that node wrote it."""
+
+    # The words of the review that the node suggests, as it wrote them.
+    prompt: str
+    options: list[dict[str, object]]
+    # The questions that the checkpoint puts to the user, as the agent wrote them.
+    questions: list[dict[str, object]]
+    # The message that the intent router asks about, and the same message with the answers.
+    message: str
+    answered_message: str
 
 
 class CheckpointOutcome(TypedDict):
@@ -81,11 +127,11 @@ class REState(TypedDict):
     checkpoint_outcomes: Annotated[list[CheckpointOutcome], operator.add]
 
     # — routing channels the conditional edges read (single-run scope) —
-    # The verdict of the latest analyst pass; a still-failed rework needs more
-    # interviews ("needs_interviews") and reworks them through the control node.
-    response_analyst_status: str
-    # The verdict of the latest validator pass: pass | fail.
-    response_validator_status: str
+    # The verdict of the latest analyst pass, None before the first; a conflict that no one
+    # resolved needs more interviews, which the control node reworks.
+    response_analyst_status: AnalystVerdict | None
+    # The verdict of the latest validator pass, None before the first.
+    response_validator_status: ValidationVerdict | None
     # Where the intent router routed this round (one of the steps a message may go to).
     routed_target: NodeId
 
@@ -93,9 +139,9 @@ class REState(TypedDict):
     # The node that a walk begins at (a resume or a retry) instead of the entry rule.
     start_at: NodeId
     # The review a checkpoint hands to the executor when it pauses the run.
-    interrupt_payload: dict[str, object] | None
+    interrupt_payload: InterruptPayload | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
-    review_briefs: dict[str, dict[str, object]]
+    review_briefs: dict[NodeId, ReviewBrief]
 
     # — run bookkeeping —
     # The keys of the personas heard in this round of interviews.
@@ -108,10 +154,49 @@ class REState(TypedDict):
     error: RunError | None
 
 
+class REStateUpdate(TypedDict, total=False):
+    """What a node gives back: some fields of the state, each with the type it has there. The
+    graph adds the lists with a reducer to the state and replaces the other fields. The project,
+    the intent and the settings of the run are not here: no node rewrites them."""
+
+    first_run: bool
+    elicitation_plan: ArtifactRef | None
+    research_corpus: ArtifactRef | None
+    interview_transcripts: list[ArtifactRef]
+    validation_report: ArtifactRef | None
+    human_feedback: list[str]
+    rework_directives: list[str]
+    checkpoint_outcomes: list[CheckpointOutcome]
+    response_analyst_status: AnalystVerdict | None
+    response_validator_status: ValidationVerdict | None
+    routed_target: NodeId
+    start_at: NodeId
+    interrupt_payload: InterruptPayload | None
+    review_briefs: dict[NodeId, ReviewBrief]
+    heard_personas: list[str]
+    interview_turn: int
+    interviewer_stop: bool
+    iteration_count: int
+    current_stage: StageName
+    status: RunStatus
+    error: RunError | None
+
+
+def checked_state(fields: object) -> REState:
+    """A state read back from JSON or put together from parts, with the enums and the shapes of
+    its fields again; fields that do not make a state raise the validation error."""
+    return _STATE.validate_python(fields)
+
+
+def read_state_update(fields: object) -> REStateUpdate:
+    """Fields of the state built outside a node, checked against the state as an update is."""
+    return _STATE_UPDATE.validate_python(fields)
+
+
 def make_initial_state(
     project_id: str,
     initial_intent: str,
-    run_config: dict[str, object],
+    run_config: Mapping[str, object],
     *,
     first_run: bool,
 ) -> REState:
@@ -119,7 +204,7 @@ def make_initial_state(
     return REState(
         project_id=project_id,
         initial_intent=initial_intent,
-        run_config=run_config,
+        run_config=dict(run_config),
         first_run=first_run,
         elicitation_plan=None,
         research_corpus=None,
@@ -128,8 +213,8 @@ def make_initial_state(
         human_feedback=[],
         rework_directives=[],
         checkpoint_outcomes=[],
-        response_analyst_status="",
-        response_validator_status="",
+        response_analyst_status=None,
+        response_validator_status=None,
         routed_target=NodeId(""),
         start_at=NodeId(""),
         interrupt_payload=None,
@@ -142,3 +227,7 @@ def make_initial_state(
         status=RunStatus.RUNNING,
         error=None,
     )
+
+
+_STATE = TypeAdapter(REState)
+_STATE_UPDATE = TypeAdapter(REStateUpdate)

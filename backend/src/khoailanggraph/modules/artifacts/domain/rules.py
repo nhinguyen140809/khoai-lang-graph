@@ -25,6 +25,7 @@ from khoailanggraph.modules.artifacts.domain.content.registry import (
     schema_dict,
     schema_dict_at,
 )
+from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LIST_KEY, WIDGET_KEY
 from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
 from khoailanggraph.modules.artifacts.domain.links import (
     SECTION_KIND,
@@ -38,6 +39,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
     from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
     from khoailanggraph.shared.types.aggregate_ids import ItemId
     from khoailanggraph.shared.types.workflow_kinds import (
         ArtifactKind,
@@ -52,7 +54,7 @@ MAX_SECTION_DEPTH = 4
 class ListedValue(TypedDict):
     """One value of a named value list of the workflow definition."""
 
-    key: str
+    key: ListedKey
     title: str
     description: str
 
@@ -81,9 +83,9 @@ def schema_with_value_lists(
     source = schema_dict(kind) if version is None else schema_dict_at(kind, version)
     schema = copy.deepcopy(dict(source or {}))
     for _field, spec in schema.get("properties", {}).items():  # noqa: PERF102 - older than the rule
-        if not isinstance(spec, dict) or "x-value-list" not in spec:  # noqa: PLR2004 - older than the rule
+        if not isinstance(spec, dict) or VALUE_LIST_KEY not in spec:
             continue
-        entries = list(value_lists.get(str(spec["x-value-list"]), []))
+        entries = list(value_lists.get(str(spec[VALUE_LIST_KEY]), []))
         keys = [entry["key"] for entry in entries]
         types = spec.get("type")
         nullable = isinstance(types, list) and "null" in types  # noqa: PLR2004 - older than the rule
@@ -309,7 +311,7 @@ def quotable_texts(kind: ItemKind, content: Mapping[str, object]) -> list[str]:
     return [
         value
         for name, field in fields.items()
-        if field.get("x-ui-widget") in _QUOTABLE_WIDGETS
+        if field.get(WIDGET_KEY) in _QUOTABLE_WIDGETS
         and isinstance(value := content.get(name), str)
     ]
 

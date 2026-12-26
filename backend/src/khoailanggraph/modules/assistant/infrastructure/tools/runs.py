@@ -12,7 +12,7 @@ from khoailanggraph.modules.runs import InterruptStatus
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW, StepStatus
-from khoailanggraph.shared.database.json_bytes import read_list
+from khoailanggraph.shared.database.json_bytes import read_list, read_objects
 from khoailanggraph.shared.text import truncate
 
 from .text import one_line
@@ -70,11 +70,10 @@ async def _waiting_review(ctx: ToolContext, run: RunRow) -> list[str]:
     options = _labels(read_list(review.options_json))
     if options:
         lines.append(f"options: {options}")
-    questions = read_list(review.questions_json)
-    for question in questions:
+    for question in read_objects(review.questions_json):
         choices = _labels(question.get("choices"))
         lines.append(
-            f"- question: {one_line(question.get('prompt', ''))}"
+            f"- question: {one_line(str(question.get('prompt', '')))}"
             + (f" (choices: {choices})" if choices else "")
         )
     return lines

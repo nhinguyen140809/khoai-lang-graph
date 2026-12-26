@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
@@ -88,19 +88,25 @@ class MessageBody(BaseModel):
     models: dict[AgentRole, ModelId] | None = None
 
 
-async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> dict[str, Any]:
+def _sent(message: MessageRow, run: RunRow) -> message_schemas.SendMessageResponse:
+    """The response for a message: the message, and the run that took it."""
+    return message_schemas.SendMessageResponse(
+        message=thread_messages.message_output(message), run=service.runs_output(run)
+    )
+
+
+async def _wait_for_run(
+    db: AsyncSession, message: MessageRow, run: RunRow
+) -> message_schemas.SendMessageResponse:
     """The response for a message that waits in the run of its thread that is unfinished."""
     message.delivery = MessageDelivery.PENDING
     await db.flush()
-    return {
-        "message": thread_messages.message_output(message).model_dump(mode="json"),
-        "run": service.runs_output(run).model_dump(mode="json"),
-    }
+    return _sent(message, run)
 
 
 async def _start_reply_or_wait(
     db: AsyncSession, user_id: UserId, thread: ThreadRow, message: MessageRow
-) -> RunRow | dict[str, Any]:
+) -> RunRow | message_schemas.SendMessageResponse:
     """The run of the assistant that replies to the message, or the response of a message that
     waits.
 
@@ -122,7 +128,7 @@ async def _send(
     policy: run_config.RunPolicy,
     thread: ThreadRow,
     body: MessageBody,
-) -> dict[str, Any]:
+) -> message_schemas.SendMessageResponse:
     """Store a message of the user and hand it to what replies to it.
 
     The assistant decides first whether the message belongs to the workflow or to the application.
@@ -142,7 +148,7 @@ async def _send(
         db, thread=thread, content=body.content, delivery=MessageDelivery.DELIVERED
     )
     run = await _start_reply_or_wait(db, user_id, thread, message)
-    if isinstance(run, dict):
+    if isinstance(run, message_schemas.SendMessageResponse):
         return run
     await dispatcher.commit_and_reply(
         db,
@@ -157,10 +163,7 @@ async def _send(
     # names the run of the work, and the run of the assistant is gone.
     await db.refresh(message)
     run = await db.get(RunRow, message.run_id or run.id, populate_existing=True) or run
-    return {
-        "message": thread_messages.message_output(message).model_dump(mode="json"),
-        "run": service.runs_output(run).model_dump(mode="json"),
-    }
+    return _sent(message, run)
 
 
 @router.post(
@@ -186,4 +189,4 @@ async def send_message(
         return replayed
     thread_row = await db.get_one(ThreadRow, thread.id)
     result = await _send(run_dispatcher(request.app), db, policy, thread_row, body)
-    return await idempotent.remember(HTTPStatus.CREATED, result)
+    return await idempotent.remember(HTTPStatus.CREATED, result.model_dump(mode="json"))

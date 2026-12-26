@@ -8,6 +8,13 @@ from khoailanggraph.modules.artifacts.application.ports import (
     TraceLinkStore,
     WorkflowDocuments,
 )
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
+from khoailanggraph.modules.artifacts.domain.content.items.assumption import (
+    AssumptionValidationStatus,
+)
+from khoailanggraph.modules.artifacts.domain.content.items.validation_issue import (
+    ValidationIssueStatus,
+)
 from khoailanggraph.modules.artifacts.domain.kind_layouts import KindLayout, LabeledField, layout_of
 from khoailanggraph.modules.artifacts.infrastructure.change_store import (
     ArtifactUnitOfWork,
@@ -20,8 +27,10 @@ from khoailanggraph.modules.artifacts.infrastructure.project_items import SqlIte
 
 __all__ = [
     "ArtifactUnitOfWork",
+    "AssumptionValidationStatus",
     "ChangeJournal",
     "CurrentDocuments",
+    "IssueStatus",
     "ItemAccess",
     "ItemDirectory",
     "KindLayout",
@@ -30,6 +39,7 @@ __all__ = [
     "SqlEntryLookup",
     "SqlItemCounts",
     "TraceLinkStore",
+    "ValidationIssueStatus",
     "WorkflowDocuments",
     "current_documents",
     "item_access",

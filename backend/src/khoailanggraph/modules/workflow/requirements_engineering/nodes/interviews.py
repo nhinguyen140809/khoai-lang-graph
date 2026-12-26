@@ -9,6 +9,7 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcr
     ParticipantRole,
     TranscriptStatus,
 )
+from khoailanggraph.modules.artifacts.domain.content.items import PersonaContent
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
@@ -19,6 +20,7 @@ from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     REState,
@@ -32,7 +34,7 @@ INTERVIEWER_KEY = "interviewer"
 
 def set_interview_status(step: StepContext, persona_id: str, status: InterviewStatus) -> None:
     """Where the interview of a persona stands, written on the persona when it changes."""
-    if step.entries.read_item(persona_id)["content"].get("interview_status") == status:
+    if content_of(step.entries.read_item(persona_id), PersonaContent).interview_status is status:
         return
     step.changes.update_item_content(
         persona_id, {"interview_status": status}, reason=ChangeReason.GENERATED
@@ -73,13 +75,13 @@ def transcript_of(
                 {
                     "key": INTERVIEWER_KEY,
                     "name": "Interviewer",
-                    "role": "interviewer",
+                    "role": ParticipantRole.INTERVIEWER,
                     "item_id": None,
                 },
                 {
                     "key": str(persona["key"]),
-                    "name": str(persona["content"].get("name", persona["key"])),
-                    "role": "persona",
+                    "name": content_of(persona, PersonaContent).name,
+                    "role": ParticipantRole.PERSONA,
                     "item_id": str(persona["item_id"]),
                 },
             ],

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict
+
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity, IssueStatus
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 
 
 class ConflictContent(BaseModel):
@@ -21,9 +22,9 @@ class ConflictContent(BaseModel):
 
     title: str
     description: str
-    conflict_type: str
-    severity: Literal["low", "medium", "high"]
+    conflict_type: ListedKey
+    severity: IssueSeverity
     proposed_resolutions: list[str]
-    status: Literal["open", "resolved", "dismissed"]
+    status: IssueStatus
     resolution: str | None
     resolution_strategy: str | None = None

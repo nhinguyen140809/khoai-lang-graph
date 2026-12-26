@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -12,6 +12,9 @@ from khoailanggraph.modules.workflow.requirements_engineering import definition 
 from khoailanggraph.shared.types.workflow_kinds import ItemKind
 from support.named_ids import item_id_of
 from support.traceability_graph import ITEMS, LINKS, graph
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.trace_links.domain.traceability_views import MatrixRow
 
 CHAIN = Chain.of(wf.latest_definition().documents.link_types())
 
@@ -53,7 +56,7 @@ def test_the_matrix_has_a_column_for_each_level_then_the_interview() -> None:
     }
 
 
-def _cells(row: dict[str, Any]) -> dict[str, list[str]]:
+def _cells(row: MatrixRow) -> dict[str, list[str]]:
     return {key: [cell["key"] for cell in cells] for key, cells in row["cells"].items()}
 
 
@@ -107,7 +110,7 @@ def test_a_link_made_from_an_older_version_needs_a_check() -> None:
 
     [item] = gaps["needs_review"]["items"]
     assert item["key"] == "US1"
-    assert item["changed_targets"] == [
+    assert dict(item)["changed_targets"] == [
         {
             "target": {
                 "item_id": str(item_id_of("REQ1")),

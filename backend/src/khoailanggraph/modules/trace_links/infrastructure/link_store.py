@@ -12,7 +12,6 @@ from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.shared.random_ids import UUID, new_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -21,6 +20,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
+    from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 class SqlTraceLinkStore(TraceLinkStore):
@@ -114,7 +114,7 @@ class SqlTraceLinkStore(TraceLinkStore):
         )
         return [
             LinkEntry(
-                link_type=LinkType(row.link_type),
+                link_type=row.link_type,
                 source_id=row.source_item_id,
                 target_id=row.target_item_id,
                 source_quote=row.source_quote,

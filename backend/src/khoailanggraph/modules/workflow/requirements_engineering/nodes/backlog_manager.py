@@ -1,14 +1,14 @@
 """The backlog manager: writes the epics and stories of the product backlog from the
 specification."""
 
-from typing import Any
-
+from khoailanggraph.modules.artifacts.domain.content.items import BacklogItemContent, DeliveryStatus
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -28,6 +28,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.rework import Draf
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -44,7 +45,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     _state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     spec_record = entries.read_artifact(step.project_id, kinds.REQUIREMENT_SPECIFICATION)
@@ -117,9 +118,9 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         # A story already in flight keeps the state it reached: a rework changes its words, not
         # how far the team has got with it.
         content["delivery_status"] = (
-            str(existing["content"].get("delivery_status") or "todo")
+            content_of(existing, BacklogItemContent).delivery_status
             if existing is not None
-            else "todo"
+            else DeliveryStatus.TODO
         )
         item = drafts.write(
             kinds.BACKLOG_ITEM,
@@ -133,4 +134,4 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, draft_item.depends_on)
 
     tell_user(context, step, draft)
-    return {"current_stage": "backlog"}
+    return {}

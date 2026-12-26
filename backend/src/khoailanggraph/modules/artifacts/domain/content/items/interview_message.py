@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+
 
 class InterviewMessageContent(BaseModel):
     """One question or answer of an interview transcript.
@@ -21,6 +23,6 @@ class InterviewMessageContent(BaseModel):
     content: str
     iteration: int = Field(ge=0)
     topic: str | None
-    message_kind: str = "answer"
+    message_kind: ListedKey = ListedKey("answer")
     follows_up_on: str | None = None
     covers: list[str] = Field(default_factory=list)

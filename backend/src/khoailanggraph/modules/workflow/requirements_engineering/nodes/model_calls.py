@@ -2,7 +2,7 @@
 checked answer; with the small helpers that every node shares around the call."""
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Protocol
 
 import structlog
 from pydantic import BaseModel
@@ -16,8 +16,10 @@ from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering.context_recipes import (
     recipe_of,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
     AppliedDecision,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     DecisionResult,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
@@ -56,7 +58,20 @@ def log_decision(
     )
 
 
-def tell_user(context: RunContext, step: ReadingStep, output: Any) -> None:  # noqa: ANN401 - older than the rule
+class ReportedOutput(Protocol):
+    """An output that tells the user its notes and its report."""
+
+    @property
+    def report(self) -> str:
+        """What the step did, for the chat."""
+        ...
+
+    def first_notes(self, limit: int) -> list[dict[str, str]]:
+        """The first `limit` notes, in the order written."""
+        ...
+
+
+def tell_user(context: RunContext, step: ReadingStep, output: ReportedOutput) -> None:
     """What the node tells the user: its notes while it worked, then its report as a message."""
     step.add_notes(output.first_notes(context.limits.max_notes_per_answer))
     step.add_report(output.report)

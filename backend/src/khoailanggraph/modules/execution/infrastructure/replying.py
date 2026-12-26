@@ -27,6 +27,7 @@ from khoailanggraph.modules.assistant import (
     assistant_service,
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
+from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.runs.infrastructure import config as run_config_rules
@@ -40,7 +41,6 @@ from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, Thr
 from khoailanggraph.modules.workflow import (
     ASSISTANCE,
     MAIN_WORKFLOW,
-    RunConfig,
     latest_definition,
     stage_names,
 )
@@ -129,9 +129,9 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
                 workflow_version=latest_definition().version,
                 status=RunStatus.QUEUED,
                 current_stage=stage_names.INTENT_ROUTING,
-                run_config_json=json_bytes(resolved),
+                run_config_json=json_bytes(resolved.model_dump(mode="json")),
                 input_json=json_bytes(run_config_rules.choices_input(rows.choices)),
-                usage_json=json_bytes(service.ZERO_USAGE),
+                usage_json=json_bytes(zero_usage()),
             ),
         )
     except service.RunConflictError as conflict:
@@ -197,7 +197,7 @@ async def _reply_one(
         context.settings,
         context.assistant,
         context.clients,
-        RunConfig.model_validate(resolved),
+        resolved,
     )
     with walk_trace(run):
         outcome = await assistant_service.decide(session, asked, watcher)

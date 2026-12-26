@@ -15,6 +15,8 @@ from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
@@ -41,7 +43,7 @@ class RunWalk:
     journal: RunJournal
     changes: ChangeSet
     trace: WalkTrace
-    config: dict[str, object]
+    config: Mapping[str, object]
     limits: ExecutionConfig
     run_usage: Usage
     # What the user spent this month in other runs, and what they may spend.

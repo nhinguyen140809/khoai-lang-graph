@@ -5,8 +5,9 @@ retry, or from the last saved state when a stopped walker lost a step."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 
 from khoailanggraph.modules import workflow
@@ -31,19 +32,27 @@ from khoailanggraph.modules.workflow import (
     DirectiveSource,
     NodeId,
     REState,
+    ReviewBrief,
     make_initial_state,
 )
-from khoailanggraph.shared.database.json_bytes import read_list, read_object
+from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from sqlalchemy import ColumnElement
+
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
     from khoailanggraph.shared.random_ids import UUID
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
+# The questions of a review and the answers of the user, as their rows keep them.
+_ASKED = TypeAdapter(list[workflow.AskedQuestion])
+_ANSWERS = TypeAdapter(dict[str, workflow.QuestionAnswer])
 
 
 @dataclass
@@ -72,7 +81,7 @@ class StartingState:
             return self._retried_state(retried_from)
         return self._started_state()
 
-    def _user_messages(self, *where: Any) -> list[MessageRow]:  # noqa: ANN401 - older than the rule
+    def _user_messages(self, *where: ColumnElement[bool]) -> list[MessageRow]:
         """The messages of the user that match `where`, in the order they were sent."""
         return list(
             self.walk.session.scalars(
@@ -99,14 +108,13 @@ class StartingState:
         # first message is the idea itself, and later ones say what to do next.
         self.walk.give_to_router(sent)
         if not first_run:
-            cast("dict[str, Any]", state).update(
-                project_refs(self.walk.session, self.walk.changes.entries, self.walk.project.id)
-            )
+            refs = project_refs(self.walk.session, self.walk.changes.entries, self.walk.project.id)
+            state = workflow.checked_state({**state, **refs})
             state["current_stage"] = self.walk.run.current_stage
             state["start_at"] = INTENT_ROUTER
         return state
 
-    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
+    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0915, PLR0914 - older than the rule
         """The state after a checkpoint with the decision of the user in it, ready to walk on."""
         interrupt = self.walk.session.get(InterruptRow, interrupt_id)
         decision = self.walk.session.scalar(
@@ -119,9 +127,10 @@ class StartingState:
         if step is None or step.state_json is None:
             msg = "the step of the interrupt saved no state"
             raise ValueError(msg)
-        state = cast("REState", read_object(step.state_json))
+        state = workflow.checked_state(read_object(step.state_json))
         option = str(decision.option or "")
-        asked, given = read_list(interrupt.questions_json), read_object(decision.answers_json)
+        asked = _ASKED.validate_python(read_list(interrupt.questions_json))
+        given = _ANSWERS.validate_python(read_object(decision.answers_json))
         outcome = workflow.answered_outcome(
             NodeId(interrupt.node), option, decision.feedback, asked, given
         )
@@ -129,28 +138,22 @@ class StartingState:
         feedback = outcome["feedback"]
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
-        answers = read_object(decision.answers_json)
-        prompts = {
-            str(q.get("key")): str(q.get("prompt", q.get("key")))
-            for q in read_list(interrupt.questions_json)
-        }
+        prompts = {question["key"]: question["prompt"] for question in asked}
         clarifications = []
-        for key, answer in (answers or {}).items():
-            if not isinstance(answer, dict):
-                continue
-            text = answer.get("text") or ", ".join(answer.get("choice_keys") or [])
-            if not text and answer.get("number") is not None:
-                text = str(answer.get("number"))
+        for key, answer in given.items():
+            text = answer["text"] or ", ".join(answer["choice_keys"])
+            if not text and answer["number"] is not None:
+                text = str(answer["number"])
             if text:
-                clarifications.append(f"- {prompts.get(str(key), str(key))}: {text}")
+                clarifications.append(f"- {prompts.get(key, key)}: {text}")
         state["status"] = RunStatus.RUNNING
         state["interrupt_payload"] = None
-        chosen: dict[str, Any] = next(
-            (entry for entry in read_list(interrupt.options_json) if entry["key"] == option), {}
+        chosen: Mapping[str, object] = next(
+            (entry for entry in read_objects(interrupt.options_json) if entry["key"] == option), {}
         )
         self.walk.journal.user_id = decision.decided_by
         if chosen.get("approves"):
-            for ref in read_list(interrupt.artifacts_json):
+            for ref in read_objects(interrupt.artifacts_json):
                 self.walk.changes.approve_artifact(parse_artifact_id(str(ref["artifact_id"])))
             run_unit_of_work(self.walk.session).save(self.walk.changes, self.walk.journal)
         target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
@@ -179,11 +182,11 @@ class StartingState:
 
     def _state_to_walk_on(self, saved: bytes, node: NodeId) -> REState:
         """A stored state, ready to begin at a node."""
-        state = cast("REState", read_object(saved))
+        state = workflow.checked_state(read_object(saved))
         state["status"] = RunStatus.RUNNING
         state["error"] = None
         state["interrupt_payload"] = None
-        state["run_config"] = self.walk.config
+        state["run_config"] = dict(self.walk.config)
         state["start_at"] = node
         return state
 
@@ -288,10 +291,9 @@ def settle_asked_idea(
     text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
     if target == INTENT_ROUTER:
         briefs = dict(state.get("review_briefs", {}))
-        brief = dict(briefs.get(node, {}))
-        brief["answered_message"] = str(brief.get("message", "")) + (
-            text if clarifications else "\n\n(The user left the questions unanswered.)"
-        )
-        state["review_briefs"] = {**briefs, node: brief}
+        asked = briefs.get(node, ReviewBrief())
+        answers = text if clarifications else "\n\n(The user left the questions unanswered.)"
+        briefs[node] = {**asked, "answered_message": asked.get("message", "") + answers}
+        state["review_briefs"] = briefs
     elif clarifications:
         state["initial_intent"] = str(state.get("initial_intent", "")) + text

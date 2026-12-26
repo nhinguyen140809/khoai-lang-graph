@@ -11,6 +11,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
+from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 class TraceLinkRow(Base):
@@ -23,7 +24,7 @@ class TraceLinkRow(Base):
     project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
-    link_type: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    link_type: Mapped[LinkType] = mapped_column(String, nullable=False, index=True)
     source_item_id: Mapped[ItemId] = mapped_column(Uuid(), nullable=False, index=True)
     target_item_id: Mapped[ItemId] = mapped_column(Uuid(), nullable=False, index=True)
     target_version: Mapped[int] = mapped_column(Integer, nullable=False)
