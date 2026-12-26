@@ -7,10 +7,9 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import datetime
-    from uuid import UUID
 
     from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 
 class ProjectRepository(Protocol):
@@ -21,13 +20,13 @@ class ProjectRepository(Protocol):
         ...
 
     async def of_owner(
-        self, owner_id: UUID, status: ProjectStatus, last_activity_after: datetime | None
+        self, owner_id: UserId, status: ProjectStatus, last_activity_after: datetime | None
     ) -> Sequence[Project]:
         """The projects of an owner with a status that are not deleted, the latest activity
         first; only those with activity after a time when one is given."""
         ...
 
-    async def ids_of_owner(self, owner_id: UUID) -> Sequence[ProjectId]:
+    async def ids_of_owner(self, owner_id: UserId) -> Sequence[ProjectId]:
         """The ids of the projects of an owner that are not deleted, archived ones included."""
         ...
 

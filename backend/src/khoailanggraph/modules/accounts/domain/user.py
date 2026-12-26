@@ -11,7 +11,8 @@ from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
     from datetime import datetime
-    from uuid import UUID
+
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 class UserRole(StrEnum):
@@ -33,7 +34,7 @@ class User(SoftDeletable):
     """An account. The password is kept only as its hash; an account without one cannot sign in
     with a password."""
 
-    id: UUID
+    id: UserId
     email: str
     password_hash: str | None
     display_name: str

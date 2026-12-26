@@ -14,12 +14,13 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user import User
     from khoailanggraph.modules.accounts.domain.user_session import UserSession
     from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting, UserSettings
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 class UserReadRepository(Protocol):
     """The users, read only."""
 
-    async def by_id(self, user_id: UUID) -> User | None:
+    async def by_id(self, user_id: UserId) -> User | None:
         """The user of an id, deleted or not; None when there is none."""
         ...
 
@@ -47,7 +48,7 @@ class UserRepository(UserReadRepository, UserWriteRepository, Protocol):
 class SyncUserRepository(Protocol):
     """The users, for a caller that does not await."""
 
-    def by_id(self, user_id: UUID) -> User | None:
+    def by_id(self, user_id: UserId) -> User | None:
         """The user with this id, deleted or not; None when there is none."""
         ...
 
@@ -63,7 +64,7 @@ class UserSessionRepository(Protocol):
         """The live session of a token hash at `now`; None when there is none."""
         ...
 
-    async def live_of_user(self, user_id: UUID, now: datetime) -> Sequence[UserSession]:
+    async def live_of_user(self, user_id: UserId, now: datetime) -> Sequence[UserSession]:
         """The live sessions of a user at `now`, the most recently seen first."""
         ...
 
@@ -84,7 +85,7 @@ class UserSessionRepository(Protocol):
         """Revoke the unrevoked session of a token hash; True when there was one."""
         ...
 
-    async def revoke_others(self, user_id: UUID, kept_id: UUID | None, now: datetime) -> None:
+    async def revoke_others(self, user_id: UserId, kept_id: UUID | None, now: datetime) -> None:
         """Revoke every unrevoked session of a user but `kept_id`."""
         ...
 
@@ -92,7 +93,7 @@ class UserSessionRepository(Protocol):
 class UserSettingsReadRepository(Protocol):
     """The settings of the users, read only."""
 
-    async def of_user(self, user_id: UUID) -> UserSettings | None:
+    async def of_user(self, user_id: UserId) -> UserSettings | None:
         """The settings of a user; None for a user who has none yet."""
         ...
 
@@ -116,7 +117,7 @@ class UserSettingsRepository(UserSettingsReadRepository, UserSettingsWriteReposi
 class ModelSettingReadRepository(Protocol):
     """The model each user chose for each agent role, read only."""
 
-    async def of_user(self, user_id: UUID) -> Sequence[ModelSetting]:
+    async def of_user(self, user_id: UserId) -> Sequence[ModelSetting]:
         """The model settings of a user, by agent role."""
         ...
 
@@ -124,7 +125,7 @@ class ModelSettingReadRepository(Protocol):
 class ModelSettingWriteRepository(Protocol):
     """The model each user chose for each agent role, written."""
 
-    async def replace(self, user_id: UUID, model_settings: Sequence[ModelSetting]) -> None:
+    async def replace(self, user_id: UserId, model_settings: Sequence[ModelSetting]) -> None:
         """Replace every model setting of a user with these."""
         ...
 

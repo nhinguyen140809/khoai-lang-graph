@@ -15,11 +15,12 @@ from khoailanggraph.platform.clock import utcnow
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from datetime import datetime
-    from uuid import UUID
 
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
+
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 def month_bounds(month: str | None = None) -> tuple[datetime, datetime]:
@@ -31,7 +32,7 @@ def month_bounds(month: str | None = None) -> tuple[datetime, datetime]:
     return calendar_months.month_bounds(now.year, now.month)
 
 
-def runs_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Select[Any]:
+def runs_of_user_in(user_id: UserId, start: datetime, end: datetime) -> Select[Any]:
     """The runs the user started in a period of time, by the time they were created."""
     return select(RunRow).where(
         RunRow.started_by == user_id,
@@ -48,7 +49,9 @@ def total_usage(runs: list[RunRow]) -> Usage:
     return total
 
 
-def _reply_costs_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Select[ReplyCostRow]:
+def _reply_costs_of_user_in(
+    user_id: UserId, start: datetime, end: datetime
+) -> Select[ReplyCostRow]:
     return select(ReplyCostRow).where(
         ReplyCostRow.user_id == user_id,
         ReplyCostRow.created_at >= start.replace(tzinfo=None),
@@ -57,7 +60,7 @@ def _reply_costs_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Se
 
 
 async def reply_costs_in(
-    session: AsyncSession, user_id: UUID, start: datetime, end: datetime
+    session: AsyncSession, user_id: UserId, start: datetime, end: datetime
 ) -> list[ReplyCostRow]:
     """The messages the assistant replied to for the user in a period of time."""
     return list((await session.scalars(_reply_costs_of_user_in(user_id, start, end))).all())
@@ -68,7 +71,7 @@ def _cost_of_replies(costs: Iterable[ReplyCostRow]) -> float:
 
 
 async def assistant_spend_of(
-    session: AsyncSession, user_id: UUID, start: datetime, end: datetime
+    session: AsyncSession, user_id: UserId, start: datetime, end: datetime
 ) -> float:
     """What the assistant cost this user in the period.
 

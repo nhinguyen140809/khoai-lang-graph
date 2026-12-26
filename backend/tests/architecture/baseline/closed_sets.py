@@ -4,7 +4,6 @@ bare `str`, as `module.owner.name`."""
 BARE_STR_FIELDS: set[str] = {
     "modules.workflow.requirements_engineering.checkpoints.make_checkpoint.artifact_kind",
     "modules.workflow.requirements_engineering.corpus_search.task_messages.intent",
-    "modules.workflow.requirements_engineering.nodes.interviews.set_interview_status.status",
     "modules.workflow.requirements_engineering.outputs.NewPersona.stakeholder_type",
     "modules.workflow.requirements_engineering.outputs.NewSource.source_type",
     "modules.workflow.requirements_engineering.persona_outputs.NewPersonaV2.stakeholder_type",
@@ -33,8 +32,6 @@ BARE_STR_FIELDS: set[str] = {
     "modules.artifacts.infrastructure.service.search_project_items.review_status",
     "features.assistant.tools.documents.latest_artifact.kind",
     "modules.exports.infrastructure.schemas.ExportBody.format",
-    "modules.execution.infrastructure.journal.RunJournal.emit.event_type",
-    "modules.runs.infrastructure.tables.RunEventRow.type",
     "modules.runs.infrastructure.schemas.ArtifactRef.kind",
     "modules.runs.infrastructure.schemas.Directive.kind",
     "modules.runs.infrastructure.schemas.DirectiveItem.role",

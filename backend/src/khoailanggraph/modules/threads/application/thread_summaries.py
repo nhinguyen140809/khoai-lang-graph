@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.threads.domain.repositories import ThreadReadRepository
     from khoailanggraph.modules.threads.domain.thread import Thread
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
     from khoailanggraph.shared.types.run_status import RunStatus
 
 
@@ -56,7 +56,7 @@ class ThreadSummaries:
         self._runs = runs
 
     async def of_project(
-        self, project_id: ProjectId, user_id: UUID, *, cursor: int, limit: int
+        self, project_id: ProjectId, user_id: UserId, *, cursor: int, limit: int
     ) -> ThreadSummaryPage:
         """The threads of a project that the user may open, the latest message first; `not_found`
         for any other project."""
@@ -65,7 +65,7 @@ class ThreadSummaries:
         return await self._summaries_of(page)
 
     async def of_user(
-        self, user_id: UUID, project_id: ProjectId | None, *, cursor: int, limit: int
+        self, user_id: UserId, project_id: ProjectId | None, *, cursor: int, limit: int
     ) -> ThreadSummaryPage:
         """The threads of every project that the user may open, or of one of them, the latest
         message first. A project that the user may not open has no thread here."""

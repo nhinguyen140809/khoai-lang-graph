@@ -16,6 +16,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.shared.agents.context import Recipe, SectionRule, Stability
 from khoailanggraph.shared.types.agent_role import AgentRole
 
@@ -57,19 +58,19 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
         AgentRole(recipe.name): recipe
         for recipe in (
             _recipe(
-                AgentRole("planner"),
+                agent_roles.PLANNER,
                 _QUESTIONS,
                 (),
                 ("intent", "directive", "current_plan", "task"),
             ),
             _recipe(
-                AgentRole("corpus_builder"),
+                agent_roles.CORPUS_BUILDER,
                 _LANGUAGE,
                 ("intent", "plan", "target_sources_num"),
                 ("current_sources", "directive", "search_results"),
             ),
             _recipe(
-                AgentRole("stakeholder_miner"),
+                agent_roles.STAKEHOLDER_MINER,
                 _LANGUAGE,
                 ("intent", "known_groups"),
                 ("source", "document"),
@@ -77,13 +78,13 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
             # The observations come before the aspects in the prompt. They change only when the
             # miner runs again, never between two rounds of the generator.
             _recipe(
-                AgentRole("persona_generator"),
+                agent_roles.PERSONA_GENERATOR,
                 _QUESTIONS,
                 ("intent", "plan", "observations", "aspects", "faces"),
                 ("target_personas_num", "current_personas", "decisions", "task"),
             ),
             _recipe(
-                AgentRole("interviewer"),
+                agent_roles.INTERVIEWER,
                 _LANGUAGE,
                 ("plan", "max_turns"),
                 (
@@ -98,20 +99,20 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                 COMMENTS,
             ),
             _recipe(
-                AgentRole("persona_agent"),
+                agent_roles.PERSONA_AGENT,
                 _LANGUAGE,
                 (),
                 ("persona", "knowledge", "conversation", "question"),
                 COMMENTS | USER_MESSAGES,
             ),
             _recipe(
-                AgentRole("analyst"),
+                agent_roles.ANALYST,
                 _CHOICES,
                 ("topics", "personas"),
                 ("transcripts", "current_analysis", "directive"),
             ),
             _recipe(
-                AgentRole("requirement_engineer"),
+                agent_roles.REQUIREMENT_ENGINEER,
                 _QUESTIONS,
                 (
                     "analyzed_requirements",
@@ -123,20 +124,20 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                 ("current_specification", "directive", "task"),
             ),
             _recipe(
-                AgentRole("backlog_manager"),
+                agent_roles.BACKLOG_MANAGER,
                 _LANGUAGE,
                 ("specification",),
                 ("current_backlog", "directive"),
             ),
             _recipe(
-                AgentRole("validator"),
+                agent_roles.VALIDATOR,
                 ("categories", "output_language"),
                 (),
                 ("specification", "backlog", "open_issues", "iteration"),
                 COMMENTS,
             ),
             _recipe(
-                AgentRole("intent_router"),
+                agent_roles.INTENT_ROUTER,
                 _CHOICES,
                 ("project",),
                 ("specification", "backlog", "history", "messages", "missing_keys"),

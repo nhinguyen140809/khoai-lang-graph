@@ -506,7 +506,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution` |
 | `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu |
 | `settings/` | `shared/settings` |
-| `integrations/` (1 file chết) | xóa |
+| `integrations/` (1 file chết) | xóa. Đã xóa |
 
 ### 7.1 Hàm của `nodes.py` và `service.py` đi về đâu
 

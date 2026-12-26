@@ -8,13 +8,11 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.threads.domain import messages
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadStatus
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid, invalid_state
 from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.threads.application.ports import (
         ProjectAccessGuard,
         UnfinishedThreadRuns,
@@ -57,7 +55,7 @@ class Threads:
         self._clock = clock
         self._new_id = new_id
 
-    async def create(self, project_id: ProjectId, user_id: UUID) -> Thread:
+    async def create(self, project_id: ProjectId, user_id: UserId) -> Thread:
         """Create an empty thread of a project that the user may open; its first message later
         fills it. A project that the user may not open raises `not_found`."""
         await self._ensure_project_open(project_id, user_id)

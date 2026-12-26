@@ -12,13 +12,15 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
+    from khoailanggraph.shared.types.aggregate_ids import UserId
+
 
 @dataclass(slots=True, kw_only=True)
 class UserSession:
     """One sign-in of a user. The raw token is never kept, only its hash."""
 
     id: UUID
-    user_id: UUID
+    user_id: UserId
     token_hash: str
     expires_at: datetime
     last_seen_at: datetime

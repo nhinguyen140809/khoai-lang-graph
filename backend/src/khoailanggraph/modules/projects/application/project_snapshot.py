@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
@@ -26,7 +26,7 @@ class ProjectSnapshot:
     """A project that is not deleted, as it was when it was read."""
 
     id: ProjectId
-    owner_id: UUID
+    owner_id: UserId
     name: str | None
     description: str | None
     status: ProjectStatus

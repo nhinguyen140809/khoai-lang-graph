@@ -28,8 +28,9 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId, ThreadId
+from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 # A thread has at most one unfinished run of each workflow.
@@ -63,7 +64,7 @@ class RunRow(Base):  # noqa: D101 - older than the rule
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
     number: Mapped[int] = mapped_column(Integer, nullable=False)
-    started_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
+    started_by: Mapped[UserId] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     workflow_name: Mapped[str] = mapped_column(String, nullable=False)
     workflow_version: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[RunStatus] = mapped_column(
@@ -118,7 +119,7 @@ class RunEventRow(Base):  # noqa: D101 - older than the rule
     )
     sequence: Mapped[int] = mapped_column(Integer, primary_key=True)
     step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
-    type: Mapped[str] = mapped_column(String, nullable=False)
+    type: Mapped[RunEventType] = mapped_column(StrEnumType(RunEventType), nullable=False)
     data_json: Mapped[bytes] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False, index=True
@@ -151,7 +152,7 @@ class HumanDecisionRow(Base):  # noqa: D101 - older than the rule
         Uuid(), ForeignKey("interrupts.id"), nullable=False, unique=True
     )
     run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
-    decided_by: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    decided_by: Mapped[UserId | None] = mapped_column(Uuid(), nullable=True)
     option: Mapped[str | None] = mapped_column(String, nullable=True)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     answers_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)

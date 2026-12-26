@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.documents.application.ports import ProjectAccessCheck
     from khoailanggraph.modules.documents.domain.document import UploadedDocument
     from khoailanggraph.modules.documents.domain.repositories import DocumentReadRepository
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 class DocumentAccess:
@@ -24,7 +25,7 @@ class DocumentAccess:
         self._repository = repository
         self._can_open_project = can_open_project
 
-    async def open_document(self, document_id: UUID, user_id: UUID) -> UploadedDocument:
+    async def open_document(self, document_id: UUID, user_id: UserId) -> UploadedDocument:
         """The live document, when the user may open its project; `not_found` otherwise, with the
         same message for a document of a project that the user may not open as for an unknown id."""
         document = await self._repository.by_id(document_id)

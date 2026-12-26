@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.settings import RunSettings
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId
+    from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
     from khoailanggraph.shared.types.model_id import ModelId
 
 
@@ -303,7 +303,7 @@ async def undeliver_pending(session: AsyncSession, thread_id: ThreadId) -> None:
         message.delivery = MessageDelivery.UNDELIVERED
 
 
-async def ensure_budget(session: AsyncSession, user_id: UUID, settings: RunSettings) -> None:
+async def ensure_budget(session: AsyncSession, user_id: UserId, settings: RunSettings) -> None:
     """Answer `429 budget_exceeded` when the month of the user has no budget left for more work;
     a user with no budget of their own has the default."""
     own = await accounts_facade(session).monthly_budget_usd(user_id)

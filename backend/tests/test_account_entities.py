@@ -10,6 +10,7 @@ import pytest
 
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import Theme, default_settings
+from khoailanggraph.shared.types.aggregate_ids import UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
@@ -18,7 +19,7 @@ LATER = CREATED_AT + timedelta(days=1)
 
 def _user(*, deleted_at: datetime | None = None) -> User:
     return User(
-        id=uuid4(),
+        id=UserId(uuid4()),
         email="linh@example.com",
         password_hash="hash",
         display_name="Linh",
@@ -77,7 +78,7 @@ def test_a_deleted_user_takes_no_change(change: object) -> None:
 
 
 def test_settings_move_the_time_of_the_last_change_only_when_one_differs() -> None:
-    settings = default_settings(uuid4(), CREATED_AT)
+    settings = default_settings(UserId(uuid4()), CREATED_AT)
 
     unchanged = settings.change({"theme": Theme.SYSTEM}, LATER)
     changed = settings.change({"theme": Theme.DARK, "notify_on_interrupt": True}, LATER)

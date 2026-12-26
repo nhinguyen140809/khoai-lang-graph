@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.faces import age_tag_of, sanitize_face
+from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -135,5 +136,5 @@ def persona_content(
         }
         for score in persona.scores
     ]
-    content["interview_status"] = "not_started"
+    content["interview_status"] = InterviewStatus.NOT_STARTED
     return content

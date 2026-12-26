@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, Protocol
-from uuid import UUID
 
 from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
@@ -20,13 +19,14 @@ if TYPE_CHECKING:
         SourceDocument,
         TraceabilityMatrix,
     )
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 # The export templates of the workflow definition in use, by their key.
 type ExportTemplates = Callable[[], Mapping[str, ExportTemplate]]
 
 # The check of whether a user, the second argument, may open a project, the first one.
-type ProjectAccessCheck = Callable[[ProjectId, UUID], Awaitable[bool]]
+type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]
 
 
 class ProjectDocuments(Protocol):

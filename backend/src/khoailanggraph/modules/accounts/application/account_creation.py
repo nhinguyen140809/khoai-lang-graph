@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import default_settings
+from khoailanggraph.shared.types.aggregate_ids import UserId
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.repositories import (
@@ -41,7 +42,7 @@ class AccountCreation:
         signs in without a password."""
         now = self._clock()
         user = User(
-            id=self._new_id(),
+            id=UserId(self._new_id()),
             email=email,
             password_hash=password_hash,
             display_name=display_name,

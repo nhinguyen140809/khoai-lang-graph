@@ -21,6 +21,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.numbering import next_number
 from khoailanggraph.platform.origin import Actor, Origin
+from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -29,7 +30,13 @@ if TYPE_CHECKING:
 
     from khoailanggraph.platform.ids import UUID
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, RunId, ThreadId
+    from khoailanggraph.shared.types.aggregate_ids import (
+        ArtifactId,
+        ItemId,
+        RunId,
+        ThreadId,
+        UserId,
+    )
 
 # The kinds of note a step may keep. `thinking` is not one of them: no output model produces it,
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here
@@ -63,7 +70,7 @@ class RunJournal(ChangeJournal):
         session: Session,
         *,
         run_id: RunId | None = None,
-        user_id: UUID | None = None,
+        user_id: UserId | None = None,
         thread_id: ThreadId | None = None,
     ) -> None:
         self.session = session
@@ -105,7 +112,11 @@ class RunJournal(ChangeJournal):
                 continue
             known.add((fields["kind"], fields["text"]))
             kept.append({**fields, "created_at": utcnow().isoformat()})
-            self.emit("step_note", {"step_id": str(self.step_id), **fields}, step_id=self.step_id)
+            self.emit(
+                RunEventType.STEP_NOTE,
+                {"step_id": str(self.step_id), **fields},
+                step_id=self.step_id,
+            )
         step.notes_json = json_bytes(kept)
         self.session.flush()
 
@@ -149,7 +160,9 @@ class RunJournal(ChangeJournal):
             return Origin(actor=Actor.USER, user_id=self.user_id, run_id=self.run_id)
         return Origin.of_agent(self.agent_role, self.run_id, self.step_id)
 
-    def emit(self, event_type: str, data: dict[str, object], *, step_id: UUID | None = None) -> int:
+    def emit(
+        self, event_type: RunEventType, data: dict[str, object], *, step_id: UUID | None = None
+    ) -> int:
         """Append one event to the log of the run, for a step or (without one) for the whole
         run, and return its sequence; a journal without a run keeps none."""
         if self.run_id is None:
@@ -167,7 +180,7 @@ class RunJournal(ChangeJournal):
         self.session.flush()
         return sequence
 
-    def tell(self, event: str, data: dict[str, object]) -> None:
+    def tell(self, event: RunEventType, data: dict[str, object]) -> None:
         """One event of the step that writes."""
         self.emit(event, data, step_id=self.step_id)
 

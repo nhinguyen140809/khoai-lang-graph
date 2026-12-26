@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from langgraph.graph import END, START, StateGraph
 
 from khoailanggraph.modules.workflow.application.run_context import RunContext
-from khoailanggraph.modules.workflow.requirements_engineering import routing
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering.checkpoints import (
     ask_analysis,
     ask_message,
@@ -89,26 +89,26 @@ class GraphNode(Protocol):
 
 NODE_NAMES = (
     "__start__",
-    "planner",
-    "corpus_builder",
-    "stakeholder_miner",
-    "persona_generator",
-    "checkpoint_plan",
-    "ask_personas",
-    "checkpoint_personas",
-    "interviewer",
-    "persona_agent",
-    "analyst",
-    "rework_elicitation",
-    "ask_analysis",
-    "checkpoint_analysis",
-    "requirement_engineer",
-    "ask_spec",
-    "checkpoint_spec",
-    "backlog_manager",
-    "validator",
-    "intent_router",
-    "ask_message",
+    node_ids.PLANNER,
+    node_ids.CORPUS_BUILDER,
+    node_ids.STAKEHOLDER_MINER,
+    node_ids.PERSONA_GENERATOR,
+    node_ids.CHECKPOINT_PLAN,
+    node_ids.ASK_PERSONAS,
+    node_ids.CHECKPOINT_PERSONAS,
+    node_ids.INTERVIEWER,
+    node_ids.PERSONA_AGENT,
+    node_ids.ANALYST,
+    node_ids.REWORK_ELICITATION,
+    node_ids.ASK_ANALYSIS,
+    node_ids.CHECKPOINT_ANALYSIS,
+    node_ids.REQUIREMENT_ENGINEER,
+    node_ids.ASK_SPEC,
+    node_ids.CHECKPOINT_SPEC,
+    node_ids.BACKLOG_MANAGER,
+    node_ids.VALIDATOR,
+    node_ids.INTENT_ROUTER,
+    node_ids.ASK_MESSAGE,
     "__end__",
 )
 
@@ -133,26 +133,26 @@ def build_re_graph(  # noqa: PLR0915 - older than the rule
     """Assemble and compile the workflow graph, with an optional checkpointer."""
     builder = StateGraph(REState, context_schema=RunContext)
 
-    builder.add_node("planner", _given_context(planner_node))
-    builder.add_node("corpus_builder", _given_context(corpus_builder_node))
-    builder.add_node("stakeholder_miner", _given_context(stakeholder_miner_node))
-    builder.add_node("persona_generator", _given_context(persona_generator_node))
-    builder.add_node("checkpoint_plan", _given_context(checkpoint_plan))
-    builder.add_node("ask_personas", _given_context(ask_personas))
-    builder.add_node("checkpoint_personas", _given_context(checkpoint_personas))
-    builder.add_node("interviewer", _given_context(interviewer_node))
-    builder.add_node("persona_agent", _given_context(persona_agent_node))
-    builder.add_node("analyst", _given_context(analyst_node))
-    builder.add_node("rework_elicitation", _given_context(rework_elicitation_node))
-    builder.add_node("ask_analysis", _given_context(ask_analysis))
-    builder.add_node("checkpoint_analysis", _given_context(checkpoint_analysis))
-    builder.add_node("requirement_engineer", _given_context(requirement_engineer_node))
-    builder.add_node("ask_spec", _given_context(ask_spec))
-    builder.add_node("checkpoint_spec", _given_context(checkpoint_spec))
-    builder.add_node("backlog_manager", _given_context(backlog_manager_node))
-    builder.add_node("validator", _given_context(validator_node))
-    builder.add_node("intent_router", _given_context(intent_router_node))
-    builder.add_node("ask_message", _given_context(ask_message))
+    builder.add_node(node_ids.PLANNER, _given_context(planner_node))
+    builder.add_node(node_ids.CORPUS_BUILDER, _given_context(corpus_builder_node))
+    builder.add_node(node_ids.STAKEHOLDER_MINER, _given_context(stakeholder_miner_node))
+    builder.add_node(node_ids.PERSONA_GENERATOR, _given_context(persona_generator_node))
+    builder.add_node(node_ids.CHECKPOINT_PLAN, _given_context(checkpoint_plan))
+    builder.add_node(node_ids.ASK_PERSONAS, _given_context(ask_personas))
+    builder.add_node(node_ids.CHECKPOINT_PERSONAS, _given_context(checkpoint_personas))
+    builder.add_node(node_ids.INTERVIEWER, _given_context(interviewer_node))
+    builder.add_node(node_ids.PERSONA_AGENT, _given_context(persona_agent_node))
+    builder.add_node(node_ids.ANALYST, _given_context(analyst_node))
+    builder.add_node(node_ids.REWORK_ELICITATION, _given_context(rework_elicitation_node))
+    builder.add_node(node_ids.ASK_ANALYSIS, _given_context(ask_analysis))
+    builder.add_node(node_ids.CHECKPOINT_ANALYSIS, _given_context(checkpoint_analysis))
+    builder.add_node(node_ids.REQUIREMENT_ENGINEER, _given_context(requirement_engineer_node))
+    builder.add_node(node_ids.ASK_SPEC, _given_context(ask_spec))
+    builder.add_node(node_ids.CHECKPOINT_SPEC, _given_context(checkpoint_spec))
+    builder.add_node(node_ids.BACKLOG_MANAGER, _given_context(backlog_manager_node))
+    builder.add_node(node_ids.VALIDATOR, _given_context(validator_node))
+    builder.add_node(node_ids.INTENT_ROUTER, _given_context(intent_router_node))
+    builder.add_node(node_ids.ASK_MESSAGE, _given_context(ask_message))
 
     builder.add_conditional_edges(
         START,
@@ -160,79 +160,89 @@ def build_re_graph(  # noqa: PLR0915 - older than the rule
         [name for name in NODE_NAMES if name not in {"__start__", "__end__"}],
     )
     builder.add_conditional_edges(
-        "intent_router",
+        node_ids.INTENT_ROUTER,
         routing.route_after_intent_router,
         [
-            "planner",
-            "corpus_builder",
-            "persona_generator",
-            "interviewer",
-            "analyst",
-            "requirement_engineer",
-            "backlog_manager",
-            "ask_message",
+            node_ids.PLANNER,
+            node_ids.CORPUS_BUILDER,
+            node_ids.PERSONA_GENERATOR,
+            node_ids.INTERVIEWER,
+            node_ids.ANALYST,
+            node_ids.REQUIREMENT_ENGINEER,
+            node_ids.BACKLOG_MANAGER,
+            node_ids.ASK_MESSAGE,
             END,
         ],
     )
     builder.add_conditional_edges(
-        "ask_message", routing.route_after_ask_message, ["intent_router", END]
+        node_ids.ASK_MESSAGE, routing.route_after_ask_message, [node_ids.INTENT_ROUTER, END]
     )
     builder.add_conditional_edges(
-        "planner", routing.route_after_planner, ["checkpoint_plan", "corpus_builder", END]
+        node_ids.PLANNER,
+        routing.route_after_planner,
+        [node_ids.CHECKPOINT_PLAN, node_ids.CORPUS_BUILDER, END],
     )
-    builder.add_conditional_edges("checkpoint_plan", routing.route_after_plan, ["planner", END])
-    builder.add_edge("corpus_builder", "stakeholder_miner")
-    builder.add_edge("stakeholder_miner", "persona_generator")
     builder.add_conditional_edges(
-        "persona_generator",
+        node_ids.CHECKPOINT_PLAN, routing.route_after_plan, [node_ids.PLANNER, END]
+    )
+    builder.add_edge(node_ids.CORPUS_BUILDER, node_ids.STAKEHOLDER_MINER)
+    builder.add_edge(node_ids.STAKEHOLDER_MINER, node_ids.PERSONA_GENERATOR)
+    builder.add_conditional_edges(
+        node_ids.PERSONA_GENERATOR,
         routing.route_after_persona_generator,
-        ["ask_personas", "checkpoint_personas", END],
+        [node_ids.ASK_PERSONAS, node_ids.CHECKPOINT_PERSONAS, END],
     )
     builder.add_conditional_edges(
-        "ask_personas", routing.route_after_ask_personas, ["persona_generator", END]
+        node_ids.ASK_PERSONAS, routing.route_after_ask_personas, [node_ids.PERSONA_GENERATOR, END]
     )
     builder.add_conditional_edges(
-        "checkpoint_personas",
+        node_ids.CHECKPOINT_PERSONAS,
         routing.route_after_personas,
-        ["interviewer", "analyst", "intent_router", END],
+        [node_ids.INTERVIEWER, node_ids.ANALYST, node_ids.INTENT_ROUTER, END],
     )
     builder.add_conditional_edges(
-        "interviewer",
+        node_ids.INTERVIEWER,
         routing.route_after_interviewer,
-        ["persona_agent", "analyst", END],
+        [node_ids.PERSONA_AGENT, node_ids.ANALYST, END],
     )
-    builder.add_edge("persona_agent", "interviewer")
+    builder.add_edge(node_ids.PERSONA_AGENT, node_ids.INTERVIEWER)
     builder.add_conditional_edges(
-        "analyst",
+        node_ids.ANALYST,
         routing.route_after_analyst,
-        ["rework_elicitation", "ask_analysis", END],
+        [node_ids.REWORK_ELICITATION, node_ids.ASK_ANALYSIS, END],
     )
     builder.add_conditional_edges(
-        "ask_analysis", routing.route_after_ask_analysis, ["checkpoint_analysis", END]
+        node_ids.ASK_ANALYSIS, routing.route_after_ask_analysis, [node_ids.CHECKPOINT_ANALYSIS, END]
     )
-    builder.add_edge("rework_elicitation", "interviewer")
+    builder.add_edge(node_ids.REWORK_ELICITATION, node_ids.INTERVIEWER)
     builder.add_conditional_edges(
-        "checkpoint_analysis",
+        node_ids.CHECKPOINT_ANALYSIS,
         routing.route_after_analysis,
-        ["requirement_engineer", "analyst", "rework_elicitation", "intent_router", END],
+        [
+            node_ids.REQUIREMENT_ENGINEER,
+            node_ids.ANALYST,
+            node_ids.REWORK_ELICITATION,
+            node_ids.INTENT_ROUTER,
+            END,
+        ],
     )
     builder.add_conditional_edges(
-        "requirement_engineer",
+        node_ids.REQUIREMENT_ENGINEER,
         routing.route_after_requirement_engineer,
-        ["ask_spec", "checkpoint_spec", END],
+        [node_ids.ASK_SPEC, node_ids.CHECKPOINT_SPEC, END],
     )
     builder.add_conditional_edges(
-        "ask_spec", routing.route_after_ask_spec, ["requirement_engineer", END]
+        node_ids.ASK_SPEC, routing.route_after_ask_spec, [node_ids.REQUIREMENT_ENGINEER, END]
     )
     builder.add_conditional_edges(
-        "checkpoint_spec",
+        node_ids.CHECKPOINT_SPEC,
         routing.route_after_spec,
-        ["backlog_manager", "requirement_engineer", "intent_router", END],
+        [node_ids.BACKLOG_MANAGER, node_ids.REQUIREMENT_ENGINEER, node_ids.INTENT_ROUTER, END],
     )
-    builder.add_edge("backlog_manager", "validator")
+    builder.add_edge(node_ids.BACKLOG_MANAGER, node_ids.VALIDATOR)
     builder.add_conditional_edges(
-        "validator",
+        node_ids.VALIDATOR,
         routing.route_after_validator,
-        [END, "requirement_engineer"],
+        [END, node_ids.REQUIREMENT_ENGINEER],
     )
     return builder.compile(checkpointer=checkpointer)

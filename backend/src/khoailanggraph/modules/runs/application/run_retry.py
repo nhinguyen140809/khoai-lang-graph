@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.domain.run import NewRun
-from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
 from khoailanggraph.shared.types.errors import field_invalid, run_already_active
 
 if TYPE_CHECKING:
@@ -46,7 +46,7 @@ class RunRetry:
         self._settings = settings
         self._new_id = new_id
 
-    async def retry(self, run: Run, user_id: UUID, from_step_id: UUID) -> Run:
+    async def retry(self, run: Run, user_id: UserId, from_step_id: UUID) -> Run:
         """The queued run that retries `run` from the step `from_step_id`, with its settings
         resolved now from what the sender chose for `run`.
 

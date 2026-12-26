@@ -22,7 +22,7 @@ from khoailanggraph.modules.runs.infrastructure.config import choices_input, cho
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.jobs import JobHandler, enqueue
 from khoailanggraph.platform.json_bytes import json_bytes
-from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.types.aggregate_ids import RunId, parse_user_id
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -105,7 +105,7 @@ async def _start_reply(session: AsyncSession, job: ReplyJob) -> None:  # noqa: R
 def _reply_job_of(claim: Claim) -> ReplyJob:
     payload = claim.payload
     return ReplyJob(
-        user_id=UUID(str(payload["user_id"])),
+        user_id=parse_user_id(str(payload["user_id"])),
         message_id=UUID(str(payload["message_id"])),
         run_id=RunId(UUID(str(payload["run_id"]))),
         choices=choices_of(json_bytes(payload["input"])),

@@ -26,10 +26,11 @@ from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.types.errors import ErrorCode, idempotency_conflict, unauthenticated
 
 if TYPE_CHECKING:
-    import uuid
     from datetime import timedelta
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 OTHER_REQUEST = "The key was used for another request."
@@ -62,7 +63,7 @@ async def keyed(request: Request) -> KeyedRequest:
 
 
 async def find_response(
-    session: AsyncSession, user_id: uuid.UUID, request: KeyedRequest
+    session: AsyncSession, user_id: UserId, request: KeyedRequest
 ) -> tuple[int, Any] | None:
     """The status and body stored for this key, when it was used for this request within the
     lifetime of a key; None when the key is absent, unknown or expired. A key stored before the
@@ -85,7 +86,7 @@ async def find_response(
 
 async def store_response(
     session: AsyncSession,
-    user_id: uuid.UUID,
+    user_id: UserId,
     request: KeyedRequest,
     status: int,
     body: object,
@@ -112,7 +113,7 @@ class IdempotentRequest:
 
     keyed: KeyedRequest
     session: AsyncSession
-    user_id: uuid.UUID
+    user_id: UserId
 
     async def replay(self) -> JSONResponse | None:
         """The stored response when the request repeats one that carried the same key."""

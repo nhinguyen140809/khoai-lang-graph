@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
     from fastapi import Request
 
+    from khoailanggraph.shared.types.aggregate_ids import UserId
+
 
 def set_request_id(request: Request, request_id: str) -> None:
     """Keep the id given to the request."""
@@ -29,7 +31,7 @@ def request_id_of(request: Request) -> str | None:
 class SignedInUser:
     """Who sent a request: the id of the user and the id of the session they signed in with."""
 
-    id: UUID
+    id: UserId
     session_id: UUID
 
 
@@ -44,7 +46,7 @@ def signed_in_user_of(request: Request) -> SignedInUser | None:
     return value if isinstance(value, SignedInUser) else None
 
 
-def user_id_of(request: Request) -> UUID | None:
+def user_id_of(request: Request) -> UserId | None:
     """The id of the signed-in user of the request; None without one."""
     user = signed_in_user_of(request)
     return None if user is None else user.id

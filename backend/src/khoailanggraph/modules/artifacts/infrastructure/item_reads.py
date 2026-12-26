@@ -17,12 +17,10 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemR
 from khoailanggraph.modules.artifacts.infrastructure.views import entry_title
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, UserId
 
 
 class SqlItemDirectory(ItemDirectory, ItemAccess):
@@ -63,11 +61,11 @@ class SqlItemDirectory(ItemDirectory, ItemAccess):
         """What the item is called: its title field, else its key."""
         return entry_title(item)
 
-    async def check_item_open(self, item_id: ItemId, user_id: UUID) -> None:
+    async def check_item_open(self, item_id: ItemId, user_id: UserId) -> None:
         """Raise not found unless the item, live or deleted, is in a project the user opens."""
         await access.owned_item(self._session, item_id, user_id, deleted=True)
 
-    async def check_artifact_open(self, artifact_id: ArtifactId, user_id: UUID) -> None:
+    async def check_artifact_open(self, artifact_id: ArtifactId, user_id: UserId) -> None:
         """Raise not found unless the live artifact is in a project the user opens."""
         await access.owned_artifact(self._session, artifact_id, user_id)
 

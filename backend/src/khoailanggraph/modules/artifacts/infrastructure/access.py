@@ -11,14 +11,12 @@ from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, UserId
 
 
-async def owned_artifact(db: AsyncSession, artifact_id: ArtifactId, user_id: UUID) -> ArtifactRow:
+async def owned_artifact(db: AsyncSession, artifact_id: ArtifactId, user_id: UserId) -> ArtifactRow:
     """The live artifact of a project of the user."""
     row = await db.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
@@ -28,7 +26,7 @@ async def owned_artifact(db: AsyncSession, artifact_id: ArtifactId, user_id: UUI
 
 
 async def owned_item(
-    db: AsyncSession, item_id: ItemId, user_id: UUID, *, deleted: bool = False
+    db: AsyncSession, item_id: ItemId, user_id: UserId, *, deleted: bool = False
 ) -> ArtifactItemRow:
     """The item of a project of the user; `deleted` also reads a soft-deleted item, at an old
     version."""
@@ -39,6 +37,6 @@ async def owned_item(
     return row
 
 
-async def artifact_of(db: AsyncSession, item: ArtifactItemRow, user_id: UUID) -> ArtifactRow:
+async def artifact_of(db: AsyncSession, item: ArtifactItemRow, user_id: UserId) -> ArtifactRow:
     """The artifact that holds an item of the user."""
     return await owned_artifact(db, item.artifact_id, user_id)

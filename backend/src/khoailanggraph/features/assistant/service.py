@@ -52,8 +52,6 @@ from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.agents.context import ContextBuilder
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.assistant.watcher import Watcher
@@ -61,7 +59,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.workflow import RunConfig
     from khoailanggraph.settings import AssistantSettings, RunSettings
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
 
 logger = structlog.get_logger(__name__)
 
@@ -161,7 +159,7 @@ class Asked:
     project: ProjectSnapshot
     thread: ThreadRow
     content: str
-    user_id: UUID
+    user_id: UserId
     settings: RunSettings
     limits: AssistantSettings
     clients: ModelClients
@@ -279,7 +277,7 @@ def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
 
 async def record_reply_cost(
     session: AsyncSession,
-    user_id: UUID,
+    user_id: UserId,
     project: ProjectSnapshot,
     thread: ThreadRow,
     outcome: AssistantOutcome,

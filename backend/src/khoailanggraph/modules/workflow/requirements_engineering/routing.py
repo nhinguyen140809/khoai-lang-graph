@@ -9,12 +9,14 @@ touches the store or a model.
 """
 
 from collections.abc import Callable
+from typing import get_args
 
 from langgraph.graph import END
 
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, orchestrator
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import ROUTER_TARGETS
 from khoailanggraph.modules.workflow.requirements_engineering.state import REState
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -42,7 +44,7 @@ def route_start(state: REState) -> str:
     retry, a delivered message) names its node in `start_at`."""
     if state.get("start_at"):
         return str(state["start_at"])
-    return "intent_router"
+    return node_ids.INTENT_ROUTER
 
 
 # The answer of a review that none of its options say: the words of the user go to the intent
@@ -57,8 +59,8 @@ def route_after_personas(state: REState) -> str:
     if route_error(state):
         return route_error(state)
     if _latest_outcome(state, node_ids.CHECKPOINT_PERSONAS) == OTHER_OPTION:
-        return "intent_router"
-    return "analyst" if orchestrator.interviews_complete(state) else "interviewer"
+        return node_ids.INTENT_ROUTER
+    return node_ids.ANALYST if orchestrator.interviews_complete(state) else node_ids.INTERVIEWER
 
 
 def route_after_interviewer(state: REState) -> str:
@@ -66,8 +68,8 @@ def route_after_interviewer(state: REState) -> str:
     if route_error(state):
         return route_error(state)
     if orchestrator.interviews_complete(state):
-        return "analyst"
-    return "persona_agent"
+        return node_ids.ANALYST
+    return node_ids.PERSONA_AGENT
 
 
 def route_after_analyst(state: REState) -> str:
@@ -78,8 +80,8 @@ def route_after_analyst(state: REState) -> str:
         return route_error(state)
     review_pending = state.get("response_analyst_status", "")
     if review_pending == "needs_interviews":  # noqa: PLR2004 - older than the rule
-        return "rework_elicitation"
-    return "ask_analysis"
+        return node_ids.REWORK_ELICITATION
+    return node_ids.ASK_ANALYSIS
 
 
 def route_after_analysis(state: REState) -> str:
@@ -89,12 +91,12 @@ def route_after_analysis(state: REState) -> str:
         return route_error(state)
     option = _latest_outcome(state, node_ids.CHECKPOINT_ANALYSIS)
     if option == OTHER_OPTION:
-        return "intent_router"
+        return node_ids.INTENT_ROUTER
     if option == "reject_reanalyse":  # noqa: PLR2004 - older than the rule
-        return "analyst"
+        return node_ids.ANALYST
     if option == "reject_reinterview":  # noqa: PLR2004 - older than the rule
-        return "rework_elicitation"
-    return "requirement_engineer"
+        return node_ids.REWORK_ELICITATION
+    return node_ids.REQUIREMENT_ENGINEER
 
 
 def route_after_spec(state: REState) -> str:
@@ -103,10 +105,10 @@ def route_after_spec(state: REState) -> str:
         return route_error(state)
     option = _latest_outcome(state, node_ids.CHECKPOINT_SPEC)
     if option == OTHER_OPTION:
-        return "intent_router"
+        return node_ids.INTENT_ROUTER
     if option == "not_ok":  # noqa: PLR2004 - older than the rule
-        return "requirement_engineer"
-    return "backlog_manager"
+        return node_ids.REQUIREMENT_ENGINEER
+    return node_ids.BACKLOG_MANAGER
 
 
 def route_after_validator(state: REState) -> str:
@@ -117,7 +119,7 @@ def route_after_validator(state: REState) -> str:
         return END
     verdict = str(state.get("response_validator_status", ""))
     if verdict == "fail":  # noqa: PLR2004 - older than the rule
-        return "requirement_engineer"
+        return node_ids.REQUIREMENT_ENGINEER
     return END
 
 
@@ -126,18 +128,10 @@ def route_after_intent_router(state: REState) -> str:
     if route_error(state):
         return route_error(state)
     target = str(state.get("routed_target", ""))
-    allowed = {
-        "planner",
-        "corpus_builder",
-        "persona_generator",
-        "interviewer",
-        "analyst",
-        "requirement_engineer",
-        "backlog_manager",
-    }
-    if target == "ask_message":  # noqa: PLR2004 - older than the rule
-        return "ask_message"
-    return target if target in allowed else "analyst"
+    allowed = set(get_args(ROUTER_TARGETS))
+    if target == node_ids.ASK_MESSAGE:
+        return node_ids.ASK_MESSAGE
+    return target if target in allowed else node_ids.ANALYST
 
 
 def _route_after_author(ask_node: NodeId, written: NodeId) -> Callable[[REState], str]:
@@ -176,28 +170,28 @@ def _route_after_ask(review_node: str) -> Callable[[REState], str]:
 
 
 route_after_planner = _route_after_author(node_ids.CHECKPOINT_PLAN, node_ids.CORPUS_BUILDER)
-route_after_plan = _back_to("planner")
+route_after_plan = _back_to(node_ids.PLANNER)
 route_after_persona_generator = _route_after_author(
     node_ids.ASK_PERSONAS, node_ids.CHECKPOINT_PERSONAS
 )
-route_after_ask_personas = _back_to("persona_generator")
+route_after_ask_personas = _back_to(node_ids.PERSONA_GENERATOR)
 # The questions of the analyst are about what the specification settles, so their answers go on
 # to the requirement engineer and never back to the analyst.
-route_after_ask_analysis = _route_after_ask("checkpoint_analysis")
+route_after_ask_analysis = _route_after_ask(node_ids.CHECKPOINT_ANALYSIS)
 route_after_requirement_engineer = _route_after_author(node_ids.ASK_SPEC, node_ids.CHECKPOINT_SPEC)
-route_after_ask_spec = _back_to("requirement_engineer")
-route_after_ask_message = _route_after_ask("intent_router")
+route_after_ask_spec = _back_to(node_ids.REQUIREMENT_ENGINEER)
+route_after_ask_message = _route_after_ask(node_ids.INTENT_ROUTER)
 
 
 CHECKPOINT_ROUTES = {
-    "checkpoint_plan": route_after_plan,
-    "ask_personas": route_after_ask_personas,
-    "ask_analysis": route_after_ask_analysis,
-    "ask_spec": route_after_ask_spec,
-    "ask_message": route_after_ask_message,
-    "checkpoint_personas": route_after_personas,
-    "checkpoint_analysis": route_after_analysis,
-    "checkpoint_spec": route_after_spec,
+    node_ids.CHECKPOINT_PLAN: route_after_plan,
+    node_ids.ASK_PERSONAS: route_after_ask_personas,
+    node_ids.ASK_ANALYSIS: route_after_ask_analysis,
+    node_ids.ASK_SPEC: route_after_ask_spec,
+    node_ids.ASK_MESSAGE: route_after_ask_message,
+    node_ids.CHECKPOINT_PERSONAS: route_after_personas,
+    node_ids.CHECKPOINT_ANALYSIS: route_after_analysis,
+    node_ids.CHECKPOINT_SPEC: route_after_spec,
 }
 
 

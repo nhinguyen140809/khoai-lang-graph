@@ -24,11 +24,9 @@ from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import invalid_request
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 
 GROUPS = ("day", "project", "agent_role", "model")
@@ -42,7 +40,7 @@ def _totals(usage: Usage) -> UsageTotalsSchema:
 
 async def usage_of_month(
     session: AsyncSession,
-    user_id: UUID,
+    user_id: UserId,
     month: str | None,
     group_by: str | None,
     default_budget_usd: float | None,

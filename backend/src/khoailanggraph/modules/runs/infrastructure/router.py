@@ -52,6 +52,7 @@ from khoailanggraph.shared.types.errors import (
     not_found,
 )
 from khoailanggraph.shared.types.media_types import MediaType
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -153,7 +154,7 @@ async def stream_run_events(
             if rows:
                 cursor = rows[-1].sequence
             for row in rows:
-                if row.type == "done":  # noqa: PLR2004 - older than the rule
+                if row.type == RunEventType.DONE:
                     finished = True
                 payload = read_object(row.data_json)
                 yield (
@@ -257,7 +258,7 @@ async def retry_run(
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
-    retry = await retries.retry(run, UUID(str(user.id)), body.from_step_id)
+    retry = await retries.retry(run, user.id, body.from_step_id)
     await run_starts(request.app).commit_and_start(db, retry.id)
     row = await db.get_one(RunRow, retry.id)
     await db.refresh(row)
@@ -278,7 +279,7 @@ async def cancel_run(
     await cancellation.cancel(run_id)
     await db.commit()
     done = {"status": RunStatus.CANCELLED}
-    last = await events.append_event_beside_walk(db, run_id, "done", done)
+    last = await events.append_event_beside_walk(db, run_id, RunEventType.DONE, done)
     row = await db.get_one(RunRow, run_id)
     row.last_event_id = last
     await db.flush()

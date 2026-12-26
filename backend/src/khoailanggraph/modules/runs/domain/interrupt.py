@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
 
 
 class InterruptStatus(StrEnum):
@@ -70,7 +70,7 @@ class ReviewDecision:
     id: UUID
     interrupt_id: UUID
     run_id: RunId
-    decided_by: UUID
+    decided_by: UserId
     option: str | None
     feedback: str | None
     answers: Mapping[str, Mapping[str, object]]

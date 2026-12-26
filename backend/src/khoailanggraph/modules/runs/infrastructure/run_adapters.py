@@ -19,15 +19,13 @@ from khoailanggraph.modules.threads import ThreadStage, threads_facade
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.infrastructure.config import RunPolicy
     from khoailanggraph.modules.workflow import StageName
     from khoailanggraph.settings import RunSettings
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId
+    from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
 
 
 class SqlThreadOfRun(ThreadOfRun):
@@ -53,7 +51,7 @@ class SettingsMonthlyBudget(MonthlyBudget):
         self._db = db
         self._settings = settings
 
-    async def ensure_left(self, user_id: UUID) -> None:
+    async def ensure_left(self, user_id: UserId) -> None:
         """Raise `budget_exceeded` when the month of the user has no budget left."""
         await service.ensure_budget(self._db, user_id, self._settings)
 
@@ -66,7 +64,7 @@ class PolicyRetrySettingsResolution(RetrySettingsResolution):
         self._db = db
         self._policy = policy
 
-    async def resolve(self, run: Run, user_id: UUID) -> RetrySettings:
+    async def resolve(self, run: Run, user_id: UserId) -> RetrySettings:
         """The settings of a retry of the run by the user, in a thread and a project they open."""
         await threads_facade(self._db).open_thread(run.thread_id, user_id)
         project = await projects_facade(self._db).open_project(run.project_id, user_id)

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
         PasswordVerifier,
     )
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
 
 
@@ -42,7 +43,7 @@ class PasswordChange:
 
     async def change_password(
         self,
-        user_id: UUID,
+        user_id: UserId,
         current_session_id: UUID | None,
         current_password: str,
         new_password: str,

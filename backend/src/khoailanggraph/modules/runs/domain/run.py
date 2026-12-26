@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.workflow import StageName
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
     from khoailanggraph.shared.types.errors import ErrorCode
 
 # A run that has not ended: a thread has at most one such run of each workflow.
@@ -62,7 +62,7 @@ class NewRun:
     id: RunId
     thread_id: ThreadId
     project_id: ProjectId
-    started_by: UUID
+    started_by: UserId
     workflow_name: str
     workflow_version: int
     current_stage: StageName
@@ -85,7 +85,7 @@ class Run:
     thread_id: ThreadId
     project_id: ProjectId
     number: int
-    started_by: UUID
+    started_by: UserId
     workflow_name: str
     workflow_version: int
     status: RunStatus

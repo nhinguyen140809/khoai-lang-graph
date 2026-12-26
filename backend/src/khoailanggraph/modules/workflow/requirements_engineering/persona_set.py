@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypedDict
 
+from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     INTERVIEW_TRANSCRIPT,
 )
@@ -21,8 +22,6 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
-
-INTERVIEWED = "completed"
 
 
 class InterviewsToHold(TypedDict):
@@ -40,7 +39,9 @@ def interviews_to_hold(
     """The state from which the interviews go on: the personas whose interview is finished count
     as heard, and the interviews are over when no other persona is kept and none `adds`."""
     heard = [
-        entry["key"] for entry in kept if entry["content"].get("interview_status") == INTERVIEWED
+        entry["key"]
+        for entry in kept
+        if entry["content"].get("interview_status") == InterviewStatus.COMPLETED
     ]
     return InterviewsToHold(
         heard_personas=heard,

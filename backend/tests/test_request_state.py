@@ -14,6 +14,7 @@ from khoailanggraph.platform.http.request_state import (
     signed_in_user_of,
     user_id_of,
 )
+from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 def _request() -> Request:
@@ -29,7 +30,7 @@ def test_a_request_before_its_middlewares_has_no_id_and_no_user() -> None:
 
 def test_the_id_and_the_user_given_to_a_request_are_read_back() -> None:
     request = _request()
-    user = SignedInUser(id=uuid4(), session_id=uuid4())
+    user = SignedInUser(id=UserId(uuid4()), session_id=uuid4())
     set_request_id(request, "req-1")
     set_signed_in(request, user)
     assert request_id_of(request) == "req-1"
@@ -39,7 +40,7 @@ def test_the_id_and_the_user_given_to_a_request_are_read_back() -> None:
 
 def test_a_request_signed_out_has_no_user() -> None:
     request = _request()
-    set_signed_in(request, SignedInUser(id=uuid4(), session_id=uuid4()))
+    set_signed_in(request, SignedInUser(id=UserId(uuid4()), session_id=uuid4()))
     set_signed_in(request, None)
     assert signed_in_user_of(request) is None
     assert user_id_of(request) is None

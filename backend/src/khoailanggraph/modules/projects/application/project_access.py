@@ -9,11 +9,10 @@ from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from uuid import UUID
 
     from khoailanggraph.modules.projects.domain.project import Project
     from khoailanggraph.modules.projects.domain.repositories import ProjectRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 
 class ProjectAccess:
@@ -22,7 +21,7 @@ class ProjectAccess:
     def __init__(self, projects: ProjectRepository) -> None:
         self._projects = projects
 
-    async def open_project(self, project_id: ProjectId, user_id: UUID) -> Project:
+    async def open_project(self, project_id: ProjectId, user_id: UserId) -> Project:
         """The project, when the user owns it and it is not deleted. Any other project raises
         `not_found` like a missing one, so an id cannot tell that a project of another user
         exists."""
@@ -31,12 +30,12 @@ class ProjectAccess:
             raise not_found(messages.PROJECT_NOT_FOUND)
         return project
 
-    async def is_open_to(self, project_id: ProjectId, user_id: UUID) -> bool:
+    async def is_open_to(self, project_id: ProjectId, user_id: UserId) -> bool:
         """Whether the user owns the project and it is not deleted; false for a missing one."""
         project = await self._projects.by_id(project_id)
         return project is not None and project.is_open_to(user_id)
 
-    async def ids_open_to(self, user_id: UUID) -> Sequence[ProjectId]:
+    async def ids_open_to(self, user_id: UserId) -> Sequence[ProjectId]:
         """The ids of the projects that the user may open."""
         return await self._projects.ids_of_owner(user_id)
 

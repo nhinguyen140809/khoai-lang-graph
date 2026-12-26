@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.projects.domain import messages
 from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -19,7 +19,6 @@ from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from uuid import UUID
 
     from khoailanggraph.modules.projects.application.ports import (
         AgentRoles,
@@ -88,7 +87,7 @@ class Projects:
         self._clock = clock
         self._new_id = new_id
 
-    async def create(self, owner_id: UUID, draft: ProjectDraft) -> Project:
+    async def create(self, owner_id: UserId, draft: ProjectDraft) -> Project:
         """Create a project. A name of only whitespace is a problem; no name at all is not: the
         first run names the project."""
         name = None if draft.name is None else draft.name.strip()

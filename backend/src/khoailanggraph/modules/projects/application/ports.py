@@ -8,20 +8,19 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
-from uuid import UUID
 
 from khoailanggraph.shared.types.language import Language
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
     from khoailanggraph.shared.types.run_status import RunStatus
 
 # The language that the documents of a new project of a user are written in.
-type DefaultOutputLanguage = Callable[[UUID], Awaitable[Language]]
+type DefaultOutputLanguage = Callable[[UserId], Awaitable[Language]]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
