@@ -11,16 +11,19 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from importlib import resources
-from typing import Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.shared.files.package_files import package_file_bytes
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.open_types import JsonDocument
 
 # The package of the assistance, whose folders hold its definition and its prompts.
 GRAPH_PACKAGE = __package__
 _DEFINITION_FILE = "definition.v1.json"
 
-DEFINITION: dict[str, Any] = json.loads(
+DEFINITION: JsonDocument = json.loads(
     (resources.files(GRAPH_PACKAGE) / _DEFINITION_FILE).read_text(encoding="utf-8")
 )
 
@@ -63,7 +66,7 @@ def tool_named(key: str) -> AssistanceTool | None:
     )
 
 
-def tools() -> dict[str, dict[str, Any]]:
+def tools() -> dict[str, JsonDocument]:
     """The tools of the definition, keyed by tool."""
     return {str(entry["key"]): entry for entry in DEFINITION["tools"]}
 

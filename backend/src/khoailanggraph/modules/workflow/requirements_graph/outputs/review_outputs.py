@@ -3,7 +3,7 @@ questions that it asks before it writes its document."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import ConfigDict, Field, create_model
 
@@ -32,6 +32,7 @@ from khoailanggraph.shared.kernel.question_type import QuestionType  # noqa: TC0
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.step.state import ReviewBrief
     from khoailanggraph.shared.kernel.node_id import NodeId
+    from khoailanggraph.shared.types.open_types import RuntimeType
 
 # The number of choices of a selection, as the descriptions say it.
 _CHOICES = f"{MIN_CHOICES} to {MAX_CHOICES}"
@@ -175,7 +176,7 @@ def _review_for(
     """The review of one checkpoint: the key of each suggestion is one of the options that the
     checkpoint has, which the schema tells the model with what each one is."""
     options = workflow_definition.latest_definition().graph.nodes()[checkpoint]["options"]
-    keys: Any = Literal[tuple(str(option["key"]) for option in options)]
+    keys: RuntimeType = Literal[tuple(str(option["key"]) for option in options)]
     meaning = "; ".join(f'`{option["key"]}` is "{option["label"]}"' for option in options)
     option_model = create_model(
         f"ReviewOptionOf_{checkpoint}",

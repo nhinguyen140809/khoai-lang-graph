@@ -5,7 +5,7 @@ run defaults. `WorkflowDefinition` holds one of each.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 from jsonschema import Draft202012Validator
 
@@ -18,6 +18,7 @@ from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.stage_name import StageName
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, EntryKind, ItemKind, LinkType
+from khoailanggraph.shared.types.open_types import JsonSchema, LibraryValue
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -43,9 +44,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.model_id import ModelId
 
 # A definition file as plain JSON, checked against the definition schema.
-type Document = Mapping[str, Any]
-# A JSON Schema object, as the definition holds it for the state and the run parameters.
-type JsonSchema = dict[str, Any]
+type Document = Mapping[str, LibraryValue]
 
 _CHECKPOINT = "checkpoint"
 _AGENT = "agent"

@@ -11,7 +11,7 @@ check needs come in keyed by name (`value_lists[name] = [entry, ...]`).
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from jsonschema import Draft202012Validator
 
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
         EntryKind,
         ItemKind,
     )
+    from khoailanggraph.shared.types.open_types import JsonSchema
 
 
 class ListedValue(TypedDict):
@@ -45,7 +46,7 @@ def schema_with_value_lists(
     kind: EntryKind,
     value_lists: Mapping[str, Sequence[ListedValue]],
     version: int | None = None,
-) -> dict[str, Any]:
+) -> JsonSchema:
     """A kind's content schema (at `version`, else the canonical one; empty when that version does
     not exist) with every `x-value-list` field given its enum.
 

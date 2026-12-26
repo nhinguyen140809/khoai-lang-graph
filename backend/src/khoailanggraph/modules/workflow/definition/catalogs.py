@@ -10,9 +10,12 @@ from __future__ import annotations
 import json
 from enum import StrEnum
 from importlib import resources
-from typing import Any, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from pydantic import TypeAdapter
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.open_types import JsonSchema
 
 # The package of what every workflow shares: the catalogs, the guide and the common prompts.
 DEFINITION_PACKAGE = __package__
@@ -20,13 +23,13 @@ DEFINITION_PACKAGE = __package__
 _GUIDE_FOLDER = "guide"
 
 
-def _read(name: str) -> dict[str, Any]:
+def _read(name: str) -> JsonSchema:
     return dict(
         json.loads((resources.files(DEFINITION_PACKAGE) / name).read_text(encoding="utf-8"))
     )
 
 
-def definition_schema() -> dict[str, Any]:
+def definition_schema() -> JsonSchema:
     """The JSON Schema that every workflow definition is valid against."""
     return _read("definition.schema.json")
 

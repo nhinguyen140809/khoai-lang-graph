@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 from importlib import resources
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.artifacts import (
     ElicitationPlanContent,
@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from pydantic import BaseModel
 
     from khoailanggraph.shared.kernel.workflow_kinds import EntryKind
+    from khoailanggraph.shared.types.open_types import JsonSchema
 
 _DEFAULT_SCHEMA_VERSION = 1
 
@@ -121,7 +122,7 @@ def schema_bytes(kind: EntryKind) -> bytes:
     return (resources.files(__package__) / _SCHEMAS_FOLDER / schema_filename(kind)).read_bytes()
 
 
-def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
+def schema_dict_at(kind: EntryKind, version: int) -> JsonSchema | None:
     """A kind's content schema at one version, parsed; none when that version does not exist."""
     if kind not in CONTENT_MODELS:
         return None
@@ -131,13 +132,13 @@ def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
         ).read_bytes()
     except FileNotFoundError:
         return None
-    schema: dict[str, Any] = json.loads(raw)
+    schema: JsonSchema = json.loads(raw)
     return schema
 
 
-def schema_dict(kind: EntryKind) -> dict[str, Any]:
+def schema_dict(kind: EntryKind) -> JsonSchema:
     """A kind's canonical content schema, parsed."""
-    schema: dict[str, Any] = json.loads(schema_bytes(kind))
+    schema: JsonSchema = json.loads(schema_bytes(kind))
     return schema
 
 
