@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from khoailanggraph.modules.projects import OwnsProject
+from khoailanggraph.modules.projects.adapters import OwnsProject
 from khoailanggraph.modules.trace_links.application.traceability import direction_named
 from khoailanggraph.modules.trace_links.domain.trace_link import LinkFilter
 from khoailanggraph.modules.trace_links.infrastructure import schemas, views

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:

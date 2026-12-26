@@ -25,7 +25,7 @@ from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     OwnsItemOrDeleted,
     WorkflowDocumentsOf,
 )
-from khoailanggraph.modules.projects import OwnsProject
+from khoailanggraph.modules.projects.adapters import OwnsProject
 from khoailanggraph.shared.http import deps
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, MAX_LIMIT, Cursor, Page, PageLimit

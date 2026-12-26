@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
 
-from khoailanggraph.modules.projects import OwnsProject
+from khoailanggraph.modules.projects.adapters import OwnsProject
 from khoailanggraph.modules.threads.infrastructure import schemas
 from khoailanggraph.modules.threads.infrastructure.dependencies import (  # noqa: TC001 - FastAPI reads the annotation at run time
     OwnedThread,

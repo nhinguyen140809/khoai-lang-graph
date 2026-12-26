@@ -18,7 +18,7 @@ from khoailanggraph.modules.exports.infrastructure.dependencies import (
 )
 from khoailanggraph.modules.exports.infrastructure.renderers import FILE_TYPES
 from khoailanggraph.modules.exports.infrastructure.schemas import ExportBody, ExportResponse
-from khoailanggraph.modules.projects import OwnedProjectSnapshot, OwnsProject
+from khoailanggraph.modules.projects.adapters import OwnedProjectSnapshot, OwnsProject
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time

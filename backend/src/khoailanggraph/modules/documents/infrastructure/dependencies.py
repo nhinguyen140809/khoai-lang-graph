@@ -19,7 +19,7 @@ from khoailanggraph.modules.documents.infrastructure.text_extraction import (
     extractors_by_format,
 )
 from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.guard_errors import raises

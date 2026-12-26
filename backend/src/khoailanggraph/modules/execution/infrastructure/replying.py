@@ -26,7 +26,7 @@ from khoailanggraph.modules.assistant import (
     assistant_service,
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs import (
     UNFINISHED_RUN_STATUSES,
     NewRun,

@@ -44,9 +44,7 @@ from khoailanggraph.modules.execution.infrastructure.step_guards import (
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.model_access import Usage
-from khoailanggraph.modules.projects import (
-    sync_projects_facade,
-)
+from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import (
     ExecutionConfig,
     UnfinishedRunExistsError,

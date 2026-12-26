@@ -25,7 +25,7 @@ from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, r
 from khoailanggraph.modules.assistant.infrastructure.tools.guide import task_pages
 from khoailanggraph.modules.assistant.infrastructure.tools.vocabulary import normal, vocabulary
 from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
-from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, cost_ledger
@@ -43,6 +43,8 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from khoailanggraph.modules.projects import ProjectSnapshot
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-tools.db"
 

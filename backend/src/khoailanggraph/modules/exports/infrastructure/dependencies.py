@@ -27,7 +27,7 @@ from khoailanggraph.modules.exports.infrastructure.sources import (
     ArtifactProjectDocuments,
     TraceLinkMatrices,
 )
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.trace_links.adapters import build_traceability
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.app_state import AppKey, state_of

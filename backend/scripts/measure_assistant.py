@@ -37,7 +37,7 @@ from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.assistant.infrastructure.service import Asked, decide
 from khoailanggraph.modules.model_access import ModelClients, load_registry
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads import MessageAuthor

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from khoailanggraph.modules.assistant.infrastructure.tables import HandedOnMessageRow
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs import (
     NewRun,
     Run,

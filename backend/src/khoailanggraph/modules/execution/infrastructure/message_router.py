@@ -16,7 +16,7 @@ from khoailanggraph.modules.execution.infrastructure import (
     replying,
     thread_messages,
 )
-from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs import (
     Policy,
     RunChoices,
