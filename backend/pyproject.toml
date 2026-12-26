@@ -487,8 +487,7 @@ source_modules = ["khoailanggraph.modules.artifacts"]
 forbidden_modules = ["khoailanggraph.modules.trace_links"]
 
 # Another module imports a module only from its package, the public API; the composition roots
-# wire the adapters of its infrastructure. The features not moved yet that read the tables of a
-# module are listed; each entry goes when its feature moves and declares a port instead.
+# wire the adapters of its infrastructure.
 [[tool.importlinter.contracts]]
 name = "Only the module itself and the composition roots import the inside of a module"
 type = "protected"
@@ -593,10 +592,6 @@ allowed_importers = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.main",
-]
-ignore_imports = [
-    # Not split yet: the runs and the assistant read and write the rows of the artifacts; each
-    # entry goes when they read them through the facade of the artifacts.
 ]
 
 [[tool.importlinter.contracts]]
@@ -724,11 +719,6 @@ allowed_importers = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.main",
-]
-ignore_imports = [
-    # Not split yet: the runs and the assistant write and read the messages of a thread, number
-    # them and take the lock of the thread; each entry goes when they read the messages through
-    # the facade of the threads.
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract
