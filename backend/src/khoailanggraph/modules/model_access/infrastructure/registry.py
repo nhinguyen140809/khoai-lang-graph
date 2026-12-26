@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field, PositiveFloat, model_validator
 from yaml import safe_load
 
-from khoailanggraph.modules.model_access import messages
+from khoailanggraph.modules.model_access.domain import messages
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_capability import ModelCapability
@@ -24,7 +24,7 @@ from khoailanggraph.shared.types.model_id import ModelId
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from khoailanggraph.modules.model_access.llm_settings import LlmSettings
+    from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
 
 
 # Used when the models file does not state it: low enough for most texts in Vietnamese.

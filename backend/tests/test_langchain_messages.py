@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from khoailanggraph.modules.model_access.langchain_messages import (
+from khoailanggraph.modules.model_access.infrastructure.langchain_messages import (
     assistant_message,
     langchain_messages,
 )

@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.modules.model_access.llm_settings import LlmSettings
-    from khoailanggraph.modules.model_access.registry import ModelProfile
+    from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
+    from khoailanggraph.modules.model_access.infrastructure.registry import ModelProfile
 
 
 class EarlyFinish(Enum):

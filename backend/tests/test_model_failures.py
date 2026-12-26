@@ -24,9 +24,12 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ValidationError
 
 from khoailanggraph.modules.model_access import ChatClient
-from khoailanggraph.modules.model_access.factory import ServedModel
-from khoailanggraph.modules.model_access.failures import ProviderCallError, failure_of
-from khoailanggraph.modules.model_access.providers import (
+from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
+from khoailanggraph.modules.model_access.infrastructure.failures import (
+    ProviderCallError,
+    failure_of,
+)
+from khoailanggraph.modules.model_access.infrastructure.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
 )
@@ -39,7 +42,7 @@ from support.params import as_params
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.modules.model_access.providers import ModelProvider
+    from khoailanggraph.modules.model_access.infrastructure.providers import ModelProvider
 
 ATTEMPTS = 3
 OPENAI = OpenAIModelProvider()

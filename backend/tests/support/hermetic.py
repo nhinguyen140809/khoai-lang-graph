@@ -11,9 +11,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.composition import document_search
-from khoailanggraph.modules.model_access import factory as llm_factory
-from khoailanggraph.modules.model_access.providers import PROVIDERS
-from khoailanggraph.modules.model_access.providers.contract import ModelProvider
+from khoailanggraph.modules.model_access.infrastructure import factory as llm_factory
+from khoailanggraph.modules.model_access.infrastructure.providers import PROVIDERS
+from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelProvider
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.modules.model_access.providers import EarlyFinish, ModelSpec
+    from khoailanggraph.modules.model_access.infrastructure.providers import EarlyFinish, ModelSpec
 
 FAKE_PROVIDER = "fake"
 FAKE_MODEL_ID = f"{FAKE_PROVIDER}:demo"

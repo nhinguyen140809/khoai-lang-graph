@@ -18,8 +18,8 @@ from khoailanggraph.modules.model_access import (
     ModelRegistry,
     load_registry,
 )
-from khoailanggraph.modules.model_access.factory import ModelFactory, ServedModel
-from khoailanggraph.modules.model_access.providers import (
+from khoailanggraph.modules.model_access.infrastructure.factory import ModelFactory, ServedModel
+from khoailanggraph.modules.model_access.infrastructure.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
 )

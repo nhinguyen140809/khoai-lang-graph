@@ -19,18 +19,18 @@ from typing import TYPE_CHECKING, Protocol
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.modules.model_access.factory import ModelFactory
-from khoailanggraph.modules.model_access.failures import (
+from khoailanggraph.modules.model_access.infrastructure.factory import ModelFactory
+from khoailanggraph.modules.model_access.infrastructure.failures import (
     EarlyFinishHandler,
     ProviderCallError,
     early_finish_failure,
     failure_of,
 )
-from khoailanggraph.modules.model_access.langchain_messages import (
+from khoailanggraph.modules.model_access.infrastructure.langchain_messages import (
     assistant_message,
     langchain_messages,
 )
-from khoailanggraph.modules.model_access.usage import UsageHandler
+from khoailanggraph.modules.model_access.infrastructure.usage import UsageHandler
 from khoailanggraph.shared.agents.chat_messages import AssistantMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.model_client import ModelClient, ReasoningMode
@@ -45,11 +45,11 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.model_access.factory import ServedModel
-    from khoailanggraph.modules.model_access.failures import CallFailure
-    from khoailanggraph.modules.model_access.llm_settings import LlmSettings
-    from khoailanggraph.modules.model_access.registry import ModelRegistry
-    from khoailanggraph.modules.model_access.usage import Usage
+    from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
+    from khoailanggraph.modules.model_access.infrastructure.failures import CallFailure
+    from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
+    from khoailanggraph.modules.model_access.infrastructure.registry import ModelRegistry
+    from khoailanggraph.modules.model_access.infrastructure.usage import Usage
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
     from khoailanggraph.shared.agents.tokens import TokenEstimator

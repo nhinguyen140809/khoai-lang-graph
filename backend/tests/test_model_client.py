@@ -10,11 +10,11 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
 from khoailanggraph.modules.model_access import ModelCallHooks
-from khoailanggraph.modules.model_access.client import ChatClient, Choices
-from khoailanggraph.modules.model_access.factory import ServedModel
-from khoailanggraph.modules.model_access.failures import ProviderCallError
-from khoailanggraph.modules.model_access.langchain_messages import langchain_messages
-from khoailanggraph.modules.model_access.providers import OpenAIModelProvider
+from khoailanggraph.modules.model_access.application.client import ChatClient, Choices
+from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
+from khoailanggraph.modules.model_access.infrastructure.failures import ProviderCallError
+from khoailanggraph.modules.model_access.infrastructure.langchain_messages import langchain_messages
+from khoailanggraph.modules.model_access.infrastructure.providers import OpenAIModelProvider
 from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
