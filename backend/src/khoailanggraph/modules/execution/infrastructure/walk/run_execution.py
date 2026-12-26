@@ -108,9 +108,13 @@ class RunExecution:
             month_budget = self._month_budget(session, run)
             steps = run_step_store(session)
             journal = SqlRunJournal(
-                session, run_id=run.id, thread_id=run.thread_id, step_store=steps
+                session,
+                run_id=run.id,
+                thread_id=run.thread_id,
+                step_store=steps,
+                workflow_version=run.workflow_version,
             )
-            changes = run_unit_of_work(session).change_set()
+            changes = run_unit_of_work(session, run.workflow_version).change_set()
             run.begin_walk(utcnow())
             with walk_trace(
                 run_id=run.id,
@@ -131,7 +135,7 @@ class RunExecution:
                     interrupts=interrupt_store(session),
                     events=run_event_log(session),
                     thread_messages=thread_message_store(session),
-                    result_store=SqlStepResultStore(session, journal, trace),
+                    result_store=SqlStepResultStore(session, journal, trace, run.workflow_version),
                     changes=changes,
                     trace=trace,
                     config=config,
@@ -158,7 +162,7 @@ class RunExecution:
                     state = StartingState(
                         self.walk,
                         SqlRunRewind(session),
-                        SqlChangeSetStore(session, journal),
+                        SqlChangeSetStore(session, journal, run.workflow_version),
                         run_directive_sink(session),
                     ).build(resume_interrupt)
                     context = RunContextFactory(

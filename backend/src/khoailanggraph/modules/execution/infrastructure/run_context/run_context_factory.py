@@ -24,7 +24,7 @@ from khoailanggraph.modules.execution.application.model_calls.model_clients impo
 from khoailanggraph.modules.execution.infrastructure.run_context.run_elements import RunScope
 from khoailanggraph.modules.execution.infrastructure.run_context.tool_calls import call_tool
 from khoailanggraph.modules.runs.adapters import run_directive_sink
-from khoailanggraph.modules.workflow import RunContext
+from khoailanggraph.modules.workflow import RunContext, WorkflowVersion
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 
 if TYPE_CHECKING:
@@ -80,7 +80,10 @@ class RunContextFactory:
                     ],
                 ),
             ),
-        ).with_elements(*(factory.element_for(scope) for factory in dependencies.element_factories))
+        ).with_elements(
+            WorkflowVersion(self.walk.run.workflow_version),
+            *(factory.element_for(scope) for factory in dependencies.element_factories),
+        )
 
 
 @dataclass(frozen=True)

@@ -23,6 +23,7 @@ from khoailanggraph.modules.workflow.application.run_context import (
     RunContext,
     ThreadMessages,
     UploadedDocuments,
+    WorkflowVersion,
     run_elements,
 )
 from khoailanggraph.modules.workflow.application.step_result import StepResult
@@ -192,6 +193,7 @@ __all__ = [
     "UploadedDocuments",
     "Workflow",
     "WorkflowDefinition",
+    "WorkflowVersion",
     "answered_outcome",
     "asked_questions_of",
     "assemble_prompt",

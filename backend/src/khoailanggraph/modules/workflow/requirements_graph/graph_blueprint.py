@@ -23,9 +23,6 @@ from khoailanggraph.modules.workflow.requirements_graph.checkpoints import (
     checkpoint_spec,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
-from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    latest_definition,
-)
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.rework_elicitation import (
     rework_elicitation_node,
 )
@@ -62,6 +59,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+        WorkflowDefinition,
+    )
     from khoailanggraph.modules.workflow.requirements_graph.step.state import REState, REStateUpdate
     from khoailanggraph.modules.workflow.requirements_graph.step.step_context import (
         NodeFunction,
@@ -130,9 +130,9 @@ NODE_FUNCTIONS: dict[NodeId, NodeFunction] = {
 }
 
 
-def requirements_blueprint() -> GraphBlueprint:
-    """The nodes and the edges of the requirements workflow, from the latest definition."""
-    graph = latest_definition().graph
+def requirements_blueprint(definition: WorkflowDefinition) -> GraphBlueprint:
+    """The nodes and the edges of the requirements workflow, from one version of its definition."""
+    graph = definition.graph
     nodes = tuple(
         BlueprintNode(node_id, _on_trail(node_id, function))
         for node_id, function in NODE_FUNCTIONS.items()

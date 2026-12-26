@@ -17,7 +17,7 @@ from khoailanggraph.modules.execution.infrastructure.recording.change_sets impor
 from khoailanggraph.modules.runs.adapters import run_event_log
 from khoailanggraph.modules.threads import ArtifactLink, ItemLink, MessageAuthor, NewMessage
 from khoailanggraph.modules.threads.adapters import thread_message_store
-from khoailanggraph.modules.workflow import ItemRef, fit_note, latest_definition
+from khoailanggraph.modules.workflow import ItemRef, definition_of_run, fit_note, latest_definition
 from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.time.system_clock import utcnow
@@ -38,9 +38,10 @@ if TYPE_CHECKING:
 STEP_NOTE_KINDS = frozenset({"doing", "finding", "tool"})
 
 
-def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
+def step_note_fields(note: Mapping[str, str], workflow_version: int) -> dict[str, str] | None:
     """The kind, the text and, for a note of a tool, the tool of a note to keep; None when the note
-    is empty, of an unknown kind, or tells of a tool that the definition does not list."""
+    is empty, of an unknown kind, or tells of a tool that the definition of the version does not
+    list."""
     text = fit_note(str(note.get("text", "")))
     kind = str(note.get("kind", ""))
     if not text or kind not in STEP_NOTE_KINDS:
@@ -50,7 +51,7 @@ def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
     tool = str(note.get("tool") or "")
     return (
         {"kind": kind, "tool": tool, "text": text}
-        if tool in latest_definition().agent_tools.tools()
+        if tool in definition_of_run(workflow_version).agent_tools.tools()
         else None
     )
 
@@ -59,7 +60,7 @@ class SqlRunJournal(ChangeJournal, RunJournal):
     """Who writes to a project now, and what the client is told of it: the notes, the reports and
     the events of a run. Without a run it keeps no events."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - keyword arguments of one run
         self,
         session: Session,
         *,
@@ -67,11 +68,13 @@ class SqlRunJournal(ChangeJournal, RunJournal):
         user_id: UserId | None = None,
         thread_id: ThreadId | None = None,
         step_store: RunStepStore | None = None,
+        workflow_version: int | None = None,
     ) -> None:
         self.session = session
         self._events = run_event_log(session)
         self.run_id = run_id
         self._step_store = step_store
+        self._workflow_version = workflow_version
         self.thread_id = thread_id
         # The agent role of the node that is writing; the user whose decision the writes follow
         # (an approval, an edit at a review), when there is one.
@@ -83,6 +86,14 @@ class SqlRunJournal(ChangeJournal, RunJournal):
         # What the node wrote since it began: the refs of its report.
         self._touched_artifacts: dict[ArtifactId, None] = {}
         self._touched_items: dict[ItemId, None] = {}
+
+    def _notes_version(self) -> int:
+        """The version whose tools a note may tell of: that of the run, else the latest."""
+        return (
+            latest_definition().version
+            if self._workflow_version is None
+            else self._workflow_version
+        )
 
     @property
     def step_id(self) -> UUID | None:
@@ -108,7 +119,7 @@ class SqlRunJournal(ChangeJournal, RunJournal):
         # A note that was sent while the model wrote it comes again with the finished answer.
         known = {(entry["kind"], entry["text"]) for entry in kept}
         for note in notes:
-            fields = step_note_fields(note)
+            fields = step_note_fields(note, self._notes_version())
             if fields is None or (fields["kind"], fields["text"]) in known:
                 continue
             known.add((fields["kind"], fields["text"]))

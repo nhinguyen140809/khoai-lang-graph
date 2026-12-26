@@ -25,6 +25,9 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.infrastructure.tables import BudgetRow
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    latest_definition,
+)
 from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 from support.api_helpers import TASK
 from support.api_runs import (
@@ -47,6 +50,8 @@ if TYPE_CHECKING:
     from httpx import AsyncClient
 
     from khoailanggraph.shared.search.contract import SearchOptions
+
+LATEST_VERSION = latest_definition().version
 
 
 async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClient) -> None:
@@ -658,7 +663,9 @@ def test_the_answers_about_a_message_go_back_to_the_router_with_the_message() ->
         "initial_intent": "A booking app",
         "review_briefs": {"ask_message": {"message": "1. Change the limit"}},
     }
-    settle_asked_idea(node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, state, ["- Which: length"])
+    settle_asked_idea(
+        node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, state, ["- Which: length"], LATEST_VERSION
+    )
 
     answered = state["review_briefs"]["ask_message"]["answered_message"]
     assert answered.startswith("1. Change the limit")
@@ -666,7 +673,7 @@ def test_the_answers_about_a_message_go_back_to_the_router_with_the_message() ->
     assert state["initial_intent"] == "A booking app"
 
     blank: Any = {"review_briefs": {"ask_message": {"message": "1. Change it"}}}
-    settle_asked_idea(node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, blank, [])
+    settle_asked_idea(node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, blank, [], LATEST_VERSION)
     assert (
         "left the questions unanswered" in blank["review_briefs"]["ask_message"]["answered_message"]
     )
@@ -674,7 +681,9 @@ def test_the_answers_about_a_message_go_back_to_the_router_with_the_message() ->
 
 def test_the_answers_about_the_idea_become_a_part_of_the_idea() -> None:
     state: Any = {"initial_intent": "A booking app", "review_briefs": {}}
-    settle_asked_idea(node_ids.CHECKPOINT_PLAN, node_ids.PLANNER, state, ["- Login: campus"])
+    settle_asked_idea(
+        node_ids.CHECKPOINT_PLAN, node_ids.PLANNER, state, ["- Login: campus"], LATEST_VERSION
+    )
 
     assert state["initial_intent"].endswith("Clarifications from the user:\n- Login: campus")
     assert state["review_briefs"] == {}

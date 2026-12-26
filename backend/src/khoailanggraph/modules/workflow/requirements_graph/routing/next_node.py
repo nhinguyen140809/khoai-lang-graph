@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.workflow.domain.run_config import RunParameters
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    latest_definition,
+    definition_of_run,
 )
 from khoailanggraph.modules.workflow.requirements_graph.routing.conditions import CONDITIONS
 from khoailanggraph.shared.kernel.node_id import NodeId
@@ -57,9 +57,9 @@ def next_node_in(graph: DefinitionGraph, node: NodeId, state: REState) -> NodeId
     raise LookupError(msg)
 
 
-def next_node(node: NodeId, state: REState) -> NodeId:
-    """The node after `node` in the latest definition, for the state of the run."""
-    return next_node_in(latest_definition().graph, node, state)
+def next_node(node: NodeId, state: REState, workflow_version: int) -> NodeId:
+    """The node after `node` in the definition of `workflow_version`, for the state of the run."""
+    return next_node_in(definition_of_run(workflow_version).graph, node, state)
 
 
 def _chosen_option(graph: DefinitionGraph, node: NodeId, state: REState) -> str | None:

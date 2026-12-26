@@ -122,6 +122,8 @@ from support.named_ids import RUN_PROJECT_ID, project_id_of
 from support.run_context import SCRIPTED_MODELS, fake_run_context
 from support.scripted_run import finished_run, run_state
 
+LATEST_VERSION = latest_definition().version
+
 
 def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0915, PLR0914 - older than the rule
     sink = InMemoryStepResults()
@@ -770,7 +772,10 @@ def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_pla
     assert question["key"] == "login"
     assert "elicitation_plan" not in update, "no plan before the answers"
     assert sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN) is None
-    assert next_node(node_ids.PLANNER, {**run_state(), **update}) == "checkpoint_plan"
+    assert (
+        next_node(node_ids.PLANNER, {**run_state(), **update}, latest_definition().version)
+        == "checkpoint_plan"
+    )
 
 
 def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothing_more() -> None:
@@ -798,7 +803,10 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
     plan = sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN)
     assert plan is not None
     assert "questions" not in plan["content"], "the questions are asked, not documented"
-    assert next_node(node_ids.PLANNER, {**state, **update}) == "corpus_builder"
+    assert (
+        next_node(node_ids.PLANNER, {**state, **update}, latest_definition().version)
+        == "corpus_builder"
+    )
 
 
 def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> None:
@@ -999,8 +1007,11 @@ def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the
     assert brief["message"].endswith("Change the limit")
     assert update["routed_target"] == "ask_message"
     assert "rework_directives" not in update, "no directive before the message is understood"
-    assert next_node(node_ids.INTENT_ROUTER, {**run_state(), **update}) == "ask_message"
-    assert next_node(node_ids.ASK_MESSAGE, run_state()) == "intent_router"
+    assert (
+        next_node(node_ids.INTENT_ROUTER, {**run_state(), **update}, latest_definition().version)
+        == "ask_message"
+    )
+    assert next_node(node_ids.ASK_MESSAGE, run_state(), LATEST_VERSION) == "intent_router"
 
 
 def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() -> None:
@@ -1103,7 +1114,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     assert update["routed_target"] == "planner"
     assert [row["target_node"] for row in directives.rows] == ["planner"]
     assert not update["review_briefs"][node_ids.ASK_MESSAGE], "the planner asks its own questions"
-    assert next_node(node_ids.START, run_state()) == "intent_router"
+    assert next_node(node_ids.START, run_state(), LATEST_VERSION) == "intent_router"
 
     # Interviews are held but nothing was analyzed: the analyst comes first.
     held = finished_run()

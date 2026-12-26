@@ -94,6 +94,14 @@ class ThreadMessages:
 
 
 @dataclass(frozen=True)
+class WorkflowVersion:
+    """The version of the definition that the run froze when it started, which its nodes read the
+    graph and the rules of."""
+
+    number: int
+
+
+@dataclass(frozen=True)
 class InterviewWindow:
     """How many of the last messages of an interview a model reads."""
 
