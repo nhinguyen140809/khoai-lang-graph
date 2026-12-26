@@ -1,8 +1,7 @@
-"""The assistant's own bookkeeping: what each classified message cost.
+"""The assistant's own bookkeeping: each message that it handed on to the workflow.
 
-The assistant calls a model before any run exists, so its spend cannot live on a run step. One row
-per message keeps it visible to the usage view and to the budget gate, which otherwise count only
-the work of runs.
+One row per message keeps the kind of the decision and the model. What deciding cost is kept in the
+ledger of the usage.
 """
 
 from __future__ import annotations
@@ -20,8 +19,8 @@ from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
 
 
-class ReplyCostRow(Base):
-    """One message the assistant looked at: its kind, the model, and what the call cost."""
+class HandedOnMessageRow(Base):
+    """One message that the assistant handed on to the workflow: its kind and the model."""
 
     __tablename__ = "assistant_turns"
 
@@ -37,5 +36,4 @@ class ReplyCostRow(Base):
     )
     kind: Mapped[DecisionKind] = mapped_column(StrEnumType(DecisionKind), nullable=False)
     model_id: Mapped[str] = mapped_column(String, nullable=False)
-    usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

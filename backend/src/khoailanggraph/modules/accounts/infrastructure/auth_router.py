@@ -46,7 +46,7 @@ def _session_client_of(request: Request) -> SessionClient:
 async def register(body: RegisterBody, registration: UserRegistration) -> ProfileResponse:
     """201 with the created user (register does not open a session)."""
     user = await registration.register(body.email, body.password, body.display_name)
-    return profile_response(user)
+    return profile_response(user, monthly_budget_usd=None)  # a new account sets no budget
 
 
 @router.post(

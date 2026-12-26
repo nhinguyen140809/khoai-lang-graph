@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.accounts.application.profile import ProfileChanges, ProfileField
 from khoailanggraph.modules.accounts.domain.user import UserRole, UserStatus
@@ -28,7 +28,10 @@ class ProfileResponse(BaseModel):
     status: UserStatus
     email_verified_at: IsoDatetime | None
     last_login_at: IsoDatetime | None
-    monthly_budget_usd: float | None
+    monthly_budget_usd: float | None = Field(
+        description="The budget of a month that the user set, in US dollars; null when none.",
+        json_schema_extra={"deprecated": True},
+    )
     created_at: IsoDatetime
     updated_at: IsoDatetime
 
@@ -52,8 +55,8 @@ def profile_changes(patch: ProfilePatch) -> ProfileChanges:
     )
 
 
-def profile_response(user: User) -> ProfileResponse:
-    """The profile of a user."""
+def profile_response(user: User, monthly_budget_usd: float | None) -> ProfileResponse:
+    """The profile of a user, with the budget of a month that they set."""
     return ProfileResponse(
         id=str(user.id),
         email=user.email,
@@ -63,7 +66,7 @@ def profile_response(user: User) -> ProfileResponse:
         status=user.status,
         email_verified_at=user.email_verified_at,
         last_login_at=user.last_login_at,
-        monthly_budget_usd=user.monthly_budget_usd,
+        monthly_budget_usd=monthly_budget_usd,
         created_at=user.created_at,
         updated_at=user.updated_at,
     )

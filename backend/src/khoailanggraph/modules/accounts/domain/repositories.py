@@ -45,14 +45,6 @@ class UserRepository(UserReadRepository, UserWriteRepository, Protocol):
     """The users, read and written."""
 
 
-class SyncUserRepository(Protocol):
-    """The users, for a caller that does not await."""
-
-    def by_id(self, user_id: UserId) -> User | None:
-        """The user with this id, deleted or not; None when there is none."""
-        ...
-
-
 class UserSessionRepository(Protocol):
     """The sessions of the users."""
 

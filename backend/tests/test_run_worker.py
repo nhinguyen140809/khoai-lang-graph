@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -20,27 +20,33 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
-from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
 from khoailanggraph.modules.execution import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
-from khoailanggraph.modules.model_access import usage_of
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     RunEventRow,
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.modules.threads.infrastructure import message_store
 from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
+from khoailanggraph.modules.usage import (
+    BudgetPeriod,
+    CostEntry,
+    CostSource,
+    UsageTotals,
+    sync_cost_ledger,
+)
+from khoailanggraph.modules.usage.infrastructure.tables import BudgetRow, CostEntryRow
 from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import SqlJobQueue
 from khoailanggraph.shared.jobs.models import JobRow
 from khoailanggraph.shared.settings import RunExecutionMode
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
@@ -52,7 +58,7 @@ from support.replies import do_replies
 from support.settings import make_settings
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterator
+    from collections.abc import AsyncIterator, Iterator, Sequence
     from pathlib import Path
 
     from fastapi import FastAPI
@@ -210,6 +216,12 @@ def _steps(session: Session, run_id: str) -> list[tuple[str, str]]:
     ]
 
 
+def _output_tokens_of_steps(session: Session, steps: Sequence[RunStepRow]) -> list[int]:
+    """What each step cost in output tokens, as the ledger of the costs keeps it."""
+    usage = sync_cost_ledger(session).usage_of_sources([step.id for step in steps])
+    return [usage.get(step.id, UsageTotals()).output_tokens for step in steps]
+
+
 def _rows_of(session: Session, run_id: str) -> list[RunStepRow]:
     session.expire_all()
     steps = session.scalars(select(RunStepRow).order_by(RunStepRow.sequence)).all()
@@ -280,7 +292,7 @@ async def test_a_worker_that_stops_at_any_commit_is_followed_by_one_that_ends_th
     steps = _steps(session, run["id"])
     assert [node for node, status in steps if status == StepStatus.SUCCEEDED] == expected_nodes
     assert len(steps) - len(expected_nodes) <= 1, "at most one step is done again"
-    spent = [usage_of(step.usage_json)["output_tokens"] for step in _rows_of(session, run["id"])]
+    spent = _output_tokens_of_steps(session, _rows_of(session, run["id"]))
     total = (await _run(client, run["id"]))["usage"]["output_tokens"]
     assert total == sum(spent), "the run shows what the lost step cost too"
     twice = {kind: 2 * count for kind, count in expected_documents.items()}
@@ -431,8 +443,9 @@ async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
 
     lost = _rows_of(session, run["id"])[0]
     assert lost.status == StepStatus.FAILED
-    assert paid == usage_of(lost.usage_json)["output_tokens"] > 0
-    whole = sum(usage_of(s.usage_json)["output_tokens"] for s in _rows_of(session, run["id"]))
+    assert [paid] == _output_tokens_of_steps(session, [lost])
+    assert paid > 0
+    whole = sum(_output_tokens_of_steps(session, _rows_of(session, run["id"])))
     assert (await _run(client, run["id"]))["usage"]["output_tokens"] == whole
 
 
@@ -478,14 +491,45 @@ async def test_an_answer_to_a_review_does_not_bring_back_a_cancelled_run(
     assert (await _run(client, run["id"]))["status"] == RunStatus.CANCELLED
 
 
-async def test_the_budget_of_a_walk_counts_the_turns_of_the_assistant(
+async def test_a_walk_stops_on_the_costs_that_other_work_of_the_user_recorded(
     client: AsyncClient, app: FastAPI, session: Session
 ) -> None:
     run = await _send(client, app, await open_thread(client), [])
-    turn = session.scalars(select(ReplyCostRow)).one()
-    turn.usage_json = json.dumps({"cost_usd": 1.5}).encode("utf-8")
+    row = session.get_one(RunRow, UUID(run["id"]))
+    session.add(BudgetRow(user_id=row.started_by, period=BudgetPeriod.MONTH, limit_usd=1.0))
+    sync_cost_ledger(session).record(
+        CostEntry(
+            user_id=row.started_by,
+            project_id=row.project_id,
+            source=CostSource.ASSISTANT_REPLY,
+            source_id=uuid4(),
+            agent_role=None,
+            model_id=None,
+            usage=UsageTotals(cost_usd=1.5),
+            occurred_at=utcnow(),
+        )
+    )
     session.commit()
 
-    row = session.get_one(RunRow, UUID(run["id"]))
+    assert _work(app) == 1
 
-    assert spent_beside(session, row) == pytest.approx(1.5)
+    failed = await _run(client, run["id"])
+    assert (failed["status"], failed["error"]["code"]) == ("failed", "budget_exceeded")
+
+
+async def test_each_call_of_a_walk_is_a_cost_of_its_step(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    run = await _send(client, app, await open_thread(client), [])
+    assert _work(app) == 1
+
+    steps = _rows_of(session, run["id"])
+    entries = session.scalars(
+        select(CostEntryRow).where(CostEntryRow.source_id.in_([step.id for step in steps]))
+    ).all()
+    calling = {step.id for step in steps if step.llm_calls > 0}
+    assert calling
+    assert {entry.source_id for entry in entries} == calling
+    assert {entry.project_id for entry in entries} == {UUID(run["project_id"])}
+    whole = sum(_output_tokens_of_steps(session, steps))
+    assert (await _run(client, run["id"]))["usage"]["output_tokens"] == whole

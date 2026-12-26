@@ -2,9 +2,9 @@
 
 The durable event log lives on `run_events`: the workflow writes into it and
 the stream endpoint reads from it, so the graph never writes into an HTTP
-response (API.md §6). Steps record every node execution with usage and the
-items it produced; interrupts carry the checkpoint options of the definition
-version the run froze.
+response. Steps record every node execution, its calls of models and the items
+it produced; what the calls cost is kept in the ledger of the usage. Interrupts
+carry the checkpoint options of the definition version the run froze.
 """
 
 from __future__ import annotations
@@ -77,7 +77,6 @@ class RunRow(Base):  # noqa: D101 - older than the rule
     error_code: Mapped[ErrorCode | None] = mapped_column(StrEnumType(ErrorCode), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     error_stage: Mapped[StageName | None] = mapped_column(String, nullable=True)
-    usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     step_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_event_id: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     input_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
@@ -101,7 +100,6 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     subject_item_id: Mapped[ItemId | None] = mapped_column(Uuid(), nullable=True)
     model_id: Mapped[str | None] = mapped_column(String, nullable=True)
     llm_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     produced_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     # The short notes the step wrote to the user while it worked, in order.
     notes_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)

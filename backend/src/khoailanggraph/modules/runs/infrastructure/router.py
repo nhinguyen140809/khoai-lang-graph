@@ -20,7 +20,6 @@ from khoailanggraph.modules.runs.application.run_retry import RunRetry  # noqa: 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.infrastructure import events, outputs, review_router, schemas
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
-    DefaultMonthlyBudget,
     OwnedRun,
     OwnedRunRow,
     OwnsRun,
@@ -29,16 +28,20 @@ from khoailanggraph.modules.runs.infrastructure.dependencies import (
     run_retry,
     run_starts,
 )
-from khoailanggraph.modules.runs.infrastructure.monthly_usage import usage_of_month
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
+from khoailanggraph.modules.runs.infrastructure.run_usage import (
+    usage_of_run,
+    usage_of_runs,
+    usage_of_steps,
+)
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     RunEventRow,
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.modules.runs.infrastructure.usage_schemas import UsageResponse  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.threads import OwnsThread
+from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.database.paging import fetch_page
 from khoailanggraph.shared.http import deps
@@ -82,16 +85,19 @@ async def list_runs(
     if workflow is not None:
         statement = statement.where(RunRow.workflow_name == workflow)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    usages = await usage_of_runs(db, [row.id for row in rows])
     return Page.by_position(
-        items=[outputs.run_output(run_of_row(row)) for row in rows], next_position=next_cursor
+        items=[outputs.run_output(run_of_row(row), usages[row.id]) for row in rows],
+        next_position=next_cursor,
     )
 
 
 @router.get("/runs/{run_id}")
 async def get_run(  # noqa: D103 - older than the rule
     row: OwnedRunRow,
+    db: deps.DbSession,
 ) -> schemas.Run:
-    return outputs.run_output(run_of_row(row))
+    return outputs.run_output(run_of_row(row), await usage_of_run(db, row.id))
 
 
 @router.get("/runs/{run_id}/steps", dependencies=[OwnsRun])
@@ -104,8 +110,10 @@ async def get_run_steps(
     """Run steps in order, with usage and produced ItemRefs."""
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    usages = await usage_of_steps(db, [row.id for row in rows])
     return Page.by_position(
-        items=[outputs.run_step_output(row) for row in rows], next_position=next_cursor
+        items=[outputs.run_step_output(row, usages.get(row.id, UsageTotals())) for row in rows],
+        next_position=next_cursor,
     )
 
 
@@ -263,7 +271,8 @@ async def retry_run(
     await run_starts(request.app).commit_and_start(db, retry.id)
     row = await db.get_one(RunRow, retry.id)
     await db.refresh(row)
-    result = outputs.run_output(run_of_row(row)).model_dump(mode="json")
+    usage = await usage_of_run(db, row.id)
+    result = outputs.run_output(run_of_row(row), usage).model_dump(mode="json")
     return await idempotent.remember(HTTPStatus.ACCEPTED, result)
 
 
@@ -284,21 +293,4 @@ async def cancel_run(
     row = await db.get_one(RunRow, run_id)
     row.last_event_id = last
     await db.flush()
-    return outputs.run_output(run_of_row(row))
-
-
-# The usage of a user belongs to the account in the schema; it is counted from the runs.
-usage_router = APIRouter(tags=["account"])
-
-
-@usage_router.get("/me/usage")
-@raises(ErrorCode.INVALID_REQUEST)
-async def get_usage(
-    user: CurrentUser,
-    db: deps.DbSession,
-    default_budget: DefaultMonthlyBudget,
-    month: Annotated[str | None, Query()] = None,
-    group_by: Annotated[str | None, Query()] = None,
-) -> UsageResponse:
-    """The tokens and the cost of the user in a calendar month, in total and by group."""
-    return await usage_of_month(db, user.id, month, group_by, default_budget)
+    return outputs.run_output(run_of_row(row), await usage_of_run(db, run_id))

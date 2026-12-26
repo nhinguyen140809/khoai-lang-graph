@@ -56,7 +56,7 @@ class RunFailure:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NewRun:
     """What a run that starts now is made of; it is queued, with the next number of its thread and
-    no usage yet. A retry names the step it starts from; `chosen_settings` is what the sender chose
+    no step yet. A retry names the step it starts from; `chosen_settings` is what the sender chose
     for the run, kept so that a later retry repeats the choices only."""
 
     id: RunId
@@ -87,8 +87,9 @@ class Run:
     froze, where it stands, and what it was started with.
 
     Its lifecycle follows `RUN_TRANSITIONS`: a move that the status of the run does not allow
-    raises `invalid_state`, and a finished run never changes again. `config`, `usage` and
-    `run_input` are the JSON objects that the run keeps, read only."""
+    raises `invalid_state`, and a finished run never changes again. `config` and `run_input`
+    are the JSON objects that the run keeps, read only. What the run cost is kept in the ledger of
+    the usage, by its steps."""
 
     id: RunId
     thread_id: ThreadId
@@ -103,7 +104,6 @@ class Run:
     config: Mapping[str, object]
     retry_of_run_id: RunId | None
     failure: RunFailure | None
-    usage: Mapping[str, object]
     step_count: int
     last_event_id: int
     run_input: Mapping[str, object]
@@ -142,11 +142,6 @@ class Run:
         self._check_not_finished()
         self.current_stage = stage
         self.iteration_count = iteration_count
-
-    def record_usage(self, usage: Mapping[str, object]) -> None:
-        """What the run has used so far: tokens, cost and time. A call of a model that ends after
-        the run was cancelled was paid for, so a finished run still counts it."""
-        self.usage = MappingProxyType(dict(usage))
 
     def note_last_event(self, event_id: int, now: datetime) -> None:
         """The last event that the run wrote, so a client that reads it knows where its stream

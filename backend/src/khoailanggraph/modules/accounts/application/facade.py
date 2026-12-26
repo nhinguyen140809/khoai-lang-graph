@@ -13,7 +13,6 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts.domain.repositories import (
         ModelSettingReadRepository,
-        SyncUserRepository,
         UserReadRepository,
         UserSettingsReadRepository,
     )
@@ -43,11 +42,6 @@ class AccountsFacade:
         """Whether a user with this id exists and has not deleted the account."""
         return await self._user(user_id) is not None
 
-    async def monthly_budget_usd(self, user_id: UserId) -> float | None:
-        """The monthly budget that the user set; None when they set none."""
-        user = await self._user(user_id)
-        return None if user is None else user.monthly_budget_usd
-
     async def default_output_language(self, user_id: UserId) -> Language:
         """The language that the documents of a new project of the user are written in."""
         settings = await self._settings.of_user(user_id)
@@ -68,16 +62,3 @@ class AccountsFacade:
     async def _user(self, user_id: UserId) -> User | None:
         user = await self._users.by_id(user_id)
         return None if user is None or user.is_deleted() else user
-
-
-class SyncAccountsFacade:
-    """The public API of the accounts for a run that walks its steps without awaiting."""
-
-    def __init__(self, users: SyncUserRepository) -> None:
-        self._users = users
-
-    def monthly_budget_usd(self, user_id: UserId) -> float | None:
-        """The monthly budget that the user set; None when they set none. The budget of a user who
-        deleted the account still holds, so that a run they started keeps its limit."""
-        user = self._users.by_id(user_id)
-        return None if user is None else user.monthly_budget_usd

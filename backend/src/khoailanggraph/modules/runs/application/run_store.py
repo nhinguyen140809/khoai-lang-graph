@@ -63,7 +63,3 @@ class RunStore(Protocol):
         """The run that the messages left pending by `run` start: the same workflow, settings and
         choices of the sender, beginning at `stage`."""
         ...
-
-    def spent_this_month_beside(self, run: Run) -> float:
-        """What the user who started the run spent this month beside it, in US dollars."""
-        ...

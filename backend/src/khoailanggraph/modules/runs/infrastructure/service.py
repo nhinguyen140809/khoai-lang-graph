@@ -10,16 +10,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.modules.accounts import accounts_facade
-from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
-from khoailanggraph.modules.runs.infrastructure import usage
 from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
 )
 from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.shared.database.numbering import insert_numbered
-from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,9 +24,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.settings import RunSettings
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
+    from khoailanggraph.shared.types.aggregate_ids import ThreadId
     from khoailanggraph.shared.types.model_id import ModelId
 
 
@@ -93,19 +88,3 @@ def create_run_sync(
     return insert_numbered(
         session, last_number, build, what="run", on_refused=refuse_second_unfinished
     )
-
-
-async def ensure_budget(session: AsyncSession, user_id: UserId, settings: RunSettings) -> None:
-    """Answer `429 budget_exceeded` when the month of the user has no budget left for more work;
-    a user with no budget of their own has the default."""
-    own = await accounts_facade(session).monthly_budget_usd(user_id)
-    budget = own if own is not None else settings.default_monthly_budget_usd
-    if budget is None:
-        return
-    start, end = usage.month_bounds()
-    runs = (await session.scalars(usage.runs_of_user_in(user_id, start, end))).all()
-    spent = usage.total_usage(list(runs))["cost_usd"] + await usage.assistant_spend_of(
-        session, user_id, start, end
-    )
-    if spent >= budget:
-        raise AppError(ErrorCode.BUDGET_EXCEEDED, messages.BUDGET_SPENT)

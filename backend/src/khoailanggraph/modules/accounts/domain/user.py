@@ -43,7 +43,6 @@ class User(SoftDeletable):
     status: UserStatus
     email_verified_at: datetime | None
     last_login_at: datetime | None
-    monthly_budget_usd: float | None
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None

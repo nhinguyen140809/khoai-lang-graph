@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, select
 
-from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.runs.application.run_store import RunStore
 from khoailanggraph.modules.runs.domain.run import (
     NewRun,
@@ -22,7 +21,6 @@ from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -37,7 +35,7 @@ if TYPE_CHECKING:
 # The statuses of a run that a walker takes or has taken.
 _WALKED = (RunStatus.QUEUED, RunStatus.RUNNING)
 # The fields of a run that a walk changes and that its row keeps in a column of the same name; the
-# failure and the usage of the run are kept in columns of their own.
+# failure of the run is kept in columns of its own.
 _SAME_NAME_COLUMNS = (
     "status",
     "current_stage",
@@ -97,15 +95,12 @@ class SqlRunStore(RunStore):
             if as_read is None or getattr(as_read, column) != getattr(run, column)
         ]
         failure_changed = as_read is None or as_read.failure != run.failure
-        usage_changed = as_read is None or as_read.usage != run.usage
-        if columns or failure_changed or usage_changed:
+        if columns or failure_changed:
             row = self._session.get_one(RunRow, run.id)
             for column in columns:
                 setattr(row, column, getattr(run, column))
             if failure_changed:
                 _write_failure(row, run.failure)
-            if usage_changed:
-                row.usage_json = json_bytes(dict(run.usage))
         self._as_read[run.id] = replace(run)
 
     def start(self, new_run: NewRun) -> Run:
@@ -125,7 +120,6 @@ class SqlRunStore(RunStore):
                     status=RunStatus.QUEUED,
                     current_stage=new_run.current_stage,
                     run_config_json=json_bytes(dict(new_run.config)),
-                    usage_json=json_bytes(zero_usage()),
                     retry_of_run_id=new_run.retry_of_run_id,
                     input_json=json_bytes(run_config.run_input_of(new_run)),
                 ),
@@ -166,10 +160,6 @@ class SqlRunStore(RunStore):
             retry_from_step_id=None,
             chosen_settings=run_config.choices_input(choices),
         )
-
-    def spent_this_month_beside(self, run: Run) -> float:
-        """See the port."""
-        return spent_beside(self._session, self._session.get_one(RunRow, run.id))
 
     def _read(self, row: RunRow) -> Run:
         run = run_of_row(row)

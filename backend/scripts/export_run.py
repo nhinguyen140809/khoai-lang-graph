@@ -55,6 +55,18 @@ def undated(notes: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
     return [{name: value for name, value in note.items() if name != "created_at"} for note in notes]  # noqa: PLR2004 - older than the rule
 
 
+def step_usage(db: sqlite3.Connection, step_id: str) -> dict[str, float]:
+    """What the calls of a step cost, as the ledger of the costs keeps it."""
+    row = db.execute(
+        "select coalesce(sum(input_tokens), 0) as input_tokens,"
+        " coalesce(sum(output_tokens), 0) as output_tokens,"
+        " coalesce(sum(cost_usd), 0) as cost_usd, coalesce(sum(duration_ms), 0) as duration_ms"
+        " from cost_entries where source_id = ?",
+        (step_id,),
+    ).fetchone()
+    return dict(row)
+
+
 def step_records(db: sqlite3.Connection, runs: Rows) -> list[dict[str, Any]]:
     records = []
     for run in runs:
@@ -71,7 +83,7 @@ def step_records(db: sqlite3.Connection, runs: Rows) -> list[dict[str, Any]]:
                 "iteration": row["iteration"],
                 "model": row["model_id"],
                 "llm_calls": row["llm_calls"],
-                "usage": parsed(row["usage_json"]),
+                "usage": step_usage(db, row["id"]),
                 "seconds": seconds(row["started_at"], row["finished_at"]),
                 "notes": undated(parsed(row["notes_json"])),
                 "error": short(row["error"]),

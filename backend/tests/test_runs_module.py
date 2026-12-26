@@ -68,7 +68,6 @@ def _run(*, status: RunStatus = RunStatus.RUNNING, project_id: ProjectId | None 
         config=MappingProxyType({}),
         retry_of_run_id=None,
         failure=None,
-        usage=MappingProxyType({}),
         step_count=0,
         last_event_id=0,
         run_input=MappingProxyType({}),
@@ -189,7 +188,7 @@ class FakeMonthlyBudget(MonthlyBudget):
 
     async def ensure_left(self, user_id: UUID) -> None:
         if self.exceeded:
-            raise AppError(ErrorCode.BUDGET_EXCEEDED, messages.BUDGET_SPENT)
+            raise AppError(ErrorCode.BUDGET_EXCEEDED, "The budget of this month is spent.")
 
 
 class FakeRetrySettingsResolution(RetrySettingsResolution):

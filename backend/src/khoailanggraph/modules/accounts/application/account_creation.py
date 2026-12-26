@@ -51,7 +51,6 @@ class AccountCreation:
             status=UserStatus.ACTIVE,
             email_verified_at=None,
             last_login_at=None,
-            monthly_budget_usd=None,
             created_at=now,
             updated_at=now,
             deleted_at=None,

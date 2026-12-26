@@ -7,7 +7,9 @@ import time
 from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.modules.execution.domain import messages
+from khoailanggraph.modules.usage import BudgetStatus, month_of
 from khoailanggraph.modules.workflow import RunLimitError
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -55,17 +57,20 @@ class RunCostGuard(CallGuard):
 
 
 class MonthBudgetGuard(CallGuard):
-    """The runs of a user cost at most the budget of the month, when the user has one."""
+    """The calls of a user cost at most the budget of the month, when the user has one. The spend
+    is read before each call, so the costs of the other runs and replies of the user count as soon
+    as they are committed."""
 
     def __init__(self, walk: RunWalk) -> None:
         self._walk = walk
 
     def check(self) -> None:
-        """Stop the run once the month before it and the run together spent the budget."""
+        """Stop the run once the costs of the user in this month spent the budget."""
         budget = self._walk.month_budget
-        if (
-            budget is not None
-            and self._walk.month_before + self._walk.run_usage["cost_usd"] >= budget
-        ):
+        if budget is None:
+            return
+        start, end = month_of(utcnow())
+        spent = self._walk.costs.spent_usd_of_user_in(self._walk.run.started_by, start, end)
+        if BudgetStatus(budget_usd=budget, spent_usd=spent).is_spent():
             msg = messages.MONTH_BUDGET_SPENT.format(budget=budget)
             raise RunLimitError(ErrorCode.BUDGET_EXCEEDED, msg)

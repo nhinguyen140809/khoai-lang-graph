@@ -28,7 +28,6 @@ def _user(*, deleted_at: datetime | None = None) -> User:
         status=UserStatus.ACTIVE,
         email_verified_at=None,
         last_login_at=None,
-        monthly_budget_usd=None,
         created_at=CREATED_AT,
         updated_at=CREATED_AT,
         deleted_at=deleted_at,

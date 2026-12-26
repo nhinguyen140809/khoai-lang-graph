@@ -22,6 +22,8 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     HumanDecisionRow,
     RunEventRow,
 )
+from khoailanggraph.modules.usage import BudgetPeriod
+from khoailanggraph.modules.usage.infrastructure.tables import BudgetRow
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids
 from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 from support.api_helpers import TASK
@@ -238,7 +240,7 @@ async def test_a_spent_budget_refuses_new_work(client: AsyncClient, app: FastAPI
     thread_id = await open_thread(client)
     async with container_of(app).session_factory()() as session:
         user = (await session.scalars(select(UserRow))).one()
-        user.monthly_budget_usd = 0.0
+        session.add(BudgetRow(user_id=user.id, period=BudgetPeriod.MONTH, limit_usd=0.0))
         await session.commit()
 
     response = await client.post(f"/threads/{thread_id}/messages", json={"content": TASK})

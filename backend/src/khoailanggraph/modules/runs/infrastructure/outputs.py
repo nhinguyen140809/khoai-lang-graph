@@ -4,6 +4,7 @@ their rows."""
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -34,10 +35,11 @@ if TYPE_CHECKING:
         RunRow,
         RunStepRow,
     )
+    from khoailanggraph.modules.usage import UsageTotals
 
 
-def run_output(run: Run) -> schemas.Run:
-    """A run with every field that the API shows of it."""
+def run_output(run: Run, usage: UsageTotals) -> schemas.Run:
+    """A run with every field that the API shows of it, and what it cost."""
     failure = run.failure
     return schemas.Run(
         id=str(run.id),
@@ -61,12 +63,17 @@ def run_output(run: Run) -> schemas.Run:
                 stage=StageName(str(failure.stage)),
             )
         ),
-        usage=schemas.Usage.model_validate(dict(run.usage)),
+        usage=usage_schema(usage),
         step_count=run.step_count,
         last_event_id=run.last_event_id,
         started_at=run.started_at,
         finished_at=run.finished_at,
     )
+
+
+def usage_schema(usage: UsageTotals) -> schemas.Usage:
+    """The usage as the API shows it."""
+    return schemas.Usage(**asdict(usage))
 
 
 def interrupt_output(
@@ -126,10 +133,8 @@ def workflow_state_values(
     return values
 
 
-def run_step_output(row: RunStepRow) -> schemas.RunStep:
-    """A step of a run as the list of the steps of the run shows it."""
-
-    usage = read_object(row.usage_json)
+def run_step_output(row: RunStepRow, usage: UsageTotals) -> schemas.RunStep:
+    """A step of a run as the list of the steps of the run shows it, with what it cost."""
     produced = read_list(row.produced_json)
     notes = read_list(row.notes_json)
     return schemas.RunStep(
@@ -144,16 +149,7 @@ def run_step_output(row: RunStepRow) -> schemas.RunStep:
         subject_item_id=str(row.subject_item_id) if row.subject_item_id else None,
         model_id=row.model_id,
         llm_calls=row.llm_calls,
-        usage=schemas.Usage.model_validate(
-            {
-                "input_tokens": usage.get("input_tokens", 0),
-                "output_tokens": usage.get("output_tokens", 0),
-                "cache_read_tokens": usage.get("cache_read_tokens", 0),
-                "cache_write_tokens": usage.get("cache_write_tokens", 0),
-                "cost_usd": usage.get("cost_usd", 0.0),
-                "duration_ms": usage.get("duration_ms", 0),
-            }
-        ),
+        usage=usage_schema(usage),
         produced=[schemas.ItemRef.model_validate(item) for item in produced],
         notes=[schemas.StepNote.model_validate(note) for note in notes],
         error=row.error,

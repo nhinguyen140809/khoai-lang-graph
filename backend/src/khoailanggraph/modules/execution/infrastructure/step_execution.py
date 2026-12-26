@@ -13,6 +13,7 @@ from khoailanggraph.modules.execution.infrastructure import step_results
 from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona
 from khoailanggraph.modules.model_access import Usage, add_usage, zero_usage
 from khoailanggraph.modules.runs import ReviewRequest, RunStep
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
@@ -138,7 +139,7 @@ class StepExecution:
         if step is None or state is None:
             return False
         failed = self.returned.get("status") == RunStatus.FAILED
-        self.store_usage()
+        self.store_calls()
         if not failed:
             step_results.save_results(walk.session, walk.results, walk.journal, walk.trace)
         step_results.forget_results(walk.results)
@@ -243,14 +244,32 @@ class StepExecution:
         self.walk.run_usage = add_usage(self.walk.run_usage, usage)
         self.calls += 1
         self.model_id = model_id
-        self.store_usage()
+        self.store_calls()
+        self.record_cost(model_id, usage)
 
-    def store_usage(self) -> None:
-        """Write what the step and the run have cost so far to their rows."""
+    def record_cost(self, model_id: ModelId, usage: Usage) -> None:
+        """Keep what a call cost the user in the ledger of the costs, as a cost of its step."""
+        if (step := self.step) is None:
+            return
+        run = self.walk.run
+        self.walk.costs.record(
+            CostEntry(
+                user_id=run.started_by,
+                project_id=run.project_id,
+                source=CostSource.RUN_STEP,
+                source_id=step.id,
+                agent_role=step.agent_role,
+                model_id=model_id,
+                usage=UsageTotals(**usage),
+                occurred_at=utcnow(),
+            )
+        )
+
+    def store_calls(self) -> None:
+        """Write the calls that the step made so far, and the model of the last one, to its row."""
         if (step := self.step) is not None:
-            step.record_calls(self.model_id, self.usage, self.calls)
+            step.record_calls(self.model_id, self.calls)
             self.walk.step_store.save(step)
-        self.walk.run.record_usage(self.walk.run_usage)
 
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""

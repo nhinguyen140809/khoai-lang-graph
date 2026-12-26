@@ -21,10 +21,11 @@ from khoailanggraph.modules.runs.infrastructure.repositories import (
 )
 from khoailanggraph.modules.runs.infrastructure.run_adapters import (
     PolicyRetrySettingsResolution,
-    SettingsMonthlyBudget,
     SqlThreadOfRun,
+    UsageMonthlyBudget,
 )
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
+from khoailanggraph.modules.usage import CurrentBudgetCheck  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http import (
     deps,
     rate_limit,
@@ -49,9 +50,11 @@ def run_policy(
     user: CurrentUser,
     settings: deps.CurrentSettings,
     models: ServedModels,
+    budget: CurrentBudgetCheck,
 ) -> RunPolicy:
-    """The policy for the signed-in user, by the run settings and the models the app serves."""
-    return RunPolicy(db, user.id, settings.runs, models)
+    """The policy for the signed-in user, by the run settings, the models the app serves and the
+    budget of their month."""
+    return RunPolicy(db, user.id, settings.runs, models, budget)
 
 
 Policy = Annotated[RunPolicy, Depends(run_policy)]
@@ -127,30 +130,22 @@ def run_cancellation(db: deps.DbSession) -> RunCancellation:
     )
 
 
-def run_retry(db: deps.DbSession, policy: Policy, settings: deps.CurrentSettings) -> RunRetry:
+def run_retry(db: deps.DbSession, policy: Policy, budget: CurrentBudgetCheck) -> RunRetry:
     """Starting the runs again from a step, with the session of the request."""
     return RunRetry(
         SqlRunRepository(db),
-        budget=SettingsMonthlyBudget(db, settings.runs),
+        budget=UsageMonthlyBudget(budget),
         settings=PolicyRetrySettingsResolution(db, policy),
         new_id=new_id,
     )
 
 
-def run_resumption(db: deps.DbSession, settings: deps.CurrentSettings) -> RunResumption:
+def run_resumption(db: deps.DbSession, budget: CurrentBudgetCheck) -> RunResumption:
     """Answering the interrupts of the runs, with the session of the request."""
     return RunResumption(
         SqlRunRepository(db),
         SqlInterruptRepository(db),
-        budget=SettingsMonthlyBudget(db, settings.runs),
+        budget=UsageMonthlyBudget(budget),
         clock=utcnow,
         new_id=new_id,
     )
-
-
-def default_monthly_budget(settings: deps.CurrentSettings) -> float | None:
-    """The budget (US dollars) of a user who has none of their own."""
-    return settings.runs.default_monthly_budget_usd
-
-
-DefaultMonthlyBudget = Annotated[float | None, Depends(default_monthly_budget)]
