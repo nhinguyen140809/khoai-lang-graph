@@ -15,7 +15,10 @@ if TYPE_CHECKING:
 
 
 class RunEventLog(Protocol):
-    """The log of the runs, which a stream of a run reads in order."""
+    """The log of the runs, which a stream of a run reads in order.
+
+    Part of the run state store; the package docstring lists its ports.
+    """
 
     def append(
         self,

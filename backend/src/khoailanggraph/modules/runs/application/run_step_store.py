@@ -15,7 +15,10 @@ if TYPE_CHECKING:
 
 
 class RunStepStore(Protocol):
-    """The steps of the runs, read and changed in the transaction of a walk."""
+    """The steps of the runs, read and changed in the transaction of a walk.
+
+    Part of the run state store; the package docstring lists its ports.
+    """
 
     def add(self, step: RunStep) -> None:
         """Keep a step that begins."""

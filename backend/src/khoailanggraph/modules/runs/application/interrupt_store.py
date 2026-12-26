@@ -32,7 +32,10 @@ class ReviewRequest:
 
 class InterruptStore(Protocol):
     """The interrupts of the runs and the answers to them, read and written in the transaction of
-    a walk."""
+    a walk.
+
+    Part of the run state store; the package docstring lists its ports.
+    """
 
     def ask(self, review: ReviewRequest) -> UUID:
         """Keep a pending interrupt that asks the review, and return its id."""
