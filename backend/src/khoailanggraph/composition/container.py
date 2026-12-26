@@ -18,7 +18,6 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     latest_export_templates,
 )
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.modules import execution
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AUTH_SETTINGS,
@@ -31,6 +30,7 @@ from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     ARTIFACT_PORTS,
     ArtifactPorts,
 )
+from khoailanggraph.modules.execution import adapters as execution_adapters
 from khoailanggraph.modules.exports.infrastructure.dependencies import EXPORT_PORTS, ExportPorts
 from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
     MODEL_CATALOG_PORTS,
@@ -101,12 +101,12 @@ class AppContainer(ProcessContainer):
     agent_roles = providers.Singleton(LatestAgentRoles, ProcessContainer.model_registry)
     run_defaults_rules = providers.Singleton(LatestRunDefaultsRules)
     executor = providers.Singleton(
-        execution.run_executor, ProcessContainer.settings.provided.runs.run_execution
+        execution_adapters.run_executor, ProcessContainer.settings.provided.runs.run_execution
     )
     # The replies being written; the event loop keeps no task alive by itself.
     reply_tasks: providers.Singleton[set[asyncio.Task[None]]] = providers.Singleton(set)
     run_dispatcher = providers.Singleton(
-        execution.run_dispatcher,
+        execution_adapters.run_dispatcher,
         run_job_dependencies=ProcessContainer.run_job_dependencies,
         reply_job_dependencies=ProcessContainer.reply_job_dependencies,
         engine=ProcessContainer.sync_engine,
@@ -164,7 +164,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
         state,
         lambda: ArtifactPorts(
             project_runs=SqlProjectRuns,
-            workflow_documents=execution.latest_workflow_documents(),
+            workflow_documents=execution_adapters.latest_workflow_documents(),
         ),
     )
     EXPORT_PORTS.provide(
@@ -184,7 +184,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     )
     MODEL_REGISTRY.provide(state, container.model_registry)
     RUN_PORTS.provide(state, lambda: RunPorts(run_dispatcher=container.run_dispatcher()))
-    execution.RUN_DISPATCHER.provide(state, container.run_dispatcher)
+    execution_adapters.RUN_DISPATCHER.provide(state, container.run_dispatcher)
     keep_state(app, state)
 
 

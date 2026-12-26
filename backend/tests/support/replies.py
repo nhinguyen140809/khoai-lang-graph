@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.modules.execution import REPLY_JOB
+from khoailanggraph.modules.execution.adapters import REPLY_JOB
 from khoailanggraph.shared.jobs import SqlJobQueue
 from support.app import job_handlers_of
 

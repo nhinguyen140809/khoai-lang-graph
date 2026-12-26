@@ -20,7 +20,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
-from khoailanggraph.modules.execution import RUN_JOB
+from khoailanggraph.modules.execution.adapters import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
