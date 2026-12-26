@@ -11,8 +11,8 @@ from docx import Document
 from pypdf import PdfWriter
 
 from khoailanggraph.modules.documents.application.ports import UnreadableFileError
-from khoailanggraph.modules.documents.infrastructure.docx_extraction import DocxExtractor
-from khoailanggraph.modules.documents.infrastructure.pdf_extraction import PdfExtractor
+from khoailanggraph.modules.documents.infrastructure.extraction.docx_extraction import DocxExtractor
+from khoailanggraph.modules.documents.infrastructure.extraction.pdf_extraction import PdfExtractor
 from support.documents import pdf_of
 
 MAX_CHARS = 1000

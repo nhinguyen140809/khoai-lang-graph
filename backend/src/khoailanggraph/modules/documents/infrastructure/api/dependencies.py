@@ -13,12 +13,12 @@ from khoailanggraph.modules.documents.application.document_queries import Docume
 from khoailanggraph.modules.documents.application.documents import Documents
 from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain.document import UploadedDocument
+from khoailanggraph.modules.documents.infrastructure.api.upload_reading import UploadReader
 from khoailanggraph.modules.documents.infrastructure.document_files import LocalDocumentFileStorage
-from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
-from khoailanggraph.modules.documents.infrastructure.text_extraction import (
+from khoailanggraph.modules.documents.infrastructure.extraction.text_extraction import (
     extractors_by_format,
 )
-from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
+from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time

@@ -25,7 +25,7 @@ from khoailanggraph.modules.accounts.infrastructure.user_settings.router import 
     router as settings_router,
 )
 from khoailanggraph.modules.artifacts.infrastructure.api.router import router as artifacts_router
-from khoailanggraph.modules.documents.infrastructure.router import router as documents_router
+from khoailanggraph.modules.documents.infrastructure.api.router import router as documents_router
 from khoailanggraph.modules.execution.infrastructure.message_api.message_router import (
     router as message_router,
 )

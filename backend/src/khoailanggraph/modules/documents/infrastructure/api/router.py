@@ -10,8 +10,8 @@ from fastapi import APIRouter, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from khoailanggraph.modules.documents.application.documents import Upload
-from khoailanggraph.modules.documents.infrastructure import schemas
-from khoailanggraph.modules.documents.infrastructure.dependencies import (
+from khoailanggraph.modules.documents.infrastructure.api import schemas
+from khoailanggraph.modules.documents.infrastructure.api.dependencies import (
     LimitedUploadReader,
     OwnedDocument,
     OwnsDocument,

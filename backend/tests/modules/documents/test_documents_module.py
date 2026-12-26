@@ -14,7 +14,9 @@ from khoailanggraph.modules.documents.application.documents import Documents, Up
 from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain import messages
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
-from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
+from khoailanggraph.modules.documents.infrastructure.extraction.text_extraction import (
+    TEXT_EXTRACTORS,
+)
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.user_id import UserId

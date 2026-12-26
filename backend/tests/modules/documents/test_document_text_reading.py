@@ -21,7 +21,9 @@ from khoailanggraph.modules.documents.domain.document import (
     UploadedDocument,
 )
 from khoailanggraph.modules.documents.domain.repositories import QueuedTextRepository
-from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
+from khoailanggraph.modules.documents.infrastructure.extraction.text_extraction import (
+    TEXT_EXTRACTORS,
+)
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from support.documents import InMemoryDocumentFileStorage, InMemoryDocumentRepository
 

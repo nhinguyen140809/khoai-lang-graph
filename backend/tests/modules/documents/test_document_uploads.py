@@ -10,12 +10,12 @@ from pydantic import ByteSize
 from khoailanggraph.modules.documents.application.documents import Documents, Upload
 from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
-from khoailanggraph.modules.documents.infrastructure.text_extraction import (
-    extractors_by_format,
-)
-from khoailanggraph.modules.documents.infrastructure.upload_reading import (
+from khoailanggraph.modules.documents.infrastructure.api.upload_reading import (
     UploadedFile,
     UploadReader,
+)
+from khoailanggraph.modules.documents.infrastructure.extraction.text_extraction import (
+    extractors_by_format,
 )
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
