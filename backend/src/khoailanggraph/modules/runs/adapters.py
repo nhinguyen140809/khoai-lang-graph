@@ -4,7 +4,6 @@ configuration and the settings of a run, the port of the run dispatcher and the 
 routes, and the response shapes that other routes reuse."""
 
 from khoailanggraph.modules.runs.infrastructure.config import (
-    RunChoices,
     RunPolicy,
     choices_input,
     choices_of,
@@ -41,7 +40,6 @@ __all__ = [
     "ArtifactRef",
     "ItemRef",
     "Policy",
-    "RunChoices",
     "RunDispatcher",
     "RunExecutionMode",
     "RunPolicy",

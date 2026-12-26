@@ -72,7 +72,7 @@ class RunRetry:
                 config=settings.config,
                 retry_of_run_id=run.id,
                 retry_from_step_id=from_step_id,
-                chosen_settings=settings.choices_input,
+                choices=settings.choices,
             )
         )
         if retry is None:

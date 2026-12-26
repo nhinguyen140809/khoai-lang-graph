@@ -11,6 +11,7 @@ from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserI
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.run import Run
+    from khoailanggraph.modules.runs.domain.run_choices import RunChoices
     from khoailanggraph.modules.workflow import StageName
 
 # The check of whether a user, the second argument, may open a project, the first one.
@@ -31,7 +32,7 @@ class RetrySettings:
     and the choices of the sender of the run it retries, which the new run keeps in its input."""
 
     config: Mapping[str, object]
-    choices_input: Mapping[str, object]
+    choices: RunChoices
 
 
 class RetrySettingsResolution(Protocol):

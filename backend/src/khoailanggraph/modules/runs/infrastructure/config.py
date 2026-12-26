@@ -7,6 +7,7 @@ the user per agent role in the place of the user level.
 
 from __future__ import annotations
 
+from dataclasses import asdict, replace
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -14,6 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.accounts.adapters import accounts_facade
 from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS, NodeId, RunConfig, latest_definition
 from khoailanggraph.shared.database.json_bytes import read_object
@@ -56,16 +58,16 @@ def server_review_checkpoints(runs: RunSettings) -> list[NodeId]:
 
 
 def request_problems(
-    run_config: RunDefaultsSchema | None,
+    run_defaults: RunDefaults | None,
     models: Mapping[AgentRole, ModelId] | None,
     registry: ModelRegistry,
 ) -> None:
     """Answer `422 validation_failed` for the settings in a message request that are not valid;
     the models are checked against the registry."""
     problems: list[FieldProblem] = []
-    if run_config is not None:
+    if run_defaults is not None:
         problems += latest_definition().run_defaults_rules.run_defaults_problems(
-            "run_config", run_config.to_run_defaults()
+            "run_config", run_defaults
         )
     if models is not None:
         problems += latest_definition().roles.model_problems(
@@ -75,17 +77,30 @@ def request_problems(
         raise fields_invalid(problems)
 
 
-class RunChoices(BaseModel):
-    """What the sender of a message chose for a run that the message may start."""
+class StoredChoices(BaseModel):
+    """The choices of the sender as the input of a run keeps them."""
 
     model_config = ConfigDict(frozen=True)
 
     run_config: RunDefaultsSchema | None = None
     models: dict[AgentRole, ModelId] | None = None
 
-    def is_empty(self) -> bool:
-        """Whether the sender chose nothing."""
-        return self.run_config is None and not self.models
+    @classmethod
+    def of(cls, choices: RunChoices) -> StoredChoices:
+        """The stored form of the choices."""
+        defaults = choices.run_defaults
+        return cls(
+            run_config=None if defaults is None else RunDefaultsSchema(**asdict(defaults)),
+            models=None if choices.models is None else dict(choices.models),
+        )
+
+    def choices(self) -> RunChoices:
+        """The choices that the stored form keeps."""
+        run_config = self.run_config
+        return RunChoices(
+            run_defaults=None if run_config is None else run_config.to_run_defaults(),
+            models=self.models,
+        )
 
 
 class RunInput(BaseModel):
@@ -96,18 +111,18 @@ class RunInput(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     retry_from_step_id: UUID | None = None
-    choices: RunChoices | None = None
+    choices: StoredChoices | None = None
 
     def stored(self) -> dict[str, object]:
         """The input as the run keeps it, without the parts that are not set."""
         return self.model_dump(mode="json", exclude_none=True)
 
 
-def _kept_choices(choices: RunChoices) -> RunChoices | None:
+def _kept_choices(choices: RunChoices) -> StoredChoices | None:
     """The choices as an input keeps them: none when the sender chose nothing."""
     if choices.is_empty():
         return None
-    return RunChoices(run_config=choices.run_config, models=choices.models or None)
+    return StoredChoices.of(replace(choices, models=choices.models or None))
 
 
 def choices_input(choices: RunChoices) -> dict[str, object]:
@@ -118,8 +133,9 @@ def choices_input(choices: RunChoices) -> dict[str, object]:
 def run_input_of(new_run: NewRun) -> dict[str, object]:
     """The input that a new run keeps: the step a retry starts from and the choices of the
     sender."""
-    chosen = RunInput.model_validate(new_run.chosen_settings).choices
-    return RunInput(retry_from_step_id=new_run.retry_from_step_id, choices=chosen).stored()
+    return RunInput(
+        retry_from_step_id=new_run.retry_from_step_id, choices=_kept_choices(new_run.choices)
+    ).stored()
 
 
 def retry_from_step_of(run_input: bytes | None) -> UUID | None:
@@ -135,7 +151,8 @@ def choices_of(run_input: bytes | None) -> RunChoices:
 
 def choices_from_input(run_input: Mapping[str, object]) -> RunChoices:
     """The choices kept in the input of a run."""
-    return RunInput.model_validate(run_input).choices or RunChoices()
+    stored = RunInput.model_validate(run_input).choices
+    return RunChoices() if stored is None else stored.choices()
 
 
 async def resolve_run_config(
@@ -149,7 +166,7 @@ async def resolve_run_config(
     run, else from the project, else from the user, else its default."""
     accounts = accounts_facade(session)
     levels = [
-        choices.run_config.to_run_defaults() if choices.run_config is not None else RunDefaults(),
+        choices.run_defaults if choices.run_defaults is not None else RunDefaults(),
         project.run_defaults,
         await accounts.run_defaults(user_id),
     ]
@@ -204,7 +221,7 @@ class RunPolicy:
         """Refuse a message that is empty, chooses what does not exist or has no budget left."""
         if not content.strip():
             raise field_invalid(field="content", message=messages.CONTENT_EMPTY)
-        request_problems(choices.run_config, choices.models, self._registry)
+        request_problems(choices.run_defaults, choices.models, self._registry)
         await self.ensure_budget()
 
     async def ensure_budget(self) -> None:

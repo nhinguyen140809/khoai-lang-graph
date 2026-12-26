@@ -71,5 +71,5 @@ class PolicyRetrySettingsResolution(RetrySettingsResolution):
         config = await self._policy.resolve_config(project, choices)
         return RetrySettings(
             config=MappingProxyType(config),
-            choices_input=MappingProxyType(run_config.choices_input(choices)),
+            choices=choices,
         )

@@ -158,7 +158,7 @@ class SqlRunStore(RunStore):
             config=MappingProxyType(dict(run.config)),
             retry_of_run_id=None,
             retry_from_step_id=None,
-            chosen_settings=run_config.choices_input(choices),
+            choices=choices,
         )
 
     def _read(self, row: RunRow) -> Run:

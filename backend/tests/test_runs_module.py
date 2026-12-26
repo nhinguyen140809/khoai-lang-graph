@@ -39,9 +39,12 @@ from khoailanggraph.modules.runs.domain.run import (
     NewRun,
     Run,
 )
+from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.workflow import StageName
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId, RunId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -109,6 +112,7 @@ class InMemoryRunRepository(RunRepository):
         self.step_runs: dict[UUID, UUID] = {}
         self.locked_ids: list[UUID] = []
         self.refuse_start = False
+        self.started: dict[RunId, NewRun] = {}
 
     async def by_id(self, run_id: RunId) -> Run | None:
         return self.runs.get(run_id)
@@ -137,11 +141,10 @@ class InMemoryRunRepository(RunRepository):
             current_stage=new_run.current_stage,
             config=new_run.config,
             retry_of_run_id=new_run.retry_of_run_id,
-            run_input=MappingProxyType(
-                {"retry_from_step_id": str(new_run.retry_from_step_id), **new_run.chosen_settings}
-            ),
+            run_input=MappingProxyType({"retry_from_step_id": str(new_run.retry_from_step_id)}),
         )
         self.runs[run.id] = run
+        self.started[run.id] = new_run
         return run
 
     async def save(self, run: Run) -> None:
@@ -195,7 +198,7 @@ class FakeRetrySettingsResolution(RetrySettingsResolution):
     async def resolve(self, run: Run, user_id: UUID) -> RetrySettings:
         return RetrySettings(
             config=MappingProxyType({"max_steps": 5}),
-            choices_input=MappingProxyType({"choices": {"models": {"writer": "m"}}}),
+            choices=RunChoices(models={AgentRole("writer"): ModelId("m")}),
         )
 
 
@@ -396,10 +399,8 @@ async def test_a_retry_queues_a_run_from_the_stage_of_the_step() -> None:
         run.workflow_version,
     )
     assert dict(retry.config) == {"max_steps": 5}
-    assert dict(retry.run_input) == {
-        "retry_from_step_id": str(step_id),
-        "choices": {"models": {"writer": "m"}},
-    }
+    assert dict(retry.run_input) == {"retry_from_step_id": str(step_id)}
+    assert runs.started[retry.id].choices == RunChoices(models={AgentRole("writer"): ModelId("m")})
 
 
 async def test_a_retry_is_refused_while_the_project_has_an_unfinished_run() -> None:

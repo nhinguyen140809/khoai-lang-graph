@@ -21,7 +21,7 @@ from khoailanggraph.modules.assistant.application.ports import ReplyRecorder
 from khoailanggraph.modules.assistant.infrastructure import reply_run_rows
 from khoailanggraph.modules.assistant.infrastructure.tables import HandedOnMessageRow
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import NewRun, Run
+from khoailanggraph.modules.runs import NewRun, Run, RunChoices
 from khoailanggraph.modules.runs.adapters import run_store
 from khoailanggraph.modules.threads import (
     ArtifactLink,
@@ -115,7 +115,7 @@ class SqlReplyRecorder(ReplyRecorder):
             config=MappingProxyType(_run_config(language)),
             retry_of_run_id=None,
             retry_from_step_id=None,
-            chosen_settings=MappingProxyType({}),
+            choices=RunChoices(),
         )
         run = await self._session.run_sync(reply_run_rows.start_run, new_run, utcnow())
         await async_thread_message_store(self._session).deliveries.attach_to_run(
