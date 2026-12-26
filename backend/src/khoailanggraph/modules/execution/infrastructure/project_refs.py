@@ -41,7 +41,9 @@ def project_refs(
             }
     transcripts = session.scalars(
         select(ArtifactRow).where(
-            ArtifactRow.project_id == project_id, ArtifactRow.kind == TRANSCRIPT
+            ArtifactRow.project_id == project_id,
+            ArtifactRow.kind == TRANSCRIPT,
+            ArtifactRow.deleted_at.is_(None),
         )
     )
     refs["interview_transcripts"] = [

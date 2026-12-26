@@ -67,3 +67,25 @@ async def test_the_newest_report_is_read_and_not_the_one_with_the_most_versions(
 
         assert found is not None
         assert found.id == newest.id
+
+
+async def test_a_deleted_interview_transcript_is_not_referred_to(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    """A retry deletes the transcripts that the steps after its start wrote; the next run read
+    them still."""
+    await send_task(client, await open_thread(client), [])
+
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
+        project = session.scalars(select(ProjectRow)).one()
+        transcripts = session.scalars(
+            select(ArtifactRow).where(ArtifactRow.kind == "interview_transcript")
+        ).all()
+        deleted = transcripts[0]
+        deleted.deleted_at = deleted.updated_at
+        session.flush()
+        refs = project_refs(session, run_unit_of_work(session).change_set().entries, project.id)
+
+    referred = [ref["artifact_id"] for ref in refs["interview_transcripts"]]
+    assert str(deleted.id) not in referred
+    assert len(referred) == len(transcripts) - 1
