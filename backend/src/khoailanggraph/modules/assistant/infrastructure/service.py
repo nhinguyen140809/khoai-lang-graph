@@ -1,9 +1,9 @@
 """The assistant: classify one message, answer the ones about the application, keep the answer.
 
-The model sees a summary of the project — what it holds, its documents by id, its run settings, the
-last messages — and either answers at once or asks to read one thing it is missing: an item, a
-document, the last run, the open findings, a trace, a step of the workflow, the month's budget. That
-read comes back to it, at most twice, and then it answers.
+The model sees the head of the project (what it is called and where its work stands), the last
+messages and the tools it may read with, and either answers at once or reads what it is missing: an
+item, a document, the last run, the open findings, a trace, a step of the workflow, the month's
+budget. It reads at most as many times as the assistance workflow allows, and then it answers.
 
 The commands of an answer are transient: the client runs them once, from the response. The recorder
 keeps the answer and what deciding cost.
@@ -43,10 +43,7 @@ from khoailanggraph.modules.model_access import Usage, zero_usage
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads import async_thread_message_store
-from khoailanggraph.modules.workflow import MAIN_WORKFLOW
-from khoailanggraph.modules.workflow import prompts as prompt_loader
-from khoailanggraph.modules.workflow.assistance import ASSISTANT_RECIPE
-from khoailanggraph.modules.workflow.assistance import definition as assistance
+from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
 from khoailanggraph.shared.agents.context import ContextBuilder
 
 if TYPE_CHECKING:
@@ -61,8 +58,6 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 logger = structlog.get_logger(__name__)
-
-ASSISTANT_PROMPT_VERSION = assistance.prompt_version(assistance.ASSISTANT_ROLE)
 
 
 async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str:
@@ -179,31 +174,30 @@ async def decide(  # noqa: PLR0914 - older than the rule
     workflow, where it is never lost.
     """
     project, thread, content = asked.project, asked.thread, asked.content
-    prompt = prompt_loader.load_cached(
-        assistance.GRAPH_PACKAGE, assistance.ASSISTANT_ROLE, ASSISTANT_PROMPT_VERSION
-    )
+    prompt = ASSISTANCE.agent_prompt()
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
     models = runs_service.role_models()
     call_hooks = MessageCallHooks()
-    model = asked.clients.of_role(assistance.ASSISTANT_ROLE, models, call_hooks)
-    sections = ASSISTANT_RECIPE.sections_of(
+    model = asked.clients.of_role(ASSISTANCE.agent_role, models, call_hooks)
+    recipe = ASSISTANCE.context_recipe
+    sections = recipe.sections_of(
         {
             "output_language": project.output_language.english_name,
             "project": await _project_lines(session, project),
             "history": await _history(session, thread, asked.settings),
             "tools": catalog_of(READ_TOOLS, asked.limits),
             "commands": command_lines(),
-            "max_reads": str(assistance.max_reads()),
+            "max_reads": str(ASSISTANCE.max_reads),
             "message": content,
         }
     )
-    built = ContextBuilder(model.token_estimator).build(sections, ASSISTANT_RECIPE.name)
+    built = ContextBuilder(model.token_estimator).build(sections, recipe.name)
     built.check_order(prompt.system + prompt.user)
-    messages = prompt_loader.assemble_prompt(prompt, built.texts)
+    messages = assemble_prompt(prompt, built.texts)
     budget = asked.settings.default_monthly_budget_usd
     context = ToolContext(session, project, asked.user_id, budget, asked.run_config, asked.limits)
-    reads_allowed = assistance.max_reads()
+    reads_allowed = ASSISTANCE.max_reads
     work = _Work(model.model_id, call_hooks, time.monotonic(), context.reads)
     arrivals = work.arrivals
     try:
