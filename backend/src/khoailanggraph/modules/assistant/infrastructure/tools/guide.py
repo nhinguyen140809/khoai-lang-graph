@@ -8,7 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.shared import catalogs
+from khoailanggraph.modules.workflow import guide_page, guide_pages
 from khoailanggraph.shared.text import truncate
 
 if TYPE_CHECKING:
@@ -22,15 +22,15 @@ _CONCEPTS = "concepts"
 
 def concepts_page() -> str:
     """The page with the words of the app that no schema explains."""
-    return catalogs.guide_page(_CONCEPTS)
+    return guide_page(_CONCEPTS)
 
 
 @lru_cache(maxsize=1)
 def task_pages() -> Mapping[str, str]:
     """The pages about a task, each name with its title."""
     return {
-        name: catalogs.guide_page(name).splitlines()[0].removeprefix("# ")
-        for name in catalogs.guide_pages()
+        name: guide_page(name).splitlines()[0].removeprefix("# ")
+        for name in guide_pages()
         if name != _CONCEPTS
     }
 
@@ -45,4 +45,4 @@ async def read_guide(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 
     name = (key or "").strip().lower()
     if name not in task_pages():
         return f"The guide has these pages: {page_list()}."
-    return truncate(catalogs.guide_page(name).strip(), ctx.limits.assistant_read_max_chars)
+    return truncate(guide_page(name).strip(), ctx.limits.assistant_read_max_chars)

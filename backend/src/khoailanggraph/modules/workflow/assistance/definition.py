@@ -9,6 +9,7 @@ The model-facing words of each tool live beside the code of the tool, as the wor
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from importlib import resources
 from typing import Any
 
@@ -33,6 +34,32 @@ WORKFLOW_VERSION: int = int(DEFINITION["version"])
 (ASSISTANT_NODE,) = (
     str(node["id"]) for node in DEFINITION["nodes"] if node["kind"] == _AGENT_NODE_KIND
 )
+
+
+# The stage of the one agent node, which its step records.
+ASSISTANT_STAGE: str = next(
+    str(node["stage"]) for node in DEFINITION["nodes"] if node["id"] == ASSISTANT_NODE
+)
+
+
+@dataclass(frozen=True, slots=True)
+class AssistanceTool:
+    """A tool of the definition as a note of the run shows it: its title, and whether the user
+    sees it."""
+
+    key: str
+    title: str
+    visible: bool
+
+
+def tool_named(key: str) -> AssistanceTool | None:
+    """The tool of the definition with this key; None for a tool that it does not declare."""
+    entry = tools().get(key)
+    if entry is None:
+        return None
+    return AssistanceTool(
+        key=key, title=str(entry["title"]), visible=entry.get("visible") is not False
+    )
 
 
 def tools() -> dict[str, dict[str, Any]]:

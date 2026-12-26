@@ -16,13 +16,20 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
+from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT as ASSISTANT_RECIPE
+from khoailanggraph.modules.workflow.domain.stage_name import StageName
+from khoailanggraph.modules.workflow.prompts import load_cached
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as requirements_definition,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.assistance.definition import AssistanceTool
+    from khoailanggraph.modules.workflow.prompts import LoadedPrompt
     from khoailanggraph.modules.workflow.requirements_engineering.graph import REGraph
+    from khoailanggraph.shared.agents.context import Recipe
+    from khoailanggraph.shared.types.agent_role import AgentRole
 
 # The reasons a graph is not given for a run.
 VERSION_NOT_PUBLISHED = "The workflow {name} has no version {version}."
@@ -95,6 +102,43 @@ class AssistanceWorkflow(Workflow):
 
     def definition_bytes_for(self, version: int | None = None) -> bytes | None:  # noqa: D102, PLR6301 - older than the rule
         return assistance_definition.definition_bytes_for(version)
+
+    @property
+    def agent_role(self) -> AgentRole:
+        """The one agent role, which answers the message."""
+        return assistance_definition.ASSISTANT_ROLE
+
+    @property
+    def agent_node(self) -> str:
+        """The one agent node, whose step answers the message."""
+        return assistance_definition.ASSISTANT_NODE
+
+    @property
+    def agent_stage(self) -> StageName:
+        """The stage of the agent node, which its step records."""
+        return StageName(assistance_definition.ASSISTANT_STAGE)
+
+    @property
+    def max_reads(self) -> int:
+        """How many reads one message may make: the default of `max_reads` in the run
+        parameters."""
+        return assistance_definition.max_reads()
+
+    @property
+    def context_recipe(self) -> Recipe:
+        """The sections of the context that the agent reads, in their order."""
+        return ASSISTANT_RECIPE
+
+    def agent_prompt(self) -> LoadedPrompt:
+        """The prompt of the agent role at the version that the definition names."""
+        role = self.agent_role
+        return load_cached(
+            assistance_definition.GRAPH_PACKAGE, role, assistance_definition.prompt_version(role)
+        )
+
+    def tool_named(self, key: str) -> AssistanceTool | None:  # noqa: PLR6301 - read through the workflow
+        """The tool of the definition with this key; None for a tool that it does not declare."""
+        return assistance_definition.tool_named(key)
 
 
 REQUIREMENTS_ENGINEERING = RequirementsEngineeringWorkflow()

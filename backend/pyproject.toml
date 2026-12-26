@@ -656,17 +656,6 @@ allowed_importers = [
     "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
-ignore_imports = [
-    # Not split yet: the assistant reads the catalogs, the prompts and the definition of the
-    # assistance from the inside of the workflow; each entry goes when it reads them through the
-    # names that the package exports.
-    "khoailanggraph.modules.assistant.infrastructure.commands -> khoailanggraph.modules.workflow.shared.catalogs",
-    "khoailanggraph.modules.assistant.infrastructure.recorder -> khoailanggraph.modules.workflow.assistance.definition",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.workflow.assistance",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.workflow.assistance.definition",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.workflow.prompts",
-    "khoailanggraph.modules.assistant.infrastructure.tools.guide -> khoailanggraph.modules.workflow.shared.catalogs",
-]
 
 [[tool.importlinter.contracts]]
 name = "Only the assistant module and the composition roots import the inside of the assistant"
@@ -927,36 +916,6 @@ source_modules = [
 ]
 forbidden_modules = ["structlog", "yaml", "anyio"]
 allow_indirect_imports = true
-
-[[tool.importlinter.contracts]]
-name = "Only the workflow module and the composition roots import the inside of the workflow"
-type = "protected"
-protected_modules = [
-    "khoailanggraph.modules.workflow.application",
-    "khoailanggraph.modules.workflow.assistance",
-    "khoailanggraph.modules.workflow.domain",
-    "khoailanggraph.modules.workflow.prompts",
-    "khoailanggraph.modules.workflow.requirements_engineering",
-    "khoailanggraph.modules.workflow.shared",
-    "khoailanggraph.modules.workflow.workflows",
-]
-allowed_importers = [
-    "khoailanggraph.modules.workflow",
-    "khoailanggraph.api",
-    "khoailanggraph.composition",
-    "khoailanggraph.main",
-]
-ignore_imports = [
-    # Not split yet: the assistant reads the catalogs, the prompts and the definition of the
-    # assistance from the inside of the workflow; each entry goes when it reads them through the
-    # names that the package exports.
-    "khoailanggraph.modules.assistant.infrastructure.commands -> khoailanggraph.modules.workflow.shared.catalogs",
-    "khoailanggraph.modules.assistant.infrastructure.recorder -> khoailanggraph.modules.workflow.assistance.definition",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.workflow.assistance",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.workflow.assistance.definition",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.workflow.prompts",
-    "khoailanggraph.modules.assistant.infrastructure.tools.guide -> khoailanggraph.modules.workflow.shared.catalogs",
-]
 
 [[tool.importlinter.contracts]]
 name = "Only the model access module and the composition roots import the inside of the model access"

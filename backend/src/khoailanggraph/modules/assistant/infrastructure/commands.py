@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts import project_artifact_reads
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.workflow.shared import catalogs
+from khoailanggraph.modules.workflow import CommandNeed, command_catalog
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -30,7 +30,7 @@ def command_lines() -> str:
     """The commands the client can run, one line each, as the model reads them."""
     return "\n".join(
         f"- `{key}` (needs {entry['needs']}): {entry['description']}"
-        for key, entry in catalogs.command_catalog().items()
+        for key, entry in command_catalog().items()
     )
 
 
@@ -42,7 +42,7 @@ async def kept_commands(
     What each need checks is one entry of `_CHECKS`, keyed by the `needs` of the catalog, so a
     command that needs something already checked is a line of the catalog and nothing here.
     """
-    catalog = catalogs.command_catalog()
+    catalog = command_catalog()
     kept: list[UiCommand] = []
     for command in decision.commands:
         entry = catalog.get(command.command)
@@ -132,11 +132,11 @@ async def _needs_review(
 # What each `needs` of the catalog checks before a command leaves. A `needs` that is not here keeps
 # its commands from leaving, and a test fails on a catalog that names one.
 _CHECKS: dict[
-    catalogs.CommandNeed,
+    CommandNeed,
     Callable[[AsyncSession, ProjectSnapshot, UiCommand], Awaitable[bool]],
 ] = {
-    catalogs.CommandNeed.NONE: _needs_nothing,
-    catalogs.CommandNeed.ARTIFACT: _needs_document,
-    catalogs.CommandNeed.ITEM: _needs_item,
-    catalogs.CommandNeed.REVIEW: _needs_review,
+    CommandNeed.NONE: _needs_nothing,
+    CommandNeed.ARTIFACT: _needs_document,
+    CommandNeed.ITEM: _needs_item,
+    CommandNeed.REVIEW: _needs_review,
 }
