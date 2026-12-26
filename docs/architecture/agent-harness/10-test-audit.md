@@ -133,7 +133,7 @@ Luật "No cycle" của `DATA_SHAPE.md` và NFR `no-cycles` áp dụng cho mọi
 | `nodes._invoke` | `test_invoke_retries_a_degenerate_generation` | `TransientRetryDecorator` và loop của role | 3 |
 | `nodes._normalized_check`, `kind_of_source` | 2 test ở `test_new_fields.py` | validate của change set | 6 |
 | Hàm của review trong `nodes.py` | 4 chỗ ở `test_review.py` | `ReviewRole` (`execution-classes.md` mục 2) | 6 |
-| Hàm quote | 2 chỗ ở `test_quotes.py` | `domain/rules.py` đã có `check_quote`; chuyển test sang đó ngay | 0 |
+| Hàm quote | 2 chỗ ở `test_quotes.py` | `domain/link_rules.py` đã có `check_quote`; chuyển test sang đó ngay | 0 |
 
 ## 5. Yêu cầu chưa có test
 

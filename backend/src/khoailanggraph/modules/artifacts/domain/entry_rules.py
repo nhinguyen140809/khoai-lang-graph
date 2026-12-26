@@ -1,8 +1,9 @@
 """The integrity rules, asked about the entries of a project.
 
-`rules.py` holds each rule as a pure function. Here the data that a rule needs is read from the
-entries and from the workflow definition, and the rules of one change are put together. Every method
-returns the rules that the change would break.
+The rule modules (`content_rules`, `placement_rules`, `link_rules`) hold each rule as a pure
+function. Here the data that a rule needs is read from the entries and from the workflow definition,
+and the rules of one change are put together. Every method returns the rules that the change would
+break.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from khoailanggraph.modules.artifacts.domain import rules
+from khoailanggraph.modules.artifacts.domain import content_rules, link_rules, placement_rules
 from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
 from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
 from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES, has_cycle, is_acyclic
@@ -22,9 +23,10 @@ from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, Projec
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.modules.artifacts.domain.content_rules import ListedValue
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, LinkEntry
     from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
-    from khoailanggraph.modules.artifacts.domain.rules import ArtifactKindRules, ListedValue
+    from khoailanggraph.modules.artifacts.domain.placement_rules import ArtifactKindRules
     from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
@@ -95,7 +97,7 @@ class EntryRules:
         parent_id: ItemId | None,
     ) -> list[Violation]:
         """A new item: where it goes, and its content."""
-        return rules.check_item_in_artifact(
+        return placement_rules.check_item_in_artifact(
             kind, artifact.kind, self._definition.artifact_kinds
         ) or [
             *self._of_place(
@@ -114,7 +116,7 @@ class EntryRules:
 
     def of_item_change(self, item: ItemEntry, new_values: Mapping[str, object]) -> list[Violation]:
         """New values for some fields of an item: only what happened to it may change."""
-        words = new_values.keys() - rules.lifecycle_fields(item.kind)
+        words = new_values.keys() - content_rules.lifecycle_fields(item.kind)
         if words:
             fields = ", ".join(sorted(words))
             return [Violation(RuleName.KEEPS_WORDS, f"{item.key} keeps its {fields}", "content")]
@@ -134,7 +136,7 @@ class EntryRules:
         ]
         return self._of_parent(
             placed.artifact_id, placed.kind, placed.content, placed.parent_id
-        ) or rules.check_item_tree([*others, placed])
+        ) or placement_rules.check_item_tree([*others, placed])
 
     @staticmethod
     def of_current(item: ItemEntry) -> list[Violation]:
@@ -158,8 +160,8 @@ class EntryRules:
         if link.link_type != SUPERSEDES:
             # Two items may both take the place of one, which the first of them superseded.
             problems += self.of_current(target)
-        problems += rules.check_link(
-            rules.LinkCandidate(
+        problems += link_rules.check_link(
+            link_rules.LinkCandidate(
                 link_type=link.link_type,
                 source_id=source.id,
                 source_kind=source.kind,
@@ -203,7 +205,7 @@ class EntryRules:
         if parent is None or parent.artifact_id != artifact_id:
             problem = "the parent is not an item of the artifact"
             return [Violation(RuleName.PARENT_ITEM, problem, "parent_item_id")]
-        return self.of_current(parent) or rules.check_parent(parent, kind, content)
+        return self.of_current(parent) or placement_rules.check_parent(parent, kind, content)
 
     def _of_content(
         self,
@@ -214,10 +216,12 @@ class EntryRules:
     ) -> list[Violation]:
         """The whole content follows the schema. Only a new value has to be one that the project
         offers now: a value that was offered before stays."""
-        offered = self._entries.offered_values(project_id, rules.value_references(kind))
+        offered = self._entries.offered_values(project_id, content_rules.value_references(kind))
         return [
-            *rules.validate_content(kind, content, value_lists=self._definition.value_lists),
-            *rules.check_plan_values(kind, new_values, offered),
+            *content_rules.validate_content(
+                kind, content, value_lists=self._definition.value_lists
+            ),
+            *content_rules.check_plan_values(kind, new_values, offered),
         ]
 
     def _of_quotes(self, link: LinkEntry, source: ItemEntry, target: ItemEntry) -> list[Violation]:
@@ -230,7 +234,7 @@ class EntryRules:
             problem
             for side, quote, item in ends
             if quote is not None
-            for problem in rules.check_quote(
+            for problem in link_rules.check_quote(
                 side,
                 quote,
                 link_type=link.link_type,

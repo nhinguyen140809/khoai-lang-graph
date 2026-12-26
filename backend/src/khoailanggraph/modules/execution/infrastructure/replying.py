@@ -209,7 +209,7 @@ async def _reply_one(
         return
     # What deciding cost is kept apart: a message about the work has no run of the assistant.
     cost = await assistant_recorder.record_usage(session, run, outcome.model_id, outcome.usage)
-    await assistant_service.record_reply_cost(
+    await assistant_recorder.record_reply_cost(
         session, user_id, project, thread, replace(outcome, usage=cost)
     )
     await assistant_recorder.discard_reply(session, run)

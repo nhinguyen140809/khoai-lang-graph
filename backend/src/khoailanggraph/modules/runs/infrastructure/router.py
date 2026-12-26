@@ -18,7 +18,7 @@ from sqlalchemy import select
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.runs.application.run_retry import RunRetry  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.runs.domain import messages
-from khoailanggraph.modules.runs.infrastructure import events, review_router, schemas, service
+from khoailanggraph.modules.runs.infrastructure import events, outputs, review_router, schemas
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     DefaultMonthlyBudget,
     OwnedRun,
@@ -82,7 +82,7 @@ async def list_runs(
         statement = statement.where(RunRow.workflow_name == workflow)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     return Page.by_position(
-        items=[service.runs_output(row) for row in rows], next_position=next_cursor
+        items=[outputs.runs_output(row) for row in rows], next_position=next_cursor
     )
 
 
@@ -90,7 +90,7 @@ async def list_runs(
 async def get_run(  # noqa: D103 - older than the rule
     row: OwnedRunRow,
 ) -> schemas.Run:
-    return service.runs_output(row)
+    return outputs.runs_output(row)
 
 
 @router.get("/runs/{run_id}/steps", dependencies=[OwnsRun])
@@ -104,7 +104,7 @@ async def get_run_steps(
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     return Page.by_position(
-        items=[service.run_step_output(row) for row in rows], next_position=next_cursor
+        items=[outputs.run_step_output(row) for row in rows], next_position=next_cursor
     )
 
 
@@ -194,7 +194,7 @@ async def list_directives(
         .order_by(DirectiveRow.iteration, DirectiveRow.created_at, DirectiveRow.id)
     )
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    views = [await service.directive_output(db, row) for row in rows]
+    views = [await outputs.directive_output(db, row) for row in rows]
     return Page.by_position(items=views, next_position=next_cursor)
 
 
@@ -211,7 +211,7 @@ async def get_run_state(
         .order_by(RunStepRow.sequence.desc())
         .limit(1)
     )
-    return service.run_state_output(run, step)
+    return outputs.run_state_output(run, step)
 
 
 @router.get("/runs/{run_id}/steps/{step_id}/state")
@@ -225,7 +225,7 @@ async def get_step_state(
     step = await db.get(RunStepRow, step_id)
     if step is None or step.run_id != run_id or step.state_json is None:
         raise not_found(messages.STEP_STATE_MISSING)
-    return service.run_state_output(run, step)
+    return outputs.run_state_output(run, step)
 
 
 class RetryBody(BaseModel):
@@ -262,7 +262,7 @@ async def retry_run(
     await run_starts(request.app).commit_and_start(db, retry.id)
     row = await db.get_one(RunRow, retry.id)
     await db.refresh(row)
-    result = service.runs_output(row).model_dump(mode="json")
+    result = outputs.runs_output(row).model_dump(mode="json")
     return await idempotent.remember(HTTPStatus.ACCEPTED, result)
 
 
@@ -283,7 +283,7 @@ async def cancel_run(
     row = await db.get_one(RunRow, run_id)
     row.last_event_id = last
     await db.flush()
-    return service.runs_output(row)
+    return outputs.runs_output(row)
 
 
 # The usage of a user belongs to the account in the schema; it is counted from the runs.

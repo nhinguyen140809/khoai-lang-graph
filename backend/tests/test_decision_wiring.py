@@ -14,7 +14,7 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     make_initial_state,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
+from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
     DecisionAnswer,
     DecisionResult,
 )

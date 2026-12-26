@@ -16,289 +16,32 @@ ported to khoai-lang-graph).
 
 from __future__ import annotations
 
-import time
 from typing import (
     TYPE_CHECKING,
-    Any,
-    Literal,
-    Protocol,
-    SupportsFloat,
     assert_never,
-    runtime_checkable,
 )
 
-from pydantic import BaseModel
-
-from khoailanggraph.modules.workflow.requirements_engineering.decision_prompt import messages_of
-from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionValue
-from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
+    DecisionModel,
+    DecisionProviderError,
+    DecisionResult,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.jev_decision_model import (
+    JevDecisionModel,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.llm_decision_model import (
+    LLMDecisionModel,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.mock_decision_model import (
+    MockDecisionModel,
+)
 from khoailanggraph.shared.settings import DecisionFallback, DecisionProvider, DecisionSettings
-from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.modules.workflow.application.ports import RunModelClients
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
-
-
-class DecisionAnswer(BaseModel):
-    """The decision model's answer for one spec."""
-
-    name: str
-    value: DecisionValue | None = None
-    probability: float | None = None
-    confidence: float | None = None
-
-
-class DecisionResult(BaseModel):
-    """A batch of answers from one decision-model call."""
-
-    decision_id: str
-    provider: str
-    calibrated: bool
-    answers: dict[str, DecisionAnswer]
-    latency_ms: float
-    fallback_used: bool = False
-    error: str | None = None
-
-    def answer(self, name: str) -> DecisionAnswer:  # noqa: D102 - older than the rule
-        return self.answers[name]
-
-    def value(self, name: str) -> DecisionValue | None:  # noqa: D102 - older than the rule
-        return self.answers[name].value if name in self.answers else None
-
-
-class DecisionProviderError(Exception):
-    """The decision provider could not produce a decision."""
-
-
-@runtime_checkable
-class DecisionModel(Protocol):  # noqa: D101 - older than the rule
-    provider_name: str
-    calibrated: bool
-
-    def decide(  # noqa: D102 - older than the rule
-        self, decision_id: str, context: Mapping[str, object], specs: list[DecisionSpec]
-    ) -> DecisionResult: ...
-
-
-def _now_ms() -> float:
-    return time.perf_counter() * 1000.0
-
-
-def _as_float(value: object) -> float | None:
-    if not isinstance(value, (SupportsFloat, str)):
-        return None
-    try:
-        return float(value)
-    except ValueError:
-        return None
-
-
-# ---------------------------------------------------------------------------
-# Provider: mock — always confident, returns the default
-# ---------------------------------------------------------------------------
-
-
-class MockDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
-    provider_name = "mock"
-    calibrated = True
-
-    def decide(  # noqa: D102 - older than the rule
-        self,
-        decision_id: str,
-        context: Mapping[str, object],  # noqa: ARG002 - older than the rule
-        specs: list[DecisionSpec],
-    ) -> DecisionResult:
-        start = _now_ms()
-        answers: dict[str, DecisionAnswer] = {}
-        for spec in specs:
-            if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
-                truthy = bool(spec.default)
-                answers[spec.name] = DecisionAnswer(
-                    name=spec.name,
-                    value=truthy,
-                    probability=0.9 if truthy else 0.1,
-                    confidence=0.9,
-                )
-            else:
-                answers[spec.name] = DecisionAnswer(
-                    name=spec.name,
-                    value=spec.default,
-                    probability=None,
-                    confidence=0.9,
-                )
-        return DecisionResult(
-            decision_id=decision_id,
-            provider=self.provider_name,
-            calibrated=True,
-            answers=answers,
-            latency_ms=_now_ms() - start,
-        )
-
-
-_DEFAULT_NOUL_SPLIT = 0.5
-
-# ---------------------------------------------------------------------------
-# Provider: llm — the OpenAI-compatible gateway as the decision model
-# ---------------------------------------------------------------------------
-
-
-class LLMDecisionModel(DecisionModel):
-    """The gateway LLM answering the bounded questions (DECISION_PROVIDER=llm).
-
-    Uncalibrated by design: the answers carry no confidence, so the policy
-    applies them as-is ("applied_unrated") — the questions themselves are
-    the bound (declared options, no free prose).
-    """
-
-    provider_name = "llm"
-    calibrated = False
-
-    def __init__(self, settings: DecisionSettings, clients: RunModelClients) -> None:
-        self._settings = settings
-        self._clients = clients
-
-    def decide(  # noqa: D102 - older than the rule
-        self, decision_id: str, context: Mapping[str, object], specs: list[DecisionSpec]
-    ) -> DecisionResult:
-        start = _now_ms()
-        from pydantic import create_model  # noqa: PLC0415 - a schema per batch
-
-        fields: dict[str, Any] = {}
-        for spec in specs:
-            if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
-                fields[spec.name] = (bool, spec.default if spec.default is not None else False)
-            else:
-                option_values = [option["value"] for option in spec.options or []]
-                if not option_values:
-                    option_values = [str(spec.default)]
-                fields[spec.name] = (
-                    Literal[tuple(option_values)],
-                    str(spec.default) if spec.default is not None else option_values[0],
-                )
-        prompt_schema = create_model(f"Decision_{decision_id.replace('-', '_')}", **fields)
-
-        chosen = (self._settings.decision_model or "").strip()
-        client = self._clients.client_of_model(ModelId(chosen) if chosen else None)
-        outcome = client.structured(
-            messages_of(context, specs, self._settings.decision_max_input_chars),
-            prompt_schema,
-            SCHEMA_SAYS_ALL,
-        )
-        answers: dict[str, DecisionAnswer] = {}
-        for spec in specs:
-            value = getattr(outcome, spec.name, None)
-            answers[spec.name] = DecisionAnswer(name=spec.name, value=value)
-        return DecisionResult(
-            decision_id=decision_id,
-            provider=self.provider_name,
-            calibrated=False,
-            answers=answers,
-            latency_ms=_now_ms() - start,
-        )
-
-
-# ---------------------------------------------------------------------------
-# Provider: Jev — bounded, calibrated judgments via typesafe_sdk
-# ---------------------------------------------------------------------------
-
-
-def _jev_answer(spec: DecisionSpec, raw: object) -> DecisionAnswer:
-    """One parsed jev answer: a noul probability or a choice + confidence."""
-    if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
-        probability = _as_float(
-            getattr(raw, "noul", None) if not isinstance(raw, dict) else raw.get("noul")
-        )
-        if probability is None:
-            raise DecisionProviderError(f"jev noul answer missing for '{spec.name}'")  # noqa: EM102, TRY003 - older than the rule
-        return DecisionAnswer(
-            name=spec.name,
-            value=probability >= _DEFAULT_NOUL_SPLIT,
-            probability=probability,
-            confidence=max(probability, 1.0 - probability),
-        )
-    choice = getattr(raw, "choice", None) if not isinstance(raw, dict) else raw.get("choice")
-    confidence = _as_float(
-        getattr(raw, "confidence", None) if not isinstance(raw, dict) else raw.get("confidence")
-    )
-    if choice is None:
-        raise DecisionProviderError(f"jev choice answer missing for '{spec.name}'")  # noqa: EM102, TRY003 - older than the rule
-    return DecisionAnswer(
-        name=spec.name, value=str(choice), probability=None, confidence=confidence
-    )
-
-
-class JevDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
-    provider_name = "jev"
-    calibrated = True
-
-    def __init__(self, settings: DecisionSettings) -> None:
-        self._settings = settings
-
-    def decide(  # noqa: D102 - older than the rule
-        self, decision_id: str, context: Mapping[str, object], specs: list[DecisionSpec]
-    ) -> DecisionResult:
-        start = _now_ms()
-        try:
-            from typesafe_sdk import TypeSafeClient  # noqa: PLC0415 - optional jev group
-        except ImportError as exc:
-            raise DecisionProviderError(f"typesafe_sdk not installed: {exc}") from exc  # noqa: EM102, TRY003 - older than the rule
-
-        # typesafe-sdk 0.7.5 question shapes: a noul describes its yes/no
-        # outcomes as a criteria OBJECT; a choice maps every label to its
-        # description (no options list — the proto was written for an older
-        # SDK and the request died on normalize_questions validation).
-        questions: dict[str, dict[str, object]] = {}
-        for spec in specs:
-            if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
-                questions[spec.name] = {
-                    "type": "noul",
-                    "criteria": {"true": spec.criteria or spec.name},
-                }
-            else:
-                questions[spec.name] = {
-                    "type": "choice",
-                    "criteria": {
-                        option["value"]: option.get("what", "") for option in spec.options or []
-                    },
-                }
-
-        settings = self._settings
-        api_key = settings.typesafe_api_key
-        base_url = settings.typesafe_base_url
-        credentials: dict[str, str] = {}
-        if api_key:
-            credentials["api_key"] = api_key
-        if base_url:
-            credentials["base_url"] = base_url
-
-        try:
-            with TypeSafeClient(**credentials) as client:
-                response = client.system_one(state=context, questions=questions)
-            raw_answers = getattr(response, "answers", None) or {}
-        except Exception as exc:
-            raise DecisionProviderError(f"jev system_one call failed: {exc}") from exc  # noqa: EM102, TRY003 - older than the rule
-
-        answers: dict[str, DecisionAnswer] = {}
-        for spec in specs:
-            raw = raw_answers.get(spec.name)
-            if raw is None:
-                raise DecisionProviderError(f"jev returned no answer for '{spec.name}'")  # noqa: EM102, TRY003 - older than the rule
-            answers[spec.name] = _jev_answer(spec, raw)
-        return DecisionResult(
-            decision_id=decision_id,
-            provider=self.provider_name,
-            calibrated=True,
-            answers=answers,
-            latency_ms=_now_ms() - start,
-        )
-
-
-# ---------------------------------------------------------------------------
-# The decision model of the settings, and one call of it
-# ---------------------------------------------------------------------------
 
 
 def get_decision_model(

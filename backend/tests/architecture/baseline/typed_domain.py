@@ -3,5 +3,5 @@
 LOOSE_DICT_SIGNATURES: set[str] = {
     "modules.artifacts.domain.content.registry.schema_dict",
     "modules.artifacts.domain.content.registry.schema_dict_at",
-    "modules.artifacts.domain.rules.schema_with_value_lists",
+    "modules.artifacts.domain.content_rules.schema_with_value_lists",
 }

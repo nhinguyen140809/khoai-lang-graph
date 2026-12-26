@@ -5,6 +5,10 @@ The assistant replies as a job of the server. Its run starts `running` with one 
 the cost of the reply, the events that a stream of the run would have sent, and the reply as a
 message of the run. A client reads it as it reads any run: the agent, its acts, the uses of its
 tools and its reply.
+
+The reply is stored as a message of the thread, so it survives a reload and reads like every other
+line of the conversation. What deciding about a message cost is kept apart, because no run step
+holds it when the message enters the workflow instead.
 """
 
 from __future__ import annotations
@@ -13,15 +17,15 @@ from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import delete, select
 
-from khoailanggraph.modules.assistant.infrastructure import service
+from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
 from khoailanggraph.modules.model_access import add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
+from khoailanggraph.modules.threads.infrastructure.sequence import add_message, lock_thread
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.workflow import ASSISTANCE, StageName, StepStatus, fit_note
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
@@ -37,13 +41,69 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision
     from khoailanggraph.modules.assistant.infrastructure.service import AssistantOutcome
+    from khoailanggraph.modules.assistant.infrastructure.tools import ReadLog
     from khoailanggraph.modules.model_access import Usage
-    from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
-    from khoailanggraph.shared.types.aggregate_ids import UserId
+    from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
 
 # The only node of the workflow: the definition names it and its stage, and the step is theirs.
 NODE = assistance.ASSISTANT_NODE
+
+
+async def record_reply_cost(
+    session: AsyncSession,
+    user_id: UserId,
+    project: ProjectSnapshot,
+    thread: ThreadRow,
+    outcome: AssistantOutcome,
+) -> None:
+    """Keep what the message cost, so the usage view and the budget count it."""
+    row = ReplyCostRow(
+        user_id=user_id,
+        project_id=project.id,
+        thread_id=thread.id,
+        kind=outcome.decision.kind,
+        model_id=outcome.model_id,
+        usage_json=json_bytes(dict(outcome.usage)),
+    )
+    session.add(row)
+    await session.flush()
+
+
+async def record_reply(
+    session: AsyncSession,
+    thread: ThreadRow,
+    decision: AssistantDecision,
+    reads: ReadLog,
+    run_id: RunId | None = None,
+) -> MessageRow:
+    """The answer as a message of the thread, so it reads with the other lines after a reload.
+
+    It names the documents and items that were read to answer, as the messages of the agents name
+    what they were written from.
+    """
+    row = await add_message(
+        session,
+        thread.id,
+        lambda sequence: MessageRow(
+            thread_id=thread.id,
+            sequence=sequence,
+            run_id=run_id,
+            author="agent",
+            agent_role=assistance.ASSISTANT_ROLE,
+            content=decision.text,
+            artifact_refs_json=json_bytes(list(reads.artifacts.values())),
+            item_refs_json=json_bytes(list(reads.items.values())),
+            commands_json=json_bytes(
+                [command.model_dump(mode="json") for command in decision.commands]
+            ),
+        ),
+    )
+    thread.last_message_at = utcnow()
+    await session.flush()
+    return row
 
 
 def _stage() -> StageName:
@@ -259,9 +319,7 @@ async def finish_reply(
     _add_event(session, run, RunEventType.DONE, {"status": RunStatus.SUCCEEDED})
     run.status = RunStatus.SUCCEEDED
     run.finished_at = now
-    reply = await service.record_reply(
-        session, thread, outcome.decision, outcome.reads, run_id=run.id
-    )
+    reply = await record_reply(session, thread, outcome.decision, outcome.reads, run_id=run.id)
     await session.flush()
     return reply
 

@@ -19,7 +19,7 @@ from khoailanggraph.modules.execution.infrastructure import (
 )
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs.infrastructure import config as run_config
-from khoailanggraph.modules.runs.infrastructure import service
+from khoailanggraph.modules.runs.infrastructure import outputs, service
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     Policy,
     RunRequestLimit,
@@ -91,7 +91,7 @@ class MessageBody(BaseModel):
 def _sent(message: MessageRow, run: RunRow) -> message_schemas.SendMessageResponse:
     """The response for a message: the message, and the run that took it."""
     return message_schemas.SendMessageResponse(
-        message=thread_messages.message_output(message), run=service.runs_output(run)
+        message=thread_messages.message_output(message), run=outputs.runs_output(run)
     )
 
 

@@ -11,8 +11,10 @@ from pydantic import BaseModel
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionValue
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
+        DecisionResult,
+    )
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
-    from khoailanggraph.modules.workflow.requirements_engineering.decisions import DecisionResult
     from khoailanggraph.shared.settings import DecisionSettings
 
 

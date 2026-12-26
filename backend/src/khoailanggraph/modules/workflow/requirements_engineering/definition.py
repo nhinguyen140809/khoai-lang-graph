@@ -26,9 +26,10 @@ ask before they write: `ask_personas` and `ask_spec` come before the agent write
 
 A version is read through `WorkflowDefinition`, never as raw JSON: `latest_definition()` is the
 version a new run uses, `definition_at(version)` the one a past run used. It keys the raw lists of
-the file into the mappings the checks in `domain/rules.py` and `domain/links.py` take, and derives
-what several modules of the app need from it (role names, checkpoint names, defaults of the run
-parameters, problems of run defaults), so no caller derives them itself.
+the file into the mappings that the rule checks of the artifacts domain take (the content, placement
+and link rules, and `links.py`), and derives what several modules of the app need from it (role
+names, checkpoint names, defaults of the run parameters, problems of run defaults), so no caller
+derives them itself.
 """
 
 from __future__ import annotations

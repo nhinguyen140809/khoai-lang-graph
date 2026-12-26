@@ -140,7 +140,7 @@ Các thao tác đang có trong code:
 
 Một thao tác vi phạm luật bị bỏ toàn bộ, kể cả khi nó gồm nhiều thay đổi như `rewrite_item`. Key do `ItemKeys` cấp: change set không biết cách đánh số, còn `SchemaItemKeys` đọc cách đánh số từ content schema.
 
-- `Violation` là kiểu lỗi đã có trong `domain/rules.py`. Mỗi method chạy luật cục bộ ngay bằng các hàm đã có (`validate_content`, `check_link`, `check_quote`, `link_pair_allowed`, `has_cycle`): schema của kind, giá trị trong value list, link type hợp lệ giữa hai kind, key đích tồn tại (trong project hoặc trong change set), trích dẫn khớp nguyên văn với nội dung đích.
+- `Violation` là kiểu lỗi đã có trong `domain/errors.py`. Mỗi method chạy luật cục bộ ngay bằng các hàm đã có (`validate_content`, `check_link`, `check_quote`, `link_pair_allowed`, `has_cycle`): schema của kind, giá trị trong value list, link type hợp lệ giữa hai kind, key đích tồn tại (trong project hoặc trong change set), trích dẫn khớp nguyên văn với nội dung đích.
 - `check_complete` chạy luật toàn cục khi model gọi `step_submit`: ví dụ mọi raw requirement có ít nhất một bằng chứng, không vòng `derived_from`.
 - Để kiểm tra key đích và trích dẫn, `ChangeSet` nhận một `EntryLookup` (interface đọc). Hiện tại, `SqlEntryLookup` đọc thẳng từ database mỗi khi được hỏi, và `StagedEntryLookup` đặt các thay đổi của bước lên trên. Cách này giữ khoảng thời gian mà dữ liệu có thể cũ ngắn như trước. Khi bước dừng giữa loop và chạy lại ([20](20-agent-loop.md) mục 5.2), lookup cần đổi sang snapshot đọc lúc bắt đầu bước để áp lại cùng các call cho cùng kết quả.
 - Step execution lưu change set trong một transaction khi bước kết thúc. Nếu lúc lưu một item đích đã đổi version (người dùng sửa trong lúc chạy), `StaleItemError` được ném, không thay đổi nào của bước được lưu và run kết thúc với mã `item_conflict`.
@@ -295,7 +295,7 @@ Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu
 | `transcript_read` | `persona`, `from?`, `to?` | message theo key `PER-001#n` | Entry reader |
 | `transcript_search` | `query`, `personas?`, `limit` | message chứa cụm từ, kèm key | Entry reader |
 | `sources_read` | `key`, `offset?`, `length?` | đoạn văn của tài liệu nguồn | Entry reader, Upload reader |
-| `sources_find_quote` | `key`, `text` | có khớp nguyên văn không; nếu không, đoạn gần nhất | Entry reader; dùng lại `quotable_texts` và `check_quote` hiện có trong `domain/rules.py` |
+| `sources_find_quote` | `key`, `text` | có khớp nguyên văn không; nếu không, đoạn gần nhất | Entry reader; dùng lại `quotable_texts` và `check_quote` hiện có trong `domain/link_rules.py` |
 | `web_search` | `query`, `source_type?`, `preferred_domains?`, `blocked_domains?` | hit có `hit_id`, tiêu đề, URL, đoạn trích | Document search (giữ `SearchWeb` hiện tại, đổi tên) |
 
 ### 5.3 Ghi và kết thúc

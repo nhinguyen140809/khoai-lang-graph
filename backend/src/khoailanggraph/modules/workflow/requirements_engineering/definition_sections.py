@@ -22,7 +22,7 @@ from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, EntryKind, 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.artifacts.domain.rules import ListedValue
+    from khoailanggraph.modules.artifacts.domain.content_rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import RoleModelProblems
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         AgentRoleDefinition,

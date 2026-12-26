@@ -8,7 +8,7 @@ import pytest
 
 from khoailanggraph.modules.artifacts.domain.changes import ItemMoved, Placement
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, RuleName
-from khoailanggraph.modules.artifacts.domain.rules import MAX_SECTION_DEPTH
+from khoailanggraph.modules.artifacts.domain.placement_rules import MAX_SECTION_DEPTH
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from support.change_sets import (
     ANALYSIS,
