@@ -73,14 +73,6 @@ class UserSessionRepository(Protocol):
         before it; a session used more recently is not written."""
         ...
 
-    async def revoke_by_token_hash(self, token_hash: str, now: datetime) -> bool:
-        """Revoke the unrevoked session of a token hash; True when there was one."""
-        ...
-
-    async def revoke_others(self, user_id: UserId, kept_id: UUID | None, now: datetime) -> None:
-        """Revoke every unrevoked session of a user but `kept_id`."""
-        ...
-
 
 class UserSettingsReadRepository(Protocol):
     """The settings of the users, read only."""
