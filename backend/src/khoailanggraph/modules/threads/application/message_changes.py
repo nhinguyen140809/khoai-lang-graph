@@ -62,10 +62,6 @@ class UserMessageDeliveries(MessageDeliveries):
         """See the port."""
         self._change(self._messages.of_ids(message_ids), lambda message: message.give_up())
 
-    def mark_pending_undelivered(self, thread_id: ThreadId) -> None:
-        """See the port."""
-        self._change(self._messages.pending_in_thread(thread_id), lambda message: message.give_up())
-
     def take_back_from_step(self, step_id: UUID) -> None:
         """See the port."""
         self._change(self._messages.read_in_step(step_id), lambda message: message.take_back())

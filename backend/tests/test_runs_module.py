@@ -18,6 +18,7 @@ from khoailanggraph.modules.runs.application.ports import (
     RetrySettingsResolution,
     RunEventsBesideWalk,
     ThreadOfRun,
+    WaitingMessage,
 )
 from khoailanggraph.modules.runs.application.run_access import RunAccess
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation
@@ -50,7 +51,7 @@ from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 STAGE = StageName("elicitation")
@@ -176,15 +177,19 @@ class InMemoryInterruptRepository(InterruptRepository):
 
 
 class FakeThreadOfRun(ThreadOfRun):
-    def __init__(self) -> None:
+    def __init__(self, *waiting: WaitingMessage) -> None:
         self.stages: dict[UUID, StageName] = {}
+        self.waiting = list(waiting)
         self.undelivered: list[UUID] = []
 
     async def record_stage(self, thread_id: ThreadId, stage: StageName) -> None:
         self.stages[thread_id] = stage
 
-    async def undeliver_pending_messages(self, thread_id: ThreadId) -> None:
-        self.undelivered.append(thread_id)
+    async def waiting_messages(self, thread_id: ThreadId) -> list[WaitingMessage]:
+        return list(self.waiting)
+
+    async def undeliver_messages(self, message_ids: Collection[UUID]) -> None:
+        self.undelivered.extend(message_ids)
 
 
 class FakeRunEventsBesideWalk(RunEventsBesideWalk):
@@ -341,10 +346,15 @@ async def test_a_run_of_a_project_the_user_may_open_is_found() -> None:
 
 
 async def test_a_cancel_stops_the_run_and_its_pending_interrupt_under_the_lock() -> None:
-    run = _run(status=RunStatus.INTERRUPTED)
+    run, reply = _run(status=RunStatus.INTERRUPTED), _run(status=RunStatus.RUNNING)
     interrupt = _interrupt(run.id)
-    runs = InMemoryRunRepository(run)
-    thread = FakeThreadOfRun()
+    runs = InMemoryRunRepository(run, reply)
+    for_run, for_no_run, for_reply = (
+        WaitingMessage(id=uuid4(), run_id=run.id),
+        WaitingMessage(id=uuid4(), run_id=None),
+        WaitingMessage(id=uuid4(), run_id=reply.id),
+    )
+    thread = FakeThreadOfRun(for_run, for_no_run, for_reply)
     events = FakeRunEventsBesideWalk()
     cancellation = RunCancellation(
         runs,
@@ -360,7 +370,7 @@ async def test_a_cancel_stops_the_run_and_its_pending_interrupt_under_the_lock()
     assert (cancelled.status, cancelled.finished_at) == (RunStatus.CANCELLED, NOW)
     assert interrupt.status is InterruptStatus.CANCELLED
     assert thread.stages == {run.thread_id: STAGE}
-    assert thread.undelivered == [run.thread_id]
+    assert thread.undelivered == [for_run.id, for_no_run.id], "the reply keeps what waits for it"
     assert (events.appended, cancelled.last_event_id) == ([(run.id, RunEventType.DONE)], 1)
 
 

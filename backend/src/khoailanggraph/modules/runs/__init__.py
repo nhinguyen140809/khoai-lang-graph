@@ -18,6 +18,7 @@ from khoailanggraph.modules.runs.domain.run import (
     Run,
     RunFailure,
     UnfinishedRunExistsError,
+    takes_waiting_message,
 )
 from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.runs.domain.run_step import RunStep
@@ -41,4 +42,5 @@ __all__ = [
     "RunStepStore",
     "RunStore",
     "UnfinishedRunExistsError",
+    "takes_waiting_message",
 ]

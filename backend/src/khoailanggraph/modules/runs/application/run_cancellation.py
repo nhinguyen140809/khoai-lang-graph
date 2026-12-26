@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.domain.run import takes_waiting_message
 from khoailanggraph.shared.types.errors import not_found
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -50,10 +51,22 @@ class RunCancellation:
             interrupt.cancel()
             await self._interrupts.save(interrupt)
         await self._thread.record_stage(run.thread_id, run.current_stage)
-        await self._thread.undeliver_pending_messages(run.thread_id)
+        await self._undeliver_waiting_messages(run)
         await self._runs.save(run)
         done = {"status": RunStatus.CANCELLED}
         last = await self._events.commit_and_append(run.id, RunEventType.DONE, done)
         run.note_last_event(last, self._clock())
         await self._runs.save(run)
         return run
+
+    async def _undeliver_waiting_messages(self, run: Run) -> None:
+        """Mark the messages that the run would have taken as not delivered; a message that waits
+        for another run that is not finished stays for it."""
+        taken = []
+        for message in await self._thread.waiting_messages(run.thread_id):
+            waited = None if message.run_id is None else await self._runs.by_id(message.run_id)
+            if takes_waiting_message(
+                run.id, message.run_id, None if waited is None else waited.status
+            ):
+                taken.append(message.id)
+        await self._thread.undeliver_messages(taken)

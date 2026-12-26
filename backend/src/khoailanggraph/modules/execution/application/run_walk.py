@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.runs import takes_waiting_message
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -104,8 +105,17 @@ class RunWalk:
         return self.run_store.status_now(self.run.id) == RunStatus.CANCELLED
 
     def pending_messages(self) -> list[ThreadMessage]:
-        """The messages of the user that wait in the thread, in the order they were sent."""
-        return self.thread_messages.reads.pending_messages(self.thread_id)
+        """The messages of the user that wait in the thread and that this run takes, in the order
+        they were sent."""
+        return [
+            message
+            for message in self.thread_messages.reads.pending_messages(self.thread_id)
+            if takes_waiting_message(
+                self.run.id,
+                message.run_id,
+                None if message.run_id is None else self.run_store.status_now(message.run_id),
+            )
+        ]
 
     def commit(self) -> None:
         """Commit what the walk wrote, with the run and its last event."""

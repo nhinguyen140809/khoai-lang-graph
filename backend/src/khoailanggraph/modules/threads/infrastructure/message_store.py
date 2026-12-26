@@ -111,12 +111,6 @@ class SqlUserMessageRepository(UserMessageRepository):
             return []
         return self._user_messages(MessageRow.id.in_(message_ids))
 
-    def pending_in_thread(self, thread_id: ThreadId) -> list[ThreadUserMessage]:
-        """See the port."""
-        return self._user_messages(
-            MessageRow.thread_id == thread_id, MessageRow.delivery == MessageDelivery.PENDING
-        )
-
     def read_in_step(self, step_id: UUID) -> list[ThreadUserMessage]:
         """See the port."""
         return self._user_messages(MessageRow.delivered_in_step_id == step_id)

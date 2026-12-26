@@ -126,14 +126,6 @@ class AsyncSqlMessageDeliveries(AsyncMessageDeliveries):
             lambda session: thread_message_store(session).deliveries.mark_undelivered(message_ids)
         )
 
-    async def mark_pending_undelivered(self, thread_id: ThreadId) -> None:
-        """See the port."""
-        await self._db.run_sync(
-            lambda session: thread_message_store(session).deliveries.mark_pending_undelivered(
-                thread_id
-            )
-        )
-
     async def take_back_from_step(self, step_id: UUID) -> None:
         """See the port."""
         await self._db.run_sync(

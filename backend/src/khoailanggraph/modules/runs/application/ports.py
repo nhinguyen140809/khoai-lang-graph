@@ -10,6 +10,9 @@ from typing import TYPE_CHECKING, Protocol
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
 
 if TYPE_CHECKING:
+    from collections.abc import Collection, Sequence
+    from uuid import UUID
+
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.domain.run_choices import RunChoices
     from khoailanggraph.modules.workflow import StageName
@@ -58,6 +61,14 @@ class RetrySettingsResolution(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class WaitingMessage:
+    """A message of the user that waits in a thread, and the run it waits for, if any."""
+
+    id: UUID
+    run_id: RunId | None
+
+
 class ThreadOfRun(Protocol):
     """What the end of a run changes in its thread."""
 
@@ -65,7 +76,11 @@ class ThreadOfRun(Protocol):
         """Keep the stage that the latest run of the thread reached."""
         ...
 
-    async def undeliver_pending_messages(self, thread_id: ThreadId) -> None:
-        """Mark the messages that waited for a run of the thread, which ended without taking them
-        in, as not delivered."""
+    async def waiting_messages(self, thread_id: ThreadId) -> Sequence[WaitingMessage]:
+        """The messages of the user in the thread that wait for a run, in the order they were
+        sent."""
+        ...
+
+    async def undeliver_messages(self, message_ids: Collection[UUID]) -> None:
+        """Mark the messages, which a run ended without taking in, as not delivered."""
         ...

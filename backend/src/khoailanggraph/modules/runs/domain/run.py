@@ -25,6 +25,21 @@ UNFINISHED_RUN_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING, RunSta
 # A run that has ended and never changes again.
 FINISHED_RUN_STATUSES = frozenset(RunStatus) - UNFINISHED_RUN_STATUSES
 
+
+def takes_waiting_message(
+    run_id: RunId, waited_run_id: RunId | None, waited_run_status: RunStatus | None
+) -> bool:
+    """Whether a run takes a message of the user that waits for the run `waited_run_id`, whose
+    status is `waited_run_status` (None when it is gone): a message that waits for this run or for
+    no run that is unfinished. A message that waits for another run that is not finished, such as
+    a reply of the assistant, stays for that run."""
+    return (
+        waited_run_id is None
+        or waited_run_id == run_id
+        or waited_run_status not in UNFINISHED_RUN_STATUSES
+    )
+
+
 # The statuses that a run may move to from each status; a finished run moves to none.
 RUN_TRANSITIONS: Mapping[RunStatus, frozenset[RunStatus]] = MappingProxyType(
     {

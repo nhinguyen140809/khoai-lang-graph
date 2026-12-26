@@ -81,10 +81,6 @@ class UserMessageRepository(Protocol):
         """The messages of the users with these ids."""
         ...
 
-    def pending_in_thread(self, thread_id: ThreadId) -> list[ThreadUserMessage]:
-        """The messages of the users in a thread that wait for a run."""
-        ...
-
     def read_in_step(self, step_id: UUID) -> list[ThreadUserMessage]:
         """The messages of the users that a step of a run read."""
         ...
