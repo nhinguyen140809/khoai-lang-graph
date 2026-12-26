@@ -22,7 +22,7 @@ from support.settings import make_settings
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 SRC = REPO_ROOT / "backend" / "src" / "khoailanggraph"
 REGISTRY = SRC / "shared" / "types" / "errors.py"
 API_DOC = REPO_ROOT / "docs" / "API.md"
