@@ -2,6 +2,7 @@
 composition root gives the other modules the runs through the adapters below, each built over the
 database session of a request."""
 
+from khoailanggraph.modules.runs.application.run_step_store import RunStepStore
 from khoailanggraph.modules.runs.application.run_store import RunStore
 from khoailanggraph.modules.runs.domain.execution_config import ExecutionConfig
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
@@ -12,10 +13,12 @@ from khoailanggraph.modules.runs.domain.run import (
     RunFailure,
     UnfinishedRunExistsError,
 )
+from khoailanggraph.modules.runs.domain.run_step import RunStep
 from khoailanggraph.modules.runs.infrastructure.project_activity import (
     SqlRunOverview,
     SqlUnfinishedRuns,
 )
+from khoailanggraph.modules.runs.infrastructure.run_step_store import run_step_store
 from khoailanggraph.modules.runs.infrastructure.run_store import run_store
 from khoailanggraph.modules.runs.infrastructure.sql_project_runs import SqlProjectRuns
 from khoailanggraph.modules.runs.infrastructure.thread_activity import (
@@ -30,6 +33,8 @@ __all__ = [
     "NewRun",
     "Run",
     "RunFailure",
+    "RunStep",
+    "RunStepStore",
     "RunStore",
     "SqlProjectRuns",
     "SqlRunOverview",
@@ -37,5 +42,6 @@ __all__ = [
     "SqlUnfinishedRuns",
     "SqlUnfinishedThreadRuns",
     "UnfinishedRunExistsError",
+    "run_step_store",
     "run_store",
 ]

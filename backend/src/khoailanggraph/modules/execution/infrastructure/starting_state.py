@@ -14,12 +14,10 @@ from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import recovery, restore
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.project_refs import project_refs
-from khoailanggraph.modules.execution.infrastructure.run_json import run_json_bytes
 from khoailanggraph.modules.execution.infrastructure.sql_directive_sink import SqlDirectiveSink
 from khoailanggraph.modules.runs.infrastructure.tables import (
     HumanDecisionRow,
     InterruptRow,
-    RunStepRow,
 )
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
@@ -41,6 +39,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.modules.threads import ThreadMessage
     from khoailanggraph.shared.random_ids import UUID
 
@@ -62,9 +61,14 @@ class StartingState:
         answered = (
             self.walk.session.get(InterruptRow, resume_interrupt) if resume_interrupt else None
         )
-        lost_step = recovery.undo_lost_step(self.walk.session, self.walk.run, answered)
+        lost_step = recovery.undo_lost_step(
+            self.walk.session,
+            self.walk.step_store,
+            self.walk.run,
+            None if answered is None else answered.step_id,
+        )
         saved = (
-            recovery.last_saved_state(self.walk.session, self.walk.run)
+            recovery.last_saved_state(self.walk.step_store, self.walk.run)
             if lost_step is not None
             else None
         )
@@ -111,11 +115,11 @@ class StartingState:
         if interrupt is None or decision is None or interrupt.step_id is None:
             msg = "the run has no decided interrupt to continue from"
             raise ValueError(msg)
-        step = self.walk.session.get(RunStepRow, interrupt.step_id)
-        if step is None or step.state_json is None:
+        saved = self.walk.step_store.state_of(interrupt.step_id)
+        if saved is None:
             msg = "the step of the interrupt saved no state"
             raise ValueError(msg)
-        state = workflow.checked_state(read_object(step.state_json))
+        state = workflow.checked_state(saved)
         option = str(decision.option or "")
         asked = _ASKED.validate_python(read_list(interrupt.questions_json))
         given = _ANSWERS.validate_python(read_object(decision.answers_json))
@@ -165,12 +169,12 @@ class StartingState:
         state["start_at"] = target
         self.walk.run.reach(StageName(state["current_stage"]), self.walk.run.iteration_count)
         # A walk that begins again after this step, or a retry from the next one, finds the answer.
-        step.state_json = run_json_bytes(state)
+        self.walk.step_store.keep_state(interrupt.step_id, state)
         return state
 
-    def _state_to_walk_on(self, saved: bytes, node: NodeId) -> REState:
+    def _state_to_walk_on(self, saved: Mapping[str, object], node: NodeId) -> REState:
         """A stored state, ready to begin at a node."""
-        state = workflow.checked_state(read_object(saved))
+        state = workflow.checked_state(saved)
         state["status"] = RunStatus.RUNNING
         state["error"] = None
         state["interrupt_payload"] = None
@@ -186,40 +190,33 @@ class StartingState:
             NewMessage(author=MessageAuthor.USER, content=text, delivery=MessageDelivery.PENDING),
         )
 
-    def _step_before(self, step: RunStepRow) -> RunStepRow | None:
+    def _step_before(self, step: RunStep) -> RunStep | None:
         """The step that saved the state a step began with, which may belong to an earlier run.
 
         A run that retries starts its own steps at one, so the first of them began with the state
-        saved by the step before the one that its run retried from, in the run it retried.
+        saved by the step before the one that its run retried from, in the run it retried. A step
+        that was lost saved none.
         """
-        previous = self.walk.session.scalar(
-            select(RunStepRow)
-            .where(
-                RunStepRow.run_id == step.run_id,
-                RunStepRow.sequence < step.sequence,
-                # A step that was lost saved none.
-                RunStepRow.state_json.is_not(None),
-            )
-            .order_by(RunStepRow.sequence.desc())
-            .limit(1)
-        )
+        steps = self.walk.step_store
+        previous = steps.last_step_with_state(step.run_id, before=step.sequence)
         if previous is not None:
             return previous
         run = self.walk.run_store.current(RunId(step.run_id))
         retried_from = self.walk.run_store.retried_step_of(run) if run is not None else None
         if retried_from is None:
             return None
-        retried = self.walk.session.get(RunStepRow, retried_from)
+        retried = steps.by_id(retried_from)
         return self._step_before(retried) if retried is not None else None
 
     def _retried_state(self, from_step_id: UUID) -> REState:
         """The state saved before a step of another run, to walk from that step again."""
-        original = self.walk.session.get(RunStepRow, from_step_id)
+        original = self.walk.step_store.by_id(from_step_id)
         if original is None:
             msg = "the step to retry from does not exist"
             raise ValueError(msg)
         previous = self._step_before(original)
-        if previous is None or previous.state_json is None:
+        saved = None if previous is None else self.walk.step_store.state_of(previous.id)
+        if saved is None:
             sent = self.walk.thread_messages.reads.user_messages_of_run(original.run_id)
             starting = sent[0] if sent else None
             first = self._first_message(starting)
@@ -233,7 +230,7 @@ class StartingState:
             if original.node == INTENT_ROUTER:
                 self.walk.give_to_router(sent)
         else:
-            state = self._state_to_walk_on(previous.state_json, NodeId(original.node))
+            state = self._state_to_walk_on(saved, NodeId(original.node))
             if original.node == INTENT_ROUTER:
                 # The step read the messages that were handed to it; its retry reads them again.
                 self.walk.give_to_router(

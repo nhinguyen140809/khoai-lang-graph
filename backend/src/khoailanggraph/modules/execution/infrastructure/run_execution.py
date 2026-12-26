@@ -48,14 +48,13 @@ from khoailanggraph.modules.model_access import usage_in
 from khoailanggraph.modules.projects import (
     sync_projects_facade,
 )
-from khoailanggraph.modules.runs import ExecutionConfig, UnfinishedRunExistsError, run_store
-from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
-from khoailanggraph.modules.threads import ThreadStage
-from khoailanggraph.modules.workflow import (
-    NodeId,
-    REState,
-    StepStatus,
+from khoailanggraph.modules.runs import (
+    ExecutionConfig,
+    UnfinishedRunExistsError,
+    run_step_store,
+    run_store,
 )
+from khoailanggraph.modules.threads import ThreadStage
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id
@@ -72,6 +71,10 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import RunJobDependencies
     from khoailanggraph.modules.runs import Run
+    from khoailanggraph.modules.workflow import (
+        NodeId,
+        REState,
+    )
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 
@@ -110,7 +113,8 @@ class RunExecution:
                 raise ValueError(msg)
             month_budget = self._month_budget(session, run)
             month_before = runs.spent_this_month_beside(run)
-            journal = RunJournal(session, run_id=run.id, thread_id=run.thread_id)
+            steps = run_step_store(session)
+            journal = RunJournal(session, run_id=run.id, thread_id=run.thread_id, step_store=steps)
             changes = run_unit_of_work(session).change_set()
             run.begin_walk(utcnow())
             with walk_trace(
@@ -123,6 +127,7 @@ class RunExecution:
                 self.walk = RunWalk(
                     session=session,
                     run_store=runs,
+                    step_store=steps,
                     run=run,
                     thread_id=run.thread_id,
                     project=project,
@@ -204,11 +209,10 @@ class RunExecution:
         if committed is not None:
             self.walk.run = committed
         if self.steps.step is not None:
-            step = self.walk.session.get(RunStepRow, self.steps.step.id)
-            if step is not None:
-                step.status = StepStatus.FAILED
-                step.error = str(exc)
-                step.finished_at = utcnow()
+            step = self.walk.step_store.by_id(self.steps.step.id)
+            if step is not None and step.is_running:
+                step.fail(utcnow(), str(exc), step.produced)
+                self.walk.step_store.save(step)
         self.walk.failure = (run_code_of(exc), f"run executor: {exc}")
 
     def _finish(self) -> RunId | None:
@@ -238,7 +242,7 @@ class RunExecution:
             )
         run.record_usage(self.walk.run_usage)
         journal = self.walk.journal
-        journal.step_id = None
+        journal.step = None
         if failed and self.walk.failure is not None:
             code, message = self.walk.failure
             run.fail(utcnow(), code, message)

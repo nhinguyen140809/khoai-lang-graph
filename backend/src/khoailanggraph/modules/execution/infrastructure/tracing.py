@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
     from khoailanggraph.modules.artifacts.domain.changes import Change
-    from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
+    from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 
@@ -25,7 +25,7 @@ class WalkTrace:
         self._root = root
         self._step: OpenSpan | None = None
 
-    def begin_step(self, step: RunStepRow) -> None:
+    def begin_step(self, step: RunStep) -> None:
         """A step starts; the calls it makes are inside its span."""
         attributes = {
             "khoai.run_id": str(step.run_id),

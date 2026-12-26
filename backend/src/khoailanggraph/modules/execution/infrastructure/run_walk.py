@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
-    from khoailanggraph.modules.runs import ExecutionConfig, Run, RunStore
+    from khoailanggraph.modules.runs import ExecutionConfig, Run, RunStepStore, RunStore
     from khoailanggraph.modules.threads import ThreadMessage, ThreadMessageStore
     from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.types.aggregate_ids import ThreadId
@@ -37,6 +37,8 @@ class RunWalk:
     session: Session
     # The runs in the transaction of the walk; they keep the run as the walk read it.
     run_store: RunStore
+    # The steps in the transaction of the walk.
+    step_store: RunStepStore
     run: Run
     thread_id: ThreadId
     project: ProjectSnapshot

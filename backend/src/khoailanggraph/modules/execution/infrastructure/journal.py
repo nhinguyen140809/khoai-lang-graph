@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
+from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
 from khoailanggraph.modules.threads import (
     ArtifactLink,
     ItemLink,
@@ -23,7 +23,7 @@ from khoailanggraph.modules.threads import (
     thread_message_store,
 )
 from khoailanggraph.modules.workflow import ItemRef, fit_note, latest_definition
-from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
+from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.database.numbering import next_number
 from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.runs import RunStep, RunStepStore
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, RunId, ThreadId, UserId
 
@@ -72,24 +73,32 @@ class RunJournal(ChangeJournal):
         run_id: RunId | None = None,
         user_id: UserId | None = None,
         thread_id: ThreadId | None = None,
+        step_store: RunStepStore | None = None,
     ) -> None:
         self.session = session
         self.run_id = run_id
+        self._step_store = step_store
         self.thread_id = thread_id
         # The agent role of the node that is writing; the user whose decision the writes follow
         # (an approval, an edit at a review), when there is one.
         self.agent_role: AgentRole | None = None
-        # The step of the run that is writing: its id goes on every event and every revision.
-        self.step_id: UUID | None = None
+        # The step of the run that is writing: its id goes on every event and every revision. None
+        # between two steps, when the writes belong to the whole run.
+        self.step: RunStep | None = None
         self.user_id = user_id
         # What the node wrote since it began: the refs of its report.
         self._touched_artifacts: dict[ArtifactId, None] = {}
         self._touched_items: dict[ItemId, None] = {}
 
-    def begin_node(self, step_id: UUID, agent_role: AgentRole | None) -> None:
+    @property
+    def step_id(self) -> UUID | None:
+        """The step of the run that is writing; None between two steps."""
+        return None if self.step is None else self.step.id
+
+    def begin_node(self, step: RunStep, agent_role: AgentRole | None) -> None:
         """A node starts in a step: its writes are credited to the step and to its role, and its
         report starts empty."""
-        self.step_id = step_id
+        self.step = step
         self.agent_role = agent_role
         self._touched_artifacts.clear()
         self._touched_items.clear()
@@ -98,12 +107,10 @@ class RunJournal(ChangeJournal):
         """The notes of the running step: kept with the step, and one `step_note` event for each
         as it is written. Each is shortened to the length of a note; an empty note is left
         out. A note of kind `tool` also names the tool whose use it tells of."""
-        if self.run_id is None or self.step_id is None or not notes:
+        step = self.step
+        if self.run_id is None or step is None or self._step_store is None or not notes:
             return
-        step = self.session.get(RunStepRow, self.step_id)
-        if step is None:
-            return
-        kept = read_objects(step.notes_json)
+        kept = [dict(note) for note in step.notes]
         # A note that was sent while the model wrote it comes again with the finished answer.
         known = {(entry["kind"], entry["text"]) for entry in kept}
         for note in notes:
@@ -114,10 +121,11 @@ class RunJournal(ChangeJournal):
             kept.append({**fields, "created_at": utcnow().isoformat()})
             self.emit(
                 RunEventType.STEP_NOTE,
-                {"step_id": str(self.step_id), **fields},
-                step_id=self.step_id,
+                {"step_id": str(step.id), **fields},
+                step_id=step.id,
             )
-        step.notes_json = json_bytes(kept)
+        step.keep_notes(kept)
+        self._step_store.save(step)
         self.session.flush()
 
     def add_report(self, content: str) -> None:

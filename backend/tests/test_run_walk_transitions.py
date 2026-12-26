@@ -1,5 +1,6 @@
-"""What a walk changes of its run: the moves of the run entity while a walker holds it, and how the
-runs keep those changes beside what another transaction committed meanwhile."""
+"""What a walk changes of its run and its steps: the moves of the run and of a step while a walker
+holds them, and how the runs keep those changes beside what another transaction committed
+meanwhile."""
 
 from __future__ import annotations
 
@@ -12,9 +13,9 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.runs import Run, run_store
+from khoailanggraph.modules.runs import Run, RunStep, run_store
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.workflow import StageName
+from khoailanggraph.modules.workflow import NodeId, StageName, StepStatus
 from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -156,3 +157,47 @@ def test_a_walk_keeps_its_changes_without_undoing_a_cancel_committed_meanwhile(
             1,
             NEXT_STAGE,
         )
+
+
+def _step() -> RunStep:
+    return RunStep.begin(
+        step_id=uuid4(),
+        run_id=RunId(uuid4()),
+        sequence=1,
+        node=NodeId("planner"),
+        agent_role=None,
+        stage=FIRST_STAGE,
+        iteration=0,
+        subject_item_id=None,
+        now=NOW,
+    )
+
+
+def test_a_step_ends_once_with_what_it_produced() -> None:
+    step = _step()
+    step.record_calls("model-a", {"cost_usd": 0.5}, 2)
+
+    step.succeed(LATER, [{"item_id": "a"}])
+
+    assert (step.status, step.finished_at, step.llm_calls, [dict(e) for e in step.produced]) == (
+        StepStatus.SUCCEEDED,
+        LATER,
+        2,
+        [{"item_id": "a"}],
+    )
+    with pytest.raises(AppError) as raised:
+        step.fail(LATER, "late", [])
+    assert raised.value.code == ErrorCode.INVALID_STATE
+
+
+def test_a_lost_step_is_taken_back_even_when_it_had_ended() -> None:
+    step = _step()
+    step.succeed(NOW, [])
+
+    step.undo(LATER, "the process stopped")
+
+    assert (step.status, step.error, step.finished_at) == (
+        StepStatus.FAILED,
+        "the process stopped",
+        LATER,
+    )

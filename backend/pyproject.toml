@@ -586,7 +586,6 @@ ignore_imports = [
     # Not split yet: the execution walks a run over the rows, the views and the run settings of the
     # runs, and the message routes build on the routes of the runs. Each entry goes when the run is
     # an entity that the execution reads and saves through a store of the runs.
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.run_walk -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.starting_state -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.step_execution -> khoailanggraph.modules.runs.infrastructure.tables",
@@ -599,17 +598,14 @@ ignore_imports = [
     "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.message_schemas -> khoailanggraph.modules.runs.infrastructure.schemas",
     "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.runs.infrastructure.events",
-    "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.reply_jobs -> khoailanggraph.modules.runs.infrastructure.config",
     "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.config",
     "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.locking",
     "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.service",
     "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.sql_directive_sink -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.step_results -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.runs.infrastructure.schemas",
-    "khoailanggraph.modules.execution.infrastructure.tracing -> khoailanggraph.modules.runs.infrastructure.tables",
     # Not split yet: the assistant writes and reads the runs of its replies; each entry goes when the
     # assistant reads the runs through their facade.
     "khoailanggraph.modules.assistant.infrastructure.commands -> khoailanggraph.modules.runs.infrastructure.tables",
