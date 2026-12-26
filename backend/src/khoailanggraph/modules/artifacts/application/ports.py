@@ -5,12 +5,22 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
+    from datetime import datetime
     from uuid import UUID
 
     from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
     from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
-    from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
+    from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
+    from khoailanggraph.modules.artifacts.domain.versioned_entries import (
+        ArtifactVersionContent,
+        ItemVersionContent,
+        StoredArtifactVersion,
+        VersionedArtifact,
+        VersionedItem,
+    )
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
+    from khoailanggraph.shared.types.origin import Origin
     from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 
@@ -69,4 +79,53 @@ class TraceLinkStore(Protocol):
     def follow_version(self, item_id: ItemId, version: int) -> None:
         """The item got `version` without a change of its words: a link that was up to date with
         the version before is up to date with this one."""
+        ...
+
+
+class DocumentVersionStore(Protocol):
+    """The artifacts and the items of a project with their stored versions, as a restore or a
+    deletion reads and writes them, in the transaction of the caller. Each save makes a new version
+    of the entry and keeps it with the reason and the origin of the change."""
+
+    def artifact(self, artifact_id: ArtifactId) -> VersionedArtifact | None:
+        """The artifact, deleted or not; None when it does not exist."""
+        ...
+
+    def live_artifacts_of(self, project_id: ProjectId) -> Sequence[VersionedArtifact]:
+        """The artifacts of the project that are not deleted."""
+        ...
+
+    def item(self, item_id: ItemId) -> VersionedItem | None:
+        """The item, deleted or not; None when it does not exist."""
+        ...
+
+    def items_of(self, artifact_id: ArtifactId) -> Sequence[VersionedItem]:
+        """Every item of the artifact, the deleted ones included."""
+        ...
+
+    def artifact_version(
+        self, artifact_id: ArtifactId, version: int
+    ) -> ArtifactVersionContent | None:
+        """What a stored version of the artifact keeps; None when it has no such version."""
+        ...
+
+    def artifact_versions(self, artifact_id: ArtifactId) -> Sequence[StoredArtifactVersion]:
+        """The stored versions of the artifact, the newest first."""
+        ...
+
+    def item_version(self, item_id: ItemId, version: int) -> ItemVersionContent | None:
+        """What a stored version of the item keeps; None when it has no such version."""
+        ...
+
+    def save_item(
+        self, item: VersionedItem, reason: ChangeReason, by: Origin, now: datetime
+    ) -> None:
+        """Keep the change of the item as its next version."""
+        ...
+
+    def save_artifact(
+        self, artifact: VersionedArtifact, reason: ChangeReason, by: Origin, now: datetime
+    ) -> None:
+        """Keep the change of the artifact, or of one of its items, as its next version, with the
+        versions of its live items."""
         ...

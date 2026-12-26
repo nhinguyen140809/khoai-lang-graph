@@ -9,7 +9,13 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Request
 
 from khoailanggraph.modules.artifacts.application.ports import ProjectRuns, WorkflowDocuments
+from khoailanggraph.modules.artifacts.application.user_document_changes import (
+    UserDocumentChanges,
+)
 from khoailanggraph.modules.artifacts.infrastructure import access
+from khoailanggraph.modules.artifacts.infrastructure.document_version_store import (
+    user_document_changes,
+)
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.app_state import AppKey, state_of
@@ -76,4 +82,12 @@ OwnedItem = Annotated[ArtifactItemRow, Depends(owned_item)]
 OwnedItemOrDeleted = Annotated[ArtifactItemRow, Depends(owned_item_or_deleted)]
 OwnsItemOrDeleted = Depends(owned_item_or_deleted)
 ProjectRunsOf = Annotated[ProjectRuns, Depends(project_runs)]
+
+
+def user_document_changes_of(db: deps.DbSession, runs: ProjectRunsOf) -> UserDocumentChanges:
+    """The restores and the deletions of the signed-in user, in the transaction of the request."""
+    return user_document_changes(db, runs)
+
+
+UserDocumentChangesOf = Annotated[UserDocumentChanges, Depends(user_document_changes_of)]
 WorkflowDocumentsOf = Annotated[WorkflowDocuments, Depends(workflow_documents)]

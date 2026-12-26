@@ -11,6 +11,7 @@ from khoailanggraph.modules.artifacts.application.user_changes import (
     check_no_step_runs,
     check_read_version,
 )
+from khoailanggraph.modules.artifacts.domain.versioned_entries import VersionedEntryKind
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
@@ -43,12 +44,12 @@ async def test_a_change_while_a_run_is_queued_or_running_is_refused_as_invalid_s
 
 @pytest.mark.parametrize("if_match", ["3", '"3"', ' "3" '])
 def test_a_change_from_the_stored_version_goes_through(if_match: str) -> None:
-    check_read_version("item", 3, if_match)
+    check_read_version(VersionedEntryKind.ITEM, 3, if_match)
 
 
 @pytest.mark.parametrize("if_match", ["2", '"4"', "v3", ""])
 def test_a_change_from_another_version_is_refused_as_version_conflict(if_match: str) -> None:
     with pytest.raises(AppError) as refused:
-        check_read_version("item", 3, if_match)
+        check_read_version(VersionedEntryKind.ITEM, 3, if_match)
 
     assert refused.value.code is ErrorCode.VERSION_CONFLICT

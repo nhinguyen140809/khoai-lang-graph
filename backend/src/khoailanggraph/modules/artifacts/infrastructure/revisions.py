@@ -30,6 +30,8 @@ from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
@@ -105,12 +107,18 @@ def write_artifact_revision(
     return revision
 
 
-def bump_artifact(session: Session, row: ArtifactRow, reason: ChangeReason, by: Origin) -> None:
+def bump_artifact(
+    session: Session,
+    row: ArtifactRow,
+    reason: ChangeReason,
+    by: Origin,
+    now: datetime | None = None,
+) -> None:
     """The artifact or one of its items changed: a new version of the artifact, with its
-    revision."""
+    revision, changed at `now` or else at the time of the clock."""
     row.version += 1
     origins.write(row, origins.OriginColumns.UPDATED, by)
-    row.updated_at = utcnow()
+    row.updated_at = utcnow() if now is None else now
     session.flush()
     write_artifact_revision(session, row, reason, by)
 
