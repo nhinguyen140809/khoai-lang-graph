@@ -13,7 +13,9 @@ from khoailanggraph.modules.model_access import ModelCallHooks
 from khoailanggraph.modules.model_access.client import ChatClient, Choices
 from khoailanggraph.modules.model_access.factory import ServedModel
 from khoailanggraph.modules.model_access.failures import ProviderCallError
+from khoailanggraph.modules.model_access.langchain_messages import langchain_messages
 from khoailanggraph.modules.model_access.providers import OpenAIModelProvider
+from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
 from khoailanggraph.shared.types.model_id import ModelId
@@ -24,7 +26,9 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.model_access import Usage
 
-ASKED = [("system", "You sort."), ("human", "Sort this.")]
+ASKED: list[ChatMessage] = [SystemMessage("You sort."), UserMessage("Sort this.")]
+# What the chat model of LangChain receives for `ASKED`.
+SENT = langchain_messages(ASKED)
 
 
 class Sorted(BaseModel):
@@ -90,8 +94,8 @@ def test_an_output_that_breaks_the_schema_goes_back_with_the_reason() -> None:
 
     assert answer.bin == "paper"
     (_, first), (_, second) = model.calls
-    assert first == ASKED
-    assert second[:2] == ASKED
+    assert first == SENT
+    assert second[:2] == SENT
     assert "`bin`: Field required" in second[-1].content
 
 
@@ -100,7 +104,7 @@ def test_a_lost_connection_is_tried_again_without_blaming_the_model() -> None:
 
     _client(model).structured(ASKED, Sorted, BINS)
 
-    assert model.calls[1][1] == ASKED
+    assert model.calls[1][1] == SENT
 
 
 def test_an_output_cut_at_the_length_limit_is_asked_for_shorter() -> None:

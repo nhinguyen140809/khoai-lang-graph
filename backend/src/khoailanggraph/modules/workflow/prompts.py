@@ -18,6 +18,7 @@ from pydantic import BaseModel, TypeAdapter
 from yaml import safe_load
 
 from khoailanggraph.modules.workflow.shared.catalogs import SHARED_PACKAGE
+from khoailanggraph.shared.agents.chat_messages import SystemMessage, UserMessage
 from khoailanggraph.shared.prompt_files import (
     PLACEHOLDER,
     fill,
@@ -29,6 +30,8 @@ from khoailanggraph.shared.types.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from khoailanggraph.shared.agents.chat_messages import ChatMessage
 
 
 _REQUIRED_SYSTEM_H2 = ["role", "goal", "inputs", "procedure", "rules"]
@@ -209,8 +212,8 @@ def _validate_placeholders(
 def assemble_prompt(
     prompt: LoadedPrompt,
     values: Mapping[str, str],
-) -> list[tuple[str, str]]:
-    """Build the LangChain message pair: system first, then user.
+) -> list[ChatMessage]:
+    """Build the pair of messages: the system message first, then the user message.
 
     Every declared placeholder must be present in `values` — a node that
     forgets an input fails loudly instead of sending an empty tag.
@@ -221,8 +224,8 @@ def assemble_prompt(
             raise ValueError(msg)
 
     return [
-        ("system", fill(prompt.system, values).strip()),
-        ("human", fill(prompt.user, values).strip()),
+        SystemMessage(fill(prompt.system, values).strip()),
+        UserMessage(fill(prompt.user, values).strip()),
     ]
 
 

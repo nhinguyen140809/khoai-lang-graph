@@ -42,6 +42,7 @@ from khoailanggraph.modules.model_access import Usage, zero_usage
 from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
+from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.context import ContextBuilder
 
 if TYPE_CHECKING:
@@ -55,6 +56,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import RunConfig
+    from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 logger = structlog.get_logger(__name__)
@@ -127,14 +129,14 @@ def _subject_of(call: ToolCall, reads: ReadLog) -> str | None:
 
 
 async def _take_arrivals(
-    watcher: Watcher | None, messages: list[tuple[str, str]], arrivals: list[ThreadMessage]
+    watcher: Watcher | None, messages: list[ChatMessage], arrivals: list[ThreadMessage]
 ) -> None:
     """Add the messages that came since the last step to what the model reads next."""
     if watcher is None:
         return
     for message in await watcher.arrived():
         arrivals.append(message)
-        messages.append(("human", f"<new_message>\n{message.content}\n</new_message>"))
+        messages.append(UserMessage(f"<new_message>\n{message.content}\n</new_message>"))
 
 
 @dataclass(frozen=True)
@@ -211,7 +213,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
                 if watcher is not None:
                     await watcher.called(call.tool, _subject_of(call, context.reads))
                 results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
-            messages.append(("human", "\n".join(results)))
+            messages.append(UserMessage("\n".join(results)))
         await _take_arrivals(watcher, messages, arrivals)
         last = await answered(AssistantDecision, model, messages)
         await _tell_usage(watcher, work)

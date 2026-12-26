@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.agents.chat_messages import SystemMessage, UserMessage
 from khoailanggraph.shared.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
+    from khoailanggraph.shared.agents.chat_messages import ChatMessage
 
 DECISION_TASK = load_text(__package__, "_decision_task", 1)
 DECISION_INPUT = load_text(__package__, "_decision_input", 1)
@@ -20,11 +22,11 @@ CHOICE_QUESTION = load_text(__package__, "_choice_question", 1)
 
 def messages_of(
     context: Mapping[str, object], specs: Sequence[DecisionSpec], max_chars: int
-) -> list[tuple[str, str]]:
+) -> list[ChatMessage]:
     """The task, then the questions with at most `max_chars` characters of the context."""
     questions = "\n".join(map(_question_of, specs))
     values = {"questions": questions, "state": _rendered(context, max_chars)}
-    return [("system", DECISION_TASK), ("human", fill(DECISION_INPUT, values))]
+    return [SystemMessage(DECISION_TASK), UserMessage(fill(DECISION_INPUT, values))]
 
 
 def _rendered(context: Mapping[str, object], max_chars: int) -> str:

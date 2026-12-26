@@ -25,7 +25,7 @@ def _system_of(role: str) -> str:
     prompt = prompt_loader.load_cached(wf.GRAPH_PACKAGE, role, int(entry["prompt_version"]))
     values = {item.name: "X" for item in prompt.inputs}
     values["output_language"] = "Vietnamese"
-    return prompt_loader.assemble_prompt(prompt, values)[0][1]
+    return prompt_loader.assemble_prompt(prompt, values)[0].text
 
 
 @pytest.mark.parametrize("role", APP_ROLES)
@@ -159,7 +159,7 @@ def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None
     rules = wf.latest_definition().graph.question_rules()
     values = {item.name: "X" for item in prompt.inputs}
     values.update({key: str(value) for key, value in rules.items()})
-    system = prompt_loader.assemble_prompt(prompt, values)[0][1]
+    system = prompt_loader.assemble_prompt(prompt, values)[0].text
 
     assert f"Offer {rules['min_choices']} to {rules['max_choices']} options" in system
     for words in ("two to four choices", "two to four options", "at most three"):

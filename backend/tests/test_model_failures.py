@@ -30,6 +30,7 @@ from khoailanggraph.modules.model_access.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
 )
+from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found, run_code_of
 from khoailanggraph.shared.types.model_id import ModelId
@@ -171,7 +172,7 @@ def test_a_failed_call_has_the_code_of_its_cause(case: FailureCase) -> None:
     model = FailingModel(case.error)
 
     with pytest.raises(AppError) as caught:
-        _client(model).structured([("human", "Write.")], Answer, SCHEMA_SAYS_ALL)
+        _client(model).structured([UserMessage("Write.")], Answer, SCHEMA_SAYS_ALL)
 
     assert run_code_of(caught.value) == case.code
     assert model.calls == case.calls
@@ -182,7 +183,7 @@ def test_a_turn_with_tools_fails_with_a_code_too() -> None:
     error = OpenAIContextOverflowError("too long", response=_response(400), body=None)
 
     with pytest.raises(ProviderCallError) as caught:
-        _client(FailingModel(error)).turn([("human", "Search.")], [Answer])
+        _client(FailingModel(error)).turn([UserMessage("Search.")], [Answer])
 
     assert caught.value.code == ErrorCode.CONTEXT_OVERFLOW
 
@@ -208,7 +209,7 @@ def test_an_output_that_ended_early_is_not_used(
     model = AnsweringModel(metadata)
 
     with pytest.raises(AppError) as caught:
-        _client(model, provider).structured([("human", "Write.")], Answer, SCHEMA_SAYS_ALL)
+        _client(model, provider).structured([UserMessage("Write.")], Answer, SCHEMA_SAYS_ALL)
 
     assert (caught.value.code, model.calls) == (code, calls)
 
@@ -220,7 +221,7 @@ def test_an_output_that_ended_early_is_not_used(
 def test_a_complete_output_is_used(provider: ModelProvider, metadata: dict[str, str]) -> None:
     client = _client(AnsweringModel(metadata), provider)
 
-    answer = client.structured([("human", "Write.")], Answer, SCHEMA_SAYS_ALL)
+    answer = client.structured([UserMessage("Write.")], Answer, SCHEMA_SAYS_ALL)
 
     assert answer.text == "Written."
 

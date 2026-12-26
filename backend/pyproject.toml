@@ -772,19 +772,14 @@ forbidden_modules = ["khoailanggraph.modules.model_access.factory", "khoailanggr
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "Only the workflow, the agent loop and the model access import LangChain"
+# The callers of a model speak in the messages of the app (`shared/agents/chat_messages.py`); the
+# model access translates them to those of LangChain.
+name = "Only the model access imports LangChain"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["langchain_core"]
 allow_indirect_imports = true
-ignore_imports = [
-    "khoailanggraph.modules.workflow.** -> langchain_core",
-    "khoailanggraph.modules.model_access.** -> langchain_core",
-    # The loop and the interface of a model client speak in the messages of LangChain, whichever
-    # provider answers.
-    "khoailanggraph.shared.agents.loop -> langchain_core",
-    "khoailanggraph.shared.agents.model_client -> langchain_core",
-]
+ignore_imports = ["khoailanggraph.modules.model_access.** -> langchain_core"]
 
 [[tool.importlinter.contracts]]
 name = "Only the HTTP layer imports the web framework"

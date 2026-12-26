@@ -11,15 +11,12 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from langchain_core.messages import AIMessage, BaseMessage
     from pydantic import BaseModel
 
+    from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField
     from khoailanggraph.shared.agents.tokens import TokenEstimator
     from khoailanggraph.shared.types.model_id import ModelId
-
-# A message to the model: one of LangChain, or a `(role, text)` pair.
-type Message = BaseMessage | tuple[str, str]
 
 
 class ModelClient(Protocol):
@@ -43,7 +40,7 @@ class ModelClient(Protocol):
 
     def structured[T: BaseModel](
         self,
-        messages: Sequence[Message],
+        messages: Sequence[ChatMessage],
         schema: type[T],
         closed_fields: Sequence[ClosedField],
     ) -> T:
@@ -52,9 +49,9 @@ class ModelClient(Protocol):
 
     def turn(
         self,
-        messages: Sequence[Message],
+        messages: Sequence[ChatMessage],
         tools: Sequence[type[BaseModel]],
         options: Mapping[str, str] | None = None,
-    ) -> AIMessage:
+    ) -> AssistantMessage:
         """The next message of a conversation in which the model may call `tools`."""
         ...

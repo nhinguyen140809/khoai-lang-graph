@@ -17,7 +17,6 @@ import time
 from typing import TYPE_CHECKING, Protocol
 
 import structlog
-from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.model_access.factory import ModelFactory
@@ -27,7 +26,12 @@ from khoailanggraph.modules.model_access.failures import (
     early_finish_failure,
     failure_of,
 )
+from khoailanggraph.modules.model_access.langchain_messages import (
+    assistant_message,
+    langchain_messages,
+)
 from khoailanggraph.modules.model_access.usage import UsageHandler
+from khoailanggraph.shared.agents.chat_messages import AssistantMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.agents.validation_issues import (
@@ -46,8 +50,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access.llm_settings import LlmSettings
     from khoailanggraph.modules.model_access.registry import ModelRegistry
     from khoailanggraph.modules.model_access.usage import Usage
+    from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
-    from khoailanggraph.shared.agents.model_client import Message
     from khoailanggraph.shared.agents.tokens import TokenEstimator
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
@@ -120,7 +124,7 @@ class ChatClient(ModelClient):
 
     def structured[T: BaseModel](
         self,
-        messages: Sequence[Message],
+        messages: Sequence[ChatMessage],
         schema: type[T],
         closed_fields: Sequence[ClosedField],
     ) -> T:
@@ -141,10 +145,10 @@ class ChatClient(ModelClient):
 
     def turn(
         self,
-        messages: Sequence[Message],
+        messages: Sequence[ChatMessage],
         tools: Sequence[type[BaseModel]],
         options: Mapping[str, str] | None = None,
-    ) -> AIMessage:
+    ) -> AssistantMessage:
         """The next message of a conversation in which the model may call `tools`. The caller
         answers a wrong call in the conversation, where the model reads the error."""
         bound = self._model.chat.bind_tools(tools, **(options or {}))
@@ -152,13 +156,16 @@ class ChatClient(ModelClient):
             self._call_hooks.before_call()
         handler, started = self._handler(), time.monotonic()
         try:
-            return bound.invoke(list(messages), config={"callbacks": [handler]})
+            reply = bound.invoke(langchain_messages(messages), config={"callbacks": [handler]})
         except Exception as exc:
             raise failure_of(exc, self._model.provider) from exc
         finally:
             self._record(handler, started)
+        return assistant_message(reply)
 
-    def _written[T: BaseModel](self, messages: Sequence[Message], schema: type[T]) -> tuple[T, int]:
+    def _written[T: BaseModel](
+        self, messages: Sequence[ChatMessage], schema: type[T]
+    ) -> tuple[T, int]:
         """The first answer that follows its schema, and how many attempts it took."""
         asked = list(messages)
         for attempt in range(1, self._max_attempts + 1):
@@ -177,19 +184,20 @@ class ChatClient(ModelClient):
                 raise result
             if isinstance(result, InvalidOutputError):
                 refused = fill(WRITE_AGAIN, {"issues": describe_issues(result.issues)})
-                asked = [*messages, HumanMessage(refused)]
+                asked = [*messages, UserMessage(refused)]
         msg = "a model call needs at least one attempt"
         raise ValueError(msg)
 
     def _choose_again(
-        self, messages: Sequence[Message], answer: BaseModel, wrong: Sequence[OpenValue]
+        self, messages: Sequence[ChatMessage], answer: BaseModel, wrong: Sequence[OpenValue]
     ) -> None:
         """Let the model settle the wrong values in `answer`; those it leaves stay as they are."""
         for value in wrong:
             _tell("answer sent back to the model", value.issue)
         request = fill(CHOOSE_AGAIN, {"issues": describe_issues([v.issue for v in wrong])})
         result = self._attempt(
-            [*messages, AIMessage(answer.model_dump_json()), HumanMessage(request)], Choices
+            [*messages, AssistantMessage(text=answer.model_dump_json()), UserMessage(request)],
+            Choices,
         )
         if not isinstance(result, Choices):
             logger.warning("model choice failed", model=self.model_id, error=str(result))
@@ -200,7 +208,7 @@ class ChatClient(ModelClient):
                 value.settle(chosen[number])
 
     def _attempt[T: BaseModel](
-        self, messages: Sequence[Message], schema: type[T]
+        self, messages: Sequence[ChatMessage], schema: type[T]
     ) -> T | CallFailure:
         """One call: the answer, or why there is none. What the hooks raise goes through, since it
         stops the work and is no failure of the call."""
@@ -211,7 +219,7 @@ class ChatClient(ModelClient):
         result: T | CallFailure
         try:
             answer = self._model.chat.with_structured_output(schema).invoke(
-                list(messages), config={"callbacks": [handler, finish]}
+                langchain_messages(messages), config={"callbacks": [handler, finish]}
             )
             result = answer if isinstance(answer, schema) else InvalidOutputError([NOT_THE_SCHEMA])
         except Exception as exc:  # noqa: BLE001 - the caller decides between the kinds of failure

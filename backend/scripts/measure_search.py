@@ -47,8 +47,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
-    from langchain_core.messages import AIMessage, BaseMessage
-
+    from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
     from khoailanggraph.shared.search.contract import SearchHit
 
 TOPICS = Path(__file__).parent.parent / "evals" / "search_topics.json"
@@ -98,7 +97,7 @@ def ask(topics: list[Topic]) -> list[Answer]:
 def grade(answers: list[Answer], clients: ModelClients) -> list[Answer]:
     model = clients.of_role("corpus_builder")
 
-    def chat(messages: list[BaseMessage]) -> AIMessage:
+    def chat(messages: list[ChatMessage]) -> AssistantMessage:
         return model.turn(messages, [PageLabels], model.options_without_reasoning)
 
     limits = get_settings().agents

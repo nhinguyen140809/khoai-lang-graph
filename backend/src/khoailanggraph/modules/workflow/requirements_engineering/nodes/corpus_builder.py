@@ -5,7 +5,6 @@ import json
 from collections.abc import Mapping, Sequence
 
 import structlog
-from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.application.ports import (
@@ -61,6 +60,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     summary_lines,
 )
+from khoailanggraph.shared.agents.chat_messages import ChatMessage
 from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.search.contract import SearchHit
 
@@ -72,7 +72,7 @@ def _search_for_corpus(
     context: RunContext,
     step: ReadingStep,
     search: Search,
-    brief: list[BaseMessage],
+    brief: list[ChatMessage],
 ) -> list[SearchHit]:
     """The pages that the corpus builder finds by searching on its own, as the brief says."""
     limits = context.element(AgentSettings)

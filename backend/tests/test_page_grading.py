@@ -5,13 +5,18 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import pytest
-from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 from khoailanggraph.modules.workflow.requirements_engineering.corpus_search import (
     SearchSetup,
     run_search_loop,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import Voice, voices_of
+from khoailanggraph.shared.agents.chat_messages import (
+    AssistantMessage,
+    ChatMessage,
+    ToolCall,
+    ToolResult,
+)
 from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
@@ -25,11 +30,11 @@ def _label(voice: str, quote: str = "", *, on_topic: bool = True) -> dict[str, o
     return {"number": 1, "on_topic": on_topic, "voice": voice, "quote": quote}
 
 
-def _labels(*labels: dict[str, object]) -> AIMessage:
-    return AIMessage("", tool_calls=[{"name": "PageLabels", "args": {"pages": labels}, "id": "1"}])
+def _labels(*labels: dict[str, object]) -> AssistantMessage:
+    return AssistantMessage(text="", tool_calls=(ToolCall("1", "PageLabels", {"pages": labels}),))
 
 
-def _voice(reply: AIMessage) -> Voice:
+def _voice(reply: AssistantMessage) -> Voice:
     return voices_of(lambda _: reply, "An app.", "rooms", [POST], AGENT_LIMITS)[0]
 
 
@@ -59,18 +64,18 @@ def test_a_voice_that_is_not_about_the_study_is_off_topic() -> None:
 @pytest.mark.parametrize(
     "reply",
     [
-        AIMessage("Page 1 is fine."),
+        AssistantMessage(text="Page 1 is fine."),
         _labels(_label("loud")),
         _labels(),
     ],
     ids=["no call", "unknown label", "no label"],
 )
-def test_an_output_that_cannot_be_used_leaves_the_page_unknown(reply: AIMessage) -> None:
+def test_an_output_that_cannot_be_used_leaves_the_page_unknown(reply: AssistantMessage) -> None:
     assert _voice(reply) == Voice.UNKNOWN
 
 
 def test_no_page_asks_no_model() -> None:
-    def chat(_: list[BaseMessage]) -> AIMessage:
+    def chat(_: list[ChatMessage]) -> AssistantMessage:
         raise AssertionError
 
     assert voices_of(chat, "An app.", "rooms", [], AGENT_LIMITS) == []
@@ -78,9 +83,9 @@ def test_no_page_asks_no_model() -> None:
 
 def _searched(voices: Mapping[str, Voice]) -> tuple[list[str], str]:
     """The pages in the order the loop returns them, and what the agent read about them."""
-    call = {"name": "SearchWeb", "args": {"query": "rooms"}, "id": "1"}
-    replies = [AIMessage("", tool_calls=[call]), AIMessage("Done.")]
-    messages: list[BaseMessage] = []
+    call = ToolCall("1", "SearchWeb", {"query": "rooms"})
+    replies = [AssistantMessage(text="", tool_calls=(call,)), AssistantMessage(text="Done.")]
+    messages: list[ChatMessage] = []
 
     def grade(_query: str, pages: Sequence[Mapping[str, object]]) -> list[Voice]:
         return [voices[str(page["url"])] for page in pages]
@@ -91,8 +96,8 @@ def _searched(voices: Mapping[str, Voice]) -> tuple[list[str], str]:
         SearchSetup(search.search, AGENT_LIMITS, grade=grade),
         messages,
     )
-    told = next(message for message in messages if isinstance(message, ToolMessage))
-    return [page["url"] for page in pages], str(told.content)
+    told = next(message for message in messages if isinstance(message, ToolResult))
+    return [page["url"] for page in pages], told.text
 
 
 def test_a_study_and_a_post_keep_the_order_of_the_search() -> None:
