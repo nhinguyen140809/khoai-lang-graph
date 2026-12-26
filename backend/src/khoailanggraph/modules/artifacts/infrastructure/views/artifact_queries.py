@@ -33,7 +33,7 @@ from khoailanggraph.modules.artifacts.infrastructure.views.item_views import (
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.shared.database.paging import fetch_page, page_of
-from khoailanggraph.shared.random_ids import UUID
+from khoailanggraph.shared.ids.random_ids import UUID
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads import ThreadMessageStore
     from khoailanggraph.modules.usage import SyncCostLedger
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.time.clock import Clock
 
 
 @dataclass(frozen=True)

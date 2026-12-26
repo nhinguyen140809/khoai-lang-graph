@@ -8,7 +8,7 @@ from io import BytesIO
 from pypdf import PdfReader
 
 from khoailanggraph.modules.documents.application.ports import TextExtractor, UnreadableFileError
-from khoailanggraph.shared.text import tidy_lines
+from khoailanggraph.shared.texts.plain_text import tidy_lines
 
 # A PDF file names itself within its first bytes: the mark, and how far into the file readers
 # look for it.

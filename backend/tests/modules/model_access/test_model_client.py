@@ -21,8 +21,8 @@ from khoailanggraph.modules.model_access.infrastructure.providers import OpenAIM
 from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
+from khoailanggraph.shared.texts.vocabulary import Vocabulary
 from khoailanggraph.shared.types.model_id import ModelId
-from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.artifacts.domain.origin import Actor
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.shared.http.serialization import IsoDatetime
+from khoailanggraph.shared.http.responses.serialization import IsoDatetime
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 

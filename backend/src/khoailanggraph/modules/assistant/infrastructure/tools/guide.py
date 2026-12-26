@@ -9,7 +9,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow import guide_page, guide_pages
-from khoailanggraph.shared.text import truncate
+from khoailanggraph.shared.texts.plain_text import truncate
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

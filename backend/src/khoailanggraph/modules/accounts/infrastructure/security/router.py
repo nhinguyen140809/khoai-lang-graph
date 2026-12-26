@@ -17,9 +17,9 @@ from khoailanggraph.modules.accounts.infrastructure.security.schemas import (
     SessionResponse,
     session_response,
 )
-from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.guard_errors import raises
-from khoailanggraph.shared.http.pages import Page
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.responses.pages import Page
+from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["account"])

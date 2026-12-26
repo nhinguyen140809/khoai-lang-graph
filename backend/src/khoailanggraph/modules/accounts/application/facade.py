@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.accounts.domain.user import User
     from khoailanggraph.shared.kernel.agent_role import AgentRole
-    from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.texts.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.user_id import UserId
 

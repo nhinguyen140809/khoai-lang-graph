@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Annotated
 
+from khoailanggraph.shared.quantities.duration import Duration
 from khoailanggraph.shared.settings.config_file import InFile
-from khoailanggraph.shared.settings.duration import Duration
 from khoailanggraph.shared.settings.env import EnvSettings
 
 

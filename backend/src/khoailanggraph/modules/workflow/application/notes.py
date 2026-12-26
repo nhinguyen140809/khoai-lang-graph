@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 
-from khoailanggraph.shared.text import shorten
+from khoailanggraph.shared.texts.plain_text import shorten
 
 _NOTES_KEY = re.compile(r'"notes"\s*:\s*\[')
 # How many characters from the start of an answer hold the `notes` key: the notes are the first

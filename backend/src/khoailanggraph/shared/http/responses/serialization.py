@@ -14,7 +14,7 @@ from typing import Annotated
 
 from pydantic import PlainSerializer
 
-from khoailanggraph.shared.utc import assume_utc
+from khoailanggraph.shared.time.utc import assume_utc
 
 
 def iso_utc(value: datetime) -> str:

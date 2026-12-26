@@ -8,7 +8,7 @@ from pydantic import BeforeValidator
 
 from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
-from khoailanggraph.shared.types.vocabulary import Vocabulary
+from khoailanggraph.shared.texts.vocabulary import Vocabulary
 
 
 def _enum(name: str, fallback: tuple[str, ...]) -> object:

@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.shared.html_text import main_text, page_text
 from khoailanggraph.shared.search.engines.arxiv import ArxivSearchEngine
 from khoailanggraph.shared.search.engines.duckduckgo import (
     DuckDuckGoSearchEngine,
@@ -26,6 +25,7 @@ from khoailanggraph.shared.search.engines.wikipedia import (
     WikipediaSearchEngine,
 )
 from khoailanggraph.shared.search.http_reader import HttpReader
+from khoailanggraph.shared.texts.html_text import main_text, page_text
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchEngine, SearchHit, SearchOptions

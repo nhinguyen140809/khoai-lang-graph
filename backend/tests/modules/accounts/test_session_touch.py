@@ -31,7 +31,7 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.user_settings i
 from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
 from khoailanggraph.modules.accounts.infrastructure.tables import SessionRow
 from khoailanggraph.shared.database.db import ensure_schema, make_async_engine, make_session_factory
-from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.settings import DatabaseSettings
 
 if TYPE_CHECKING:

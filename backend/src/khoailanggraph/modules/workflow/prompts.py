@@ -19,14 +19,14 @@ from yaml import safe_load
 
 from khoailanggraph.modules.workflow.shared.catalogs import SHARED_PACKAGE
 from khoailanggraph.shared.agents.chat_messages import SystemMessage, UserMessage
-from khoailanggraph.shared.kernel.agent_role import AgentRole
-from khoailanggraph.shared.prompt_files import (
+from khoailanggraph.shared.files.prompt_files import (
     PLACEHOLDER,
     fill,
     load_text,
     read_prompt_file,
     strip_comments,
 )
+from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

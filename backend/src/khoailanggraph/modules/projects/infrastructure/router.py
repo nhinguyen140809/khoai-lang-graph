@@ -19,12 +19,12 @@ from khoailanggraph.modules.projects.infrastructure.dependencies import (  # noq
     UserProjectSummaries,
 )
 from khoailanggraph.shared.database.paging import page_of
-from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.field_names import api_field_names, renamed_first_part
-from khoailanggraph.shared.http.guard_errors import raises
-from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.idempotent_requests.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.paths import path_to
+from khoailanggraph.shared.http.responses.field_names import api_field_names, renamed_first_part
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.responses.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import ErrorCode, invalid_request
 

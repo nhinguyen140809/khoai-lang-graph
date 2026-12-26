@@ -20,7 +20,7 @@ from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.workflow import ItemRef, fit_note, latest_definition
 from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

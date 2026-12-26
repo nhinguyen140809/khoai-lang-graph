@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.texts.language import Language
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.agent_role import AgentRole

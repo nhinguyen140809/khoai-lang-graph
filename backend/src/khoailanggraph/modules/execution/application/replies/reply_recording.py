@@ -20,7 +20,7 @@ from khoailanggraph.modules.threads import (
 )
 from khoailanggraph.modules.workflow import ASSISTANCE, fit_note
 from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, RunId
-from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.texts.language import Language
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.assistant import AssistantOutcome, HandedOnLog
@@ -33,8 +33,8 @@ if TYPE_CHECKING:
         ThreadSnapshot,
     )
     from khoailanggraph.modules.usage import UsageTotals
-    from khoailanggraph.shared.types.clock import Clock
-    from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.ids.id_source import IdSource
+    from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 
 

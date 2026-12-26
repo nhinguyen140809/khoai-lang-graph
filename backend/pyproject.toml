@@ -139,9 +139,9 @@ convention = "google"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "os.getenv".msg = "Read configuration through Settings."
 "os.environ".msg = "Read configuration through Settings."
-"datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.shared.system_clock."
-"datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.shared.system_clock, the one source of time."
-"uuid.uuid4".msg = "Use new_id() of khoailanggraph.shared.random_ids, the one source of new ids."
+"datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.shared.time.system_clock."
+"datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.shared.time.system_clock, the one source of time."
+"uuid.uuid4".msg = "Use new_id() of khoailanggraph.shared.ids.random_ids, the one source of new ids."
 "logging.getLogger".msg = "Log through structlog.get_logger(); shared/observability/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
@@ -165,9 +165,9 @@ convention = "google"
 # Configures the standard logging behind structlog.
 "src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
 # Reads the current time.
-"src/khoailanggraph/shared/system_clock.py" = ["TID251"]
+"src/khoailanggraph/shared/time/system_clock.py" = ["TID251"]
 # Makes new ids.
-"src/khoailanggraph/shared/random_ids.py" = ["TID251"]
+"src/khoailanggraph/shared/ids/random_ids.py" = ["TID251"]
 
 # Shapes that a framework sets.
 # A FastAPI endpoint takes each dependency and each part of the request as a parameter.
@@ -330,12 +330,12 @@ forbidden_modules = [
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
     "khoailanggraph.shared.settings",
     "khoailanggraph.modules.artifacts",
     "fastapi",
@@ -375,12 +375,12 @@ forbidden_modules = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
     "khoailanggraph.shared.settings",
     "fastapi",
     "starlette",
@@ -428,12 +428,12 @@ forbidden_modules = [
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
     "khoailanggraph.shared.settings",
     "fastapi",
     "starlette",
@@ -835,7 +835,7 @@ ignore_imports = [
     "khoailanggraph.modules.artifacts.infrastructure.api.reading_router -> fastapi",
     "khoailanggraph.modules.*.infrastructure.** -> fastapi",
     "khoailanggraph.shared.http.** -> fastapi",
-    "khoailanggraph.shared.http.app_state -> fastapi",
+    "khoailanggraph.shared.http.state.app_state -> fastapi",
 ]
 
 [[tool.importlinter.contracts]]
@@ -863,27 +863,27 @@ name = "The shared code below the settings does not import them, nor what keeps 
 type = "forbidden"
 source_modules = [
     "khoailanggraph.shared.agents",
-    "khoailanggraph.shared.html_text",
+    "khoailanggraph.shared.texts.html_text",
     "khoailanggraph.shared.kernel",
     "khoailanggraph.shared.narrowing",
-    "khoailanggraph.shared.numbered_keys",
+    "khoailanggraph.shared.ids.numbered_keys",
     "khoailanggraph.shared.observability",
-    "khoailanggraph.shared.package_files",
-    "khoailanggraph.shared.prompt_files",
+    "khoailanggraph.shared.files.package_files",
+    "khoailanggraph.shared.files.prompt_files",
     "khoailanggraph.shared.search",
-    "khoailanggraph.shared.text",
+    "khoailanggraph.shared.texts.plain_text",
     "khoailanggraph.shared.types",
-    "khoailanggraph.shared.utc",
+    "khoailanggraph.shared.time.utc",
 ]
 forbidden_modules = [
     "khoailanggraph.shared.settings",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
 ]
 
 # The shared kernel holds the few types of the business that several modules show; the rest of the
@@ -894,23 +894,23 @@ type = "forbidden"
 source_modules = [
     "khoailanggraph.shared.agents",
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
-    "khoailanggraph.shared.html_text",
+    "khoailanggraph.shared.files.file_storage",
+    "khoailanggraph.shared.texts.html_text",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
     "khoailanggraph.shared.narrowing",
-    "khoailanggraph.shared.numbered_keys",
+    "khoailanggraph.shared.ids.numbered_keys",
     "khoailanggraph.shared.observability",
-    "khoailanggraph.shared.package_files",
-    "khoailanggraph.shared.prompt_files",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.files.package_files",
+    "khoailanggraph.shared.files.prompt_files",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.search",
     "khoailanggraph.shared.security",
     "khoailanggraph.shared.settings",
-    "khoailanggraph.shared.system_clock",
-    "khoailanggraph.shared.text",
+    "khoailanggraph.shared.time.system_clock",
+    "khoailanggraph.shared.texts.plain_text",
     "khoailanggraph.shared.types",
-    "khoailanggraph.shared.utc",
+    "khoailanggraph.shared.time.utc",
 ]
 forbidden_modules = ["khoailanggraph.shared.kernel"]
 
@@ -920,12 +920,12 @@ type = "forbidden"
 source_modules = ["khoailanggraph.shared.settings"]
 forbidden_modules = [
     "khoailanggraph.shared.database",
-    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.files.file_storage",
     "khoailanggraph.shared.http",
     "khoailanggraph.shared.jobs",
-    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.ids.random_ids",
     "khoailanggraph.shared.security",
-    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.time.system_clock",
 ]
 
 [[tool.importlinter.contracts]]
@@ -958,7 +958,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["trafilatura"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.shared.html_text -> trafilatura"]
+ignore_imports = ["khoailanggraph.shared.texts.html_text -> trafilatura"]
 
 [[tool.importlinter.contracts]]
 name = "Only the shared tracing imports OpenTelemetry"

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_engineering import definition
 from khoailanggraph.shared.agents.closed_fields import ClosedField, NoneFits
-from khoailanggraph.shared.types.vocabulary import Vocabulary
+from khoailanggraph.shared.texts.vocabulary import Vocabulary
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

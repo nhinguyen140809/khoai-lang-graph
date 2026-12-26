@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.artifacts.domain.origin import Origin
     from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.time.clock import Clock
 
 
 class DocumentVersionUnit(Protocol):

@@ -11,9 +11,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.modules.accounts.domain.user import UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import DEFAULT_LANGUAGE, Theme
 from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.kernel.agent_role import AgentRole
-from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.user_id import UserId
 
 

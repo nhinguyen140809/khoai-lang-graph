@@ -24,7 +24,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:

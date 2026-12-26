@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import HEARD, Voice
-from khoailanggraph.shared.text import collapse_whitespace
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

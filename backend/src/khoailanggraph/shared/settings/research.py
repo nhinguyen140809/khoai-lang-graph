@@ -6,10 +6,10 @@ from typing import Annotated
 
 from pydantic import Field, PositiveInt
 
+from khoailanggraph.shared.quantities.duration import Duration
+from khoailanggraph.shared.quantities.size import Size
 from khoailanggraph.shared.settings.config_file import InFile
-from khoailanggraph.shared.settings.duration import Duration
 from khoailanggraph.shared.settings.env import EnvSettings
-from khoailanggraph.shared.types.size import Size
 
 
 class ResearchSettings(EnvSettings):

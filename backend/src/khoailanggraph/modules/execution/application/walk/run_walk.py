@@ -32,10 +32,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.threads import ThreadMessage, ThreadMessageStore
     from khoailanggraph.modules.usage import SyncCostLedger, UsageTotals
     from khoailanggraph.modules.workflow import REState, StepResult
+    from khoailanggraph.shared.ids.id_source import IdSource
     from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
-    from khoailanggraph.shared.types.clock import Clock, MonotonicClock
+    from khoailanggraph.shared.time.clock import Clock, MonotonicClock
     from khoailanggraph.shared.types.errors import ErrorCode
-    from khoailanggraph.shared.types.id_source import IdSource
 
 
 @dataclass

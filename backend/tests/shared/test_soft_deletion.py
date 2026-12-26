@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
+from khoailanggraph.shared.entities.soft_deletion import SoftDeletable
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
-from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
 NOW = datetime(2026, 12, 23, tzinfo=UTC)
 GONE = "The note does not exist."

@@ -29,7 +29,7 @@ from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, assemble_prompt, command_catalog
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.context import ContextBuilder
-from khoailanggraph.shared.types.clock import MILLISECONDS_PER_SECOND
+from khoailanggraph.shared.time.clock import MILLISECONDS_PER_SECOND
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.application.ports import ReplyContext
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.threads import ThreadMessage
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
-    from khoailanggraph.shared.types.clock import MonotonicClock
+    from khoailanggraph.shared.time.clock import MonotonicClock
 
 logger = structlog.get_logger(__name__)
 

@@ -35,7 +35,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
 )
 from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.shared.narrowing import texts_in
-from khoailanggraph.shared.text import shorten
+from khoailanggraph.shared.texts.plain_text import shorten
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence

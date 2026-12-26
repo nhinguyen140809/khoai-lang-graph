@@ -50,7 +50,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_view,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.text import collapse_whitespace, comparable_text, find_words
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace, comparable_text, find_words
 
 logger = structlog.get_logger(__name__)
 

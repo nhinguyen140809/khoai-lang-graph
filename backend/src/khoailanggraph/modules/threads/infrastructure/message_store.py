@@ -31,7 +31,7 @@ from khoailanggraph.modules.threads.infrastructure.message_rows import message_o
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.threads.infrastructure.thread_rows import thread_of
 from khoailanggraph.shared.database.numbering import insert_numbered
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 
 if TYPE_CHECKING:
     from collections.abc import Collection

@@ -15,7 +15,7 @@ from khoailanggraph.modules.artifacts.domain.kinds.links import SUPERSEDES
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import RunLimitError
 from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
-from khoailanggraph.shared.text import comparable_text
+from khoailanggraph.shared.texts.plain_text import comparable_text
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:

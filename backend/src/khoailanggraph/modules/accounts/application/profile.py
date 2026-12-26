@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from khoailanggraph.modules.accounts.domain import messages
+from khoailanggraph.shared.entities.field_changes import FieldChanges
 from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid, unauthenticated
-from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
     from khoailanggraph.modules.accounts.domain.user import User
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 
 # The most characters of a display name, once trimmed.

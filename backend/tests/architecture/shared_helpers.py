@@ -22,7 +22,7 @@ from architecture.sources import source_files
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-TEXT_MODULE = "khoailanggraph.shared.text"
+TEXT_MODULE = "khoailanggraph.shared.texts.plain_text"
 JSON_MODULE = "khoailanggraph.shared.database.json_bytes"
 NUMBERING_MODULE = "khoailanggraph.shared.database.numbering"
 PAGING_MODULE = "khoailanggraph.shared.database.paging"

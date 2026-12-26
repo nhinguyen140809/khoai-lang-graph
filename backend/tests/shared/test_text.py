@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.shared.text import (
+from khoailanggraph.shared.texts.plain_text import (
     collapse_whitespace,
     comparable_text,
     find_words,

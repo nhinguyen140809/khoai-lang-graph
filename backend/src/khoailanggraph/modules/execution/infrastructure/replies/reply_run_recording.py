@@ -18,8 +18,8 @@ from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.adapters import run_event_log, run_step_store, run_store
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
-from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.ids.random_ids import new_id
+from khoailanggraph.shared.time.system_clock import utcnow
 
 if TYPE_CHECKING:
     from collections.abc import Callable

@@ -8,8 +8,8 @@ from khoailanggraph.modules.runs.application.run_directive_sink import RunDirect
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
 from khoailanggraph.modules.workflow import NodeId
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
+from khoailanggraph.shared.ids.random_ids import UUID, new_id
 from khoailanggraph.shared.kernel.aggregate_ids import RunId
-from khoailanggraph.shared.random_ids import UUID, new_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence

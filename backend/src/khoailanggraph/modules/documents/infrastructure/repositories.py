@@ -27,7 +27,7 @@ from khoailanggraph.modules.documents.infrastructure.tables import (
 )
 from khoailanggraph.shared.database.numbering import insert_numbered
 from khoailanggraph.shared.database.paging import fetch_page
-from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
+from khoailanggraph.shared.time.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence

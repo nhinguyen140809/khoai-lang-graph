@@ -6,7 +6,7 @@ import json
 from typing import TYPE_CHECKING
 
 from khoailanggraph.shared.agents.chat_messages import SystemMessage, UserMessage
-from khoailanggraph.shared.prompt_files import fill, load_text
+from khoailanggraph.shared.files.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

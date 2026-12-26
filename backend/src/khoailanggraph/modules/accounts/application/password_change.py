@@ -17,7 +17,7 @@ if TYPE_CHECKING:
         PasswordVerifier,
     )
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 
 

@@ -11,8 +11,8 @@ from khoailanggraph.modules.accounts.domain.user_settings import (
     MODEL_TEMPERATURES,
     default_settings,
 )
+from khoailanggraph.shared.entities.field_changes import FieldChanges
 from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid
-from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -29,8 +29,8 @@ if TYPE_CHECKING:
         View,
     )
     from khoailanggraph.shared.kernel.run_defaults import RunDefaults
-    from khoailanggraph.shared.types.clock import Clock
-    from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.texts.language import Language
+    from khoailanggraph.shared.time.clock import Clock
     from khoailanggraph.shared.types.user_id import UserId
 
 _TEMPERATURE_OUT_OF_RANGE = messages.TEMPERATURE_OUT_OF_RANGE.format(

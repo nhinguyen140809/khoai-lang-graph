@@ -9,8 +9,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.documents.domain import messages
+from khoailanggraph.shared.entities.soft_deletion import SoftDeletable
 from khoailanggraph.shared.types.errors import invalid_state
-from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

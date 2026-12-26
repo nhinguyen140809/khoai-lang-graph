@@ -86,7 +86,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.value_lists import
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
-from khoailanggraph.shared.prompt_files import load_text
+from khoailanggraph.shared.files.prompt_files import load_text
 
 logger = structlog.get_logger(__name__)
 

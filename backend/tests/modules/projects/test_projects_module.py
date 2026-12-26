@@ -42,8 +42,8 @@ from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_N
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.texts.language import Language
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
-from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.user_id import UserId
 

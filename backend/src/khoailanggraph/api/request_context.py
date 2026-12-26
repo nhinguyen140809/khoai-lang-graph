@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.shared.http.request_state import set_request_id
-from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.http.state.request_state import set_request_id
+from khoailanggraph.shared.ids.random_ids import new_id
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

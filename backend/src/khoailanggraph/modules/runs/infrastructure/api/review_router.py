@@ -32,10 +32,10 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 )
 from khoailanggraph.shared.database.paging import fetch_page
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.guard_errors import raises
-from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.idempotent_requests.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.responses.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.kernel.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,

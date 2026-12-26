@@ -15,7 +15,7 @@ from khoailanggraph.composition.document_search import make_document_search, sea
 from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
 from khoailanggraph.shared.search.http_reader import HttpReader
 from khoailanggraph.shared.search.query_language import language_of
-from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.texts.language import Language
 from support.settings import make_settings
 
 if TYPE_CHECKING:

@@ -10,7 +10,7 @@ from docx import Document
 from docx.table import Table
 
 from khoailanggraph.modules.documents.application.ports import TextExtractor, UnreadableFileError
-from khoailanggraph.shared.text import tidy_lines
+from khoailanggraph.shared.texts.plain_text import tidy_lines
 
 # A DOCX file is a ZIP package whose body is this part.
 _BODY_PART = "word/document.xml"

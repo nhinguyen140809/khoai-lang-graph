@@ -8,9 +8,9 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.html_text import main_text, strip_tags
 from khoailanggraph.shared.search.contract import PageReader, SearchEngine
 from khoailanggraph.shared.search.hits import host_of
+from khoailanggraph.shared.texts.html_text import main_text, strip_tags
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchHit, SearchOptions

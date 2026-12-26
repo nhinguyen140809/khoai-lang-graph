@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
-from khoailanggraph.shared.html_text import strip_tags
 from khoailanggraph.shared.search.contract import PageReader, SearchEngine
-from khoailanggraph.shared.text import collapse_whitespace
+from khoailanggraph.shared.texts.html_text import strip_tags
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchHit, SearchOptions

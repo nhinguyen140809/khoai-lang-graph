@@ -14,7 +14,7 @@ from khoailanggraph.modules.assistant.infrastructure.commands import SqlCommandT
 from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
-from khoailanggraph.shared.system_clock import monotonic_now
+from khoailanggraph.shared.time.system_clock import monotonic_now
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

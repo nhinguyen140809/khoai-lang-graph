@@ -46,7 +46,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
     DocumentCatalog,
     RunDefaultsRules,
 )
-from khoailanggraph.shared.package_files import package_file_bytes
+from khoailanggraph.shared.files.package_files import package_file_bytes
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (

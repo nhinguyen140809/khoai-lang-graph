@@ -13,8 +13,8 @@ from khoailanggraph.modules.usage.infrastructure.budgets import budget_repositor
 from khoailanggraph.modules.usage.infrastructure.ledger import cost_ledger
 from khoailanggraph.modules.usage.infrastructure.usage_settings import UsageSettings
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.app_state import AppKey, state_dependency
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.http.state.app_state import AppKey, state_dependency
+from khoailanggraph.shared.time.system_clock import utcnow
 
 USAGE_SETTINGS: AppKey[UsageSettings] = AppKey("usage_settings")
 CurrentUsageSettings = Annotated[UsageSettings, Depends(state_dependency(USAGE_SETTINGS))]

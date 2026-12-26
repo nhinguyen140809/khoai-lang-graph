@@ -19,7 +19,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition import 
     GRAPH_PACKAGE,
     latest_definition,
 )
-from khoailanggraph.shared.prompt_files import fill, load_text
+from khoailanggraph.shared.files.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

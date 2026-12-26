@@ -8,7 +8,7 @@ from sqlalchemy import DateTime, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.shared.database.db import Base
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.user_id import UserId
 
 

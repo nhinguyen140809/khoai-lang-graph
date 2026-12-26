@@ -13,7 +13,7 @@ from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus, Review
 from khoailanggraph.modules.runs.infrastructure.repositories.repositories import interrupt_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow
 from khoailanggraph.shared.database.json_bytes import json_bytes_with_text, read_object
-from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.ids.random_ids import new_id
 
 if TYPE_CHECKING:
     from datetime import datetime

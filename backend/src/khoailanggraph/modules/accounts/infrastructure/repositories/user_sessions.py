@@ -11,7 +11,7 @@ from khoailanggraph.modules.accounts.domain.user_session import UserSession
 from khoailanggraph.modules.accounts.infrastructure.tables import (
     SessionRow,
 )
-from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
+from khoailanggraph.shared.time.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

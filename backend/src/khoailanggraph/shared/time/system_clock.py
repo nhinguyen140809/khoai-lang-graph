@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 
-from khoailanggraph.shared.types.clock import MILLISECONDS_PER_SECOND
+from khoailanggraph.shared.time.clock import MILLISECONDS_PER_SECOND
 
 
 def utcnow() -> datetime:

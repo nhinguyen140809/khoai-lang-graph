@@ -8,8 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.accounts.application.profile import ProfileChanges, ProfileField
 from khoailanggraph.modules.accounts.domain.user import UserRole, UserStatus
-from khoailanggraph.shared.http.field_names import given_fields
-from khoailanggraph.shared.http.serialization import IsoDatetime
+from khoailanggraph.shared.http.responses.field_names import given_fields
+from khoailanggraph.shared.http.responses.serialization import IsoDatetime
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user import User

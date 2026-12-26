@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.file_storage import FileStorage
+from khoailanggraph.shared.files.file_storage import FileStorage
 
 if TYPE_CHECKING:
     from pathlib import Path

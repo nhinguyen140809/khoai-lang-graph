@@ -8,7 +8,7 @@ from hashlib import sha256
 from fastapi import Depends, Request
 
 from khoailanggraph.shared.http import rate_limit
-from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.responses.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode
 
 # The starts of the keys of the two limits.

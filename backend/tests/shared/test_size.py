@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ByteSize, TypeAdapter, ValidationError
 
-from khoailanggraph.shared.types.size import Size, size_text
+from khoailanggraph.shared.quantities.size import Size, size_text
 
 SIZE: TypeAdapter[ByteSize] = TypeAdapter(Size)
 

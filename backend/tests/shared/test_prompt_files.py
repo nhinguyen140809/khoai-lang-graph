@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.shared.prompt_files import fill, strip_comments
+from khoailanggraph.shared.files.prompt_files import fill, strip_comments
 
 
 def test_the_notes_of_the_editors_do_not_reach_the_model() -> None:

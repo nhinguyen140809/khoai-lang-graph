@@ -16,7 +16,7 @@ from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStat
 from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.run_defaults import RunDefaults
-from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.texts.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.user_id import UserId
 

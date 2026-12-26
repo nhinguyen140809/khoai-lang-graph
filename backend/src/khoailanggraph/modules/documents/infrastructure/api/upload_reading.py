@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.modules.documents.domain import messages
+from khoailanggraph.shared.quantities.size import size_text
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
-from khoailanggraph.shared.types.size import size_text
 
 if TYPE_CHECKING:
     from pydantic import ByteSize

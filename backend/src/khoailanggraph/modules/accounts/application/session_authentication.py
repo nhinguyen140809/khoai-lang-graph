@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.accounts.domain.user import User
     from khoailanggraph.modules.accounts.domain.user_session import UserSession
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.time.clock import Clock
 
 
 class AuthenticatedSession(NamedTuple):

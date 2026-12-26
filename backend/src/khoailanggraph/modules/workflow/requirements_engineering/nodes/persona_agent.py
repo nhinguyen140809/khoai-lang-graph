@@ -41,7 +41,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.text import shorten_to_sentence
+from khoailanggraph.shared.texts.plain_text import shorten_to_sentence
 
 
 @safe_node(node_ids.PERSONA_AGENT)

@@ -24,7 +24,7 @@ from khoailanggraph.modules.accounts.infrastructure.profile.schemas import (
     ProfileResponse,
     profile_response,
 )
-from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.responses.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["auth"])

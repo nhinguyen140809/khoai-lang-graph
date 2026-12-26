@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from khoailanggraph.modules.documents.application.ports import DocumentFileStorage
-from khoailanggraph.shared.file_storage import FileStorage
+from khoailanggraph.shared.files.file_storage import FileStorage
 
 
 class LocalDocumentFileStorage(FileStorage, DocumentFileStorage):

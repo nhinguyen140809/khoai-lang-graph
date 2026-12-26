@@ -31,9 +31,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.search_report impo
 from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
 from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords, Tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
-from khoailanggraph.shared.prompt_files import fill, load_text
+from khoailanggraph.shared.files.prompt_files import fill, load_text
 from khoailanggraph.shared.search.contract import SearchHit
-from khoailanggraph.shared.text import collapse_whitespace
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

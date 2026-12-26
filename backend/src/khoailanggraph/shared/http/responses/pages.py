@@ -10,7 +10,7 @@ from typing import Annotated, TypeVar
 from fastapi import Query
 from pydantic import BaseModel, BeforeValidator
 
-from khoailanggraph.shared.http import messages
+from khoailanggraph.shared.http.responses import messages
 
 ItemT = TypeVar("ItemT")
 

@@ -8,8 +8,8 @@ from khoailanggraph.modules.runs.adapters import project_run_reads, usage_of_run
 from khoailanggraph.modules.usage import BudgetCheck
 from khoailanggraph.modules.usage.adapters import budget_repository, cost_ledger
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
-from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.text import truncate
+from khoailanggraph.shared.texts.plain_text import truncate
+from khoailanggraph.shared.time.system_clock import utcnow
 
 from .text import one_line
 

@@ -39,9 +39,9 @@ from khoailanggraph.modules.threads.infrastructure.router import router as threa
 from khoailanggraph.modules.trace_links.infrastructure.router import router as trace_links_router
 from khoailanggraph.modules.usage.adapters import usage_router
 from khoailanggraph.modules.workflow.infrastructure.router import router as workflow_router
-from khoailanggraph.shared.http.current_user import SignedIn
 from khoailanggraph.shared.http.deps import OriginCheck
-from khoailanggraph.shared.http.request_state import signed_in_user_of
+from khoailanggraph.shared.http.session.current_user import SignedIn
+from khoailanggraph.shared.http.state.request_state import signed_in_user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
 if TYPE_CHECKING:

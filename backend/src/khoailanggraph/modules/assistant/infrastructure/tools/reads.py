@@ -25,7 +25,7 @@ from khoailanggraph.modules.workflow import (
     latest_link_types,
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes
-from khoailanggraph.shared.text import truncate
+from khoailanggraph.shared.texts.plain_text import truncate
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .guide import page_list, read_guide

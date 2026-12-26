@@ -19,7 +19,7 @@ from khoailanggraph.modules.threads.infrastructure import repositories as thread
 from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.http.pages import encode_cursor
+from khoailanggraph.shared.http.responses.pages import encode_cursor
 from khoailanggraph.shared.kernel.aggregate_ids import ThreadId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from support.app import open_app

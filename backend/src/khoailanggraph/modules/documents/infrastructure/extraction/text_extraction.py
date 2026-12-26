@@ -13,8 +13,8 @@ from khoailanggraph.modules.documents.application.ports import TextExtractor
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
 from khoailanggraph.modules.documents.infrastructure.extraction.docx_extraction import DocxExtractor
 from khoailanggraph.modules.documents.infrastructure.extraction.pdf_extraction import PdfExtractor
-from khoailanggraph.shared.html_text import page_text
-from khoailanggraph.shared.text import tidy_lines
+from khoailanggraph.shared.texts.html_text import page_text
+from khoailanggraph.shared.texts.plain_text import tidy_lines
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping

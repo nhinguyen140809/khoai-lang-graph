@@ -71,7 +71,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
-from khoailanggraph.shared.prompt_files import load_text
+from khoailanggraph.shared.files.prompt_files import load_text
 
 
 @safe_node(node_ids.PERSONA_GENERATOR)

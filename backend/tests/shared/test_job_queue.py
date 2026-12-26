@@ -12,7 +12,7 @@ import pytest
 from khoailanggraph.shared.database.db import SQLITE, make_sync_session_factory
 from khoailanggraph.shared.jobs import JobKind, LeaseLostError, SqlJobQueue, enqueue
 from khoailanggraph.shared.jobs.models import JobStatus
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 from support.jobs import KIND, add_job, jobs_engine, rows
 
 if TYPE_CHECKING:

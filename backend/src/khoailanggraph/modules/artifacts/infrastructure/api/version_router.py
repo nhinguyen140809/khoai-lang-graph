@@ -20,9 +20,9 @@ from khoailanggraph.modules.artifacts.infrastructure.read_models import access
 from khoailanggraph.modules.artifacts.infrastructure.views import artifact_queries as service
 from khoailanggraph.modules.artifacts.infrastructure.views import revision_history, schemas
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.guard_errors import raises
-from khoailanggraph.shared.http.pages import Page
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.responses.pages import Page
+from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 

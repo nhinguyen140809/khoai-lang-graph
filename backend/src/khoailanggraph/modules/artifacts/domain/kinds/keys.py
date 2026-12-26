@@ -16,8 +16,8 @@ from khoailanggraph.modules.artifacts.domain.content.registry import (
     ITEM_CONTENT_MODELS,
     schema_dict,
 )
+from khoailanggraph.shared.ids.numbered_keys import nested_key, numbered_key, numbered_keys_in
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
-from khoailanggraph.shared.numbered_keys import nested_key, numbered_key, numbered_keys_in
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

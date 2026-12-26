@@ -13,8 +13,8 @@ from khoailanggraph.shared.agents.validation_issues import (
     describe_issues,
     issues_of,
 )
+from khoailanggraph.shared.texts.vocabulary import Vocabulary
 from khoailanggraph.shared.types.validation_issue import ValidationIssue
-from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 COLORS = Vocabulary(("light green", "dark_red", "Blue."))
 

@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Protocol
 
 import structlog
 
+from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.jobs.queue import LeaseLostError
-from khoailanggraph.shared.random_ids import new_id
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

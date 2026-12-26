@@ -7,7 +7,7 @@ import re
 
 from trafilatura import extract
 
-from khoailanggraph.shared.text import tidy_lines
+from khoailanggraph.shared.texts.plain_text import tidy_lines
 
 
 def strip_tags(markup: str) -> str:

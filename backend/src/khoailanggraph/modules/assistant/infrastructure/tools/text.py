@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from khoailanggraph.shared.text import collapse_whitespace, truncate
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace, truncate
 
 TITLE_FIELDS = ("title", "name", "statement", "description", "check")
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from khoailanggraph.shared.types.field_changes import FieldChanges
+from khoailanggraph.shared.entities.field_changes import FieldChanges
 
 
 class _NoteField(StrEnum):

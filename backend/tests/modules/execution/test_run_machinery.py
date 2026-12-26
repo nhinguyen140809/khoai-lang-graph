@@ -24,8 +24,8 @@ from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRo
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import analyst
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.json_bytes import read_object
+from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
-from khoailanggraph.shared.random_ids import new_id
 from support.api_runs import app, client, open_thread, pending_interrupt, send_task
 
 if TYPE_CHECKING:

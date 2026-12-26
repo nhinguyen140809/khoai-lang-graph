@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.exports.domain.export import ExportFormat, ExportStatus
-from khoailanggraph.shared.http.serialization import IsoDatetime
+from khoailanggraph.shared.http.responses.serialization import IsoDatetime
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:

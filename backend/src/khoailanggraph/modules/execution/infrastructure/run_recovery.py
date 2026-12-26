@@ -22,7 +22,7 @@ from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.trace_links.adapters import remove_links_of_steps
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine

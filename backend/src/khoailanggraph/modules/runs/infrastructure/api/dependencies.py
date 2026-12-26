@@ -33,12 +33,12 @@ from khoailanggraph.shared.http import (
     deps,
     rate_limit,
 )
-from khoailanggraph.shared.http.app_state import AppKey, state_dependency, state_of
-from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.state.app_state import AppKey, state_dependency, state_of
+from khoailanggraph.shared.ids.random_ids import new_id
 from khoailanggraph.shared.kernel.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:

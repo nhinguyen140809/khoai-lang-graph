@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.texts.language import Language
 
 # Letters of Vietnamese that no other common language in Latin letters has.
 _VIETNAMESE_LETTER = re.compile("[ăđơưạ-ỹ]", re.IGNORECASE)

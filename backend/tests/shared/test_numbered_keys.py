@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.shared.numbered_keys import (
+from khoailanggraph.shared.ids.numbered_keys import (
     nested_key,
     nested_number,
     numbered_key,

@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.texts.language import Language
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

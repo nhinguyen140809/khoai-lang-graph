@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, NewType
 
 from khoailanggraph.modules.threads.domain import messages
-from khoailanggraph.shared.types.soft_deletion import SoftDeletable
+from khoailanggraph.shared.entities.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

@@ -6,8 +6,8 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from khoailanggraph.shared.http.guard_errors import raises
-from khoailanggraph.shared.http.request_state import SignedInUser, signed_in_user_of
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.state.request_state import SignedInUser, signed_in_user_of
 from khoailanggraph.shared.types.errors import ErrorCode, unauthenticated
 
 

@@ -42,8 +42,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
     safe_node,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.files.prompt_files import load_text
 from khoailanggraph.shared.kernel.run_status import RunStatus
-from khoailanggraph.shared.prompt_files import load_text
 
 
 @safe_node(node_ids.PLANNER)

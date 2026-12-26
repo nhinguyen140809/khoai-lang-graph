@@ -15,8 +15,8 @@ from khoailanggraph.modules.execution.infrastructure.run_context.uploaded_hits i
     uploaded_documents_as_hits,
 )
 from khoailanggraph.modules.workflow import ResearchSources, ThreadMessages
+from khoailanggraph.shared.ids.random_ids import UUID
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
-from khoailanggraph.shared.random_ids import UUID
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence

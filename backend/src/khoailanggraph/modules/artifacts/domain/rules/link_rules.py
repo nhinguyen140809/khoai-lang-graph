@@ -20,7 +20,7 @@ from khoailanggraph.modules.artifacts.domain.kinds.links import (
     allowed_target_kinds,
 )
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import lifecycle_fields
-from khoailanggraph.shared.text import collapse_whitespace
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

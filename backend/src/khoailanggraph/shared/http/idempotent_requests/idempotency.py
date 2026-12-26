@@ -18,11 +18,11 @@ from fastapi.responses import JSONResponse
 
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.app_state import platform_settings_of
-from khoailanggraph.shared.http.guard_errors import raises
-from khoailanggraph.shared.http.idempotency_keys import IdempotencyKeyRow
-from khoailanggraph.shared.http.request_state import user_id_of
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.http.idempotent_requests.idempotency_keys import IdempotencyKeyRow
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.state.app_state import platform_settings_of
+from khoailanggraph.shared.http.state.request_state import user_id_of
+from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode, idempotency_conflict, unauthenticated
 
 if TYPE_CHECKING:

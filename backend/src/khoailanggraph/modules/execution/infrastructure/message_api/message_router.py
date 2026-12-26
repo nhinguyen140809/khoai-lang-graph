@@ -38,10 +38,10 @@ from khoailanggraph.modules.threads.adapters import (
     async_thread_message_store,
 )
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.app_state import state_of
-from khoailanggraph.shared.http.guard_errors import raises
-from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.idempotent_requests.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.responses.guard_errors import raises
+from khoailanggraph.shared.http.responses.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.state.app_state import state_of
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.kernel.run_defaults_schema import RunDefaultsSchema

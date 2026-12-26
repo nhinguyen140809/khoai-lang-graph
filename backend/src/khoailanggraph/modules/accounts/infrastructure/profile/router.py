@@ -18,7 +18,7 @@ from khoailanggraph.modules.accounts.infrastructure.profile.schemas import (
 from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.adapters import budget_repository
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
