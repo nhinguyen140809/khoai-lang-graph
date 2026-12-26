@@ -14,6 +14,7 @@ from khoailanggraph.modules.artifacts.domain.content.items.persona import Interv
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
+    ArtifactRef,
     ItemRecord,
 )
 from khoailanggraph.modules.workflow.application.run_context import InterviewWindow, RunContext
@@ -22,7 +23,6 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
-    ArtifactRef,
     REState,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (

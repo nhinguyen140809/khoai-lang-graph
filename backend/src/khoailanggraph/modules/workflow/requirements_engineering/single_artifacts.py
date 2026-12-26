@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef
+    from khoailanggraph.modules.workflow.application.ports import ArtifactRef
     from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 

@@ -557,7 +557,6 @@ ignore_imports = [
     "khoailanggraph.modules.assistant.infrastructure.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.modules.assistant.infrastructure.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.views",
     "khoailanggraph.modules.assistant.infrastructure.tools.registry -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.project_refs -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.user_versions",
     "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.revisions",
     "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.tables",

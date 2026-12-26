@@ -8,6 +8,7 @@ package inside it.
 from khoailanggraph.modules.workflow.application.notes import IncrementalNoteParser, fit_note
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactDirectiveRecord,
+    ArtifactRef,
     DirectiveItem,
     DirectiveSink,
     EntryReader,
@@ -58,6 +59,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
 from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
 from khoailanggraph.modules.workflow.requirements_engineering.orchestrator import next_persona
+from khoailanggraph.modules.workflow.requirements_engineering.refs import project_document_refs
 from khoailanggraph.modules.workflow.requirements_engineering.review import answered_outcome
 from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import AskedQuestion
 from khoailanggraph.modules.workflow.requirements_engineering.routing import (
@@ -65,7 +67,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.routing import (
     next_after_checkpoint,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
-    ArtifactRef,
     ItemRef,
     REState,
     REStateUpdate,
@@ -143,6 +144,7 @@ __all__ = [
     "next_after_checkpoint",
     "next_persona",
     "node_ids",
+    "project_document_refs",
     "read_state_update",
     "run_elements",
     "stage_names",

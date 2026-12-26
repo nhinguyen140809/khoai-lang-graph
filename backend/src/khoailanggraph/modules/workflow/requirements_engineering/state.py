@@ -23,6 +23,7 @@ from pydantic import TypeAdapter
 from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     ValidationVerdict,
 )
+from khoailanggraph.modules.workflow.application.ports import ArtifactRef  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_engineering import stage_names
@@ -33,7 +34,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.review_shapes impo
 from khoailanggraph.shared.types.errors import ErrorCode  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.shared.types.run_status import RunStatus
 from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
-    ArtifactKind,
     ItemKind,
 )
 
@@ -45,13 +45,6 @@ class ItemRef(TypedDict):  # noqa: D101 - older than the rule
     item_id: str
     kind: ItemKind
     key: str
-    version: int
-
-
-class ArtifactRef(TypedDict):  # noqa: D101 - older than the rule
-    artifact_id: str
-    kind: ArtifactKind
-    title: str
     version: int
 
 

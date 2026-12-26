@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.application.ports import ArtifactRef
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, review
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
@@ -17,12 +18,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
     stop_prior_failure,
-)
-from khoailanggraph.modules.workflow.requirements_engineering.state import (
-    ArtifactRef,
-    InterruptPayload,
-    REState,
-    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext, safe_node
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -37,6 +32,11 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
         AskedQuestion,
         CheckpointReview,
+    )
+    from khoailanggraph.modules.workflow.requirements_engineering.state import (
+        InterruptPayload,
+        REState,
+        REStateUpdate,
     )
     from khoailanggraph.modules.workflow.requirements_engineering.step import NodeFn
 

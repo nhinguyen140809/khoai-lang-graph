@@ -6,8 +6,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
+from khoailanggraph.modules.workflow.application.ports import ArtifactRef
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
-from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, ItemRef
+from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
 from khoailanggraph.shared.types.aggregate_ids import (
     parse_artifact_id,
     parse_item_id,

@@ -74,6 +74,20 @@ class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a wa
                 return staged
         return None if saved is None else self._artifacts.get(saved.id, saved)
 
+    def artifacts_of_kind(self, project_id: ProjectId, kind: ArtifactKind) -> list[ArtifactEntry]:
+        """The artifacts of a kind in a project, the oldest first, as the changes left them; a new
+        one comes after the saved ones."""
+        saved = self._saved.artifacts_of_kind(project_id, kind)
+        known = {artifact.id for artifact in saved}
+        added = [
+            staged
+            for staged in self._artifacts.values()
+            if (staged.project_id, staged.kind) == (project_id, kind)
+            and staged.id not in known
+            and self._saved.artifact(staged.id) is None
+        ]
+        return [self._artifacts.get(artifact.id, artifact) for artifact in saved] + added
+
     def offered_values(
         self, project_id: ProjectId, references: Iterable[str]
     ) -> dict[str, list[str]]:

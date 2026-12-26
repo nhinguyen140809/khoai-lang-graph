@@ -55,6 +55,19 @@ class SqlEntryLookup(EntryLookup):
         row = self._session.scalars(statement.order_by(*newest_first).limit(1)).first()
         return None if row is None else artifact_entry(row)
 
+    def artifacts_of_kind(self, project_id: ProjectId, kind: ArtifactKind) -> list[ArtifactEntry]:
+        """The artifacts of a kind in a project, the oldest first."""
+        rows = self._session.scalars(
+            select(ArtifactRow)
+            .where(
+                ArtifactRow.project_id == project_id,
+                ArtifactRow.kind == kind,
+                ArtifactRow.deleted_at.is_(None),
+            )
+            .order_by(ArtifactRow.created_at, ArtifactRow.id)
+        )
+        return [artifact_entry(row) for row in rows]
+
     def item(self, item_id: ItemId) -> ItemEntry | None:
         """An item by its id."""
         row = self._session.get(ArtifactItemRow, item_id)
