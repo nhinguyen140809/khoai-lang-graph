@@ -21,6 +21,7 @@ from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
+    ArtifactRef,
     ItemRecord,
     RunLimitError,
 )
@@ -71,7 +72,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan 
 )
 from khoailanggraph.modules.workflow.requirements_engineering.refs import artifact_ref
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
-    ArtifactRef,
     REState,
     REStateUpdate,
 )

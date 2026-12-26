@@ -9,7 +9,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow import kinds
-from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 
@@ -31,7 +30,7 @@ async def _project_meaning(ctx: ToolContext, name: str) -> str | None:
     document = await latest_artifact(ctx, DEFINING_DOCUMENT)
     if document is None:
         return None
-    definitions = read_object(document.content_json).get("definitions")
+    definitions = document.content.get("definitions")
     for entry in definitions if isinstance(definitions, list) else []:
         if isinstance(entry, dict) and normal(str(entry.get("term", ""))) == name:
             ctx.reads.note_artifact(document)

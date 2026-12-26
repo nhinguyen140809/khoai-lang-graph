@@ -80,6 +80,11 @@ class EntryLookup(Protocol):
     ) -> ArtifactEntry | None:
         """The artifact of a kind that was created last, about `subject_id` when it is given."""
 
+    def artifacts_of_kind(
+        self, project_id: ProjectId, kind: ArtifactKind
+    ) -> Sequence[ArtifactEntry]:
+        """The artifacts of a kind in a project, the oldest first."""
+
     def item(self, item_id: ItemId) -> ItemEntry | None:
         """An item by its id."""
 

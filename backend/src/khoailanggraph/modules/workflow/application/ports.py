@@ -12,6 +12,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 
 from khoailanggraph.shared.types.errors import AppError
+from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - the state of a workflow reads the annotations of `ArtifactRef` at run time
+    ArtifactKind,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -25,7 +28,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+    from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 
 class Search(Protocol):
@@ -67,6 +70,15 @@ class ItemRecord(TypedDict):
     links: list[LinkRecord]
 
 
+class ArtifactRef(TypedDict):
+    """The reference that the state keeps of an artifact: what it is, and the version read."""
+
+    artifact_id: str
+    kind: ArtifactKind
+    title: str
+    version: int
+
+
 class ArtifactRecord(TypedDict):
     """An artifact as the graph reads it, with its items in outline order."""
 
@@ -104,6 +116,10 @@ class EntryReader(Protocol):
         subject_id: str | None = None,
     ) -> ArtifactRecord | None:
         """The current artifact of `kind` (of the given subject), or None."""
+        ...
+
+    def read_artifact_refs(self, project_id: str, kind: ArtifactKind) -> list[ArtifactRef]:
+        """The references to every artifact of `kind`, the oldest first."""
         ...
 
     def read_item(self, item_id: str) -> ItemRecord:

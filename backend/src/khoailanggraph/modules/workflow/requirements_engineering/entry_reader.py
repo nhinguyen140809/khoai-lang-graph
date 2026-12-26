@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
+    ArtifactRef,
     EntryReader,
     ItemRecord,
     LinkRecord,
@@ -54,6 +55,19 @@ class StagedEntryReader(EntryReader):
             content=dict(artifact.content),
             items=self._items_of(artifact.id),
         )
+
+    def read_artifact_refs(self, project_id: str, kind: ArtifactKind) -> list[ArtifactRef]:
+        """The references to every artifact of `kind`, the oldest first."""
+        self._access.check_read(kind)
+        return [
+            ArtifactRef(
+                artifact_id=str(artifact.id),
+                kind=artifact.kind,
+                title=artifact.title,
+                version=artifact.version,
+            )
+            for artifact in self._entries.artifacts_of_kind(parse_project_id(project_id), kind)
+        ]
 
     def read_item(self, item_id: str) -> ItemRecord:
         """One item at its current version."""

@@ -97,7 +97,7 @@ class StartingState:
         # first message is the idea itself, and later ones say what to do next.
         self.walk.give_to_router(sent)
         if not first_run:
-            refs = project_refs(self.walk.session, self.walk.changes.entries, self.walk.project.id)
+            refs = project_refs(self.walk.changes.entries, self.walk.project.id)
             state = workflow.checked_state({**state, **refs})
             state["current_stage"] = self.walk.run.current_stage
             state["start_at"] = INTENT_ROUTER

@@ -11,17 +11,15 @@ from __future__ import annotations
 from importlib import resources
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select
 from yaml import safe_load
 
 from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts import (
+    ASSUMPTION_STATUS_FIELD,
     AssumptionValidationStatus,
-    IssueStatus,
-    ValidationIssueStatus,
+    item_directory,
+    project_artifact_reads,
 )
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
-from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
     NodeId,
@@ -30,7 +28,7 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     latest_link_types,
 )
-from khoailanggraph.shared.database.json_bytes import read_object
+from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.text import truncate
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
@@ -43,9 +41,25 @@ from .text import fields_of, fit, title_of
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
-# The kinds of item that say something is still open, and the field that says whether it is.
-ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
-_OPEN_STATUS = {IssueStatus.OPEN, ValidationIssueStatus.OPEN, AssumptionValidationStatus.UNVERIFIED}
+    from khoailanggraph.modules.artifacts import ItemEntry
+    from khoailanggraph.shared.types.workflow_kinds import ItemKind
+
+# An assumption records no problem, so the definition gives it no issue rule; one that no one has
+# verified yet still needs a decision, so it counts as open here.
+_OPEN_ASSUMPTION = (ASSUMPTION_STATUS_FIELD, frozenset({AssumptionValidationStatus.UNVERIFIED}))
+
+
+def _open_rules() -> dict[ItemKind, tuple[str, frozenset[str]]]:
+    """For each kind of item that can be still open, the field that says so and its open values:
+    the issue rules of the definition, and the unverified assumptions."""
+    rules = {
+        kind: (issue["status_field"], frozenset(issue["open_values"]))
+        for kind, entry in latest_definition().documents.item_kinds().items()
+        if (issue := entry["issue"]) is not None
+    }
+    rules[kinds.ASSUMPTION] = _OPEN_ASSUMPTION
+    return rules
+
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
 # filled in from the settings, so the words never disagree with what a tool returns.
@@ -54,41 +68,34 @@ _WORDS: dict[str, dict[str, str]] = safe_load(
 )
 
 
-async def _item_by_key(ctx: ToolContext, key: str) -> ArtifactItemRow | None:
-    return await ctx.session.scalar(
-        select(ArtifactItemRow)
-        .where(
-            ArtifactItemRow.project_id == ctx.project.id,
-            ArtifactItemRow.key == key,
-            ArtifactItemRow.deleted_at.is_(None),
-        )
-        .order_by(ArtifactItemRow.updated_at.desc())
-        .limit(1)
-    )
+async def _item_by_key(ctx: ToolContext, key: str) -> ItemEntry | None:
+    return await project_artifact_reads(ctx.session).item_by_key(ctx.project.id, key)
 
 
 async def read_item(ctx: ToolContext, key: str | None) -> str:
     """One item by its key: what it says, in its own fields."""
     if key is None or not key.strip():
         return "No key was given. Name the item by its key, such as REQ-003 or PER-001."
-    row = await _item_by_key(ctx, key.strip())
-    if row is None:
+    item = await _item_by_key(ctx, key.strip())
+    if item is None:
         return f"This project has no item with the key {key.strip()}."
-    ctx.reads.note_item(row)
-    ctx.reads.subject = item_title(row)
-    content = read_object(row.content_json)
-    head = f"{row.key} ({row.kind}), id {row.id}, version {row.version}, {row.review_status}"
+    ctx.reads.note_item(item)
+    ctx.reads.subject = item_directory(ctx.session).title_of(item)
+    head = f"{item.key} ({item.kind}), id {item.id}, version {item.version}, {item.review_status}"
     return fit(
         head,
-        fields_of(content, ctx.limits.assistant_item_max_field_chars),
+        fields_of(item.content, ctx.limits.assistant_item_max_field_chars),
         ctx.limits.assistant_item_max_chars,
     )
 
 
-def _is_open(row: ArtifactItemRow) -> bool:
-    content = read_object(row.content_json)
-    status = content.get("status", content.get("validation_status"))
-    return isinstance(status, str) and status in _OPEN_STATUS
+def _is_open(item: ItemEntry, rules: Mapping[ItemKind, tuple[str, frozenset[str]]]) -> bool:
+    rule = rules.get(item.kind)
+    if rule is None:
+        return False
+    status_field, open_values = rule
+    status = item.content.get(status_field)
+    return isinstance(status, str) and status in open_values
 
 
 async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
@@ -96,33 +103,25 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     report = await latest_artifact(ctx, kinds.VALIDATION_REPORT)
     lines: list[str] = []
     if report is not None:
-        content = read_object(report.content_json)
+        content = report.content
         verdict = content.get("status")
         iteration = content.get("iteration")
         lines.append(f"the last validation report (iteration {iteration}): {verdict}")
-    rows = (
-        await ctx.session.scalars(
-            select(ArtifactItemRow)
-            .where(
-                ArtifactItemRow.project_id == ctx.project.id,
-                ArtifactItemRow.kind.in_(ISSUE_KINDS),
-                ArtifactItemRow.deleted_at.is_(None),
-            )
-            .order_by(ArtifactItemRow.updated_at.desc())
-            .limit(ctx.limits.assistant_read_max_scanned_issues)
-        )
-    ).all()
-    opened = [row for row in rows if _is_open(row)][: ctx.limits.assistant_read_max_issues]
+    rules = _open_rules()
+    issues = await project_artifact_reads(ctx.session).recently_changed_items(
+        ctx.project.id, limit=ctx.limits.assistant_read_max_scanned_issues, kinds=rules.keys()
+    )
+    opened = [item for item in issues if _is_open(item, rules)]
+    opened = opened[: ctx.limits.assistant_read_max_issues]
     if not opened:
         lines.append("nothing is open")
         return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
     lines.append(f"{len(opened)} open:")
-    for row in opened:
-        ctx.reads.note_item(row)
-        content = read_object(row.content_json)
-        severity = content.get("severity")
-        title = title_of(content, ctx.limits.assistant_read_max_title_chars)
-        lines.append(f"- {row.key} ({row.kind}, {severity or 'no severity'}): {title}")
+    for item in opened:
+        ctx.reads.note_item(item)
+        severity = item.content.get("severity")
+        title = title_of(item.content, ctx.limits.assistant_read_max_title_chars)
+        lines.append(f"- {item.key} ({item.kind}, {severity or 'no severity'}): {title}")
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
@@ -135,16 +134,16 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
     """Where an item came from and what was built from it, with the quotes of the links."""
     if key is None or not key.strip():
         return "No key was given. Name the item by its key, such as REQ-003."
-    row = await _item_by_key(ctx, key.strip())
-    if row is None:
+    item = await _item_by_key(ctx, key.strip())
+    if item is None:
         return f"This project has no item with the key {key.strip()}."
-    ctx.reads.note_item(row)
-    ctx.reads.subject = item_title(row)
+    ctx.reads.note_item(item)
+    ctx.reads.subject = item_directory(ctx.session).title_of(item)
     trace = await _traceability(ctx).item_trace(
-        row.id, direction="both", depth=ctx.limits.assistant_read_trace_depth
+        item.id, direction="both", depth=ctx.limits.assistant_read_trace_depth
     )
     if not trace.links:
-        return f"{row.key} has no trace link."
+        return f"{item.key} has no trace link."
     by_id = {item.id: item for item in trace.items}
     quote_chars = ctx.limits.assistant_read_max_title_chars
     lines = [f"{len(trace.links)} links reach {len(trace.items)} items:"]
@@ -203,23 +202,14 @@ async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG00
 
 async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the project is, what it holds and where its work stands."""
-    counted = (
-        await ctx.session.execute(
-            select(ArtifactItemRow.kind, func.count())
-            .where(
-                ArtifactItemRow.project_id == ctx.project.id,
-                ArtifactItemRow.deleted_at.is_(None),
-            )
-            .group_by(ArtifactItemRow.kind)
-        )
-    ).all()
+    counted = await project_artifact_reads(ctx.session).item_counts_by_kind(ctx.project.id)
     documents = await artifacts_of(ctx)
     lines = [
         f"name: {ctx.project.name or 'not named yet'}",
         f"language of the documents: {ctx.project.output_language}",
         f"documents: {len(documents)}",
     ]
-    lines += [f"- {kind}: {int(count)}" for kind, count in counted] or ["nothing written yet"]
+    lines += [f"- {kind}: {count}" for kind, count in counted.items()] or ["nothing written yet"]
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
@@ -248,32 +238,24 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
     if key is None or not key.strip():
         return "No text was given. Name a word or a phrase to look for in the items."
     wanted = key.strip().lower()
-    rows = (
-        await ctx.session.scalars(
-            select(ArtifactItemRow)
-            .where(
-                ArtifactItemRow.project_id == ctx.project.id,
-                ArtifactItemRow.deleted_at.is_(None),
-            )
-            .order_by(ArtifactItemRow.updated_at.desc())
-            .limit(ctx.limits.assistant_read_max_searched_items)
-        )
-    ).all()
-    found = [
-        row
-        for row in rows
-        if wanted in f"{row.key} {row.kind} {(row.content_json or b'').decode('utf-8')}".lower()
-    ][: ctx.limits.assistant_read_max_rows]
+    recent = await project_artifact_reads(ctx.session).recently_changed_items(
+        ctx.project.id, limit=ctx.limits.assistant_read_max_searched_items
+    )
+    found = [item for item in recent if wanted in _searched_text(item)][
+        : ctx.limits.assistant_read_max_rows
+    ]
     if not found:
         return f"No item of this project holds '{key.strip()}'."
-    for row in found:
-        ctx.reads.note_item(row)
+    for item in found:
+        ctx.reads.note_item(item)
     title_chars = ctx.limits.assistant_read_max_title_chars
-    lines = [
-        f"- {row.key} ({row.kind}): {title_of(read_object(row.content_json), title_chars)}"
-        for row in found
-    ]
+    lines = [f"- {item.key} ({item.kind}): {title_of(item.content, title_chars)}" for item in found]
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
+
+
+def _searched_text(item: ItemEntry) -> str:
+    """The key, the kind and the stored words of an item, in lower case, as a search reads them."""
+    return f"{item.key} {item.kind} {json_bytes(item.content).decode('utf-8')}".lower()
 
 
 # The tools whose key is words of the user, which the note of a read shows as they are.

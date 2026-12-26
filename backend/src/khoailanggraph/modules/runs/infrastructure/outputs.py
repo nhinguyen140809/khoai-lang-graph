@@ -7,7 +7,7 @@ import json
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.artifacts import item_directory
 from khoailanggraph.modules.runs.infrastructure import schemas
 from khoailanggraph.modules.workflow import (
     DirectiveItemRole,
@@ -18,6 +18,7 @@ from khoailanggraph.modules.workflow import (
     definition_of_run,
 )
 from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
+from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
 
 
 def runs_output(row: RunRow) -> schemas.Run:
-    """The Run view of the client's Zod (every field of API.md §5)."""
+    """A run with every field that the API shows of it."""
     config = read_object(row.run_config_json)
     return schemas.Run(
         id=str(row.id),
@@ -125,7 +126,7 @@ def workflow_state_values(
 
 
 def run_step_output(row: RunStepRow) -> schemas.RunStep:
-    """The step view of GET /runs/{id}/steps (§5, envelope on top)."""
+    """A step of a run as the list of the steps of the run shows it."""
 
     usage = read_object(row.usage_json)
     produced = read_list(row.produced_json)
@@ -165,7 +166,9 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
     entries = read_objects(row.items_json)
     items: list[schemas.DirectiveItem] = []
     for entry in entries:
-        item = await session.get(ArtifactItemRow, UUID(str(entry["item_id"])))
+        item = await item_directory(session).item_live_or_deleted(
+            ItemId(UUID(str(entry["item_id"])))
+        )
         if item is not None:
             items.append(
                 schemas.DirectiveItem(

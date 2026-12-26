@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+    from khoailanggraph.modules.artifacts import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, RunConfig
     from khoailanggraph.shared.settings import AssistantSettings
@@ -40,27 +40,29 @@ class ReadLog:
     # What the tool that ran last read, when it read one record: its title, for the note of it.
     subject: str | None = None
 
-    def note_artifact(self, row: ArtifactRow) -> None:  # noqa: D102 - older than the rule
+    def note_artifact(self, artifact: ArtifactEntry) -> None:
+        """Keep a document that a tool read, once, as a reference of the answer."""
         if len(self.artifacts) < self.max_references:
             self.artifacts.setdefault(
-                str(row.id),
+                str(artifact.id),
                 {
-                    "artifact_id": str(row.id),
-                    "kind": row.kind,
-                    "title": row.title,
-                    "version": row.version,
+                    "artifact_id": str(artifact.id),
+                    "kind": artifact.kind,
+                    "title": artifact.title,
+                    "version": artifact.version,
                 },
             )
 
-    def note_item(self, row: ArtifactItemRow) -> None:  # noqa: D102 - older than the rule
+    def note_item(self, item: ItemEntry) -> None:
+        """Keep an item that a tool read, once, as a reference of the answer."""
         if len(self.items) < self.max_references:
             self.items.setdefault(
-                str(row.id),
+                str(item.id),
                 {
-                    "item_id": str(row.id),
-                    "kind": row.kind,
-                    "key": row.key,
-                    "version": row.version,
+                    "item_id": str(item.id),
+                    "kind": item.kind,
+                    "key": item.key,
+                    "version": item.version,
                 },
             )
 

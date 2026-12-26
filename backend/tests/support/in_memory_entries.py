@@ -38,6 +38,13 @@ class InMemoryEntryLookup(EntryLookup):
         ]
         return found[-1] if found else None
 
+    def artifacts_of_kind(self, project_id: ProjectId, kind: ArtifactKind) -> list[ArtifactEntry]:
+        return [
+            entry
+            for entry in self.artifacts.values()
+            if (entry.project_id, entry.kind) == (project_id, kind)
+        ]
+
     def item(self, item_id: ItemId) -> ItemEntry | None:
         return self.items.get(item_id)
 
