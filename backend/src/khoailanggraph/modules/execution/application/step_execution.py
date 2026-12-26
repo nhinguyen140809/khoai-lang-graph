@@ -4,7 +4,6 @@ checkpoint."""
 
 from __future__ import annotations
 
-import time
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -74,7 +73,7 @@ class StepExecution:
         walk.step_store.add(step)
         self.step = step
         walk.trace.begin_step(step)
-        self.started = time.monotonic()
+        self.started = walk.monotonic_clock()
         self.text_buffer = []
         self.returned = {}
         self.usage = UsageTotals()
@@ -269,7 +268,7 @@ class StepExecution:
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""
         self.text_buffer.append(text)
-        if time.monotonic() - self.text_flushed_at >= TOKEN_GROUP_SECONDS:
+        if self.walk.monotonic_clock() - self.text_flushed_at >= TOKEN_GROUP_SECONDS:
             self.flush_text()
 
     def stream_note(self, note: Mapping[str, str]) -> None:
@@ -281,7 +280,7 @@ class StepExecution:
 
     def flush_text(self) -> None:
         """Store the text collected since the last piece as one `token` event."""
-        self.text_flushed_at = time.monotonic()
+        self.text_flushed_at = self.walk.monotonic_clock()
         if not self.text_buffer or self.step is None:
             self.text_buffer = []
             return

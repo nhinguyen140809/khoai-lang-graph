@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.usage import SyncCostLedger, UsageTotals
     from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.types.aggregate_ids import ThreadId
-    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.types.clock import Clock, MonotonicClock
     from khoailanggraph.shared.types.errors import ErrorCode
     from khoailanggraph.shared.types.id_source import IdSource
 
@@ -70,6 +70,8 @@ class RunWalk:
     # Where the walk reads the time from, and takes the ids of its steps and runs from.
     clock: Clock
     new_id: IdSource
+    # Where the walk reads how long a step or a group of text takes.
+    monotonic_clock: MonotonicClock
     results: list[StepResult] = field(default_factory=list)
     state: REState | None = None
     paused: bool = False

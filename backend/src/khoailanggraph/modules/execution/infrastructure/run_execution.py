@@ -52,7 +52,7 @@ from khoailanggraph.modules.usage import BudgetPeriod
 from khoailanggraph.modules.usage.adapters import sync_budget_repository, sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.random_ids import new_id
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.system_clock import monotonic_now, utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -136,6 +136,7 @@ class RunExecution:
                     month_budget=month_budget,
                     clock=utcnow,
                     new_id=new_id,
+                    monotonic_clock=monotonic_now,
                 )
                 self.steps = StepExecution(self.walk)
                 start_next = self.start_next
