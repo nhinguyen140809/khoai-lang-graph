@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -19,6 +18,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.corpus_search impo
     search_tool,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
+from khoailanggraph.shared.agents.chat_messages import (
+    AssistantMessage,
+    ChatMessage,
+    ToolCall,
+    ToolResult,
+)
 from khoailanggraph.shared.search.contract import SearchResult
 from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
@@ -35,18 +40,18 @@ PAGE: SearchHit = {
 }
 
 
-def _call(call_id: str, **args: Any) -> dict[str, Any]:
-    return {"name": "SearchWeb", "args": args, "id": call_id}
+def _call(call_id: str, **args: Any) -> ToolCall:
+    return ToolCall(call_id, "SearchWeb", args)
 
 
 class Script:
     """A model that answers with the given messages in turn."""
 
-    def __init__(self, *replies: AIMessage) -> None:
+    def __init__(self, *replies: AssistantMessage) -> None:
         self.replies = list(replies)
         self.seen: list[int] = []
 
-    def __call__(self, messages: list[Any]) -> AIMessage:
+    def __call__(self, messages: list[ChatMessage]) -> AssistantMessage:
         self.seen.append(len(messages))
         return self.replies.pop(0)
 
@@ -91,19 +96,19 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
         return SearchResult([PAGE])
 
     chat = Script(
-        AIMessage(content="", tool_calls=[_call("1", query="students room complaints")]),
-        AIMessage(
-            content="",
-            tool_calls=[
+        AssistantMessage(text="", tool_calls=(_call("1", query="students room complaints"),)),
+        AssistantMessage(
+            text="",
+            tool_calls=(
                 _call(
                     "2",
                     query="staff survey",
                     source_type="survey",
                     note="Checking what the librarians say about the load.",
-                )
-            ],
+                ),
+            ),
         ),
-        AIMessage(content="Enough."),
+        AssistantMessage(text="Enough."),
     )
     told: list[dict[str, str]] = []
 
@@ -126,18 +131,18 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
 
 def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
     chat = Script(
-        AIMessage(
-            content="",
-            tool_calls=[
+        AssistantMessage(
+            text="",
+            tool_calls=(
                 _call(
                     "1",
                     query="room booking",
                     source_type="forum_thread",
                     preferred_domains=["quora.com"],
-                )
-            ],
+                ),
+            ),
         ),
-        AIMessage(content="Done."),
+        AssistantMessage(text="Done."),
     )
     search = FakeScriptedSearch([PAGE])
 
@@ -151,11 +156,14 @@ def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
 
 def _told(search: FakeScriptedSearch) -> str:
     """What the agent reads after one search."""
-    messages: list[Any] = []
-    chat = Script(AIMessage(content="", tool_calls=[_call("1", query="rooms")]), AIMessage(""))
+    messages: list[ChatMessage] = []
+    chat = Script(
+        AssistantMessage(text="", tool_calls=(_call("1", query="rooms"),)),
+        AssistantMessage(text=""),
+    )
     run_search_loop(chat, SearchSetup(search.search, AGENT_LIMITS), messages)
-    (result,) = [message for message in messages if isinstance(message, ToolMessage)]
-    return str(result.content)
+    (result,) = [message for message in messages if isinstance(message, ToolResult)]
+    return result.text
 
 
 def test_the_agent_reads_which_sources_did_not_respond() -> None:
@@ -184,7 +192,7 @@ def test_the_agent_gets_the_error_of_a_bad_call_and_the_loop_is_bounded() -> Non
 
     chat = Script(
         *[
-            AIMessage(content="", tool_calls=[_call(str(index), query="x")])
+            AssistantMessage(text="", tool_calls=(_call(str(index), query="x"),))
             for index in range(AGENT_LIMITS.corpus_search_max_rounds)
         ]
     )

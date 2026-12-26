@@ -14,20 +14,19 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
 
 import structlog
-from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import Field, ValidationError
 
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import OutputModel
+from khoailanggraph.shared.agents.chat_messages import SystemMessage, UserMessage
 from khoailanggraph.shared.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from langchain_core.messages import AIMessage
-
     from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import (
         AgentSettings,
     )
+    from khoailanggraph.shared.agents.chat_messages import AssistantMessage
     from khoailanggraph.shared.agents.loop import Chat
 
 logger = structlog.get_logger(__name__)
@@ -107,7 +106,7 @@ def voices_of(
         for number, (page, text) in enumerate(zip(pages, texts, strict=True), start=1)
     ]
     brief = fill(PAGES, {"idea": idea, "query": query, "pages": "\n".join(lines)})
-    labels = _labels_in(chat([SystemMessage(content=GRADING_TASK), HumanMessage(content=brief)]))
+    labels = _labels_in(chat([SystemMessage(GRADING_TASK), UserMessage(brief)]))
     fewest = limits.page_grading_min_quote_words
     return [_proven(labels.get(number), text, fewest) for number, text in enumerate(texts, start=1)]
 
@@ -117,10 +116,12 @@ def best_first[PageT](pages: Sequence[PageT], voices: Sequence[Voice]) -> list[t
     return sorted(zip(pages, voices, strict=True), key=lambda graded: _RANK[graded[1]])
 
 
-def _labels_in(reply: AIMessage) -> dict[int, PageLabel]:
+def _labels_in(reply: AssistantMessage) -> dict[int, PageLabel]:
     for call in reply.tool_calls:
         try:
-            return {label.number: label for label in PageLabels.model_validate(call["args"]).pages}
+            return {
+                label.number: label for label in PageLabels.model_validate(call.arguments).pages
+            }
         except ValidationError as exc:
             logger.warning("page labels refused", error=exc.errors()[0]["msg"])
     return {}

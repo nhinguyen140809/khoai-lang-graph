@@ -334,7 +334,7 @@ Mục này bổ sung cho bảng class ở [target design](../target-design.md) m
 | Thành phần | Trách nhiệm |
 |---|---|
 | `ProviderRegistry` | Tìm hàm tạo client theo tên provider |
-| `ChatClient` | Implement `ModelClient` |
+| `CheckedModelClient` | Implement `ModelClient` qua port `ChatModel`, port này do adapter LangChain implement |
 | `BudgetDecorator` | Kiểm tra giới hạn chi phí và budget trước mỗi lần gọi (từ `RunCallHooks.before_call`) |
 | `CacheDecorator` | Đặt `cache_control` tại vị trí cache với provider cần nó (#126) |
 | `TransientRetryDecorator` | Gọi lại khi provider gặp lỗi tạm thời, có backoff; không gọi lại khi lỗi nằm trong nội dung |
@@ -418,7 +418,7 @@ class LoopOutcome:
 class AgentLoop:
     def __init__(self, chat: Chat, tools: Sequence[LoopTool],
                  limits: LoopLimits, words: LoopWords) -> None: ...
-    def run(self, messages: list[BaseMessage]) -> LoopOutcome: ...
+    def run(self, messages: list[ChatMessage]) -> LoopOutcome: ...
 
 # modules/workflow
 @dataclass(frozen=True)

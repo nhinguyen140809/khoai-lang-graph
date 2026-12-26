@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, TypedDict
 
 from pydantic import SecretStr
 
-from khoailanggraph.modules.model_access.providers.contract import EarlyFinish, ModelProvider
+from khoailanggraph.modules.model_access.domain.call_failures import EarlyFinish
+from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelProvider
 from khoailanggraph.shared.settings import env_value
 
 if TYPE_CHECKING:
@@ -14,9 +15,9 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.modules.model_access.llm_settings import LlmSettings
-    from khoailanggraph.modules.model_access.providers.contract import ModelSpec
-    from khoailanggraph.modules.model_access.registry import ModelProfile
+    from khoailanggraph.modules.model_access.domain.model_registry import ModelProfile
+    from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
+    from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelSpec
 
 
 # The values of `finish_reason` for an answer that is not complete.

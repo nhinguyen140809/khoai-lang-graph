@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 import pytest
 
-import khoailanggraph.modules.model_access.factory as llm_factory
+import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
 from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
     analyst,

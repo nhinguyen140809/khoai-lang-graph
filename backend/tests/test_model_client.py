@@ -10,10 +10,15 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
 from khoailanggraph.modules.model_access import ModelCallHooks
-from khoailanggraph.modules.model_access.client import ChatClient, Choices
-from khoailanggraph.modules.model_access.factory import ServedModel
-from khoailanggraph.modules.model_access.failures import ProviderCallError
-from khoailanggraph.modules.model_access.providers import OpenAIModelProvider
+from khoailanggraph.modules.model_access.application.client import CheckedModelClient, Choices
+from khoailanggraph.modules.model_access.domain.call_failures import ProviderCallError
+from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
+from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (
+    LangChainChatModel,
+)
+from khoailanggraph.modules.model_access.infrastructure.langchain_messages import langchain_messages
+from khoailanggraph.modules.model_access.infrastructure.providers import OpenAIModelProvider
+from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
 from khoailanggraph.shared.types.model_id import ModelId
@@ -22,9 +27,11 @@ from khoailanggraph.shared.types.vocabulary import Vocabulary
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.modules.model_access import Usage
+    from khoailanggraph.modules.usage import UsageTotals
 
-ASKED = [("system", "You sort."), ("human", "Sort this.")]
+ASKED: list[ChatMessage] = [SystemMessage("You sort."), UserMessage("Sort this.")]
+# What the chat model of LangChain receives for `ASKED`.
+SENT = langchain_messages(ASKED)
 
 
 class Sorted(BaseModel):
@@ -71,16 +78,16 @@ class FakeCallHooks(ModelCallHooks):
     def on_text(self, text: str) -> None:
         del text
 
-    def after_call(self, model_id: str, usage: Usage) -> None:
+    def after_call(self, model_id: str, usage: UsageTotals) -> None:
         del model_id, usage
         self.recorded += 1
 
 
-def _client(model: ScriptedModel, call_hooks: FakeCallHooks | None = None) -> ChatClient:
+def _client(model: ScriptedModel, call_hooks: FakeCallHooks | None = None) -> CheckedModelClient:
     served = ServedModel(
         ModelId("fake:one"), cast("BaseChatModel", model), OpenAIModelProvider(), None
     )
-    return ChatClient(served, call_hooks, max_attempts=3)
+    return CheckedModelClient(LangChainChatModel(served), call_hooks, max_attempts=3)
 
 
 def test_an_output_that_breaks_the_schema_goes_back_with_the_reason() -> None:
@@ -90,8 +97,8 @@ def test_an_output_that_breaks_the_schema_goes_back_with_the_reason() -> None:
 
     assert answer.bin == "paper"
     (_, first), (_, second) = model.calls
-    assert first == ASKED
-    assert second[:2] == ASKED
+    assert first == SENT
+    assert second[:2] == SENT
     assert "`bin`: Field required" in second[-1].content
 
 
@@ -100,7 +107,7 @@ def test_a_lost_connection_is_tried_again_without_blaming_the_model() -> None:
 
     _client(model).structured(ASKED, Sorted, BINS)
 
-    assert model.calls[1][1] == ASKED
+    assert model.calls[1][1] == SENT
 
 
 def test_an_output_cut_at_the_length_limit_is_asked_for_shorter() -> None:

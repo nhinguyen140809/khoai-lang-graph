@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.execution.adapters import HookedModelClients
-from khoailanggraph.modules.model_access import ModelClients, load_registry
+from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
 from khoailanggraph.modules.workflow import (
     DecisionProvider,
     DecisionSettings,
@@ -53,7 +53,7 @@ def fake_run_context(
         keep_result=steps.keep,
         directive_sink=directives if directives is not None else InMemoryDirectiveSink(),
         model_clients=HookedModelClients(
-            ModelClients(load_registry(get_settings().llm), get_settings().llm), models, None
+            model_clients(load_registry(get_settings().llm), get_settings().llm), models, None
         ),
     ).with_elements(
         ResearchSources(demo_research_search, lambda _project_id: []),

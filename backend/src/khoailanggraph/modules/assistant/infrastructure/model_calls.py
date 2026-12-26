@@ -10,7 +10,9 @@ import structlog
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import ASK_FOR_WORDS
 from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision
-from khoailanggraph.modules.model_access import ModelCallHooks, add_usage, zero_usage
+from khoailanggraph.modules.model_access import ModelCallHooks
+from khoailanggraph.modules.usage import UsageTotals
+from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.prompt_files import fill
 
@@ -19,7 +21,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
-    from khoailanggraph.modules.model_access import Usage
+    from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.model_client import ModelClient
 
 logger = structlog.get_logger(__name__)
@@ -30,7 +32,7 @@ class MessageCallHooks(ModelCallHooks):
     before the message is taken."""
 
     def __init__(self) -> None:
-        self.usage: Usage = zero_usage()
+        self.usage = UsageTotals()
 
     def before_call(self) -> None:
         """Every call is allowed."""
@@ -38,13 +40,13 @@ class MessageCallHooks(ModelCallHooks):
     def on_text(self, text: str) -> None:
         """Nobody watches the answer while it is written."""
 
-    def after_call(self, model_id: str, usage: Usage) -> None:  # noqa: ARG002 - the shape of the hooks
+    def after_call(self, model_id: str, usage: UsageTotals) -> None:  # noqa: ARG002 - the shape of the hooks
         """Add the call to the sum."""
-        self.usage = add_usage(self.usage, usage)
+        self.usage = self.usage.plus(usage)
 
 
 async def answered[T: BaseModel](
-    schema: type[T], model: ModelClient, messages: Sequence[tuple[str, str]]
+    schema: type[T], model: ModelClient, messages: Sequence[ChatMessage]
 ) -> T:
     """One structured step of the model.
 
@@ -55,7 +57,7 @@ async def answered[T: BaseModel](
 
 
 async def with_words(
-    decision: AssistantDecision | None, model: ModelClient, messages: Sequence[tuple[str, str]]
+    decision: AssistantDecision | None, model: ModelClient, messages: Sequence[ChatMessage]
 ) -> AssistantDecision | None:
     """The decision with words for the user: the model is asked once more when it gave none.
 
@@ -64,7 +66,7 @@ async def with_words(
     needs_words = decision is not None and decision.kind != DecisionKind.WORKFLOW
     if decision is None or not needs_words or decision.text.strip():
         return decision
-    asked = [*messages, ("human", fill(ASK_FOR_WORDS, {"kind": decision.kind}))]
+    asked = [*messages, UserMessage(fill(ASK_FOR_WORDS, {"kind": decision.kind}))]
     try:
         again = await answered(AssistantDecision, model, asked)
     except Exception as exc:  # noqa: BLE001 - whatever fails here, the kind stands

@@ -400,7 +400,7 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 |---|---|
 | `ModelProfiles` | đọc models.yaml, profile của model id; là `Singleton` của container của process |
 | `ProviderRegistry` | map provider -> hàm dựng client; `register("openai", ...)`; thêm provider = đăng ký, không sửa if/elif (sửa OCP) |
-| `ChatClient` | implement Model client; cache model theo role, lazy import provider, kiểm tra giới hạn chi phí và budget trước mỗi call, trả usage của call (từ RunCallHooks + _chat_turn) |
+| `CheckedModelClient` | implement Model client qua port `ChatModel`; cache model theo role, lazy import provider, kiểm tra giới hạn chi phí và budget trước mỗi call, trả usage của call (từ RunCallHooks + _chat_turn) |
 
 Interface Answer confidence (từ `decisions.py`) chia theo cùng cách: mỗi provider (`MockDecisionModel`,
 `LLMDecisionModel`, `JevDecisionModel`) một file trong `infrastructure` của Model access, chọn theo
@@ -478,7 +478,7 @@ giúp nấc 1 lên nấc 3 không đổi engine.
 |---|---|---|---|
 | Facade | public API của module (mục 1, quy tắc 9) | bề mặt nhỏ; module khác không biết use case và bảng bên trong | tùy chọn |
 | Chain of Responsibility | danh sách `StepGuard` chạy lần lượt trước mỗi bước | thêm guard là thêm một class, không sửa `RunExecution` | đã có trong thiết kế, chưa gọi tên |
-| Decorator | `ChatClient` bọc việc kiểm tra giới hạn chi phí và budget quanh mỗi call tới model | giữ nguyên interface Model client, thêm kiểm soát mà không sửa provider | đã có trong thiết kế, chưa gọi tên |
+| Decorator | `CheckedModelClient` bọc việc kiểm tra giới hạn chi phí và budget quanh mỗi call tới model | giữ nguyên interface Model client, thêm kiểm soát mà không sửa provider | đã có trong thiết kế, chưa gọi tên |
 | State | `Run` có các transition và từ chối transition không hợp lệ | quy tắc chuyển trạng thái nằm trong entity, không rải ra service | đã có, mô tả là state machine |
 | Factory và Registry | `ProviderRegistry` đăng ký provider thay cho `if/elif` | thêm provider không sửa code cũ | đã có |
 | Adapter | adapter của Execution implement interface của workflow bằng operation của module khác | workflow không biết module nào ở phía sau | đã có |
@@ -515,7 +515,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `features/artifacts/service.py` (SqlArtifactSink + views) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository`; adapter của interface workflow nằm ở `modules/execution` |
 | `features/artifacts/trace_links.py`, `traceability.py`, `trace_link_router.py`, các route traceability và trace | `modules/trace_links`: bảng `trace_links`, domain `traceability`, route danh sách link, matrix, coverage, trace của item và của artifact dưới tag `traceability`; Artifacts ghi link qua port `TraceLinkStore`, Trace links đọc item qua port `ItemDirectory`. Đã làm |
 | `features/exports/` (route tạo, đọc, tải export) | `modules/exports`: bảng `exports`, entity `Export`, renderer trên `ExportContent`; đọc document qua `CurrentDocuments` của Artifacts, matrix qua `Traceability` của Trace links, template qua port `ExportTemplates` do composition root nối. Đã làm |
-| `modules/model_access/factory.py` (if/elif provider) | `modules/model_access` (`ProviderRegistry` + `ChatClient`) |
+| `modules/model_access/factory.py` (if/elif provider) | `modules/model_access` (`ProviderRegistry` + `CheckedModelClient`) |
 | `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | `modules/model_catalog`, đọc registry và role qua port do composition root nối; `llm` chỉ giữ registry, không biết role nào tồn tại. Đã làm |
 | `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution`. Đã chuyển: phần dựng search nằm ở `composition/document_search.py` và đi vào run qua `RunJobDependencies`, các kind của document nằm ở `modules/workflow`, `language_of` nằm ở `shared/search`; package `tools/` không còn |
 | `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu. Đã chuyển: `shared/database` (engine, session, origin, cột JSON, paging, numbering), `shared/file_storage.py` (file lưu trên đĩa, không phải bảng), `shared/http` (thêm state của app, serialization, idempotency key), `shared/security` (rate limit), `shared/jobs`, `shared/system_clock.py`, `shared/random_ids.py`; package `platform/` không còn |

@@ -19,7 +19,10 @@ import sys
 import httpx
 from yaml import safe_load
 
-from khoailanggraph.modules.model_access.registry import ModelFacts, PublishedPrices
+from khoailanggraph.modules.model_access.infrastructure.registry_file import (
+    PublishedFacts,
+    PublishedPrices,
+)
 from khoailanggraph.shared.settings import BACKEND_DIR
 
 PRICES_URL = (
@@ -43,7 +46,7 @@ def priced_models() -> list[str]:
     )
 
 
-def facts_of(name: str, listed: dict[str, dict[str, float]]) -> ModelFacts:
+def facts_of(name: str, listed: dict[str, dict[str, float]]) -> PublishedFacts:
     """The facts of one model of the list. A model without a window, an input price or an output
     price is an error, since a missing price would count as free."""
     entry = listed.get(name)
@@ -56,7 +59,7 @@ def facts_of(name: str, listed: dict[str, dict[str, float]]) -> ModelFacts:
         value = entry.get(field)
         return round(value * TOKENS_PER_PRICE, 6) if value else None
 
-    facts = ModelFacts(
+    facts = PublishedFacts(
         context_window=int(entry.get("max_input_tokens") or 0),
         input_price_per_mtok=price("input_cost_per_token"),
         output_price_per_mtok=price("output_cost_per_token"),

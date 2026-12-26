@@ -23,13 +23,18 @@ from langchain_openai.chat_models.base import (
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ValidationError
 
-from khoailanggraph.modules.model_access import ChatClient
-from khoailanggraph.modules.model_access.factory import ServedModel
-from khoailanggraph.modules.model_access.failures import ProviderCallError, failure_of
-from khoailanggraph.modules.model_access.providers import (
+from khoailanggraph.modules.model_access.application.client import CheckedModelClient
+from khoailanggraph.modules.model_access.domain.call_failures import ProviderCallError
+from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
+from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (
+    LangChainChatModel,
+)
+from khoailanggraph.modules.model_access.infrastructure.library_errors import failure_of
+from khoailanggraph.modules.model_access.infrastructure.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
 )
+from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found, run_code_of
 from khoailanggraph.shared.types.model_id import ModelId
@@ -38,7 +43,7 @@ from support.params import as_params
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.modules.model_access.providers import ModelProvider
+    from khoailanggraph.modules.model_access.infrastructure.providers import ModelProvider
 
 ATTEMPTS = 3
 OPENAI = OpenAIModelProvider()
@@ -161,9 +166,9 @@ class AnsweringModel:
         return Answer(text="Written.")
 
 
-def _client(model: object, provider: ModelProvider = OPENAI) -> ChatClient:
+def _client(model: object, provider: ModelProvider = OPENAI) -> CheckedModelClient:
     served = ServedModel(ModelId("fake:one"), cast("BaseChatModel", model), provider, None)
-    return ChatClient(served, None, max_attempts=ATTEMPTS)
+    return CheckedModelClient(LangChainChatModel(served), None, max_attempts=ATTEMPTS)
 
 
 @pytest.mark.parametrize("case", as_params(CASES))
@@ -171,7 +176,7 @@ def test_a_failed_call_has_the_code_of_its_cause(case: FailureCase) -> None:
     model = FailingModel(case.error)
 
     with pytest.raises(AppError) as caught:
-        _client(model).structured([("human", "Write.")], Answer, SCHEMA_SAYS_ALL)
+        _client(model).structured([UserMessage("Write.")], Answer, SCHEMA_SAYS_ALL)
 
     assert run_code_of(caught.value) == case.code
     assert model.calls == case.calls
@@ -182,7 +187,7 @@ def test_a_turn_with_tools_fails_with_a_code_too() -> None:
     error = OpenAIContextOverflowError("too long", response=_response(400), body=None)
 
     with pytest.raises(ProviderCallError) as caught:
-        _client(FailingModel(error)).turn([("human", "Search.")], [Answer])
+        _client(FailingModel(error)).turn([UserMessage("Search.")], [Answer])
 
     assert caught.value.code == ErrorCode.CONTEXT_OVERFLOW
 
@@ -208,7 +213,7 @@ def test_an_output_that_ended_early_is_not_used(
     model = AnsweringModel(metadata)
 
     with pytest.raises(AppError) as caught:
-        _client(model, provider).structured([("human", "Write.")], Answer, SCHEMA_SAYS_ALL)
+        _client(model, provider).structured([UserMessage("Write.")], Answer, SCHEMA_SAYS_ALL)
 
     assert (caught.value.code, model.calls) == (code, calls)
 
@@ -220,7 +225,7 @@ def test_an_output_that_ended_early_is_not_used(
 def test_a_complete_output_is_used(provider: ModelProvider, metadata: dict[str, str]) -> None:
     client = _client(AnsweringModel(metadata), provider)
 
-    answer = client.structured([("human", "Write.")], Answer, SCHEMA_SAYS_ALL)
+    answer = client.structured([UserMessage("Write.")], Answer, SCHEMA_SAYS_ALL)
 
     assert answer.text == "Written."
 

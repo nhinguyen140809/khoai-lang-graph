@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
     from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
     from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
-    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
     from khoailanggraph.modules.runs import (
         ExecutionConfig,
@@ -30,7 +29,7 @@ if TYPE_CHECKING:
         RunStore,
     )
     from khoailanggraph.modules.threads import ThreadMessage, ThreadMessageStore
-    from khoailanggraph.modules.usage import SyncCostLedger
+    from khoailanggraph.modules.usage import SyncCostLedger, UsageTotals
     from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.types.aggregate_ids import ThreadId
     from khoailanggraph.shared.types.errors import ErrorCode
@@ -54,7 +53,7 @@ class RunWalk:
     trace: WalkTrace
     config: Mapping[str, object]
     limits: ExecutionConfig
-    run_usage: Usage
+    run_usage: UsageTotals
     # The costs of the user, which each call of the walk adds to, and what they may spend in a
     # month.
     costs: SyncCostLedger

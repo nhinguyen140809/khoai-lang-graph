@@ -2,33 +2,35 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
+from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.model_access import (
-    ChatClient,
-    LlmSettings,
-    ModelClients,
-    ModelProfile,
-    ModelRegistry,
-    load_registry,
+from khoailanggraph.modules.model_access import ModelProfile, ModelRegistry
+from khoailanggraph.modules.model_access.adapters import LlmSettings, load_registry, model_clients
+from khoailanggraph.modules.model_access.application.client import CheckedModelClient
+from khoailanggraph.modules.model_access.infrastructure.factory import ModelFactory, ServedModel
+from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (
+    LangChainChatModel,
 )
-from khoailanggraph.modules.model_access.factory import ModelFactory, ServedModel
-from khoailanggraph.modules.model_access.providers import (
+from khoailanggraph.modules.model_access.infrastructure.providers import (
     AnthropicModelProvider,
     OpenAIModelProvider,
 )
+from khoailanggraph.shared.agents.chat_messages import UserMessage
+from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.settings import env_value
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_id import ModelId
-from support.fake_llm import FakeChatModel
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from langchain_core.language_models.chat_models import BaseChatModel
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
@@ -47,10 +49,10 @@ def _profile(
 
 LISTED = ModelRegistry(
     default_model=ModelId("openai:gpt-4.1"),
-    allowlist=[
+    allowlist=(
         _profile("gemini:gemini-2.5-flash", base_url=GEMINI_URL, api_key_env="TEST_GEMINI_KEY"),
         _profile("openai:gpt-4.1"),
-    ],
+    ),
 )
 
 
@@ -103,7 +105,7 @@ def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_pa
     file = tmp_path / "models.yaml"
     file.write_text("defaults:\n  model: openai:from-this-file\n", encoding="utf-8")
     settings = LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
-    clients = ModelClients(load_registry(settings), settings)
+    clients = model_clients(load_registry(settings), settings)
 
     assert clients.of_role(AgentRole("analyst")).model_id == "openai:from-this-file"
     assert (
@@ -215,16 +217,43 @@ def test_a_model_priced_as_one_that_is_not_published_is_an_error(tmp_path: Path)
 def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
     profile: ModelProfile | None, options: dict[str, str]
 ) -> None:
+    chat = _OptionsKept()
     served = ServedModel(
-        ModelId("openai:m"), FakeChatModel(demo=None), OpenAIModelProvider(), profile
+        ModelId("openai:m"), cast("BaseChatModel", chat), OpenAIModelProvider(), profile
     )
+    client = CheckedModelClient(LangChainChatModel(served), None, max_attempts=1)
 
-    assert ChatClient(served, None, max_attempts=1).options_without_reasoning == options
+    client.turn([UserMessage("Grade.")], [_Grade], ReasoningMode.OFF)
+    without = chat.options
+    client.turn([UserMessage("Grade.")], [_Grade])
+
+    assert (without, chat.options) == (options, {})
+
+
+class _Grade(BaseModel):
+    """A tool that the model may call."""
+
+    grade: int
+
+
+class _OptionsKept:
+    """A chat model that keeps the options that its tools were bound with, and answers at once."""
+
+    def __init__(self) -> None:
+        self.options: dict[str, object] = {}
+
+    def bind_tools(self, _tools: object, **options: object) -> _OptionsKept:
+        self.options = options
+        return self
+
+    def invoke(self, _messages: object, config: object = None) -> AIMessage:
+        del config
+        return AIMessage("Done.")
 
 
 def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:
     profile = ModelProfile(id=ModelId("a:own"), label="own", context_window=1000, chars_per_token=2)
-    built = ModelRegistry(default_model=ModelId("a:own"), chars_per_token=4, allowlist=[profile])
+    built = ModelRegistry(default_model=ModelId("a:own"), chars_per_token=4, allowlist=(profile,))
 
     assert built.token_estimator(ModelId("a:own")).chars_per_token == 2
     assert built.token_estimator(ModelId("a:not-listed")).chars_per_token == 4

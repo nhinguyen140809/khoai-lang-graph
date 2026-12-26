@@ -32,10 +32,7 @@ from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.composition.document_search import make_document_search
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.model_access import (
-    ModelClients,
-    load_registry,
-)
+from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
 from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
     HEARD,
@@ -44,11 +41,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
     best_first,
     voices_of,
 )
+from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
-    from langchain_core.messages import AIMessage, BaseMessage
-
+    from khoailanggraph.modules.model_access import ModelClients
+    from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
     from khoailanggraph.shared.search.contract import SearchHit
 
 TOPICS = Path(__file__).parent.parent / "evals" / "search_topics.json"
@@ -98,8 +96,8 @@ def ask(topics: list[Topic]) -> list[Answer]:
 def grade(answers: list[Answer], clients: ModelClients) -> list[Answer]:
     model = clients.of_role("corpus_builder")
 
-    def chat(messages: list[BaseMessage]) -> AIMessage:
-        return model.turn(messages, [PageLabels], model.options_without_reasoning)
+    def chat(messages: list[ChatMessage]) -> AssistantMessage:
+        return model.turn(messages, [PageLabels], ReasoningMode.OFF)
 
     limits = get_settings().agents
 
@@ -210,7 +208,7 @@ def main() -> None:
         save(answers, options.save)
     report(answers)
     if options.grade:
-        answers = grade(answers, ModelClients(load_registry(settings), settings))
+        answers = grade(answers, model_clients(load_registry(settings), settings))
         save(answers, options.save)
     if any(answer["voices"] for answer in answers):
         report_voices(answers)

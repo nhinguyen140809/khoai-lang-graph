@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pytest
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, Field
 
+from khoailanggraph.shared.agents.chat_messages import (
+    AssistantMessage,
+    ChatMessage,
+    ToolCall,
+    ToolResult,
+    UnreadableToolCall,
+    UserMessage,
+)
 from khoailanggraph.shared.agents.loop import (
     AgentLoop,
     HandInWords,
@@ -50,11 +57,11 @@ class Submit(BaseModel):
 class Script:
     """A model that answers with the given messages in turn, and keeps what it was sent."""
 
-    def __init__(self, *replies: AIMessage) -> None:
+    def __init__(self, *replies: AssistantMessage) -> None:
         self.replies = list(replies)
-        self.read: list[list[BaseMessage]] = []
+        self.read: list[list[ChatMessage]] = []
 
-    def __call__(self, messages: list[BaseMessage]) -> AIMessage:
+    def __call__(self, messages: list[ChatMessage]) -> AssistantMessage:
         self.read.append(list(messages))
         return self.replies.pop(0)
 
@@ -86,35 +93,39 @@ class Desk:
         return [Tool(Submit, self.submit, ends_loop=True), Tool(Look, self.look)]
 
 
-def _look(word: str, call_id: str = "1") -> dict[str, Any]:
-    return {"name": "Look", "args": {"word": word}, "id": call_id}
+def _look(word: str, call_id: str = "1") -> ToolCall:
+    return ToolCall(call_id, "Look", {"word": word})
 
 
-def _submit(text: str, call_id: str = "9") -> dict[str, Any]:
-    return {"name": "Submit", "args": {"text": text}, "id": call_id}
+def _submit(text: str, call_id: str = "9") -> ToolCall:
+    return ToolCall(call_id, "Submit", {"text": text})
 
 
-def _calls(*calls: dict[str, Any]) -> AIMessage:
-    return AIMessage(content="", tool_calls=list(calls))
+def _calls(*calls: ToolCall) -> AssistantMessage:
+    return AssistantMessage(text="", tool_calls=calls)
 
 
-def _start() -> list[BaseMessage]:
-    return [HumanMessage("start")]
+def _answer(text: str) -> AssistantMessage:
+    return AssistantMessage(text=text)
 
 
-def _results(messages: list[BaseMessage]) -> list[tuple[str, str, str]]:
+def _start() -> list[ChatMessage]:
+    return [UserMessage("start")]
+
+
+def _results(messages: list[ChatMessage]) -> list[tuple[str, str, str]]:
     """Each result as `(call id, status, text)`; the text of an error is `code: message`."""
     return [
-        (message.tool_call_id, message.status, _text_of(message))
+        (message.call_id, "error" if message.failed else "success", _text_of(message))
         for message in messages
-        if isinstance(message, ToolMessage)
+        if isinstance(message, ToolResult)
     ]
 
 
-def _text_of(result: ToolMessage) -> str:
-    if result.status == "success":
-        return str(result.content)
-    error = json.loads(str(result.content))["error"]
+def _text_of(result: ToolResult) -> str:
+    if not result.failed:
+        return result.text
+    error = json.loads(result.text)["error"]
     return f"{error['code']}: {error['message']}"
 
 
@@ -125,12 +136,12 @@ def _look_only(desk: Desk) -> list[LoopTool]:
 def test_the_model_reads_each_result_and_ends_the_loop_by_answering() -> None:
     desk, messages = Desk(), _start()
     both = _calls(_look("cd", "2"), _look("ef", "3"))
-    chat = Script(_calls(_look("ab")), both, AIMessage("Done."))
+    chat = Script(_calls(_look("ab")), both, _answer("Done."))
 
     outcome = AgentLoop(chat, _look_only(desk), ENOUGH, WORDS).run(messages)
 
     assert outcome == LoopOutcome(StopReason.ANSWERED, turns=3, tool_calls=3, answer="Done.")
-    assert messages[-1] == AIMessage("Done.")
+    assert messages[-1] == _answer("Done.")
     assert desk.calls == ["look ab", "look cd", "look ef"]
     assert _results(messages) == [
         ("1", "success", "about ab"),
@@ -140,7 +151,7 @@ def test_the_model_reads_each_result_and_ends_the_loop_by_answering() -> None:
 
 
 def test_a_conversation_only_grows() -> None:
-    chat = Script(_calls(_look("ab")), _calls(_look("cd", "2")), AIMessage("Done."))
+    chat = Script(_calls(_look("ab")), _calls(_look("cd", "2")), _answer("Done."))
 
     AgentLoop(chat, _look_only(Desk()), ENOUGH, WORDS).run(_start())
 
@@ -148,9 +159,8 @@ def test_a_conversation_only_grows() -> None:
         assert later[: len(earlier)] == earlier
 
 
-def _invalid(call_id: str = "1") -> AIMessage:
-    call = {"name": "Look", "args": "{", "id": call_id, "error": None, "type": "invalid_tool_call"}
-    return AIMessage.model_validate({"content": "", "invalid_tool_calls": [call]})
+def _invalid(call_id: str = "1") -> AssistantMessage:
+    return AssistantMessage(text="", unreadable_tool_calls=(UnreadableToolCall(call_id, None),))
 
 
 @pytest.mark.parametrize(
@@ -161,17 +171,17 @@ def _invalid(call_id: str = "1") -> AIMessage:
             "invalid_argument: refused word: String should have at least 2 characters",
             1,
         ),
-        (_calls({"name": "Guess", "args": {}, "id": "1"}), "not_found: use Look", 1),
+        (_calls(ToolCall("1", "Guess", {})), "not_found: use Look", 1),
         (_invalid(), "invalid_argument: refused : the arguments are not valid JSON", 1),
         (_calls(_look("missing")), "not_found: nothing has that name", 2),
     ],
     ids=["breaks the schema", "no such tool", "not JSON", "the tool cannot do it"],
 )
 def test_the_model_gets_its_error_back_and_goes_on(
-    wrong: AIMessage, text: str, calls_made: int
+    wrong: AssistantMessage, text: str, calls_made: int
 ) -> None:
     desk, messages = Desk(), _start()
-    chat = Script(wrong, _calls(_look("ab", "2")), AIMessage("Done."))
+    chat = Script(wrong, _calls(_look("ab", "2")), _answer("Done."))
 
     outcome = AgentLoop(chat, _look_only(desk), ENOUGH, WORDS).run(messages)
 
@@ -181,14 +191,14 @@ def test_the_model_gets_its_error_back_and_goes_on(
 
 def test_a_wrong_call_does_not_stop_the_next_one_of_the_same_message() -> None:
     desk, messages = Desk(), _start()
-    chat = Script(_calls(_look("a"), _look("missing", "2"), _look("cd", "3")), AIMessage("Done."))
+    chat = Script(_calls(_look("a"), _look("missing", "2"), _look("cd", "3")), _answer("Done."))
 
     AgentLoop(chat, _look_only(desk), ENOUGH, WORDS).run(messages)
 
     assert [status for _, status, _ in _results(messages)] == ["error", "error", "success"]
 
 
-def _fail(_messages: list[BaseMessage]) -> AIMessage:
+def _fail(_messages: list[ChatMessage]) -> AssistantMessage:
     msg = "the run was cancelled"
     raise RuntimeError(msg)
 
@@ -199,7 +209,7 @@ def _fail(_messages: list[BaseMessage]) -> AIMessage:
     ids=["in a tool", "in the call of the model"],
 )
 def test_an_error_that_is_not_of_the_model_ends_the_loop(
-    chat: Callable[[list[BaseMessage]], AIMessage], error: type[Exception]
+    chat: Callable[[list[ChatMessage]], AssistantMessage], error: type[Exception]
 ) -> None:
     with pytest.raises(error):
         AgentLoop(chat, _look_only(Desk()), ENOUGH, WORDS).run(_start())
@@ -241,7 +251,7 @@ def test_the_model_is_told_before_its_last_turn() -> None:
 
     AgentLoop(chat, Desk().tools(), LoopLimits(2, 10), words).run(_start())
 
-    assert [HumanMessage("hand it in now") in read for read in chat.read] == [False, True]
+    assert [UserMessage("hand it in now") in read for read in chat.read] == [False, True]
 
 
 def test_calls_over_the_limit_get_an_error_result_and_the_loop_ends() -> None:
@@ -315,7 +325,7 @@ def test_a_loop_that_can_be_ended_by_a_tool_needs_the_words_of_a_refused_work() 
 
 
 def test_every_call_of_a_tool_is_traced_with_what_the_model_read() -> None:
-    chat = Script(_calls(_look("ab"), {"name": "Guess", "args": {}, "id": "2"}), AIMessage("Done."))
+    chat = Script(_calls(_look("ab"), ToolCall("2", "Guess", {})), _answer("Done."))
 
     with kept_spans() as spans:
         AgentLoop(chat, _look_only(Desk()), ENOUGH, WORDS).run(_start())
@@ -332,11 +342,11 @@ def test_every_call_of_a_tool_is_traced_with_what_the_model_read() -> None:
 
 def test_an_error_carries_the_hint_of_the_tool() -> None:
     messages = _start()
-    chat = Script(_calls(_look("missing")), AIMessage("Done."))
+    chat = Script(_calls(_look("missing")), _answer("Done."))
 
     AgentLoop(chat, _look_only(Desk()), ENOUGH, WORDS).run(messages)
 
-    (result,) = [message for message in messages if isinstance(message, ToolMessage)]
-    assert json.loads(str(result.content)) == {
+    (result,) = [message for message in messages if isinstance(message, ToolResult)]
+    assert json.loads(result.text) == {
         "error": {"code": "not_found", "message": "nothing has that name", "hint": "list the words"}
     }

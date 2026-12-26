@@ -19,9 +19,15 @@ from functools import partial
 from typing import TYPE_CHECKING, Protocol
 
 import structlog
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, ValidationError
 
+from khoailanggraph.shared.agents.chat_messages import (
+    AssistantMessage,
+    ChatMessage,
+    ToolCall,
+    ToolResult,
+    UserMessage,
+)
 from khoailanggraph.shared.agents.validation_issues import issues_of
 from khoailanggraph.shared.observability.genai import tool_call
 from khoailanggraph.shared.types.validation_issue import ValidationIssue
@@ -29,16 +35,12 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from langchain_core.messages import ToolCall
-
 logger = structlog.get_logger(__name__)
 
-# The status of the result of a call that failed.
-FAILED = "error"
 NO_HAND_IN_WORDS = "a loop with a tool that ends it needs the words of a refused hand-in"
 
 # Asks the model, which may call the tools, for the next message of the conversation.
-type Chat = Callable[[list[BaseMessage]], AIMessage]
+type Chat = Callable[[list[ChatMessage]], AssistantMessage]
 
 
 class ToolErrorCode(StrEnum):
@@ -194,7 +196,7 @@ class AgentLoop:
         self._limits = limits
         self._words = words
 
-    def run(self, messages: list[BaseMessage]) -> LoopOutcome:
+    def run(self, messages: list[ChatMessage]) -> LoopOutcome:
         """Go on from `messages`, to which the calls of the model and their results are added."""
         outcome = self._run(messages)
         logger.info(
@@ -205,14 +207,14 @@ class AgentLoop:
         )
         return outcome
 
-    def _run(self, messages: list[BaseMessage]) -> LoopOutcome:
+    def _run(self, messages: list[ChatMessage]) -> LoopOutcome:
         calls_made = 0
         for turn in range(1, self._limits.max_turns + 1):
             if turn == self._limits.max_turns and self._words.last_turn is not None:
-                messages.append(HumanMessage(self._words.last_turn))
+                messages.append(UserMessage(self._words.last_turn))
             reply = self._chat(messages)
             messages.append(reply)
-            if not reply.tool_calls and not reply.invalid_tool_calls:
+            if not reply.tool_calls and not reply.unreadable_tool_calls:
                 return LoopOutcome(StopReason.ANSWERED, turn, calls_made, answer=reply.text)
             batch = _Batch(self._tools, self._words, self._limits.max_tool_calls - calls_made)
             messages.extend(batch.results_of(reply))
@@ -237,77 +239,77 @@ class _Batch:
         # A call failed in a way that the model can correct.
         self._has_errors = False
 
-    def results_of(self, reply: AIMessage) -> list[ToolMessage]:
+    def results_of(self, reply: AssistantMessage) -> list[ToolResult]:
         """The result of each call; every call has one, since providers refuse a conversation in
         which a call has none."""
         unreadable = [
-            self._error(call["id"], self._refusal([_unreadable(call["error"])]))
-            for call in reply.invalid_tool_calls
+            self._error(call.id, self._refusal([_unreadable(call.error)])).result
+            for call in reply.unreadable_tool_calls
         ]
-        in_order = sorted(reply.tool_calls, key=lambda call: self._ends_loop(call["name"]))
+        in_order = sorted(reply.tool_calls, key=lambda call: self._ends_loop(call.name))
         return [*unreadable, *(self._traced(call) for call in in_order)]
 
     def _ends_loop(self, name: str) -> bool:
         return name in self._tools and self._tools[name].ends_loop
 
-    def _traced(self, call: ToolCall) -> ToolMessage:
-        with tool_call(call["name"], call["args"]) as traced:
-            result = self._run(call)
-            traced.result(result.content)
-            if result.status == FAILED:
-                traced.set({"error.type": str(result.artifact)})
-            return result
+    def _traced(self, call: ToolCall) -> ToolResult:
+        with tool_call(call.name, call.arguments) as traced:
+            outcome = self._run(call)
+            traced.result(outcome.result.text)
+            if outcome.error_code is not None:
+                traced.set({"error.type": str(outcome.error_code)})
+            return outcome.result
 
-    def _run(self, call: ToolCall) -> ToolMessage:
-        tool = self._tools.get(call["name"])
+    def _run(self, call: ToolCall) -> _CallOutcome:
+        tool = self._tools.get(call.name)
         if tool is None:
             unknown = ToolError(
                 ToolErrorCode.NOT_FOUND, self._words.unknown_tool(list(self._tools))
             )
-            return self._error(call["id"], unknown)
+            return self._error(call.id, unknown)
         if tool.ends_loop:
             return self._hand_in(call, tool)
         if self.calls_made >= self._calls_left:
             # Not an error of the call: it would be right with calls left.
             spent = ToolError(ToolErrorCode.LIMIT_REACHED, self._words.no_calls_left)
-            return _failed(call["id"], spent)
+            return _failed(call.id, spent)
         return self._use(call, tool)
 
-    def _use(self, call: ToolCall, tool: LoopTool) -> ToolMessage:
+    def _use(self, call: ToolCall, tool: LoopTool) -> _CallOutcome:
         try:
-            prepared = tool.prepare(call["args"])
+            prepared = tool.prepare(call.arguments)
         except ValidationError as error:
-            return self._error(call["id"], self._refusal(issues_of(error)))
+            return self._error(call.id, self._refusal(issues_of(error)))
         self.calls_made += 1
         try:
-            return _result(call["id"], prepared.run())
+            return _done(call.id, prepared.run())
         except ToolError as error:
-            return self._error(call["id"], error)
+            return self._error(call.id, error)
 
-    def _hand_in(self, call: ToolCall, tool: LoopTool) -> ToolMessage:
+    def _hand_in(self, call: ToolCall, tool: LoopTool) -> _CallOutcome:
         """The work is taken once, and only when every other call of the message worked."""
         words = self._words.hand_in
         if words is None:
             raise ValueError(NO_HAND_IN_WORDS)
         if self.handed_in is not None:
-            return _failed(call["id"], ToolError(ToolErrorCode.RULE_VIOLATION, words.again))
+            return _failed(call.id, ToolError(ToolErrorCode.RULE_VIOLATION, words.again))
         if self._has_errors:
-            return _failed(call["id"], ToolError(ToolErrorCode.RULE_VIOLATION, words.after_errors))
+            return _failed(call.id, ToolError(ToolErrorCode.RULE_VIOLATION, words.after_errors))
         try:
-            prepared = tool.prepare(call["args"])
+            prepared = tool.prepare(call.arguments)
         except ValidationError as error:
-            return self._error(call["id"], self._refusal(issues_of(error)))
+            return self._error(call.id, self._refusal(issues_of(error)))
         try:
             text = prepared.run()
         except ToolError as error:
-            return self._error(call["id"], error)
+            return self._error(call.id, error)
         self.handed_in = prepared.args
-        return _result(call["id"], text)
+        return _done(call.id, text)
 
     def _refusal(self, issues: Sequence[ValidationIssue]) -> ToolError:
         return ToolError(ToolErrorCode.INVALID_ARGUMENT, self._words.refused(issues))
 
-    def _error(self, call_id: str | None, error: ToolError) -> ToolMessage:
+    def _error(self, call_id: str, error: ToolError) -> _CallOutcome:
         """A failure that the model can correct in its next calls."""
         self._has_errors = True
         return _failed(call_id, error)
@@ -317,13 +319,20 @@ def _unreadable(error: str | None) -> ValidationIssue:
     return ValidationIssue(reason=error or "the arguments are not valid JSON")
 
 
-def _result(call_id: str | None, text: str) -> ToolMessage:
-    return ToolMessage(content=text, tool_call_id=call_id or "", status="success")
+@dataclass(frozen=True)
+class _CallOutcome:
+    """The result of a call for the model, and the code of its failure for the trace."""
+
+    result: ToolResult
+    error_code: ToolErrorCode | None = None
 
 
-def _failed(call_id: str | None, error: ToolError) -> ToolMessage:
-    """The result of a failed call. The code is also kept as the artifact of the message, which
-    the model does not read, for the trace."""
+def _done(call_id: str, text: str) -> _CallOutcome:
+    return _CallOutcome(ToolResult(call_id=call_id, text=text))
+
+
+def _failed(call_id: str, error: ToolError) -> _CallOutcome:
+    """The result of a failed call, and its code for the trace."""
     fields = {"code": error.code, "message": error.message, "hint": error.hint}
     text = json.dumps({"error": {name: value for name, value in fields.items() if value}})
-    return ToolMessage(content=text, tool_call_id=call_id or "", status=FAILED, artifact=error.code)
+    return _CallOutcome(ToolResult(call_id=call_id, text=text, failed=True), error.code)

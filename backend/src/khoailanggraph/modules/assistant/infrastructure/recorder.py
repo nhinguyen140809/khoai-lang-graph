@@ -51,7 +51,6 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision
     from khoailanggraph.modules.assistant.infrastructure.service import AssistantOutcome
     from khoailanggraph.modules.assistant.infrastructure.tools import ReadLog
-    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.shared.types.aggregate_ids import UserId
@@ -264,14 +263,14 @@ def _begin_again(sync: Session, run_id: RunId, reason: str, now: datetime) -> UU
     return None if lost is None else lost.id
 
 
-async def record_cost(session: AsyncSession, run: Run, model_id: str, usage: Usage) -> None:
+async def record_cost(session: AsyncSession, run: Run, model_id: str, usage: UsageTotals) -> None:
     """Keep the model of the step, and in the ledger of the usage what its calls cost since the
     last time: `usage` is what the step has cost until now. Both are written in the transaction of
     the caller."""
     await session.run_sync(_record_cost, run.id, model_id, usage)
 
 
-def _record_cost(sync: Session, run_id: RunId, model_id: str, usage: Usage) -> None:
+def _record_cost(sync: Session, run_id: RunId, model_id: str, usage: UsageTotals) -> None:
     recording = _Recording(sync)
     run = recording.read(run_id)
     step = recording.step
@@ -280,8 +279,7 @@ def _record_cost(sync: Session, run_id: RunId, model_id: str, usage: Usage) -> N
     step.record_calls(model_id or None, step.llm_calls)
     recording.steps.save(step)
     ledger = sync_cost_ledger(sync)
-    total = UsageTotals(**usage)
-    added = total.minus(ledger.usage_of_sources([step.id]).get(step.id, UsageTotals()))
+    added = usage.minus(ledger.usage_of_sources([step.id]).get(step.id, UsageTotals()))
     if not added.is_zero():
         ledger.record(
             CostEntry(

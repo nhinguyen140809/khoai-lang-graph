@@ -217,7 +217,7 @@ module = [
     "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.modules.artifacts.domain.content.registry",
     "khoailanggraph.modules.artifacts.domain.content_rules",
-    "khoailanggraph.modules.model_access.registry",
+    "khoailanggraph.modules.model_access.infrastructure.registry_file",
 ]
 disallow_any_explicit = false
 
@@ -290,6 +290,7 @@ containers = [
     "khoailanggraph.modules.trace_links",
     "khoailanggraph.modules.exports",
     "khoailanggraph.modules.usage",
+    "khoailanggraph.modules.model_access",
 ]
 layers = ["infrastructure", "application", "domain"]
 
@@ -750,9 +751,9 @@ forbidden_modules = [
 ]
 allow_indirect_imports = true
 ignore_imports = [
-    "khoailanggraph.modules.model_access.providers.openai -> langchain_openai",
-    "khoailanggraph.modules.model_access.providers.openai -> openai",
-    "khoailanggraph.modules.model_access.providers.anthropic -> langchain_anthropic",
+    "khoailanggraph.modules.model_access.infrastructure.providers.openai -> langchain_openai",
+    "khoailanggraph.modules.model_access.infrastructure.providers.openai -> openai",
+    "khoailanggraph.modules.model_access.infrastructure.providers.anthropic -> langchain_anthropic",
     # The optional provider of the decision layer, created where the decision is taken.
     "khoailanggraph.modules.workflow.requirements_engineering.jev_decision_model -> typesafe_sdk",
 ]
@@ -768,23 +769,21 @@ source_modules = [
     "khoailanggraph.main",
     "khoailanggraph.worker",
 ]
-forbidden_modules = ["khoailanggraph.modules.model_access.factory", "khoailanggraph.modules.model_access.providers"]
+forbidden_modules = [
+    "khoailanggraph.modules.model_access.infrastructure.factory",
+    "khoailanggraph.modules.model_access.infrastructure.providers",
+]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "Only the workflow, the agent loop and the model access import LangChain"
+# The callers of a model speak in the messages of the app (`shared/agents/chat_messages.py`); the
+# model access translates them to those of LangChain.
+name = "Only the model access imports LangChain"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["langchain_core"]
 allow_indirect_imports = true
-ignore_imports = [
-    "khoailanggraph.modules.workflow.** -> langchain_core",
-    "khoailanggraph.modules.model_access.** -> langchain_core",
-    # The loop and the interface of a model client speak in the messages of LangChain, whichever
-    # provider answers.
-    "khoailanggraph.shared.agents.loop -> langchain_core",
-    "khoailanggraph.shared.agents.model_client -> langchain_core",
-]
+ignore_imports = ["khoailanggraph.modules.model_access.** -> langchain_core"]
 
 [[tool.importlinter.contracts]]
 name = "Only the HTTP layer imports the web framework"
@@ -919,14 +918,9 @@ allow_indirect_imports = true
 name = "Only the model access module and the composition roots import the inside of the model access"
 type = "protected"
 protected_modules = [
-    "khoailanggraph.modules.model_access.client",
-    "khoailanggraph.modules.model_access.factory",
-    "khoailanggraph.modules.model_access.failures",
-    "khoailanggraph.modules.model_access.messages",
-    "khoailanggraph.modules.model_access.providers",
-    "khoailanggraph.modules.model_access.registry",
-    "khoailanggraph.modules.model_access.tracing",
-    "khoailanggraph.modules.model_access.usage",
+    "khoailanggraph.modules.model_access.domain",
+    "khoailanggraph.modules.model_access.application",
+    "khoailanggraph.modules.model_access.infrastructure",
 ]
 allowed_importers = [
     "khoailanggraph.modules.model_access",

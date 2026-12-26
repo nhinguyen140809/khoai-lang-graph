@@ -6,14 +6,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.model_access import ModelClients
+from khoailanggraph.modules.model_access.adapters import model_clients
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from khoailanggraph.modules.assistant.adapters import AssistantSettings
     from khoailanggraph.modules.execution.infrastructure.run_elements import RunElementFactory
-    from khoailanggraph.modules.model_access import LlmSettings, ModelRegistry
+    from khoailanggraph.modules.model_access import ModelClients, ModelRegistry
+    from khoailanggraph.modules.model_access.adapters import LlmSettings
     from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import AgentSettings
@@ -34,7 +35,7 @@ class RunJobDependencies:
 
     def model_clients(self) -> ModelClients:
         """The clients of the models for one run, which builds each of its models once."""
-        return ModelClients(self.registry, self.llm)
+        return model_clients(self.registry, self.llm)
 
 
 @dataclass(frozen=True)
@@ -50,4 +51,4 @@ class ReplyJobDependencies:
 
     def model_clients(self) -> ModelClients:
         """The clients of the models for one reply, which builds each of its models once."""
-        return ModelClients(self.registry, self.llm)
+        return model_clients(self.registry, self.llm)

@@ -15,7 +15,6 @@ from functools import partial
 from importlib import resources
 from typing import TYPE_CHECKING, Any, Literal
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, create_model
 
 from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
@@ -29,6 +28,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
     best_first,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.search_report import report_of
+from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
 from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords, Tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.prompt_files import fill, load_text
@@ -152,7 +152,7 @@ def kind_lines() -> str:
 
 def task_messages(
     intent: str, plan: str, target: int, *, held: str = "", request: str = ""
-) -> list[BaseMessage]:
+) -> list[ChatMessage]:
     """The first messages of the search conversation. `held` lists the documents that the project
     has, when there are any, and `request` is what the user asked since they were found."""
     task = fill(SEARCH_TASK, {"kinds": kind_lines(), "target": str(target)})
@@ -160,7 +160,7 @@ def task_messages(
     if held:
         follow_up = fill(FOLLOW_UP, {"held": held, "request": request or "(nothing)"})
         brief = f"{brief}\n\n{follow_up}"
-    return [SystemMessage(content=task), HumanMessage(content=brief)]
+    return [SystemMessage(task), UserMessage(brief)]
 
 
 def _options_of(call: SearchWebArguments) -> SearchOptions:
@@ -214,7 +214,7 @@ class SearchSetup:
     grade: Grade | None = None
 
 
-def run_search_loop(chat: Chat, setup: SearchSetup, messages: list[BaseMessage]) -> list[SearchHit]:
+def run_search_loop(chat: Chat, setup: SearchSetup, messages: list[ChatMessage]) -> list[SearchHit]:
     """Let the agent search until it stops, and return every distinct page it found, those in which
     the people of the study speak first.
 
