@@ -17,6 +17,10 @@ class ItemDirectory(Protocol):
         """The item; None when it does not exist or was deleted."""
         ...
 
+    async def item_live_or_deleted(self, item_id: ItemId) -> ItemEntry | None:
+        """The item, deleted or not; None when it never existed."""
+        ...
+
     async def live_artifact(self, artifact_id: ArtifactId) -> ArtifactEntry | None:
         """The artifact; None when it does not exist or was deleted."""
         ...

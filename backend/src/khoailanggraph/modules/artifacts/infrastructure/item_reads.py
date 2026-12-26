@@ -39,6 +39,11 @@ class SqlItemDirectory(ItemDirectory, ItemAccess):
         row = await self._session.get(ArtifactItemRow, item_id)
         return None if row is None or row.deleted_at is not None else item_entry(row)
 
+    async def item_live_or_deleted(self, item_id: ItemId) -> ItemEntry | None:
+        """The item, deleted or not; None when it never existed."""
+        row = await self._session.get(ArtifactItemRow, item_id)
+        return None if row is None else item_entry(row)
+
     async def live_items_of_project(self, project_id: ProjectId) -> list[ItemEntry]:
         """The live items of a project, by key."""
         rows = await self._session.scalars(
