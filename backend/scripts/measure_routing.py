@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
+from khoailanggraph.modules.workflow import ThreadMessages
 from khoailanggraph.modules.workflow.requirements_graph.context.project_holdings import (
     ProjectHoldings,
 )
@@ -91,7 +92,7 @@ def choose(router: ModelClient, request: Request, project: ProjectHoldings) -> C
             messages="\n".join(
                 f"{index}. {message}" for index, message in enumerate(request.messages, start=1)
             ),
-            history="\n".join(request.history),
+            thread=ThreadMessages(history=request.history),
             output_language=OUTPUT_LANGUAGE,
         )
     except Exception as error:  # noqa: BLE001 - the report shows it

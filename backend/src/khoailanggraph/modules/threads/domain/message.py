@@ -104,12 +104,12 @@ class ThreadMessage:
     commands: tuple[MessageCommand, ...]
     created_at: datetime
 
-    def history_line(self, max_chars: int) -> str:
-        """The message on one line as a model reads the earlier messages: who wrote it, then the
-        start of its text."""
+    def history_line(self) -> str:
+        """The message on one line as a model reads the earlier messages: who wrote it, then its
+        text with the line breaks and runs of spaces as single spaces."""
         who = (
             MessageAuthor.USER
             if self.author == MessageAuthor.USER
             else f"agent ({self.agent_role or 'workflow'})"
         )
-        return f"{who}: {' '.join(self.content.split())[:max_chars]}"
+        return f"{who}: {' '.join(self.content.split())}"

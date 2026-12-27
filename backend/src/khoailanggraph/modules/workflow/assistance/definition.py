@@ -13,10 +13,12 @@ from dataclasses import dataclass
 from importlib import resources
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.definition.role_conversations import role_conversation_of
 from khoailanggraph.shared.files.package_files import package_file_bytes
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.domain.role_conversation import RoleConversation
     from khoailanggraph.shared.types.open_types import JsonDocument
 
 # The package of the assistance, whose folders hold its definition and its prompts.
@@ -69,6 +71,13 @@ def tool_named(key: str) -> AssistanceTool | None:
 def tools() -> dict[str, JsonDocument]:
     """The tools of the definition, keyed by tool."""
     return {str(entry["key"]): entry for entry in DEFINITION["tools"]}
+
+
+def conversation() -> RoleConversation:
+    """The conversation of the one agent role: the thread, and when its older messages are summed
+    up."""
+    (entry,) = DEFINITION["agent_roles"]
+    return role_conversation_of(entry["conversation"])
 
 
 def prompt_version(role: AgentRole) -> int:

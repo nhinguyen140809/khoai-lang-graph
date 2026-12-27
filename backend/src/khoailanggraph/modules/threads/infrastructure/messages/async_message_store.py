@@ -61,10 +61,12 @@ class AsyncSqlThreadMessageReads(AsyncThreadMessageReads):
         rows, next_cursor = await fetch_page(self._db, statement, cursor=cursor, limit=limit)
         return [message_of(row) for row in rows], next_cursor
 
-    async def latest_messages(self, thread_id: ThreadId, count: int) -> list[ThreadMessage]:
+    async def messages_after(
+        self, thread_id: ThreadId, after: MessageId | None
+    ) -> list[ThreadMessage]:
         """See the port."""
         return await self._db.run_sync(
-            lambda session: SqlThreadMessageReads(session).latest_messages(thread_id, count)
+            lambda session: SqlThreadMessageReads(session).messages_after(thread_id, after)
         )
 
     async def pending_messages(self, thread_id: ThreadId) -> list[ThreadMessage]:

@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 # What a user writes to the run, and what anyone writes about an item.
-USER_MESSAGES = frozenset({"messages", "history", "message"})
+USER_MESSAGES = frozenset({"messages", "history_summary", "history", "message"})
 COMMENTS = frozenset({"comments"})
 
 _FIXED = SectionRule(Stability.FIXED)
@@ -141,7 +141,7 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
             _recipe(
                 agent_roles.INTENT_ROUTER,
                 _CHOICES,
-                ("project",),
+                ("project", "history_summary"),
                 ("specification", "backlog", "history", "messages", "missing_keys"),
             ),
         )

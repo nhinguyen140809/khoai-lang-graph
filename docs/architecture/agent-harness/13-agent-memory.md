@@ -154,6 +154,9 @@ Quy tắc chung ([context design](04-context-design.md) mục 9A.2): không tóm
 - Bản tóm tắt của thread dùng chung cho assistant và intent_router, vì cả hai đọc cùng thread.
 - Bản tóm tắt nằm ở phần `SLOW` của context (ít đổi), phần đuôi ở phần `STEP`, nên prefix giữ được cache giữa các lượt cho tới lần tóm tắt sau.
 - Lần gọi tóm tắt chạy sau khi assistant đã trả lời, không làm người dùng chờ; nếu chưa xong mà có lượt mới, lượt đó dùng bản tóm tắt cũ và phần đuôi dài hơn.
+- Luật tóm tắt khai báo ở role `assistant` của workflow `assistance`, trong `conversation` với `kind: thread`. intent_router chỉ đọc bản tóm tắt đó cùng các message sau nó, không khai báo `conversation`, vì role có `conversation` không để lại recap và router vẫn cần recap của mình.
+- Sau mỗi lượt của assistant (trả lời ngay hoặc chuyển sang workflow), một job `summarize_thread` đưa bản tóm tắt lên mới. Khi chạy bằng worker, job được ghi vào outbox trong cùng transaction với lượt trả lời; khi chạy trong process API, job chạy sau commit. Worker giới hạn số job này chạy cùng lúc bằng `worker.max_concurrent.thread_summaries`.
+- Chi phí của lần gọi tóm tắt ghi vào sổ chi phí với nguồn `memory_summary` và id của bản tóm tắt, tính cho người dùng đã gửi message, vì lần gọi này không thuộc step nào.
 
 ## 7. Lưu trữ, safe point và chạy tiếp
 

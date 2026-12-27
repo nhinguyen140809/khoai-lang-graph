@@ -46,6 +46,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     safe_reading_node,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.kernel.directive_item_role import DirectiveItemRole
 from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
@@ -96,10 +97,11 @@ def ask_router(
     holdings: ProjectHoldings,
     *,
     messages: str,
-    history: str,
+    thread: ThreadMessages,
     output_language: str,
 ) -> IntentDirectiveOutput:
-    """The step that the router chooses for the messages, from what the project holds."""
+    """The step that the router chooses for the messages, from what the project holds and what
+    came before them in `thread`."""
     return ask_model(
         roles.INTENT_ROUTER,
         client,
@@ -107,7 +109,8 @@ def ask_router(
         {
             "output_language": output_language,
             "messages": messages,
-            "history": history or "(none)",
+            "history_summary": thread.history_summary or EMPTY_INPUT,
+            "history": "\n".join(thread.history) or EMPTY_INPUT,
             **holdings.prompt_inputs(messages),
         },
         SCHEMA_SAYS_ALL,
@@ -159,7 +162,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         context.client_of(roles.INTENT_ROUTER),
         project.holdings,
         messages=messages,
-        history="\n".join(thread.history),
+        thread=thread,
         output_language=run_config.output_language.english_name,
     )
     target = NodeId(_reachable_target(directive.target_node, entries, step.project_id))

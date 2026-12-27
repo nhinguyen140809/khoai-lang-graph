@@ -6,8 +6,9 @@ from enum import StrEnum
 
 
 class CostSource(StrEnum):
-    """What a cost was paid for: a step of a run, whose id the entry keeps, or a reply of the
-    assistant to a message, whose id the entry keeps."""
+    """What a cost was paid for, with the id that the entry keeps: a step of a run, a reply of the
+    assistant to a message, or a summary of a long conversation that no step made."""
 
     RUN_STEP = "run_step"
     ASSISTANT_REPLY = "assistant_reply"
+    MEMORY_SUMMARY = "memory_summary"

@@ -13,7 +13,11 @@ from khoailanggraph.modules.execution.infrastructure.factories import (
     run_dispatcher,
     run_executor,
 )
-from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_JOB
+from khoailanggraph.modules.execution.infrastructure.job_kinds import (
+    REPLY_JOB,
+    RUN_JOB,
+    THREAD_SUMMARY_JOB,
+)
 from khoailanggraph.modules.execution.infrastructure.run_context.jev_decision_model import (
     JevDecisionModel,
 )
@@ -32,6 +36,7 @@ __all__ = [
     "REPLY_JOB",
     "RUN_DISPATCHER",
     "RUN_JOB",
+    "THREAD_SUMMARY_JOB",
     "FixedElementFactory",
     "HookedModelClients",
     "JevDecisionModel",

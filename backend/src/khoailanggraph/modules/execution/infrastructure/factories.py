@@ -6,7 +6,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_JOB
+from khoailanggraph.modules.execution.infrastructure.job_kinds import (
+    REPLY_JOB,
+    RUN_JOB,
+    THREAD_SUMMARY_JOB,
+)
 from khoailanggraph.shared.http.state.app_state import AppKey
 
 if TYPE_CHECKING:
@@ -47,11 +51,15 @@ def job_handlers(
 ) -> Mapping[JobKind, JobHandler]:
     """What does each kind of job, for a worker; a reply opens its own engine on `database`."""
     from khoailanggraph.modules.execution.infrastructure.replies.reply_jobs import ReplyJobHandler  # noqa: PLC0415
+    from khoailanggraph.modules.execution.infrastructure.replies.thread_summaries import (  # noqa: PLC0415
+        ThreadSummaryJobHandler,
+    )
     from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import RunJobHandler  # noqa: PLC0415
 
     return {
         RUN_JOB: RunJobHandler(engine, run_job_dependencies),
         REPLY_JOB: ReplyJobHandler(reply_job_dependencies, database),
+        THREAD_SUMMARY_JOB: ThreadSummaryJobHandler(engine, reply_job_dependencies.model_clients),
     }
 
 

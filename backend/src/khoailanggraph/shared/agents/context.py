@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.tokens import TokenEstimator
 
 SEPARATOR = "\n"
+# What a section of a prompt says when there is nothing to give it, so that its tag is never empty.
+EMPTY_INPUT = "(none)"
 
 
 class Stability(IntEnum):

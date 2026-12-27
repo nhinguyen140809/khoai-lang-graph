@@ -70,6 +70,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.files.prompt_files import load_text
 
 
@@ -120,7 +121,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         "target_personas_num": str(run_config.parameters.target_personas_num),
         "current_personas": prompt_views(current) or "(none yet)",
         "decisions": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_PERSONAS))
-        or "(none)",
+        or EMPTY_INPUT,
     }
     asked = ask_before_writing(state, context, step, PERSONAS_ASK, inputs)
     if asked.waits:

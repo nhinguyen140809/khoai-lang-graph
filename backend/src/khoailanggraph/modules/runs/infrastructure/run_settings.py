@@ -5,8 +5,6 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import PositiveInt
-
 from khoailanggraph.shared.quantities.duration import Duration
 from khoailanggraph.shared.settings.config_file import InFile
 from khoailanggraph.shared.settings.env import EnvSettings
@@ -36,8 +34,3 @@ class RunSettings(EnvSettings):
     # refused (error code `timeout`), and a tool call (search, documents) this long.
     step_timeout: Annotated[Duration, InFile("runs.step_timeout")]
     tool_timeout: Annotated[Duration, InFile("runs.tool_timeout")]
-    # The earlier messages of a thread that a model reads, and the characters kept of each.
-    history_max_messages: Annotated[PositiveInt, InFile("runs.message_history.max_messages")]
-    history_max_message_chars: Annotated[
-        PositiveInt, InFile("runs.message_history.max_message_chars")
-    ]

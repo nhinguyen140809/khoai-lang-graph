@@ -13,11 +13,14 @@ from typing import Literal, NotRequired, TypedDict
 from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
 from khoailanggraph.modules.artifacts.domain.rules.placement_rules import ArtifactKindRules
+from khoailanggraph.modules.workflow.definition.role_conversations import (
+    RoleConversationDefinition,
+    SummaryRulesDefinition,
+)
 from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
 from khoailanggraph.modules.workflow.domain.role_material import OverflowKind
 from khoailanggraph.modules.workflow.domain.role_memory import RecapScope
 from khoailanggraph.shared.kernel.agent_role import AgentRole
-from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.question_type import QuestionType
 from khoailanggraph.shared.kernel.stage_name import StageName
@@ -71,16 +74,6 @@ class AgentNoteLimitsDefinition(TypedDict):
     max_chars: int
 
 
-class SummaryRulesDefinition(TypedDict):
-    """When the older part of what a role reads is summed up: the newest tokens that are always
-    read word for word, how many tokens before them may wait for the summary, and the version of
-    the summary prompt."""
-
-    tail_tokens: int
-    summarize_after_tokens: int
-    summary_prompt_version: int
-
-
 class RoleMemoryDefinition(TypedDict):
     """What a role remembers of the earlier steps, and what it leaves for the steps after it."""
 
@@ -88,14 +81,6 @@ class RoleMemoryDefinition(TypedDict):
     previous_runs: NotRequired[int]
     agent_notes: NotRequired[AgentNoteLimitsDefinition]
     recap_summary: NotRequired[SummaryRulesDefinition]
-
-
-class RoleConversationDefinition(TypedDict):
-    """The conversation that the steps of a role take turns in, and when its older turns are
-    summed up."""
-
-    kind: MemoryScopeKind
-    summary: SummaryRulesDefinition
 
 
 class AgentRoleDefinition(TypedDict):

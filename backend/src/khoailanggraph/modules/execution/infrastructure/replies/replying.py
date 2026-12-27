@@ -35,6 +35,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant import AssistantOutcome, Watcher
     from khoailanggraph.modules.assistant.adapters import AssistantSettings
     from khoailanggraph.modules.execution.application.replies.reply_job import ReplyJob, SentMessage
+    from khoailanggraph.modules.execution.application.replies.thread_summary import (
+        ThreadSummaryJob,
+    )
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs import NewRun, Run, RunChoices
@@ -48,8 +51,8 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class ReplyProcess:
     """What a reply needs of the process that writes it: its settings, its clients, how it opens a
-    session, and how it starts what follows. Both starts take the session that wrote the rows of
-    what they start, and may commit it."""
+    session, and how it starts what follows. Each start takes the session that wrote the rows of
+    what it starts, and may commit it."""
 
     settings: RunSettings
     usage: UsageSettings
@@ -58,6 +61,7 @@ class ReplyProcess:
     open_session: Callable[[], AsyncSession]
     start_run: Callable[[AsyncSession, RunId], Awaitable[None]]
     start_reply: Callable[[AsyncSession, ReplyJob], Awaitable[None]]
+    start_thread_summary: Callable[[AsyncSession, ThreadSummaryJob], Awaitable[None]]
 
 
 def message_replies(process: ReplyProcess) -> MessageReplies:
@@ -155,6 +159,7 @@ class SqlReplyTransaction(ReplyTransaction):
             sent.project,
             sent.thread,
             sent.message.content,
+            sent.message.sequence,
             sent.user_id,
             process.settings,
             process.usage,
@@ -171,3 +176,7 @@ class SqlReplyTransaction(ReplyTransaction):
     async def start_reply(self, job: ReplyJob) -> None:
         """See the port."""
         await self._process.start_reply(self._session, job)
+
+    async def start_thread_summary(self, job: ThreadSummaryJob) -> None:
+        """See the port."""
+        await self._process.start_thread_summary(self._session, job)

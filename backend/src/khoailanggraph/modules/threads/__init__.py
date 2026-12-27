@@ -6,6 +6,7 @@ and the stores over a database session and the guards of a route that names a th
 from khoailanggraph.modules.threads.application.facade import ThreadsFacade, ThreadSnapshot
 from khoailanggraph.modules.threads.application.message_store import (
     AsyncThreadMessageStore,
+    ThreadMessageReads,
     ThreadMessageStore,
 )
 from khoailanggraph.modules.threads.application.ports import (
@@ -34,6 +35,7 @@ __all__ = [
     "MessageId",
     "NewMessage",
     "ThreadMessage",
+    "ThreadMessageReads",
     "ThreadMessageStore",
     "ThreadRunOverview",
     "ThreadSnapshot",
