@@ -78,10 +78,10 @@ async def directive_rows_of_run(
 
 
 async def latest_step_row_with_state(db: AsyncSession, run_id: RunId) -> RunStepRow | None:
-    """The latest step of a run that saved a workflow state."""
+    """The latest step of a run whose state its walk kept."""
     return await db.scalar(
         select(RunStepRow)
-        .where(RunStepRow.run_id == run_id, RunStepRow.state_json.is_not(None))
+        .where(RunStepRow.run_id == run_id, RunStepRow.checkpoint_id.is_not(None))
         .order_by(RunStepRow.sequence.desc())
         .limit(1)
     )

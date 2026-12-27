@@ -45,29 +45,19 @@ class RunStepStore(Protocol):
         step does. A `sequence` of 0 counts from the first step."""
         ...
 
-    def last_step_with_state(self, run_id: RunId, *, before: int | None = None) -> RunStep | None:
-        """The last step of the run that kept a workflow state, among the steps numbered below
-        `before`, or among all the steps without it; None when no such step kept one."""
-        ...
-
     def step_ids_from(self, run_id: RunId, sequence: int) -> set[UUID]:
         """The steps of the run numbered `sequence` and after."""
         ...
 
-    def keep_state(
-        self,
-        step_id: UUID,
-        state: Mapping[str, object] | None,
-        update: Mapping[str, object] | None = None,
-    ) -> None:
-        """Keep the workflow state that the step ended with and, when it is given, the update of
-        the state that the step returned when it succeeded, in the transaction that saves what it
-        wrote. A state of None forgets both. A value that JSON cannot hold, such as an id or a
+    def keep_update(self, step_id: UUID, update: Mapping[str, object]) -> None:
+        """Keep the update of the state that the step returned when it succeeded, in the
+        transaction that saves what it wrote. A value that JSON cannot hold, such as an id or a
         time, is kept as its text."""
         ...
 
-    def state_of(self, step_id: UUID) -> dict[str, object] | None:
-        """The workflow state that the step kept; None when it kept none."""
+    def note_checkpoint(self, run_id: RunId, step_seq: int, checkpoint_id: str) -> None:
+        """Name the state that the walk of the run kept after the step with this key, for the
+        latest step of that key that names none yet."""
         ...
 
     def succeeded_update(self, run_id: RunId, step_seq: int) -> dict[str, object] | None:

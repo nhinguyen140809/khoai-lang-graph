@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.kernel.node_id import NodeId
@@ -53,6 +53,15 @@ class CheckpointStore(Protocol):
 
     def latest(self, run_id: RunId) -> Checkpoint | None:
         """The state that the last walk of the run kept last; None when no walk kept one."""
+        ...
+
+    def get(self, run_id: RunId, checkpoint_id: str) -> Checkpoint | None:
+        """The state with this id in the thread of the run; None when the thread does not keep
+        it."""
+        ...
+
+    def history(self, run_id: RunId) -> Sequence[Checkpoint]:
+        """Every state that the walks of the run kept, newest first."""
         ...
 
     def after_step(self, run_id: RunId, step_seq: int) -> Checkpoint | None:

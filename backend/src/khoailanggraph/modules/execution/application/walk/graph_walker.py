@@ -195,10 +195,22 @@ class ThreadCheckpointStore(CheckpointStore):
         kept = self._graph.get_state(_thread_config(str(run_id)))
         return None if _checkpoint_id_of(kept) is None else _checkpoint_of(kept)
 
+    def get(self, run_id: RunId, checkpoint_id: str) -> Checkpoint | None:
+        """See the port."""
+        kept = self._graph.get_state(_thread_config(str(run_id), checkpoint_id))
+        return None if _checkpoint_id_of(kept) is None else _checkpoint_of(kept)
+
+    def history(self, run_id: RunId) -> list[Checkpoint]:
+        """See the port."""
+        return [
+            _checkpoint_of(kept)
+            for kept in self._graph.get_state_history(_thread_config(str(run_id)))
+        ]
+
     def after_step(self, run_id: RunId, step_seq: int) -> Checkpoint | None:
         """See the port."""
         # The history comes newest first; the step ended with the oldest state of the next key.
-        found = [kept for kept in self._history(run_id) if kept.state.get(STEP_SEQ) == step_seq + 1]
+        found = [kept for kept in self.history(run_id) if kept.state.get(STEP_SEQ) == step_seq + 1]
         return found[-1] if found else None
 
     def before_step(self, run_id: RunId, step_seq: int, node: NodeId) -> Checkpoint | None:
@@ -206,7 +218,7 @@ class ThreadCheckpointStore(CheckpointStore):
         return next(
             (
                 kept
-                for kept in self._history(run_id)
+                for kept in self.history(run_id)
                 if kept.state.get(STEP_SEQ) == step_seq and node in kept.next_nodes
             ),
             None,
@@ -234,13 +246,6 @@ class ThreadCheckpointStore(CheckpointStore):
     def forget(self, run_id: RunId) -> None:
         """See the port."""
         self._forget_thread(str(run_id))
-
-    def _history(self, run_id: RunId) -> list[Checkpoint]:
-        """Every state that the walks of the run kept, newest first."""
-        return [
-            _checkpoint_of(kept)
-            for kept in self._graph.get_state_history(_thread_config(str(run_id)))
-        ]
 
 
 def _streaming(graph: object) -> StreamingGraph:

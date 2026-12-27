@@ -38,6 +38,8 @@ from support.run_context import fake_run_context
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from langchain_core.runnables import RunnableConfig
+
     from khoailanggraph.modules.workflow import REState, REStateUpdate, RunContext
 
 FIRST, SECOND = "first", "second"
@@ -87,7 +89,35 @@ def test_a_state_comes_back_from_the_sqlite_saver_as_it_went_in(tmp_path: Path) 
     savers.close()
 
 
+def test_a_state_kept_by_an_earlier_shape_of_the_state_is_still_read() -> None:
+    """A field that the state no longer has is left out, and a field that it gained since is
+    absent until a step writes it."""
+    store, run_id, saver = _walked_store_and_saver()
+    config: RunnableConfig = {"configurable": {"thread_id": str(run_id)}}
+    kept = saver.get_tuple(config)
+    assert kept is not None
+    earlier = {**kept.checkpoint["channel_values"], "start_at": "analyst"}
+    earlier.pop("step_seq", None)
+    saver.put(
+        kept.config,
+        {**kept.checkpoint, "id": str(uuid4()), "channel_values": earlier},
+        kept.metadata,
+        {},
+    )
+
+    latest = store.latest(run_id)
+
+    assert latest is not None
+    assert "start_at" not in latest.state
+    assert latest.state["project_id"] == "project-1"
+
+
 def _walked_store() -> tuple[ThreadCheckpointStore, RunId]:
+    store, run_id, _saver = _walked_store_and_saver()
+    return store, run_id
+
+
+def _walked_store_and_saver() -> tuple[ThreadCheckpointStore, RunId, InMemorySaver]:
     """A store over a graph of two nodes whose run walked once to its end."""
 
     def node(_state: REState, _context: RunContext) -> REStateUpdate:
@@ -114,7 +144,7 @@ def _walked_store() -> tuple[ThreadCheckpointStore, RunId]:
     state = make_initial_state("project-1", "An idea", {}, first_run=True)
     state["step_seq"] = 0
     graph.invoke(state, {"configurable": {"thread_id": str(run_id)}}, context=fake_run_context())
-    return ThreadCheckpointStore(graph, saver.delete_thread, blueprint.source_into), run_id
+    return ThreadCheckpointStore(graph, saver.delete_thread, blueprint.source_into), run_id, saver
 
 
 def test_the_enum_values_of_a_state_come_back_as_their_enums() -> None:

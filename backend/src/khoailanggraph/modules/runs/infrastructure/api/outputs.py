@@ -194,13 +194,12 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
     )
 
 
-def run_state_output(run: RunRow, step: RunStepRow | None) -> schemas.RunState:
-    """The workflow state a step saved; a run without a saved step has no values yet."""
-    values = (
-        workflow_state_values(read_object(step.state_json), run.workflow_version)
-        if step is not None and step.state_json is not None
-        else {}
-    )
+def run_state_output(
+    run: RunRow, step: RunStepRow | None, kept: Mapping[str, object]
+) -> schemas.RunState:
+    """The workflow state that the walk kept after a step; a run without such a step has no
+    values yet."""
+    values = workflow_state_values(kept, run.workflow_version) if step is not None else {}
     return schemas.RunState(
         run_id=str(run.id),
         step_id=str(step.id) if step is not None else None,
