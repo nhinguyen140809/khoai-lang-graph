@@ -111,7 +111,7 @@
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
       "prompt_version": 4,
-      "reads": ["requirements_analysis", "requirement_specification", "product_backlog"],
+      "reads": ["requirements_analysis", "requirement_specification", "product_backlog", "validation_report"],
       "writes": ["validation_report"]
     },
     {
