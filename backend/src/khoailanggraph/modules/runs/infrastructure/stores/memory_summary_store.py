@@ -8,14 +8,17 @@ from typing import TYPE_CHECKING
 from sqlalchemy import delete, select
 
 from khoailanggraph.modules.runs.application.run_state.memory_summary_store import (
+    MemorySummaryReader,
     MemorySummaryStore,
 )
 from khoailanggraph.modules.runs.domain.memory_summary import MemoryScope, MemorySummary
 from khoailanggraph.modules.runs.infrastructure.tables import MemorySummaryRow
+from khoailanggraph.modules.workflow import MemorySummaries, SummaryScope
+from khoailanggraph.shared.agents.memory import MemorySummaryRecord
+from khoailanggraph.shared.ids.random_ids import UUID
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from uuid import UUID
 
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
@@ -49,6 +52,25 @@ class SqlMemorySummaryStore(MemorySummaryStore):
             self._session.execute(
                 delete(MemorySummaryRow).where(MemorySummaryRow.created_in_step_id.in_(step_ids))
             )
+
+
+class SqlMemorySummaries(MemorySummaries):
+    """The summaries as the steps of a walk read them: by the scope of the workflow, with the
+    ids of their parts as text."""
+
+    def __init__(self, summaries: MemorySummaryReader) -> None:
+        self._summaries = summaries
+
+    def latest_summary(self, scope: SummaryScope) -> MemorySummaryRecord | None:
+        """See the port."""
+        summary = self._summaries.latest(
+            MemoryScope(kind=scope.kind, scope_id=UUID(scope.scope_id), agent_role=scope.agent_role)
+        )
+        if summary is None:
+            return None
+        return MemorySummaryRecord(
+            str(summary.first_source_id), str(summary.last_source_id), summary.content
+        )
 
 
 def _of_scope(scope: MemoryScope) -> Select[MemorySummaryRow]:
@@ -96,3 +118,8 @@ def memory_summary_store(session: Session) -> MemorySummaryStore:
     """The summaries of long conversations, read and changed through the synchronous session of a
     walk."""
     return SqlMemorySummaryStore(session)
+
+
+def run_memory_summaries(session: Session) -> MemorySummaries:
+    """The summaries that the steps of a walk read, through its synchronous session."""
+    return SqlMemorySummaries(SqlMemorySummaryStore(session))

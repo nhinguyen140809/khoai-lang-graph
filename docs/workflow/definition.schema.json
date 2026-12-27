@@ -221,16 +221,32 @@
             "max_notes": { "type": "integer", "minimum": 0, "description": "How many notes are kept, the first ones written." },
             "max_chars": { "type": "integer", "minimum": 0, "description": "How long a note may be; a longer one is shortened at a word." }
           }
+        },
+        "recap_summary": {
+          "$ref": "#/$defs/summaryRules",
+          "description": "When the older recaps that the role reads are summed up by the model of the role. Without it, the role reads every recap word for word."
         }
       }
     },
     "roleConversation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind"],
+      "required": ["kind", "summary"],
       "description": "The conversation that the steps of the role take turns in. Its turns are remembered by the conversation, so the steps of the role leave no recap.",
       "properties": {
-        "kind": { "enum": ["interview"], "description": "interview: the turns of one interview of a persona." }
+        "kind": { "enum": ["interview"], "description": "interview: the turns of one interview of a persona." },
+        "summary": { "$ref": "#/$defs/summaryRules", "description": "When the older turns of the conversation are summed up." }
+      }
+    },
+    "summaryRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tail_tokens", "summarize_after_tokens", "summary_prompt_version"],
+      "description": "When the older part of what a role reads is summed up. The newest part is always read word for word; the part before it is summed up once it grows past its limit, and is read word for word until then.",
+      "properties": {
+        "tail_tokens": { "type": "integer", "minimum": 1, "description": "How many estimated tokens of the newest part are always read word for word; the newest part alone when it is longer." },
+        "summarize_after_tokens": { "type": "integer", "minimum": 1, "description": "How many estimated tokens before the newest part may wait before they are summed up." },
+        "summary_prompt_version": { "type": "integer", "minimum": 1, "description": "The version of the prompt that writes the summary." }
       }
     },
     "roleMaterial": {

@@ -50,7 +50,13 @@ def _directive(directive_id: str, source: DirectiveSource) -> ArtifactDirectiveR
 
 
 def _record(sequence: int, recap: StepRecap, *, in_this_run: bool = True) -> RecapRecord:
-    return RecapRecord(agent_role=ENGINEER, sequence=sequence, in_this_run=in_this_run, recap=recap)
+    return RecapRecord(
+        step_id=f"step-{sequence}",
+        agent_role=ENGINEER,
+        sequence=sequence,
+        in_this_run=in_this_run,
+        recap=recap,
+    )
 
 
 def _two_raw_requirements_one_superseded() -> tuple[ChangeSet, str, str]:

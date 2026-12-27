@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from khoailanggraph.modules.workflow import InterviewWindow, ThreadMessages, run_elements
+from khoailanggraph.modules.workflow import ThreadMessages, WorkflowVersion, run_elements
 from support.run_context import fake_run_context
 
 HISTORY = ("user: the first message",)
@@ -19,9 +19,9 @@ def test_a_node_reads_an_element_by_its_class() -> None:
 
 
 def test_an_added_element_takes_the_place_of_the_one_of_its_class() -> None:
-    context = fake_run_context().with_elements(InterviewWindow(max_messages=2))
+    context = fake_run_context().with_elements(WorkflowVersion(1))
 
-    assert context.element(InterviewWindow) == InterviewWindow(max_messages=2)
+    assert context.element(WorkflowVersion) == WorkflowVersion(1)
 
 
 def test_an_element_that_the_run_did_not_add_is_refused_by_its_name() -> None:

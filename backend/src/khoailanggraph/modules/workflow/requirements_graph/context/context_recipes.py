@@ -92,6 +92,7 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                     "directive",
                     "open_assumptions",
                     "persona",
+                    "interview_summary",
                     "transcript",
                     "coverage",
                     "turn",
@@ -103,7 +104,7 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                 agent_roles.PERSONA_AGENT,
                 _LANGUAGE,
                 (),
-                ("persona", "knowledge", "conversation", "question"),
+                ("persona", "knowledge", "interview_summary", "conversation", "question"),
                 COMMENTS | USER_MESSAGES,
             ),
             _recipe(

@@ -41,7 +41,3 @@ class RunSettings(EnvSettings):
     history_max_message_chars: Annotated[
         PositiveInt, InFile("runs.message_history.max_message_chars")
     ]
-    # The last messages of an interview that the interviewer and the persona read.
-    history_max_interview_messages: Annotated[
-        PositiveInt, InFile("runs.message_history.max_interview_messages")
-    ]

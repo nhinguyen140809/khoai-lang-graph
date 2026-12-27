@@ -13,9 +13,12 @@ from sqlalchemy.orm import Session
 from khoailanggraph.modules.runs.domain.memory_summary import MemoryScope, MemorySummary
 from khoailanggraph.modules.runs.infrastructure.project_data_eraser import RunsProjectDataEraser
 from khoailanggraph.modules.runs.infrastructure.stores.memory_summary_store import (
+    SqlMemorySummaries,
     SqlMemorySummaryStore,
 )
 from khoailanggraph.modules.runs.infrastructure.tables import MemorySummaryRow
+from khoailanggraph.modules.workflow import SummaryScope
+from khoailanggraph.shared.agents.memory import MemorySummaryRecord
 from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
@@ -99,7 +102,7 @@ def test_the_summary_of_one_role_is_not_read_for_another(store: SqlMemorySummary
     ("kind", "role"),
     [(MemoryScopeKind.ROLE_RUN, None), (MemoryScopeKind.THREAD, AgentRole("analyst"))],
 )
-def test_only_the_summary_of_the_journals_of_a_role_names_the_role(
+def test_only_the_summary_of_the_recaps_of_a_role_names_the_role(
     kind: MemoryScopeKind, role: AgentRole | None
 ) -> None:
     with pytest.raises(ValueError, match="names the role"):
@@ -152,3 +155,18 @@ def test_the_summaries_that_taken_back_steps_made_are_deleted(
     store.forget_created_in({taken_back.created_in_step_id})
 
     assert store.latest(INTERVIEW) == kept
+
+
+def test_a_step_reads_the_latest_summary_by_the_scope_of_the_workflow(
+    store: SqlMemorySummaryStore,
+) -> None:
+    summary = _summary(uuid4(), "what was said")
+    store.add(summary)
+    steps = SqlMemorySummaries(store)
+
+    latest = steps.latest_summary(SummaryScope(MemoryScopeKind.INTERVIEW, str(INTERVIEW.scope_id)))
+
+    assert latest == MemorySummaryRecord(
+        str(summary.first_source_id), str(summary.last_source_id), "what was said"
+    )
+    assert steps.latest_summary(SummaryScope(MemoryScopeKind.INTERVIEW, str(uuid4()))) is None

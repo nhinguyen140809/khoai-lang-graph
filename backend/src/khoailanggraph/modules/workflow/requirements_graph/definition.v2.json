@@ -45,7 +45,7 @@
     },
     {
       "key": "interviewer",
-      "conversation": { "kind": "interview" },
+      "conversation": { "kind": "interview", "summary": { "tail_tokens": 1500, "summarize_after_tokens": 1000, "summary_prompt_version": 1 } },
       "memory": { "recap_scope": "upstream" },
       "label": "Interviewer",
       "description": "Asks interview questions.",
@@ -55,7 +55,7 @@
     },
     {
       "key": "persona_agent",
-      "conversation": { "kind": "interview" },
+      "conversation": { "kind": "interview", "summary": { "tail_tokens": 1500, "summarize_after_tokens": 1000, "summary_prompt_version": 1 } },
       "label": "Interviewee",
       "description": "Answers as one persona.",
       "prompt_version": 4,
@@ -64,7 +64,7 @@
     },
     {
       "key": "analyst",
-      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 } },
+      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 }, "recap_summary": { "tail_tokens": 2000, "summarize_after_tokens": 1500, "summary_prompt_version": 1 } },
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
       "prompt_version": 4,
@@ -101,7 +101,7 @@
     },
     {
       "key": "requirement_engineer",
-      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 } },
+      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 }, "recap_summary": { "tail_tokens": 2000, "summarize_after_tokens": 1500, "summary_prompt_version": 1 } },
       "label": "Requirement engineer",
       "description": "Writes the requirement specification.",
       "prompt_version": 3,
@@ -116,7 +116,7 @@
     },
     {
       "key": "backlog_manager",
-      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 } },
+      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 }, "recap_summary": { "tail_tokens": 2000, "summarize_after_tokens": 1500, "summary_prompt_version": 1 } },
       "label": "Backlog manager",
       "description": "Writes the product backlog.",
       "prompt_version": 3,
@@ -125,7 +125,7 @@
     },
     {
       "key": "validator",
-      "memory": { "recap_scope": "upstream" },
+      "memory": { "recap_scope": "upstream", "recap_summary": { "tail_tokens": 2000, "summarize_after_tokens": 1500, "summary_prompt_version": 1 } },
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
       "prompt_version": 4,

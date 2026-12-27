@@ -13,15 +13,22 @@ the step reads it so that it does not ask again.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.application.ports import SummaryScope
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
     latest_definition,
 )
-from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import what_you_did
+from khoailanggraph.modules.workflow.requirements_graph.step.conversation_memory import recalled
+from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import (
+    recap_line,
+    what_you_did,
+)
+from khoailanggraph.shared.agents.memory import MemoryItem
 from khoailanggraph.shared.files.prompt_files import fill, load_text
+from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -31,6 +38,8 @@ if TYPE_CHECKING:
         DirectiveSink,
         RecapRecord,
     )
+    from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.application.step_result import ConversationSummary
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         CheckpointOutcome,
         REState,
@@ -49,6 +58,8 @@ class TaskBrief:
     handled: Sequence[ArtifactDirectiveRecord] = ()
     outcomes: Sequence[CheckpointOutcome] = ()
     recaps: Sequence[RecapRecord] = ()
+    # The summary of the recaps older than `recaps`; empty when the step reads all of them.
+    recap_summary: str = ""
 
     @property
     def given(self) -> list[str]:
@@ -59,8 +70,7 @@ class TaskBrief:
         """What the step is asked: `parts` (what the user decided), then its new directives, then
         what the earlier steps did, or else what it was asked before, each once."""
         asked = [*parts, *(directive["instruction"] for directive in self.new)]
-        instructions = {directive["id"]: directive["instruction"] for directive in self.handled}
-        if recalled := what_you_did(self.recaps, instructions):
+        if recalled := what_you_did(self.recaps, self.handled_instructions, self.recap_summary):
             return instruction_of(*asked, recalled)
         done = [
             directive["instruction"]
@@ -71,6 +81,11 @@ class TaskBrief:
             return instruction_of(*asked)
         lines = "\n".join(f"- {line}" for line in dict.fromkeys(done))
         return instruction_of(*asked, fill(HANDLED, {"handled": lines}))
+
+    @property
+    def handled_instructions(self) -> dict[str, str]:
+        """The instruction of each directive that an earlier step of the node took in, by id."""
+        return {directive["id"]: directive["instruction"] for directive in self.handled}
 
     def feedback(self, checkpoint: NodeId) -> str:
         """What the user wrote at the latest review of `checkpoint`, when it was not answered by
@@ -129,3 +144,25 @@ def brief_of(
 def instruction_of(*parts: str) -> str:
     """The parts that are not empty, one after the other, each once."""
     return "\n\n".join(dict.fromkeys(part for part in parts if part))
+
+
+def recaps_summed_up(
+    brief: TaskBrief, node: NodeId, context: RunContext
+) -> tuple[TaskBrief, ConversationSummary | None]:
+    """The brief with the older recaps replaced by their summary, when the role of `node` sums
+    them up and they pass its limit, and the summary that the step made of them, if any."""
+    role = latest_definition().graph.nodes()[node].get("agent_role")
+    if role is None or not brief.recaps:
+        return brief, None
+    rules = latest_definition().roles.memory_of(role).recap_summary
+    if rules is None:
+        return brief, None
+    instructions = brief.handled_instructions
+    items = [
+        MemoryItem(record["step_id"], recap_line(record, instructions)) for record in brief.recaps
+    ]
+    scope = SummaryScope(MemoryScopeKind.ROLE_RUN, context.run_id, role)
+    memory = recalled(context, role, scope, items, rules, makes_summary=True)
+    kept = {item.source_id for item in memory.word_for_word}
+    recaps = [record for record in brief.recaps if record["step_id"] in kept]
+    return replace(brief, recaps=recaps, recap_summary=memory.summary), memory.made

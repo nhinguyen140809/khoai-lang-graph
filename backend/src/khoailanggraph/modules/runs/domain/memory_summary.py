@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MemoryScope:
     """The conversation that a summary covers: its kind, its id (the thread, the transcript of the
-    interview or the run), and the role whose journals it covers, only for `ROLE_RUN`."""
+    interview or the run), and the role whose recaps it covers, only for `ROLE_RUN`."""
 
     kind: MemoryScopeKind
     scope_id: UUID
@@ -27,7 +27,7 @@ class MemoryScope:
 
     def __post_init__(self) -> None:
         if (self.kind is MemoryScopeKind.ROLE_RUN) != (self.agent_role is not None):
-            msg = "only a summary of the journals of a role names the role"
+            msg = "only a summary of the recaps of a role names the role"
             raise ValueError(msg)
 
 
