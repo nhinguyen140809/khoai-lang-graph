@@ -111,6 +111,13 @@ class StreamingGraph(Protocol):
         """Every state of the thread that `config` names, newest first."""
         ...
 
+    def update_state(
+        self, config: Mapping[str, object], values: Mapping[str, object], as_node: str
+    ) -> Mapping[str, object]:
+        """Keep `values` in the thread that `config` names as if the node `as_node` wrote them;
+        the config that names the state kept."""
+        ...
+
     def stream(
         self,
         graph_input: object,
@@ -172,9 +179,16 @@ class ThreadCheckpointStore(CheckpointStore):
     """Reads the states that the walks of the runs of one graph kept: the thread of a run is
     named by its id."""
 
-    def __init__(self, graph: object, forget_thread: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        graph: object,
+        forget_thread: Callable[[str], None],
+        source_into: Callable[[str, REState], str | None],
+    ) -> None:
         self._graph = _streaming(graph)
         self._forget_thread = forget_thread
+        # A node whose edges lead to a node for a state, as the blueprint of the graph routes.
+        self._source_into = source_into
 
     def latest(self, run_id: RunId) -> Checkpoint | None:
         """See the port."""
@@ -197,6 +211,25 @@ class ThreadCheckpointStore(CheckpointStore):
             ),
             None,
         )
+
+    def fork(self, source: Checkpoint, into: RunId, changes: Mapping[str, object]) -> Checkpoint:
+        """See the port: the copy is kept as written by a node whose edges lead to the node that
+        `source` ran next, so that the graph routes there again."""
+        values = {**source.state, **changes}
+        targets = source.next_nodes
+        if len(targets) != 1:
+            msg = f"a state that runs {list(targets)} next cannot be copied to begin a walk"
+            raise ValueError(msg)
+        as_node = self._source_into(targets[0], workflow.checked_state(values))
+        if as_node is None:
+            msg = f"no node of the graph leads to {targets[0]} for the copied state"
+            raise ValueError(msg)
+        self._graph.update_state(_thread_config(str(into)), values, as_node)
+        forked = self.latest(into)
+        if forked is None or forked.next_nodes != targets:
+            msg = f"the copied state does not run {targets[0]} next"
+            raise ValueError(msg)
+        return forked
 
     def forget(self, run_id: RunId) -> None:
         """See the port."""

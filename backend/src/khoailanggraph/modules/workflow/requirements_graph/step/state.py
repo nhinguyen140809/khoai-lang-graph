@@ -121,8 +121,6 @@ class REState(TypedDict):
     routed_target: NodeId
 
     # — runtime channels of the executor, not part of the workflow state it shows —
-    # The node that a walk begins at (a resume or a retry) instead of the entry rule.
-    start_at: NodeId
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
     review_briefs: dict[NodeId, ReviewBrief]
     # How many steps the state has gone through: the key of the next step in its run, the same
@@ -159,7 +157,6 @@ class REStateUpdate(TypedDict, total=False):
     response_analyst_status: AnalystVerdict | None
     response_validator_status: ValidationVerdict | None
     routed_target: NodeId
-    start_at: NodeId
     review_briefs: dict[NodeId, ReviewBrief]
     step_seq: int
     heard_personas: list[str]
@@ -209,7 +206,6 @@ def make_initial_state(
         response_analyst_status=None,
         response_validator_status=None,
         routed_target=NodeId(""),
-        start_at=NodeId(""),
         review_briefs={},
         heard_personas=[],
         interview_turn=0,

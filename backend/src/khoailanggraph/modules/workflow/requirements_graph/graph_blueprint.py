@@ -104,6 +104,23 @@ class GraphBlueprint:
     plain_edges: tuple[PlainEdge, ...]
     routed_edges: tuple[RoutedEdge, ...]
 
+    def source_into(self, target: str, state: REState) -> str | None:
+        """A node whose edges lead to `target` for `state`: a walk that kept `state` as written
+        by it runs `target` next. None when no edge leads there for this state."""
+        for edge in self.plain_edges:
+            if edge.target == target:
+                return edge.source
+        for routed in self.routed_edges:
+            if target not in routed.targets:
+                continue
+            try:
+                if routed.route(state) == target:
+                    return routed.source
+            except LookupError:
+                # No edge of the source is open for this state.
+                continue
+        return None
+
 
 # The function of every node of the definition that runs code, by its id.
 NODE_FUNCTIONS: dict[NodeId, NodeFunction] = {
@@ -145,7 +162,11 @@ def requirements_blueprint(definition: WorkflowDefinition) -> GraphBlueprint:
             targets.append(edge["target"])
     plain_edges = []
     routed_edges = [
-        RoutedEdge(node_ids.START, partial(next_node_in, graph, node_ids.START), _ids(nodes))
+        RoutedEdge(
+            node_ids.START,
+            partial(next_node_in, graph, node_ids.START),
+            tuple(targets_of.get(node_ids.START, ())),
+        )
     ]
     for source, targets in targets_of.items():
         if source == node_ids.START:
@@ -157,10 +178,6 @@ def requirements_blueprint(definition: WorkflowDefinition) -> GraphBlueprint:
                 RoutedEdge(source, partial(next_node_in, graph, source), (*targets, node_ids.END))
             )
     return GraphBlueprint(nodes, tuple(plain_edges), tuple(routed_edges))
-
-
-def _ids(nodes: tuple[BlueprintNode, ...]) -> tuple[str, ...]:
-    return tuple(node.id for node in nodes)
 
 
 def _on_trail(node_id: NodeId, function: NodeFunction) -> NodeFunction:

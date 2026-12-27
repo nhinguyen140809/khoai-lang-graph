@@ -1,7 +1,7 @@
-"""Where a walk of a run begins: from the entry rule of the workflow for a start, from the state
-kept before a step of another run for a retry, and else where the last walk of the run stopped in
-the thread of the run: with the decision of the user when a step waited for it, or as the thread
-stopped when its process stopped."""
+"""Where a walk of a run begins: from the entry rule of the workflow for a start, from a copy of
+the state kept before a step of another run for a retry, and else where the last walk of the run
+stopped in the thread of the run: with the decision of the user when a step waited for it, or as
+the thread stopped when its process stopped."""
 
 from __future__ import annotations
 
@@ -25,7 +25,6 @@ from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from uuid import UUID
 
     from khoailanggraph.modules.execution.application.walk.checkpoints import (
@@ -50,8 +49,8 @@ class StartingState:
     checkpoints: CheckpointStore
 
     def build(self, resume_interrupt: UUID | None) -> WalkStart:
-        """Where the walk begins. A run whose thread kept no state begins it: a retry from the
-        state before the step it retries, any other run from the entry rule. A run that has a
+        """Where the walk begins. A run whose thread kept no state begins it: a retry with a copy
+        of the state before the step it retries, any other run from the entry rule. A run that has a
         thread goes on in it; the steps that a stopped process left running are undone and run
         again, but the step that waited for the user, which goes on with the answer."""
         run = self.walk.run
@@ -59,7 +58,7 @@ class StartingState:
         if kept is None:
             retried_from = self.walk.run_store.retried_step_of(run)
             if retried_from is not None:
-                return WalkStart.of_new_thread(self._retried_state(retried_from))
+                return WalkStart(state=self._forked_state(retried_from), graph_input=None)
             return WalkStart.of_new_thread(self._started_state())
         asked = self._asked_step(resume_interrupt)
         for step in self.walk.step_store.running_steps_of_run(run.id):
@@ -142,16 +141,6 @@ class StartingState:
             refs = project_refs(self.walk.open_changes().entries, self.walk.project.id)
             state = workflow.checked_state({**state, **refs})
             state["current_stage"] = self.walk.run.current_stage
-            state["start_at"] = INTENT_ROUTER
-        return state
-
-    def _state_to_walk_on(self, saved: Mapping[str, object], node: NodeId) -> REState:
-        """A stored state, ready to begin at a node."""
-        state = workflow.checked_state(saved)
-        state["status"] = RunStatus.RUNNING
-        state["error"] = None
-        state["run_config"] = dict(self.walk.config)
-        state["start_at"] = node
         return state
 
     def _say_something_else(self, text: str) -> None:
@@ -162,63 +151,28 @@ class StartingState:
             NewMessage(author=MessageAuthor.USER, content=text, delivery=MessageDelivery.PENDING),
         )
 
-    def _step_before(self, step: RunStep) -> RunStep | None:
-        """The step that saved the state a step began with, which may belong to an earlier run.
-
-        A run that retries starts its own steps at one, so the first of them began with the state
-        saved by the step before the one that its run retried from, in the run it retried. A step
-        that was lost saved none.
-        """
-        steps = self.walk.step_store
-        previous = steps.last_step_with_state(step.run_id, before=step.sequence)
-        if previous is not None:
-            return previous
-        run = self.walk.run_store.current(RunId(step.run_id))
-        retried_from = self.walk.run_store.retried_step_of(run) if run is not None else None
-        if retried_from is None:
-            return None
-        retried = steps.by_id(retried_from)
-        return self._step_before(retried) if retried is not None else None
-
-    def _state_before(self, step: RunStep) -> Mapping[str, object] | None:
-        """The state that a step began from: the one its walk kept, else the one saved with the
-        step before it, for a step walked before the graph kept states."""
-        if step.step_seq is not None:
-            kept = self.checkpoints.before_step(
-                RunId(step.run_id), step.step_seq, NodeId(step.node)
-            )
-            if kept is not None:
-                return kept.state
-        previous = self._step_before(step)
-        return None if previous is None else self.walk.step_store.state_of(previous.id)
-
-    def _retried_state(self, from_step_id: UUID) -> REState:
-        """The state saved before a step of another run, to walk from that step again."""
+    def _forked_state(self, from_step_id: UUID) -> REState:
+        """The state that a step of another run began from, copied into the thread of this run
+        to walk from that step again, after the documents are brought back to that point."""
         original = self.walk.step_store.by_id(from_step_id)
-        if original is None:
-            msg = "the step to retry from does not exist"
+        if original is None or original.step_seq is None:
+            msg = "the step to retry from does not exist or was walked before states were kept"
             raise ValueError(msg)
-        saved = self._state_before(original)
-        if saved is None:
-            sent = self.walk.thread_messages.reads.user_messages_of_run(original.run_id)
-            starting = sent[0] if sent else None
-            first = self._first_message(starting)
-            state = make_initial_state(
-                str(self.walk.project.id),
-                first.content if first is not None else "",
-                self.walk.config,
-                first_run=starting is not None
-                and self.walk.project.initial_message_id == starting.id,
+        before = self.checkpoints.before_step(
+            RunId(original.run_id), original.step_seq, NodeId(original.node)
+        )
+        if before is None:
+            msg = "the run of the step to retry from kept no state before it"
+            raise ValueError(msg)
+        forked = self.checkpoints.fork(
+            before,
+            self.walk.run.id,
+            {"status": RunStatus.RUNNING, "error": None, "run_config": dict(self.walk.config)},
+        )
+        if original.node == INTENT_ROUTER:
+            # The step read the messages that were handed to it; its retry reads them again.
+            self.walk.give_to_router(
+                self.walk.thread_messages.reads.user_messages_of_step(original.id)
             )
-            if original.node == INTENT_ROUTER:
-                self.walk.give_to_router(sent)
-        else:
-            state = self._state_to_walk_on(saved, NodeId(original.node))
-            if original.node == INTENT_ROUTER:
-                # The step read the messages that were handed to it; its retry reads them again.
-                self.walk.give_to_router(
-                    self.walk.thread_messages.reads.user_messages_of_step(original.id)
-                )
-        state["start_at"] = NodeId(original.node)
         self.rewind.bring_back_before(original, self.walk.project.id, self.walk.run.started_by)
-        return state
+        return workflow.checked_state(forked.state)

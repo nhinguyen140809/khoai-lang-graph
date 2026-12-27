@@ -40,6 +40,8 @@ ENDS = {node_ids.START, node_ids.END}
 
 
 LATEST_VERSION = DEFINITION.version
+# The version whose first run begins at the planner.
+FIRST_VERSION = 1
 
 
 def _state(**fields: object) -> REState:
@@ -148,11 +150,13 @@ def test_a_failed_run_goes_to_the_end() -> None:
     )
 
 
-def test_a_walk_starts_at_the_node_it_names_or_at_the_intent_router() -> None:
-    assert next_node(node_ids.START, _state(), LATEST_VERSION) == node_ids.INTENT_ROUTER
-    assert (
-        next_node(node_ids.START, _state(start_at=node_ids.ANALYST), DEFINITION.version)
-        == node_ids.ANALYST
+def test_a_walk_starts_at_the_entry_of_its_version_for_the_first_run_and_the_later_ones() -> None:
+    assert next_node(node_ids.START, _state(first_run=True), LATEST_VERSION) == (
+        node_ids.INTENT_ROUTER
+    )
+    assert next_node(node_ids.START, _state(first_run=True), FIRST_VERSION) == node_ids.PLANNER
+    assert next_node(node_ids.START, _state(first_run=False), FIRST_VERSION) == (
+        node_ids.INTENT_ROUTER
     )
 
 

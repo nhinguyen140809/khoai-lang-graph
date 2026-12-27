@@ -27,6 +27,11 @@ if TYPE_CHECKING:
 type Condition = Callable[[REState, EdgeDefinition, DefinitionGraph], bool]
 
 
+def _first_run(state: REState, _edge: EdgeDefinition, _graph: DefinitionGraph) -> bool:
+    """The run is the first of its project, which no intent router read yet."""
+    return bool(state.get("first_run", False))
+
+
 def _routed_to(state: REState, edge: EdgeDefinition, _graph: DefinitionGraph) -> bool:
     """The intent router chose the target of the edge."""
     return str(state.get("routed_target", "")) == edge["target"]
@@ -56,6 +61,7 @@ def _validator_failed(state: REState, _edge: EdgeDefinition, _graph: DefinitionG
 
 
 CONDITIONS: Mapping[ConditionName, Condition] = {
+    "first_run": _first_run,
     "routed_to": _routed_to,
     "questions_waiting": _questions_waiting,
     "interviews_complete": _interviews_complete,
