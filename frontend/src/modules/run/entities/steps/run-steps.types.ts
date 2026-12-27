@@ -23,6 +23,36 @@ export const stepNoteSchema = z.object({
 
 export type StepNote = z.infer<typeof stepNoteSchema>
 
+/** Why a step ran. */
+export const stepReasons = ['start', 'rework', 'message', 'review'] as const
+
+/** What a note of an agent to the later steps says. */
+export const agentNoteKinds = ['reason', 'left_undone', 'check_next'] as const
+
+/** A note that the agent of a step wrote for the steps after it: a note, never a fact. */
+export const agentNoteSchema = z.object({ kind: z.enum(agentNoteKinds), text: z.string() })
+
+export type AgentNote = z.infer<typeof agentNoteSchema>
+
+/** An item that a step wrote, by its key and its title when the step wrote it. */
+export const recapItemSchema = z.object({ key: z.string(), title: z.string() })
+
+/** What a step that succeeded did: why it ran, in which round, the directives it took in, the
+ * items it wrote, and the notes its agent left for the steps after it. */
+export const stepRecapSchema = z.object({
+  reason: z.enum(stepReasons),
+  iteration: z.number().int(),
+  directive_ids: z.array(z.string()),
+  created: z.array(recapItemSchema),
+  /** The items whose lifecycle fields the step changed. */
+  changed: z.array(recapItemSchema),
+  superseded: z.array(recapItemSchema),
+  links_added: z.number().int(),
+  agent_notes: z.array(agentNoteSchema),
+})
+
+export type StepRecap = z.infer<typeof stepRecapSchema>
+
 /** One step of a run: a node of the workflow that ran, with what it used and produced. */
 export const runStepSchema = z.object({
   id: z.string(),
@@ -40,6 +70,8 @@ export const runStepSchema = z.object({
   produced: z.array(itemRefSchema),
   // A step of a backend that sends no notes has none.
   notes: z.array(stepNoteSchema).default([]),
+  // None for a step that failed, was taken back, or kept no recap.
+  recap: stepRecapSchema.nullable().default(null),
   error: z.string().nullable(),
   started_at: z.iso.datetime(),
   finished_at: z.iso.datetime().nullable(),

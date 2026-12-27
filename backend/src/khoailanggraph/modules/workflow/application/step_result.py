@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
+    from khoailanggraph.shared.kernel.step_recap import StepRecap
     from khoailanggraph.shared.kernel.step_status import StepStatus
 
 # A short note of a step to the user, with a `kind` and a `text`.
@@ -32,3 +33,5 @@ class StepResult:
     notes: Sequence[Note]
     # The directives that the step was the first of its node to receive.
     directives: Sequence[str] = ()
+    # What a step that succeeded did, for the steps after it; None for a step that writes nothing.
+    recap: StepRecap | None = None

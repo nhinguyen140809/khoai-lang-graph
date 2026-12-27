@@ -23,6 +23,9 @@ inputs:
   - name: iteration
     part: user
     description: The number of this validation pass, as a bare number.
+  - name: directive
+    part: user
+    description: The instruction of a directive given to this pass, and what the earlier steps did since the last pass. Empty on the first pass without a directive.
 ---
 
 # System
@@ -49,16 +52,18 @@ Say whether the specification and the backlog, taken together, are good enough t
 - `<backlog>`: the backlog items, with their acceptance criteria and links.
 - `<open_issues>`: the ambiguity issues and conflicts of the analysis that are still open.
 - `<iteration>`: which validation pass this is.
+- `<directive>`: what this pass was asked to do, and what the earlier steps created, changed and superseded since the last pass, with the notes they left. Empty on the first pass.
 
 ## Procedure
 
-1. Check that every requirement has what its type demands: acceptance criteria, a fit criterion for non-functional requirements, a rationale, a verification method.
-2. Check the backlog: every requirement is implemented by at least one story, every story implements at least one requirement, and the acceptance criteria of a story make its requirement's criteria measurable.
-3. Check the words: every term a requirement or a story rests on (a catalogue, a series, a booking window) is defined in the specification, and two items do not use the same word for different things.
-4. Check the open issues: name the artifacts they concern, and whether they block a build.
-5. File each problem under exactly one category: the stage of the work where the problem arose, not the kind of problem it is. An open issue or a conflict of the analysis is a kind of problem: file it under the stage that left it open. Choose the category for none of the stages only when the problem arose at none of them. The categories are:
+1. If the directive is not empty, read it first. On a later pass, check again every item that the earlier steps created or changed, and whether each issue of your last pass was fixed, before the rest of the checks.
+2. Check that every requirement has what its type demands: acceptance criteria, a fit criterion for non-functional requirements, a rationale, a verification method.
+3. Check the backlog: every requirement is implemented by at least one story, every story implements at least one requirement, and the acceptance criteria of a story make its requirement's criteria measurable.
+4. Check the words: every term a requirement or a story rests on (a catalogue, a series, a booking window) is defined in the specification, and two items do not use the same word for different things.
+5. Check the open issues: name the artifacts they concern, and whether they block a build.
+6. File each problem under exactly one category: the stage of the work where the problem arose, not the kind of problem it is. An open issue or a conflict of the analysis is a kind of problem: file it under the stage that left it open. Choose the category for none of the stages only when the problem arose at none of them. The categories are:
 {{ categories }}
-6. Give each issue a severity, a description, and a concrete suggestion. Flag the items the problem lives in.
+7. Give each issue a severity, a description, and a concrete suggestion. Flag the items the problem lives in.
 
 ## Rules
 
@@ -118,6 +123,10 @@ From a food bank product. A weak issue says what is wrong without where or how t
 <iteration>
 {{ iteration }}
 </iteration>
+
+<directive>
+{{ directive }}
+</directive>
 
 ## Task
 

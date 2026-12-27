@@ -10,6 +10,7 @@ from pydantic import Field, create_model, model_validator
 
 from khoailanggraph.modules.workflow.requirements_graph.outputs.face_output import FaceOutput  # noqa: TC001 - pydantic resolves the field annotations at run time
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
+    AgentNotes,
     NarratedOutput,
     OutputModel,
     Rationale,
@@ -144,6 +145,7 @@ class GeneratorOutputV2(PersonaSetOutput):
     """The frame of the evidence-grounded persona catalog plus its personas."""
 
     personas: list[NewPersonaV2]
+    agent_notes: AgentNotes
 
 
 class PersonaRevisionOutput(PersonaSetOutput):
@@ -158,6 +160,7 @@ class PersonaRevisionOutput(PersonaSetOutput):
             "when none is."
         )
     )
+    agent_notes: AgentNotes
 
 
 def _one_of(keys: Sequence[str]) -> RuntimeType:

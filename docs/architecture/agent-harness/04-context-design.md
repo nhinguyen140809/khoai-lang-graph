@@ -123,7 +123,7 @@ Khi bước lưu thành công, step execution gán `consumed_by_step_id` cho cá
 
 **Phần đã có trong code** (`modules/workflow/requirements_engineering/task_brief.py`, PR 4.1). Khác với bảng trên ở ba điểm:
 
-- Chỉ thị bước đã nhận trước đó trong run vẫn được đưa, nhưng ở một phần riêng sau các chỉ thị mới, ghi là đã làm, để bước giữ những gì nó đã đổi và không làm lại. Phần này là tạm; nhật ký bước của PR 4.8 ([agent memory](13-agent-memory.md) mục 4) sẽ thay nó.
+- Việc các bước trước đã làm được đưa vào một phần riêng sau các chỉ thị mới, dựng từ recap của bước ([agent memory](13-agent-memory.md) mục 4), để bước giữ những gì đã đổi và không làm lại. Một run mà các bước của nó không có recap thì nhận danh sách chỉ thị đã nhận trước đó, ghi là đã làm.
 - Danh sách chỉ thị của run là các id trong `rework_directives` của state, không phải mọi bản ghi của bảng `directives`. Vì vậy chỉ thị của message đầu tiên (chính là ý tưởng) không đến planner như một chỉ thị, và lần retry từ một state đã lưu thấy đúng các chỉ thị của run lúc đó.
 - Quyết định của người dùng vẫn đọc từ `checkpoint_outcomes` của state như `_decisions_of` trước đây, vì sổ quyết định của project chưa có. Phần này gồm cả feedback khi người dùng duyệt, vì feedback đó không tạo chỉ thị.
 
@@ -253,7 +253,7 @@ Khác với một phiên Claude Code, workflow ở đây không có một cuộc
 |---|---|---|---|
 | Loop nhiều lượt của một bước | Tool result tích lũy | Trước hết clear tool result cũ (mục 7, không tốn lời gọi model); chỉ compaction khi vẫn vượt ngưỡng | Compaction một lần thành một khối, rồi append tiếp (mục 5) |
 | Phỏng vấn dài | Mỗi persona nhiều lượt | Tóm tắt cuốn chiếu mỗi 8 lượt, giữ 8 lượt cuối nguyên văn (mục 8) | Đây là compaction theo lịch, không theo ngưỡng |
-| Chat với assistant trong một thread | Thread kéo dài qua nhiều run | Tóm tắt các message cũ hơn phần đuôi khi lịch sử vượt ngân sách; phần đuôi giữ nguyên văn | Thiết kế chi tiết, cùng nhật ký bước và cách lưu theo safe point, ở `13-agent-memory.md` |
+| Chat với assistant trong một thread | Thread kéo dài qua nhiều run | Tóm tắt các message cũ hơn phần đuôi khi lịch sử vượt ngân sách; phần đuôi giữ nguyên văn | Thiết kế chi tiết, cùng recap của bước và cách lưu theo safe point, ở `13-agent-memory.md` |
 
 Luật cho mọi bản tóm tắt, rút từ cách Claude Code làm compaction:
 
@@ -296,4 +296,4 @@ Không lưu "context" thành state để chạy tiếp, vì như vậy lặp l�
 - **D-C3. Bảng `directives` thêm `source` và `consumed_by_step_id`** cần migration; xác nhận không ảnh hưởng API `GET /runs/{run_id}/directives` hiện có (chỉ thêm trường).
 - **D-C4. Hệ số ước lượng token** theo model, hay dùng tokenizer của provider khi có (thêm dependency). Code đang dùng hệ số theo model (mục 2); nhóm chưa chốt.
 - **D-C5. Compaction cho chat của assistant**: đã chọn làm (`13-agent-memory.md` mục 6.4, PR 4.7).
-- **D-C6. Ghi chú của bước trước trong task brief**: đã chọn làm, thành nhật ký bước (`13-agent-memory.md` mục 4, PR 4.8).
+- **D-C6. Ghi chú của bước trước trong task brief**: đã chọn làm, thành recap của bước (`13-agent-memory.md` mục 4, PR 4.8).

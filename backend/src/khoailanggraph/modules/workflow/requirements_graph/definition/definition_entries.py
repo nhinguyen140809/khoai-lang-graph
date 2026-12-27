@@ -13,8 +13,10 @@ from typing import Literal, NotRequired, TypedDict
 from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
 from khoailanggraph.modules.artifacts.domain.rules.placement_rules import ArtifactKindRules
+from khoailanggraph.modules.workflow.domain.role_conversation import ConversationKind
 from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
 from khoailanggraph.modules.workflow.domain.role_material import OverflowKind
+from khoailanggraph.modules.workflow.domain.role_memory import RecapScope
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.question_type import QuestionType
@@ -62,6 +64,27 @@ class RoleMaterialDefinition(TypedDict):
     sections: list[SectionBudgetDefinition]
 
 
+class AgentNoteLimitsDefinition(TypedDict):
+    """How many notes the agent of a role leaves for the later steps, and how long each may be."""
+
+    max_notes: int
+    max_chars: int
+
+
+class RoleMemoryDefinition(TypedDict):
+    """What a role remembers of the earlier steps, and what it leaves for the steps after it."""
+
+    recap_scope: NotRequired[RecapScope]
+    previous_runs: NotRequired[int]
+    agent_notes: NotRequired[AgentNoteLimitsDefinition]
+
+
+class RoleConversationDefinition(TypedDict):
+    """The conversation that the steps of a role take turns in."""
+
+    kind: ConversationKind
+
+
 class AgentRoleDefinition(TypedDict):
     """An agent role: its prompt version, the artifact kinds that its steps read and write (any kind
     when the key is missing), and how its steps run (one structured output when it is missing)."""
@@ -74,6 +97,8 @@ class AgentRoleDefinition(TypedDict):
     writes: NotRequired[list[ArtifactKind]]
     execution: NotRequired[RoleExecutionDefinition]
     material: NotRequired[RoleMaterialDefinition]
+    memory: NotRequired[RoleMemoryDefinition]
+    conversation: NotRequired[RoleConversationDefinition]
 
 
 class StageDefinition(TypedDict):

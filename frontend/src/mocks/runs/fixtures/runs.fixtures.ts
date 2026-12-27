@@ -236,6 +236,19 @@ function buildSteps(
         ...note,
         created_at: isoTime(new Date(start + afterSeconds * 1000)),
       })),
+      recap:
+        spec.agentRole === null
+          ? null
+          : {
+              reason: 'start',
+              iteration: 0,
+              directive_ids: [],
+              created: (spec.produced ?? []).map((item) => ({ key: item.key, title: item.key })),
+              changed: [],
+              superseded: [],
+              links_added: 0,
+              agent_notes: [],
+            },
       error: null,
       started_at: isoTime(new Date(start)),
       finished_at: isoTime(new Date(clock)),
@@ -454,6 +467,7 @@ export function buildStep(fields: Partial<RunStep> & Pick<RunStep, 'sequence'>):
     usage: noUsage,
     produced: [],
     notes: [],
+    recap: null,
     error: null,
     started_at: '2026-10-01T00:00:00Z',
     finished_at: null,

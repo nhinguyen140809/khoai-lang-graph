@@ -27,6 +27,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.value_lists i
     Priority,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
+    AgentNotes,
     NarratedOutput,
     OutputModel,
     Rationale,
@@ -105,6 +106,7 @@ class GeneratorOutput(NarratedOutput):
     selection_rationale: Rationale
     uncovered_stakeholder_types: list[str]
     personas: list[NewPersona]
+    agent_notes: AgentNotes
 
 
 class NewSource(OutputModel):
@@ -130,6 +132,7 @@ class CorpusBuilderOutput(NarratedOutput):
     report: Report
     selection_rationale: Rationale
     sources: list[NewSource]
+    agent_notes: AgentNotes
 
 
 class NewObservation(OutputModel):
@@ -155,6 +158,7 @@ class PlannerOutput(ElicitationPlanContent, NarratedOutput):
 
     report: Report
     summary: Summary
+    agent_notes: AgentNotes
 
 
 class Definition(OutputModel):  # noqa: D101 - older than the rule
@@ -217,6 +221,7 @@ class EngineerOutput(NarratedOutput):
             "Leave it empty when this pass settles none."
         ),
     )
+    agent_notes: AgentNotes
 
 
 class AcceptanceCriterionDraft(OutputModel):  # noqa: D101 - older than the rule
@@ -255,3 +260,4 @@ class BacklogOutput(NarratedOutput):
         )
     )
     items: list[NewBacklogItem]
+    agent_notes: AgentNotes

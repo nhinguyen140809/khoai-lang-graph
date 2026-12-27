@@ -134,7 +134,7 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                 agent_roles.VALIDATOR,
                 ("categories", "output_language"),
                 (),
-                ("specification", "backlog", "open_issues", "iteration"),
+                ("specification", "backlog", "open_issues", "iteration", "directive"),
                 COMMENTS,
             ),
             _recipe(

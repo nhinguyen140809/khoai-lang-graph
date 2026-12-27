@@ -74,7 +74,7 @@ def planner_node(
         step.project_id,
         kinds.ELICITATION_PLAN,
         title="Interview plan",
-        content=plan.model_dump(mode="json", exclude={"report", "notes", "summary"}),
+        content=plan.model_dump(mode="json", exclude={"report", "notes", "summary", "agent_notes"}),
         summary=plan.summary,
     )
     tell_user(context, step, plan)

@@ -151,6 +151,9 @@ def run_step_output(row: RunStepRow, usage: UsageTotals) -> schemas.RunStep:
         usage=usage_schema(usage),
         produced=[schemas.ItemRef.model_validate(item) for item in produced],
         notes=[schemas.StepNote.model_validate(note) for note in notes],
+        recap=None
+        if row.recap_json is None
+        else schemas.StepRecap.model_validate(read_object(row.recap_json)),
         error=row.error,
         started_at=row.started_at,
         finished_at=row.finished_at,

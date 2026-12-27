@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.aggregate_ids import ItemId, RunId
     from khoailanggraph.shared.kernel.node_id import NodeId
     from khoailanggraph.shared.kernel.stage_name import StageName
+    from khoailanggraph.shared.kernel.step_recap import StepRecap
 
 
 @dataclass(slots=True, kw_only=True)
@@ -27,8 +28,9 @@ class RunStep:
 
     A step runs until it succeeds or fails, and changes no more after that; only `undo`, which
     takes back a step that a stopped process left, changes an ended step. `notes` and `produced`
-    are the JSON values that the step keeps, read only. What its calls cost is kept in the ledger
-    of the usage."""
+    are the JSON values that the step keeps, read only. `recap` is what a step that succeeded did,
+    for the steps after it; a step that failed or was taken back has none. What its calls cost is
+    kept in the ledger of the usage."""
 
     id: UUID
     run_id: RunId
@@ -46,6 +48,7 @@ class RunStep:
     error: str | None
     started_at: datetime
     finished_at: datetime | None
+    recap: StepRecap | None = None
 
     @classmethod
     def begin(  # noqa: PLR0913 - the fields that a step begins with
@@ -98,9 +101,16 @@ class RunStep:
         self._check_running()
         self.notes = tuple(MappingProxyType(dict(note)) for note in notes)
 
-    def succeed(self, now: datetime, produced: Sequence[Mapping[str, object]]) -> None:
-        """The node of the step ended well, having produced `produced`."""
+    def succeed(
+        self,
+        now: datetime,
+        produced: Sequence[Mapping[str, object]],
+        recap: StepRecap | None = None,
+    ) -> None:
+        """The node of the step ended well, having produced `produced` and done what `recap`
+        says."""
         self._end(StepStatus.SUCCEEDED, now, produced)
+        self.recap = recap
 
     def fail(self, now: datetime, error: str, produced: Sequence[Mapping[str, object]]) -> None:
         """The node of the step ended with `error`, having produced `produced`."""
@@ -113,6 +123,7 @@ class RunStep:
         self.status = StepStatus.FAILED
         self.error = reason
         self.finished_at = now
+        self.recap = None
 
     def _end(
         self, status: StepStatus, now: datetime, produced: Sequence[Mapping[str, object]]

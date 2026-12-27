@@ -139,3 +139,16 @@ async def test_the_summaries_of_a_project_are_erased_with_it() -> None:
         left = (await db.scalars(sa.select(MemorySummaryRow.project_id))).all()
     await engine.dispose()
     assert left == [other]
+
+
+def test_the_summaries_that_taken_back_steps_made_are_deleted(
+    store: SqlMemorySummaryStore,
+) -> None:
+    kept, taken_back = _summary(uuid4(), "kept"), _summary(uuid4(), "taken back", minutes=5)
+    store.add(kept)
+    store.add(taken_back)
+
+    assert taken_back.created_in_step_id is not None
+    store.forget_created_in({taken_back.created_in_step_id})
+
+    assert store.latest(INTERVIEW) == kept

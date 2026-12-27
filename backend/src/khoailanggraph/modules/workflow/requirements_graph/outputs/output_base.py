@@ -11,6 +11,7 @@ from khoailanggraph.modules.workflow.application.notes import fit_note
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition,
 )
+from khoailanggraph.shared.kernel.step_recap import AgentNoteKind
 
 # The short name of an item, as the content schemas describe it: shown in lists and links.
 ItemTitle = Annotated[
@@ -145,6 +146,37 @@ Notes = Annotated[
             "tell what you are doing and what you notice on the way, the report tells what the "
             "work ended with. You may use Markdown for **bold** and *italic* only. Always "
             "write the `doing` note; add a `finding` only when you have one, and never pad."
+        ),
+    ),
+]
+
+
+class AgentNoteOutput(BaseModel):
+    """One note of the agent to the later steps of the run, which the user does not read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: AgentNoteKind = Field(
+        description=(
+            "`reason`: why you chose what you chose. `left_undone`: what you left undone and why. "
+            "`check_next`: what the next step should check."
+        )
+    )
+    text: str = Field(description="One or two sentences that name the items by their keys.")
+
+
+# What the agent leaves for the later steps: the reasons of its main choices, what it left undone
+# and what to check next. They are notes, never facts: a later step checks them against the
+# documents.
+AgentNotes = Annotated[
+    list[AgentNoteOutput],
+    Field(
+        default_factory=list,
+        description=(
+            "Notes for the steps that work on these documents after you, never shown to the user: "
+            "the reason of a choice that is not obvious from the documents, what you left undone "
+            "and why, and what the next step should check. Write the few that matter most; "
+            "leave the list empty when there is nothing to add to what the documents say."
         ),
     ),
 ]

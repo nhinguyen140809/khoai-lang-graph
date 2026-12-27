@@ -10,6 +10,7 @@
   "agent_roles": [
     {
       "key": "planner",
+      "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Planner",
       "description": "Turns the intent into an elicitation plan.",
       "prompt_version": 3,
@@ -18,6 +19,7 @@
     },
     {
       "key": "corpus_builder",
+      "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Corpus builder",
       "description": "Chooses the documents that the interviewees are based on.",
       "prompt_version": 4,
@@ -34,6 +36,7 @@
     },
     {
       "key": "persona_generator",
+      "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
       "prompt_version": 6,
@@ -42,6 +45,8 @@
     },
     {
       "key": "interviewer",
+      "conversation": { "kind": "interview" },
+      "memory": { "recap_scope": "upstream" },
       "label": "Interviewer",
       "description": "Asks interview questions.",
       "prompt_version": 4,
@@ -50,6 +55,7 @@
     },
     {
       "key": "persona_agent",
+      "conversation": { "kind": "interview" },
       "label": "Interviewee",
       "description": "Answers as one persona.",
       "prompt_version": 4,
@@ -58,6 +64,7 @@
     },
     {
       "key": "analyst",
+      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
       "prompt_version": 4,
@@ -94,6 +101,7 @@
     },
     {
       "key": "requirement_engineer",
+      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Requirement engineer",
       "description": "Writes the requirement specification.",
       "prompt_version": 3,
@@ -108,6 +116,7 @@
     },
     {
       "key": "backlog_manager",
+      "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Backlog manager",
       "description": "Writes the product backlog.",
       "prompt_version": 3,
@@ -116,6 +125,7 @@
     },
     {
       "key": "validator",
+      "memory": { "recap_scope": "upstream" },
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
       "prompt_version": 4,

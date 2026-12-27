@@ -132,7 +132,8 @@ async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_rou
 async def test_what_a_step_received_before_comes_after_what_is_new_and_as_done(
     client: AsyncClient, reading: _Reading
 ) -> None:
-    """A step that ran again read the feedback of an earlier review as if it were new."""
+    """A step that ran again read the feedback of an earlier review as if it were new. It reads
+    it now in the recap of the earlier step that took it in."""
     thread_id = await open_thread(client)
     run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
     first = await pending_interrupt(client, run["id"])
@@ -143,7 +144,7 @@ async def test_what_a_step_received_before_comes_after_what_is_new_and_as_done(
     await resume_run(client, run["id"], second, option="ok")
 
     after_the_message = reading.read["engineer"][-1]
-    done = after_the_message.index("Asked before in this run and already done")
+    done = after_the_message.index("What the earlier steps did")
     assert after_the_message.index(_ROUTED) < done < after_the_message.index("Name the booking")
     directives = (await client.get(f"/runs/{run['id']}/directives")).json()["items"]
     steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()

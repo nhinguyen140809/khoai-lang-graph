@@ -192,9 +192,46 @@
           "description": "The artifact kinds that a step of the role creates or changes, its items and the links from them included. A step writes no other kind. Without it, the role writes any kind."
         },
         "execution": { "$ref": "#/$defs/roleExecution" },
-        "material": { "$ref": "#/$defs/roleMaterial" }
+        "material": { "$ref": "#/$defs/roleMaterial" },
+        "memory": { "$ref": "#/$defs/roleMemory" },
+        "conversation": { "$ref": "#/$defs/roleConversation" }
       },
       "required": ["key", "label", "description", "prompt_version"]
+    },
+    "roleMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the role remembers of the earlier steps. Without it, the role reads its own recaps, and those of the latest earlier run of the project.",
+      "properties": {
+        "recap_scope": {
+          "enum": ["own", "upstream", "run"],
+          "description": "Whose recaps of the run the role reads. own: its own. upstream: its own, and those of the roles upstream of it, which write the kinds it reads. run: those of every role."
+        },
+        "previous_runs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of how many earlier runs of the project the role reads its own recaps."
+        },
+        "agent_notes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_notes", "max_chars"],
+          "description": "The notes that the agent of the role leaves for the later steps, kept in the recap of its step. Without it, the role keeps none.",
+          "properties": {
+            "max_notes": { "type": "integer", "minimum": 0, "description": "How many notes are kept, the first ones written." },
+            "max_chars": { "type": "integer", "minimum": 0, "description": "How long a note may be; a longer one is shortened at a word." }
+          }
+        }
+      }
+    },
+    "roleConversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "description": "The conversation that the steps of the role take turns in. Its turns are remembered by the conversation, so the steps of the role leave no recap.",
+      "properties": {
+        "kind": { "enum": ["interview"], "description": "interview: the turns of one interview of a persona." }
+      }
     },
     "roleMaterial": {
       "type": "object",
