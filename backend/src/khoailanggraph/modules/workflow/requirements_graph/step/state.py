@@ -4,8 +4,9 @@ The state keeps *references*, not copies: every artifact appears at the
 version the step used, as an ArtifactRef; the content lives in the artifact
 store, and a version is never rewritten, so any saved checkpoint stays
 readable. The state lists no items: a step reads them from the project.
-Pending messages are NOT part of the state (runtime.md: the executor hands
-them to the intent router through the config). The runtime
+The state holds the ids of the messages that wait for the run, as the safe point
+after each node read them; their text reaches the intent router through the
+context of the run. The runtime
 channels the executor and the conditional edges share beyond the 16 schema
 fields: `first_run` (the entry routing §2.1), the analyst's and the
 validator's verdicts of the latest pass, the resolved checkpoint outcomes and
@@ -119,6 +120,8 @@ class REState(TypedDict):
     response_validator_status: ValidationVerdict | None
     # Where the intent router routed this round (one of the steps a message may go to).
     routed_target: NodeId
+    # The ids of the messages of the user that waited at the latest safe point.
+    waiting_messages: list[str]
 
     # — runtime channels of the executor, not part of the workflow state it shows —
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
@@ -157,6 +160,7 @@ class REStateUpdate(TypedDict, total=False):
     response_analyst_status: AnalystVerdict | None
     response_validator_status: ValidationVerdict | None
     routed_target: NodeId
+    waiting_messages: list[str]
     review_briefs: dict[NodeId, ReviewBrief]
     step_seq: int
     heard_personas: list[str]
@@ -206,6 +210,7 @@ def make_initial_state(
         response_analyst_status=None,
         response_validator_status=None,
         routed_target=NodeId(""),
+        waiting_messages=[],
         review_briefs={},
         heard_personas=[],
         interview_turn=0,

@@ -67,6 +67,7 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     upload_hit,
 )
+from khoailanggraph.modules.workflow import node_ids as graph_node_ids
 from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     transcript_lines,
@@ -310,7 +311,7 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 22
+    assert len(node_ids) == 23, "the nodes of the definition, the safe point and the two ends"
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
@@ -328,11 +329,19 @@ def test_get_graph_topology_matches_definition() -> None:
     definition_pairs = {
         (str(row["source"]), str(row["target"])) for row in wf.latest_definition().graph.edges()
     }
-    # Backend-only edges: every error drains to the end.
-    application_edges = {
-        pair for pair in edges if not (pair[1] == "__end__" and pair[0] != "validator")
+    # Every node goes to the safe point, which goes on along the edges of the node it follows,
+    # turns to the intent router for a message, or ends the run.
+    safe_point = graph_node_ids.SAFE_POINT
+    sources = {source for source, _target in definition_pairs if source != "__start__"}
+    after_safe_point = {target for source, target in edges if source == safe_point}
+    assert {(source, safe_point) for source in sources} <= edges
+    assert {target for source, target in definition_pairs if source != "__start__"} | {
+        "intent_router",
+        "__end__",
+    } == after_safe_point
+    assert {pair for pair in edges if pair[0] == "__start__"} == {
+        pair for pair in definition_pairs if pair[0] == "__start__"
     }
-    assert application_edges == definition_pairs
 
 
 @pytest.mark.parametrize(

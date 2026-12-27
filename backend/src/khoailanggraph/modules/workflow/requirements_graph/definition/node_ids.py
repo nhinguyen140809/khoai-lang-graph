@@ -26,6 +26,10 @@ ASK_ANALYSIS = NodeId("ask_analysis")
 ASK_SPEC = NodeId("ask_spec")
 ASK_MESSAGE = NodeId("ask_message")
 
+# The point after each node where a walk turns to the intent router when the user sent a message
+# meanwhile. The graph adds it; the definition does not name it, and it is no step of the run.
+SAFE_POINT = NodeId("safe_point")
+
 # The two ends of every graph: the node that a walk starts from and the one that it stops at.
 START = NodeId("__start__")
 END = NodeId("__end__")

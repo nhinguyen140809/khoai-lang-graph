@@ -148,10 +148,9 @@ class GraphWalker:
         node_starting: Callable[[str], Verdict],
         state_reached: Callable[[REState], bool],
     ) -> Verdict:
-        """Walk the thread `thread_id` from `graph_input`. `node_starting` may stop the walk or
-        redirect it to the intent router, and `state_reached` stops it by returning True. Returns
-        `REDIRECT` when the walk must begin again at the intent router, `WAIT` when a step asked
-        the user, else `STOP`."""
+        """Walk the thread `thread_id` from `graph_input`. `node_starting` may stop the walk, and
+        `state_reached` stops it by returning True. Returns `WAIT` when a step asked the user,
+        else `STOP`."""
         for mode, payload in self._graph.stream(
             graph_input,
             {

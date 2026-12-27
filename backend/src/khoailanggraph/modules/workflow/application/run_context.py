@@ -76,6 +76,8 @@ class RunContext:
     # Where a step keeps the calls of its loops for a rerun after its process stopped; without it,
     # a rerun calls again.
     kept_calls: CallStore | None = None
+    # The ids of the messages of the user that wait for the run, read at each safe point.
+    waiting_message_ids: Callable[[], list[str]] | None = None
     elements: RunElements = field(default_factory=dict)
 
     def client_of(self, agent: AgentRole) -> ModelClient:

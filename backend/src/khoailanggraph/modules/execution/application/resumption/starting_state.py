@@ -167,7 +167,13 @@ class StartingState:
         forked = self.checkpoints.fork(
             before,
             self.walk.run.id,
-            {"status": RunStatus.RUNNING, "error": None, "run_config": dict(self.walk.config)},
+            {
+                "status": RunStatus.RUNNING,
+                "error": None,
+                "run_config": dict(self.walk.config),
+                # The safe point of the new run reads the messages that wait for it.
+                "waiting_messages": [],
+            },
         )
         if original.node == INTENT_ROUTER:
             # The step read the messages that were handed to it; its retry reads them again.

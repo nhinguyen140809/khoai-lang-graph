@@ -1,8 +1,8 @@
 """The walk of a run over the graph of its workflow: the guards before each step, the steps as the
 graph reaches them, and the end of the run once the walk stops, pauses or fails.
 
-Before each step the guards check the run for a cancel, the step limit and the messages that the
-user sent meanwhile; a message that waits is handed to the intent router before the next node.
+Before each step the guards check the run for a cancel and the step limit. A message that the user
+sent meanwhile turns the walk to the intent router at the safe point after the node that ran.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.walk.graph_walker import GraphWalker
 from khoailanggraph.modules.execution.application.walk.step_guards import (
     CancelGuard,
-    MessageGuard,
     StepGuard,
     StepLimitGuard,
     Verdict,
@@ -37,7 +36,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.execution.application.walk.step_execution import StepExecution
     from khoailanggraph.modules.workflow import NodeId, REState, RunContext
 
-INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
+# The point between two nodes, which is no step of the run.
+SAFE_POINT = workflow.node_ids.SAFE_POINT
 
 
 @dataclass
@@ -57,8 +57,7 @@ class WalkExecution:
     start_next: Callable[[RunId], None] | None = None
 
     def walk_from(self, start: WalkStart, context: RunContext) -> None:
-        """Walk the graph of the run from `start` until it ends, stops, or waits for the user; a
-        redirect goes on in the thread of the run from the intent router."""
+        """Walk the graph of the run from `start` until it ends, stops, or waits for the user."""
         run_id = self.walk.run.id
         walker = GraphWalker(self.graph, self.walk.limits.max_steps)
         guards = self._guards()
@@ -69,28 +68,20 @@ class WalkExecution:
         graph_input: object = start.graph_input
         if start.decision_id is not None:
             graph_input = self.answer_input(start.decision_id)
-        from_checkpoint = start.from_checkpoint
-        while True:
-            verdict = walker.walk(
-                graph_input,
-                context,
-                thread_id=str(run_id),
-                from_checkpoint=from_checkpoint,
-                node_starting=partial(self._node_starting, guards),
-                state_reached=self._state_reached,
-            )
-            if verdict is Verdict.WAIT:
-                self.steps.wait()
-            if verdict is not Verdict.REDIRECT:
-                return
-            # The walk begins again at the entry of the graph, which leads to the intent router
-            # once the run is no longer the first one of its project.
-            graph_input, from_checkpoint = {"first_run": False}, None
+        verdict = walker.walk(
+            graph_input,
+            context,
+            thread_id=str(run_id),
+            from_checkpoint=start.from_checkpoint,
+            node_starting=partial(self._node_starting, guards),
+            state_reached=self._state_reached,
+        )
+        if verdict is Verdict.WAIT:
+            self.steps.wait()
 
     def _guards(self) -> list[StepGuard]:
         return [
             CancelGuard(self.walk.cancelled),
-            MessageGuard(self.walk.pending_messages),
             StepLimitGuard(
                 lambda: self.walk.run.step_count, self.walk.limits.max_steps, self.walk.fail
             ),
@@ -98,7 +89,10 @@ class WalkExecution:
 
     def _node_starting(self, guards: list[StepGuard], node: NodeId) -> Verdict:
         """A node is about to run: the guards before it, then its step. The step that waited for
-        the user goes on with the answer first: a message sent meanwhile comes after it."""
+        the user goes on with the answer first: a message sent meanwhile comes after it. The safe
+        point is no step."""
+        if node == SAFE_POINT:
+            return Verdict.PROCEED
         resumed = self.steps.resumed_step
         verdict = (
             Verdict.PROCEED

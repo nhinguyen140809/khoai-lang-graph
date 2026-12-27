@@ -354,7 +354,7 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 | `StateAssembler` | dựng REState khởi tạo (project refs, artifact refs) và state resumed từ interrupt (từ `_started_state`, `_resumed_state`, `_project_refs`) |
 | `RunExecution` | điều phối MỘT run: nhận state, walk graph, lưu state qua `RunStateStore`, chạy guard giữa các bước (từ RunWalker, không còn biết DB) |
 | `StepExecution` | thực thi một bước, kiểm tra kết quả bằng domain rule và lưu kết quả cùng state trong một transaction ngắn |
-| `StepGuard` (port nội bộ) | kiểm tra giữa hai bước; các guard: `CancelGuard`, `StepLimitGuard`, `MessageGuard` (message user gửi giữa chừng); thêm hành vi = append guard, không sửa RunExecution |
+| `StepGuard` (port nội bộ) | kiểm tra giữa hai bước; các guard: `CancelGuard`, `StepLimitGuard`; message user gửi giữa chừng đi qua node `safe_point` sau mỗi node của graph; thêm hành vi = append guard, không sửa RunExecution |
 | `GraphWalker` | duy nhất import langgraph; dựng `StateGraph` từ definition (thay `build_re_graph` của `graph.py`), gắn conditional edge vào `next_node` của Workflow; invoke graph theo node, đọc stream events, đẩy notes sang Progress sink |
 | `DocumentRestorer` | đưa documents về điểm retry bắt đầu (từ restore.py) |
 | `ReplyingJob` | message của thread -> run assistance (từ replying.py) |
