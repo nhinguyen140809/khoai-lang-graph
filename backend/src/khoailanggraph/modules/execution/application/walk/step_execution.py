@@ -28,7 +28,6 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from datetime import datetime
 
-    from khoailanggraph.modules.execution.application.walk.graph_walker import NodeReturn
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
     from khoailanggraph.modules.workflow import DecisionRequest, REState, StepResult
     from khoailanggraph.shared.ids.id_source import IdSource
@@ -48,7 +47,7 @@ class StepExecution:
     walk: RunWalk
     step: RunStep | None = None
     # What the node of the step returned so far.
-    returned: NodeReturn = field(default_factory=workflow.REStateUpdate)
+    returned: workflow.REStateUpdate = field(default_factory=workflow.REStateUpdate)
     usage: UsageTotals = field(default_factory=UsageTotals)
     calls: int = 0
     model_id: ModelId | None = None
@@ -187,7 +186,7 @@ class StepExecution:
             return False
         return self.walk.cancelled()
 
-    def record(self, began_from: REState, update: NodeReturn) -> None:
+    def record(self, began_from: REState, update: workflow.REStateUpdate) -> None:
         """The node of the step returned `update`: the step ends and is saved with the state after
         it, in one transaction."""
         self.returned = update

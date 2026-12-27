@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from uuid import UUID
 
-    from khoailanggraph.modules.execution.application.walk.graph_walker import NodeReturn
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
     from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.modules.workflow import DecisionRequest
@@ -52,7 +51,9 @@ def ask_user(walk: RunWalk, step: RunStep, request: DecisionRequest) -> UUID:
     return interrupt_id
 
 
-def record_automatic_outcomes(walk: RunWalk, step: RunStep, returned: NodeReturn) -> None:
+def record_automatic_outcomes(
+    walk: RunWalk, step: RunStep, returned: workflow.REStateUpdate
+) -> None:
     """Keep the answer that a checkpoint which the run does not stop at took at once, as an
     interrupt answered with its default option."""
     spec = workflow.definition_of_run(walk.run.workflow_version).graph.nodes().get(step.node)

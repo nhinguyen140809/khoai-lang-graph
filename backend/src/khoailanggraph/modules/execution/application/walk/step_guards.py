@@ -20,8 +20,6 @@ class Verdict(StrEnum):
 
     PROCEED = "proceed"
     STOP = "stop"
-    # A step asked the user: the walk stops until the user answers.
-    WAIT = "wait"
 
 
 class StepGuard(Protocol):

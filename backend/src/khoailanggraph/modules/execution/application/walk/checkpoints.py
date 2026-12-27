@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from datetime import datetime
 
+    from khoailanggraph.modules.execution.application.walk.workflow_walker import WorkflowWalker
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.kernel.node_id import NodeId
 
@@ -24,6 +26,8 @@ class Checkpoint:
     # The nodes that the walk runs next from this state; none at the end of the graph and at a
     # review that waits for the user.
     next_nodes: tuple[NodeId, ...]
+    # When the walk kept the state.
+    kept_at: datetime
 
 
 class WalkGraphs(Protocol):
@@ -34,13 +38,9 @@ class WalkGraphs(Protocol):
         `StepWaitsForUser`; when the walk goes on with the answer, give it back."""
         ...
 
-    def answer_input(self, answer: str) -> object:
-        """What a walk writes into the thread of a run to go on with `answer` to the question that
-        stopped it."""
-        ...
-
-    def graph_of(self, workflow_name: str, version: int) -> object:
-        """The graph that a run of the workflow and version walks."""
+    def walker_of(self, workflow_name: str, version: int, max_steps: int) -> WorkflowWalker:
+        """The walker of the graph that a run of the workflow and version walks, for a run of at
+        most `max_steps` steps."""
         ...
 
     def checkpoints_of(self, workflow_name: str, version: int) -> CheckpointStore:
@@ -82,3 +82,27 @@ class CheckpointStore(Protocol):
     def forget(self, run_id: RunId) -> None:
         """Forget every state kept for the run, so that its next walk begins a new thread."""
         ...
+
+
+# The field of the state that counts the steps of a run.
+STEP_SEQ = "step_seq"
+
+
+def after_step_in(history: Sequence[Checkpoint], step_seq: int) -> Checkpoint | None:
+    """In `history`, newest first, the state that the step with this key ended with: the oldest
+    state of the next key."""
+    found = [kept for kept in history if kept.state.get(STEP_SEQ) == step_seq + 1]
+    return found[-1] if found else None
+
+
+def before_step_in(history: Sequence[Checkpoint], step_seq: int, node: NodeId) -> Checkpoint | None:
+    """In `history`, newest first, the latest state that the step with this key began from at
+    `node`."""
+    return next(
+        (
+            kept
+            for kept in history
+            if kept.state.get(STEP_SEQ) == step_seq and node in kept.next_nodes
+        ),
+        None,
+    )

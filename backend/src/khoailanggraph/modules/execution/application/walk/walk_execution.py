@@ -8,17 +8,20 @@ sent meanwhile turns the walk to the intent router at the safe point after the n
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import partial
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules import workflow
-from khoailanggraph.modules.execution.application.walk.graph_walker import GraphWalker
 from khoailanggraph.modules.execution.application.walk.step_guards import (
     CancelGuard,
     StepGuard,
     StepLimitGuard,
     Verdict,
     verdict_of,
+)
+from khoailanggraph.modules.execution.application.walk.workflow_walker import (
+    NodeStarting,
+    StateKept,
+    UserAsked,
 )
 from khoailanggraph.modules.runs import UnfinishedRunExistsError
 from khoailanggraph.modules.threads import ThreadStage
@@ -28,12 +31,16 @@ from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import ErrorCode, NotNumberedError, run_code_of
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from khoailanggraph.modules.execution.application.walk.checkpoints import CheckpointStore
-    from khoailanggraph.modules.execution.application.walk.graph_walker import WalkStart
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
     from khoailanggraph.modules.execution.application.walk.step_execution import StepExecution
+    from khoailanggraph.modules.execution.application.walk.workflow_walker import (
+        WalkEvent,
+        WalkStart,
+        WorkflowWalker,
+    )
     from khoailanggraph.modules.workflow import NodeId, REState, RunContext
 
 # The point between two nodes, which is no step of the run.
@@ -46,12 +53,10 @@ class WalkExecution:
 
     walk: RunWalk
     steps: StepExecution
-    # The graph of the workflow and version of the run.
-    graph: object
+    # Walks the graph of the workflow and version of the run.
+    walker: WorkflowWalker
     # The states that the graph keeps in the thread of the run.
     checkpoints: CheckpointStore
-    # What the walk writes into the thread to go on with the answer of the user.
-    answer_input: Callable[[str], object]
     # Starts the run that the pending messages started, in the transaction that ends this one;
     # without it the caller walks that run next.
     start_next: Callable[[RunId], None] | None = None
@@ -59,25 +64,22 @@ class WalkExecution:
     def walk_from(self, start: WalkStart, context: RunContext) -> None:
         """Walk the graph of the run from `start` until it ends, stops, or waits for the user."""
         run_id = self.walk.run.id
-        walker = GraphWalker(self.graph, self.walk.limits.max_steps)
         guards = self._guards()
-        if start.new_thread:
-            self.checkpoints.forget(run_id)
         self.walk.state = start.state
         self.steps.resumed_step = start.resumed_step
-        graph_input: object = start.graph_input
-        if start.decision_id is not None:
-            graph_input = self.answer_input(start.decision_id)
-        verdict = walker.walk(
-            graph_input,
-            context,
-            thread_id=str(run_id),
-            from_checkpoint=start.from_checkpoint,
-            node_starting=partial(self._node_starting, guards),
-            state_reached=self._state_reached,
-        )
-        if verdict is Verdict.WAIT:
-            self.steps.wait()
+        if start.begins_thread:
+            self.checkpoints.forget(run_id)
+        for event in walk_events(self.walker, start, run_id, context):
+            match event:
+                case NodeStarting(node=node):
+                    if self._node_starting(guards, node) is not Verdict.PROCEED:
+                        return
+                case StateKept(state=state):
+                    if self._state_reached(state):
+                        return
+                case UserAsked():
+                    self.steps.wait()
+                    return
 
     def _guards(self) -> list[StepGuard]:
         return [
@@ -218,3 +220,15 @@ class WalkExecution:
             [message.id for message in waiting], run.id
         )
         return run.id
+
+
+def walk_events(
+    walker: WorkflowWalker, start: WalkStart, run_id: RunId, context: RunContext
+) -> Iterator[WalkEvent]:
+    """The events of the walk that `start` asks for: a new thread, the decision that the waiting
+    step goes on with, or the thread as it stopped."""
+    if start.begins_thread:
+        return walker.start(run_id, start.state, context)
+    if start.decision_id is not None:
+        return walker.resume(run_id, start.decision_id, context)
+    return walker.continue_after_stop(run_id, context)
