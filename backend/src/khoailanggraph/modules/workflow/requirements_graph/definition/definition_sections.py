@@ -19,6 +19,7 @@ from khoailanggraph.modules.workflow.domain.role_execution import (
     RoleExecution,
     RoleTool,
 )
+from khoailanggraph.modules.workflow.domain.role_material import OverflowKind, SectionBudget
 from khoailanggraph.modules.workflow.requirements_graph.definition import messages
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
@@ -219,6 +220,17 @@ class AgentRoles:
             max_tool_calls_parameter=entry.get("max_tool_calls_parameter"),
             result_max_tokens=entry.get("result_max_tokens"),
             clear_above_tokens=entry.get("clear_above_tokens"),
+        )
+
+    def material_of(self, role: AgentRole) -> tuple[SectionBudget, ...]:
+        """The budgets of the sections of the prompt of the role; none when the definition gives
+        none, so that no section is shortened."""
+        material = self.agent_roles()[role].get("material")
+        if material is None:
+            return ()
+        return tuple(
+            SectionBudget(entry["section"], entry["budget_tokens"], OverflowKind(entry["overflow"]))
+            for entry in material["sections"]
         )
 
     def role_names(self) -> list[AgentRole]:

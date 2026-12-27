@@ -13,7 +13,10 @@ from khoailanggraph.modules.workflow.application.step_agents import (
     ToolLoopSettings,
 )
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
-from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import prompt_views
+from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
+    item_title,
+    prompt_view_chunks,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.stored_plan import (
     read_stored_plan,
@@ -61,6 +64,7 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import
     DocumentWrites,
     DraftKind,
 )
+from khoailanggraph.shared.agents.context import SectionChunk
 from khoailanggraph.shared.agents.loop import LoopLimits
 from khoailanggraph.shared.agents.middleware.loop_context import (
     LoopContext,
@@ -188,8 +192,8 @@ def analyse_with_tools(
         {
             "output_language": step.run_config.output_language.english_name,
             "topics": "\n".join(topics),
-            "personas": prompt_views(orchestrator.personas_of(step.entries, step.project_id)),
-            "current_analysis": _titles(current),
+            "personas": prompt_view_chunks(orchestrator.personas_of(step.entries, step.project_id)),
+            "current_analysis": _title_chunks(current),
             "directive": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_ANALYSIS)),
         },
         definition,
@@ -230,12 +234,16 @@ def _analysis_id(step: StepContext) -> str:
     return created["artifact_id"]
 
 
-def _titles(items: list[ItemRecord]) -> str:
-    """One line for each item: its key, its kind and its title."""
-    return "\n".join(
-        f"{item['key']} {item['kind']}: {item['content'].get('title', '')}"
+def _title_chunks(items: list[ItemRecord]) -> list[SectionChunk]:
+    """One line for each item, a chunk of its own: its key, its kind and its title."""
+    return [
+        SectionChunk(
+            f"{item['key']} {item['kind']}: {item['content'].get('title', '')}",
+            item["key"],
+            item_title(item),
+        )
         for item in sorted(items, key=lambda item: str(item["key"]))
-    )
+    ]
 
 
 def _limits(execution: RoleExecution, parameters: RunParameters) -> LoopLimits:

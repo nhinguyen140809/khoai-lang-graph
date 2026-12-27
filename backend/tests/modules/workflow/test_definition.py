@@ -15,7 +15,9 @@ from khoailanggraph.modules.artifacts.domain.rules.entry_rules import PerProject
 from khoailanggraph.modules.workflow import CheckpointPurpose, NodeId, checkpoint_purpose
 from khoailanggraph.modules.workflow.definition import catalogs
 from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
+from khoailanggraph.modules.workflow.domain.role_material import OverflowKind
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles
+from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes import recipe_of
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
 )
@@ -260,6 +262,23 @@ def test_the_analyst_works_with_tools_and_every_other_role_answers_with_one_outp
 
     assert modes.pop(agent_roles.ANALYST) is ExecutionMode.TOOL_LOOP
     assert set(modes.values()) == {ExecutionMode.STRUCTURED_OUTPUT}
+
+
+def test_every_section_with_a_budget_is_one_that_the_role_reads_once() -> None:
+    roles = wf.latest_definition().roles
+    for role in roles.role_names():
+        names = [budget.section for budget in roles.material_of(role)]
+        recipe = recipe_of(role, roles.execution_of(role).mode)
+        assert set(names) <= set(recipe.sections), role
+        assert len(names) == len(set(names)), role
+
+
+def test_only_a_role_with_tools_lists_a_section_that_is_too_long() -> None:
+    """A list of keys helps only a role that can read the entries by their key."""
+    roles = wf.latest_definition().roles
+    for role in roles.role_names():
+        if roles.execution_of(role).mode is not ExecutionMode.TOOL_LOOP:
+            assert OverflowKind.INDEX not in {b.overflow for b in roles.material_of(role)}, role
 
 
 @pytest.mark.parametrize(

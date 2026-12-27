@@ -191,9 +191,43 @@
           "items": { "$ref": "#/$defs/name" },
           "description": "The artifact kinds that a step of the role creates or changes, its items and the links from them included. A step writes no other kind. Without it, the role writes any kind."
         },
-        "execution": { "$ref": "#/$defs/roleExecution" }
+        "execution": { "$ref": "#/$defs/roleExecution" },
+        "material": { "$ref": "#/$defs/roleMaterial" }
       },
       "required": ["key", "label", "description", "prompt_version"]
+    },
+    "roleMaterial": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the role reads in its prompt. Without it, no section of the prompt has a budget and none is shortened.",
+      "properties": {
+        "sections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sectionBudget" },
+          "description": "The sections of the prompt that have a budget, each named once."
+        }
+      },
+      "required": ["sections"]
+    },
+    "sectionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "section": {
+          "$ref": "#/$defs/name",
+          "description": "The placeholder of the prompt of the role that the section fills."
+        },
+        "budget_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most estimated tokens of the section."
+        },
+        "overflow": {
+          "enum": ["refuse", "latest", "index"],
+          "description": "What becomes of a section above its budget. refuse: the step stops. latest: the last entries are kept, below a line that says how many earlier ones are left out. index: the entries are replaced by a list of their titles and keys, which the role reads with its tools; only for a role that runs as a tool loop."
+        }
+      },
+      "required": ["section", "budget_tokens", "overflow"]
     },
     "roleExecution": {
       "type": "object",
@@ -217,6 +251,16 @@
         "max_tool_calls_parameter": {
           "$ref": "#/$defs/name",
           "description": "The run parameter that holds the most tool calls of one loop, counted call by call."
+        },
+        "result_max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most estimated tokens of one tool result that the model reads; a longer result keeps its start and says how much is left out. Without it, results are not cut."
+        },
+        "clear_above_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The estimated tokens of the conversation of a loop above which every tool result before the last message of the model is replaced by a line that names its call. Without it, results are not cleared."
         }
       },
       "required": ["mode"],

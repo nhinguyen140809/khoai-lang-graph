@@ -14,6 +14,7 @@ from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
 from khoailanggraph.modules.artifacts.domain.rules.placement_rules import ArtifactKindRules
 from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
+from khoailanggraph.modules.workflow.domain.role_material import OverflowKind
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.question_type import QuestionType
@@ -47,6 +48,20 @@ class RoleExecutionDefinition(TypedDict):
     clear_above_tokens: NotRequired[int]
 
 
+class SectionBudgetDefinition(TypedDict):
+    """The budget of one section of the prompt of a role, and what to do above it."""
+
+    section: str
+    budget_tokens: int
+    overflow: OverflowKind
+
+
+class RoleMaterialDefinition(TypedDict):
+    """What a role reads: the budgets of the sections of its prompt that have one."""
+
+    sections: list[SectionBudgetDefinition]
+
+
 class AgentRoleDefinition(TypedDict):
     """An agent role: its prompt version, the artifact kinds that its steps read and write (any kind
     when the key is missing), and how its steps run (one structured output when it is missing)."""
@@ -58,6 +73,7 @@ class AgentRoleDefinition(TypedDict):
     reads: NotRequired[list[ArtifactKind]]
     writes: NotRequired[list[ArtifactKind]]
     execution: NotRequired[RoleExecutionDefinition]
+    material: NotRequired[RoleMaterialDefinition]
 
 
 class StageDefinition(TypedDict):

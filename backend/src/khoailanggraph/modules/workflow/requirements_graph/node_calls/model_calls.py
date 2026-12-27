@@ -16,6 +16,9 @@ from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_lo
 from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes import (
     recipe_of,
 )
+from khoailanggraph.modules.workflow.requirements_graph.context.section_overflows import (
+    section_limits,
+)
 from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model import (
     DecisionResult,
 )
@@ -36,7 +39,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
 )
 from khoailanggraph.shared.agents.chat_messages import ChatMessage
 from khoailanggraph.shared.agents.closed_fields import ClosedField
-from khoailanggraph.shared.agents.context import ContextBuilder, Stability
+from khoailanggraph.shared.agents.context import ContextBuilder, SectionText, Stability
 from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
@@ -127,11 +130,12 @@ def ask_model[T: BaseModel](  # noqa: PLR0913 - the definition is a keyword of t
 def prompt_messages(
     role: AgentRole,
     client: ModelClient,
-    prompt_values: Mapping[str, str],
+    prompt_values: Mapping[str, SectionText],
     definition: WorkflowDefinition,
 ) -> list[ChatMessage]:
     """The messages of the prompt of the role in `definition`, with what the role reads by the
-    recipe of the way it runs, and the limits of the questions of the definition."""
+    recipe of the way it runs, each section within the budget that the definition gives it, and
+    the limits of the questions of the definition."""
     entry = definition.roles.agent_roles().get(role)
     if entry is None:
         msg = f"role '{role}' has no agent_roles entry in the workflow definition"
@@ -143,7 +147,8 @@ def prompt_messages(
         for key, value in definition.graph.question_rules().items()
         if key in recipe.sections
     }
-    sections = recipe.sections_of({**rules, **prompt_values})
+    limits = section_limits(definition.roles.material_of(role))
+    sections = recipe.limited(limits).sections_of({**rules, **prompt_values})
     built = ContextBuilder(client.token_estimator).build(sections, role)
     built.check_order(prompt.system + prompt.user)
     return prompt_loader.assemble_prompt(prompt, built.texts, built.last_section_of(Stability.SLOW))
