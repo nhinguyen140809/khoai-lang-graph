@@ -31,7 +31,7 @@ FOLDER = Path(__file__).parent / "model_requests"
 ASSISTANT = "AssistantStep"
 
 
-def _text_of(messages: Sequence[BaseMessage], schema: dict[str, Any]) -> str:
+def _text_of(messages: Sequence[BaseMessage], schema: dict[str, Any] | list[dict[str, Any]]) -> str:
     parts = [f"===== {message.type} =====\n{message.content}" for message in messages]
     form = json.dumps(schema, indent=2, ensure_ascii=False)
     return "\n\n".join([*parts, f"===== form of the answer =====\n{form}"]) + "\n"
@@ -43,10 +43,8 @@ def _record(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     answer = FakeChatModel._generate  # noqa: SLF001 - the one place that every request passes
 
     def recorded(self: FakeChatModel, messages: Sequence[BaseMessage], **kwargs: Any) -> Any:
-        schema = self._bound_schema
-        assert schema is not None
-        if schema.__name__ not in requests:
-            requests[schema.__name__] = _text_of(messages, schema.model_json_schema())
+        if self.answer_name not in requests:
+            requests[self.answer_name] = _text_of(messages, self.answer_form)
         return answer(self, messages, **kwargs)
 
     monkeypatch.setattr(FakeChatModel, "_generate", recorded)

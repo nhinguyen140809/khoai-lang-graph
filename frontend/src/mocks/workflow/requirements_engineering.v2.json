@@ -65,14 +65,34 @@
       "key": "analyst",
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
-      "prompt_version": 3,
+      "prompt_version": 4,
       "reads": [
         "elicitation_plan",
         "persona_catalog",
         "interview_transcript",
         "requirements_analysis"
       ],
-      "writes": ["requirements_analysis"]
+      "writes": ["requirements_analysis"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "entries_overview" },
+          { "name": "entries_read" },
+          { "name": "transcript_search" },
+          { "name": "transcript_read" },
+          { "name": "change_add_raw_requirement" },
+          { "name": "change_add_latent_need" },
+          { "name": "change_add_analyzed_requirement" },
+          { "name": "change_add_assumption" },
+          { "name": "change_add_ambiguity_issue" },
+          { "name": "change_add_conflict" },
+          { "name": "change_supersede" },
+          { "name": "change_review" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "analyst_max_turns",
+        "max_tool_calls_parameter": "analyst_max_tool_calls"
+      }
     },
     {
       "key": "requirement_engineer",

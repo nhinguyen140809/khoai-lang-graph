@@ -89,6 +89,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.kinds import 
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
 )
+from khoailanggraph.modules.workflow.requirements_graph.nodes.analyst_loop import analysis_drafts
 from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs import (
     InterviewerTurnOutput,
 )
@@ -101,6 +102,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources 
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
 from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import BUILDERS
+from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import drafts_by_tool
 from khoailanggraph.shared.files.prompt_files import load_tool_description
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from khoailanggraph.shared.types.model_id import ModelId
@@ -1356,6 +1358,7 @@ def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:
         for tool in definition.roles.execution_of(role).tools
     }
 
+    add_tools = drafts_by_tool(analysis_drafts(()))
     for name in named:
-        assert name in BUILDERS
+        assert name in BUILDERS or name in add_tools
         assert load_tool_description(GRAPH_PACKAGE, name)
