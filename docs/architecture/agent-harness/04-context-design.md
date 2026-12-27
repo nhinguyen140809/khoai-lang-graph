@@ -3,6 +3,7 @@
 - **Loại tài liệu:** thiết kế, bản nháp chưa duyệt chung.
 - **Nội dung:** context builder, task brief, độ mới của dữ liệu, prompt cache, công thức context của từng role, compaction.
 - **Căn cứ:** [agent harness concepts](../../learning/agent-harness-concepts.md) mục 6; hiện trạng ở [current state gap](02-current-state-gap.md) mục 5; bảng "Material of Each Agent" của report chương 5. Mã nguồn trong ngoặc vuông, như [T1], tra ở [agent harness concepts](../../learning/agent-harness-concepts.md) mục 11.
+- **Trạng thái:** đã có trong code: context builder và task brief, ngân sách section ở analyst, clear tool result cũ trong loop (mục 7), tóm tắt phỏng vấn (mục 8), compaction cho chat của assistant (mục 9A). Chưa làm: ngân sách section cho các role trả output có cấu trúc, vì các role này chưa đọc lại dữ liệu bằng tool.
 - **Ngày:** 2026-12-15.
 
 ## Mục lục
@@ -282,7 +283,7 @@ Không lưu "context" thành state để chạy tiếp, vì như vậy lặp l�
 | Clear tool result cũ | Thay nội dung tool result cũ bằng một dòng nhắc đọc lại | Loop của analyst, engineer, corpus builder | Đã có trong mục 7 |
 | Restorable compression | Thay nội dung bằng danh mục và để agent đọc theo nhu cầu | `IndexOverflow` | Đã có trong mục 2 |
 | Truy xuất theo nhu cầu | Không nạp sẵn mọi dữ liệu, mà cung cấp read tool và search | `entries_read`, `entries_search`, `transcript_read` | Đã có trong `03-tools-design.md` |
-| Ghi chú có cấu trúc | Agent ghi chú bằng tool vào một nơi lưu, bước sau đọc lại; tương tự memory tool của Claude API, nhưng lưu trong database | `notes` của `StepResult`: đưa ghi chú của bước trước cùng role vào task brief | Đề xuất mới |
+| Ghi chú có cấu trúc | Agent ghi chú bằng tool vào một nơi lưu, bước sau đọc lại; tương tự memory tool của Claude API, nhưng lưu trong database | `notes` của `StepResult`: đưa ghi chú của bước trước cùng role vào task brief | Đã có, thành recap của bước (`13-agent-memory.md` mục 4) |
 | Bộ nhớ qua các run | Thông tin giữ giữa các phiên | Entry và quyết định của người dùng đã đóng vai trò này; thêm phần "đã quyết định" vào phần SLOW của context, như `_decisions_of` hiện tại | Một phần đã có (mục 3) |
 | Tách context bằng subagent | Một agent con đọc nhiều, chỉ trả kết quả ngắn | Stakeholder miner với tài liệu dài: mỗi đoạn một loop, chỉ trả observation | Đã có trong mục 6 |
 | Recitation | Nhắc lại mục tiêu và danh sách việc ở cuối context | Bật khi trace cho thấy model quên mục tiêu trong loop dài | Mục 7, chờ số liệu |
@@ -292,8 +293,8 @@ Không lưu "context" thành state để chạy tiếp, vì như vậy lặp l�
 ## 10. Điểm cần quyết định
 
 - **D-C1. Ngân sách mặc định** ở mục 6: chốt sau khi có trace của bộ task.
-- **D-C2. Tóm tắt phỏng vấn** (mục 8): đã chọn làm, cùng cơ chế của `13-agent-memory.md` (PR 4.9).
+- **D-C2. Tóm tắt phỏng vấn** (mục 8): đã làm, cùng cơ chế của `13-agent-memory.md` (PR 4.9).
 - **D-C3. Bảng `directives` thêm `source` và `consumed_by_step_id`** cần migration; xác nhận không ảnh hưởng API `GET /runs/{run_id}/directives` hiện có (chỉ thêm trường).
 - **D-C4. Hệ số ước lượng token** theo model, hay dùng tokenizer của provider khi có (thêm dependency). Code đang dùng hệ số theo model (mục 2); nhóm chưa chốt.
-- **D-C5. Compaction cho chat của assistant**: đã chọn làm (`13-agent-memory.md` mục 6.4, PR 4.7).
-- **D-C6. Ghi chú của bước trước trong task brief**: đã chọn làm, thành recap của bước (`13-agent-memory.md` mục 4, PR 4.8).
+- **D-C5. Compaction cho chat của assistant**: đã làm (`13-agent-memory.md` mục 6.4, PR 4.7).
+- **D-C6. Ghi chú của bước trước trong task brief**: đã làm, thành recap của bước (`13-agent-memory.md` mục 4, PR 4.8).

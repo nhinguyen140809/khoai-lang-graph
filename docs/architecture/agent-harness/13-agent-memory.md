@@ -3,6 +3,7 @@
 - **Loại tài liệu:** thiết kế, bản nháp chưa duyệt chung.
 - **Nội dung:** cách agent nhớ việc đã làm, biết việc của agent khác theo role, và cách hội thoại dài được rút gọn.
 - **Quan hệ:** bổ sung cho [context design](04-context-design.md) (cách dựng context) và dựa trên quyết định A3 của [target architecture](07-target-architecture.md): checkpointer của LangGraph giữ state điều khiển, database của hệ thống giữ dữ liệu domain và memory.
+- **Trạng thái:** đã có trong code: recap của bước (mục 4), phạm vi recap theo role (mục 5), bản tóm tắt của phỏng vấn, của recap và của thread (mục 6). Chưa làm: lý do `comment` và comment đã trả lời trong recap, vì hệ thống chưa có comment. Bảng ở mục 2 ghi lại hiện trạng trước khi làm.
 - **Ngày:** 2026-12-15.
 
 ## Mục lục
@@ -196,7 +197,7 @@ Theo A3 đã xem lại (`07-target-architecture.md` mục 6, phương án S4), c
 |---|---|
 | `run_steps` thêm `recap_json` | Phần do code dựng của recap (mục 4.1); `notes_json` giữ phần do model viết, giờ có cấu trúc |
 | Bảng mới `memory_summaries` | `id`, `scope_kind` (`thread`, `interview`, `role_run`), `scope_id`, `role`, `first_source_id`, `last_source_id`, `content`, `model_id`, `prompt_version`, `created_in_step_id` (null với thread), `created_at`; khóa duy nhất (`scope_kind`, `scope_id`, `role`, `last_source_id`) |
-| Definition thêm theo role | `memory.recap_scope`, danh sách chặn, ngân sách lịch sử, ngân sách đuôi, ngưỡng tóm tắt, số run trước được đọc |
+| Definition thêm theo role | `memory.recap_scope`, `memory.previous_runs`, `memory.agent_notes`, `memory.recap_summary`; `conversation` (`kind`: `interview` hoặc `thread`, `summary`). Mỗi `summary` gồm `tail_tokens`, `summarize_after_tokens`, `summary_prompt_version`. Danh sách chặn chưa có |
 | API | `GET /runs/{run_id}/steps` trả recap; bản tóm tắt chỉ có trong trace, không có endpoint riêng |
 | Xóa | Xóa project xóa bản tóm tắt cùng thread và run |
 
@@ -219,14 +220,14 @@ Theo A3 đã xem lại (`07-target-architecture.md` mục 6, phương án S4), c
 
 Thuộc giai đoạn 4 của `08-migration-plan.md`, sau PR 4.3 (`ContextBuilder`):
 
-| PR | Nội dung | Đổi hành vi |
-|---|---|---|
-| 4.6 | `shared/agents/memory.py`: đuôi theo token, tóm tắt tăng dần, dựng lại từ nguồn; bảng `memory_summaries` | Không |
-| 4.7 | Compaction cho thread: assistant và intent_router dùng mục 6.4, bỏ `runs.message_history.max_messages` và `runs.message_history.max_message_chars` | Có |
-| 4.8 | Recap của bước: `recap_json`, `notes` có cấu trúc, phần "Việc bạn đã làm" trong task brief, `memory.recap_scope` trong definition | Có |
-| 4.9 | Tóm tắt cuộc phỏng vấn ([context design](04-context-design.md) mục 8), dùng cùng cơ chế | Có |
+| PR | Nội dung | Đổi hành vi | Trạng thái |
+|---|---|---|---|
+| 4.6 | `shared/agents/memory.py`: đuôi theo token, tóm tắt tăng dần, dựng lại từ nguồn; bảng `memory_summaries` | Không | Đã làm |
+| 4.7 | Compaction cho thread: assistant và intent_router dùng mục 6.4, bỏ `runs.message_history.max_messages` và `runs.message_history.max_message_chars` | Có | Đã làm |
+| 4.8 | Recap của bước: `recap_json`, `notes` có cấu trúc, phần "Việc bạn đã làm" trong task brief, `memory.recap_scope` trong definition | Có | Đã làm |
+| 4.9 | Tóm tắt cuộc phỏng vấn ([context design](04-context-design.md) mục 8), dùng cùng cơ chế | Có | Đã làm |
 
-Mỗi PR đo bằng eval trước và sau (`06-evaluation-loop.md`): số câu hỏi lặp lại, số câu trả lời mâu thuẫn, và với rework, số lần làm ngược điều đã quyết.
+Eval trước và sau chưa chạy; theo quyết định chung, các PR này đo bằng một lần eval khi cả nhóm xong. Mỗi PR đo bằng eval trước và sau (`06-evaluation-loop.md`): số câu hỏi lặp lại, số câu trả lời mâu thuẫn, và với rework, số lần làm ngược điều đã quyết.
 
 ## 11. Checklist
 
