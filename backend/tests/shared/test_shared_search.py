@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import time
 from datetime import timedelta
+from email.message import Message
 from typing import TYPE_CHECKING
+from urllib.error import HTTPError
 
 import pytest
+from structlog.testing import capture_logs
 
 from khoailanggraph.shared.search.combinations import (
     FallbackSearch,
@@ -48,6 +51,9 @@ class FakeEchoEngine(SearchEngine):
         self.asked.append(query)
         if query == "bad":
             raise ConnectionError
+        if query == "spent":
+            address = "https://search.test/?key=secret"
+            raise HTTPError(address, 432, "quota", Message(), None)
         return [hit(f"https://{query}.test"), hit("https://same.test")]
 
 
@@ -71,6 +77,14 @@ def test_a_query_that_fails_is_skipped_and_its_source_is_named() -> None:
 
     assert urls(result.hits) == ["https://b.test", "https://same.test"]
     assert result.failed == ("echo",)
+
+
+def test_a_failed_query_is_logged_with_its_http_status_and_never_its_url() -> None:
+    with capture_logs() as logs:
+        EngineSearch("echo", FakeEchoEngine()).search(["spent"])
+
+    assert [(log["error"], log["status"]) for log in logs] == [("HTTPError", 432)]
+    assert "secret" not in str(logs)
 
 
 def test_no_query_is_asked_after_the_deadline() -> None:
