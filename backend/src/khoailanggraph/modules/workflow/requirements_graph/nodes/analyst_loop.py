@@ -4,7 +4,6 @@ rest of its analysis to end its step."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
@@ -42,7 +41,10 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop imp
     document_id,
     hand_in_with_tools,
 )
-from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DraftKind
+from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import (
+    DraftKind,
+    drafts_with_fields,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -99,18 +101,7 @@ def analysis_drafts(topics: Sequence[str]) -> tuple[DraftKind, ...]:
     """The kinds of item that the analyst writes, each with the closed fields of the analysis
     output that are fields of its draft, such as the topic of the plan that a raw requirement is
     about."""
-    fields = analysis_fields(topics)
-    return tuple(
-        replace(
-            spec,
-            closed_fields=tuple(
-                replace(field, path=field.path.removeprefix(f"{output_list}."))
-                for field in fields
-                if field.path.startswith(f"{output_list}.")
-            ),
-        )
-        for output_list, spec in _ANALYSIS_DRAFTS.items()
-    )
+    return drafts_with_fields(_ANALYSIS_DRAFTS, analysis_fields(topics))
 
 
 # What the analyst brings to the loop of a role that works with tools.
