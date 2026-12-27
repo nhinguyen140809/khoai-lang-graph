@@ -253,8 +253,9 @@ def test_the_changes_of_failed_work_are_undone_together(changes: ChangeSet) -> N
 
 
 def test_the_summary_names_each_changed_item_once_by_key(changes: ChangeSet) -> None:
+    changes.add_link(LinkEntry(CONCERNS, item_id_of("ASM-001"), item_id_of("RAW-003")))
+    changes.add_link(LinkEntry(CONCERNS, item_id_of("ASM-001"), item_id_of("RAW-003"), note="a"))
     changes.add_link(LinkEntry(SUPERSEDES, item_id_of("RAW-003"), item_id_of("RAW-001")))
-    changes.rewrite_item(item_id_of("RAW-001"), raw_content("RAW-001"), reason=REWORK)
     changes.delete_item(item_id_of("RAW-002"))
 
     summary = changes.summary()
@@ -263,7 +264,7 @@ def test_the_summary_names_each_changed_item_once_by_key(changes: ChangeSet) -> 
         (),
         ("RAW-001",),
         ("RAW-002",),
-        1,
+        2,
     )
 
 

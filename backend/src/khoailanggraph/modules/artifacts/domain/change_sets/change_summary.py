@@ -42,11 +42,17 @@ def summary_of(changes: Sequence[Change], entries: StagedEntryLookup) -> ChangeS
         entries.item(change.item_id).key for change in changes if isinstance(change, ItemSuperseded)
     ]
     deleted = [change.item.key for change in changes if isinstance(change, ItemDeleted)]
-    links = sum(isinstance(change, LinkAdded) for change in changes)
+    # A link that says again what an earlier one of the changes said takes its place.
+    links = [change.link for change in changes if isinstance(change, LinkAdded)]
+    kept = [
+        link
+        for at, link in enumerate(links)
+        if not any(link.replaces(later) for later in links[at + 1 :])
+    ]
     return ChangeSummary(
         tuple(dict.fromkeys(added)),
         tuple(dict.fromkeys(changed)),
         tuple(dict.fromkeys(superseded)),
         tuple(dict.fromkeys(deleted)),
-        links,
+        len(kept),
     )
