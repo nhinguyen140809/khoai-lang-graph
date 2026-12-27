@@ -48,8 +48,8 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 | Nơi | Hằng số hoặc logic | Loại | Nên chuyển tới |
 |---|---|---|---|
 | `nodes.py`, từng hàm node | Role nào nhận input nào (material), ghép `prompt_values` | Material | `material` của role (mục 4) |
-| `nodes.py:3206` | `runs.message_history.max_interview_messages = 8` | Ký ức | `memory.tail_tokens` của interviewer, persona_agent |
-| `features/assistant/service.py:65`, `features/runs/executor.py:96` | `runs.message_history.max_messages = 8`, `runs.message_history.max_message_chars = 300` | Ký ức | `memory` của assistant, intent_router |
+| `nodes.py:3206` | `runs.message_history.max_interview_messages = 8` | Ký ức | Đã chuyển: `conversation.summary` của interviewer và persona_agent |
+| `features/assistant/service.py:65`, `features/runs/executor.py:96` | `runs.message_history.max_messages = 8`, `runs.message_history.max_message_chars = 300` | Ký ức | Đã chuyển: `conversation.summary` của assistant (`kind: thread`); intent_router đọc cùng bản tóm tắt |
 | `features/assistant/service.py:64` | `ASSISTANT_PROMPT_VERSION` | Version prompt | Đã đọc từ `assistance.v1.json`, definition của workflow thứ hai, trong đó assistant là role duy nhất |
 | `config/app.yaml`, mục `agents.persona` | `max_answer_chars`, `max_knowledge_lines`, `max_knowledge_chars` | Giới hạn output và material | `output.max_chars`, ngân sách section của persona_agent |
 | `nodes.py:1823` | `ITEM_WRITE_ATTEMPTS = 3` | Thử lại | `execution.max_attempts` |
@@ -62,7 +62,7 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 | `review.py:38` | `OTHER_LABEL` | Lời cho người dùng | Bảng chữ của definition (như `label` của role) |
 | `routing.py:185` | `CHECKPOINT_ROUTES` | Cạnh của graph | `edges` (giai đoạn 7, `../definition-driven-graph.md`) |
 | `executor.py:99` | `ENTRY_NODES` | Cạnh của graph | `entry` của definition (definition đã có khối `entry`; code dùng hằng số riêng) |
-| Chưa có | `memory.recap_scope`, danh sách chặn của report | Ký ức và material | `memory`, `material.deny` (mục 4) |
+| Chưa có | Danh sách chặn của report | Material | `material.deny` (mục 4); `memory.recap_scope` đã có trong definition |
 
 `prompts.py` ghi "no prompt text lives in Python", nhưng `corpus_search.py` và planner vẫn có chỉ dẫn gửi cho model trong code. Đây là vi phạm luật hiện có, không phải thiết kế mới.
 
@@ -103,24 +103,21 @@ Mỗi phần tử của `agent_roles` mở rộng như sau. Tên field là đề
     "deny": []
   },
   "memory": {
-    "scope": "inputs",
-    "agent_notes": { "max_notes": 5, "max_chars": 300 },
+    "recap_scope": "upstream",
+    "agent_notes": { "max_notes": 3, "max_chars": 300 },
     "previous_runs": 1,
-    "recap_budget_tokens": 1500,
-    "summary_prompt_version": 1
+    "recap_summary": { "tail_tokens": 2000, "summarize_after_tokens": 1500, "summary_prompt_version": 1 }
   },
   "output": { "max_chars": null }
 }
 ```
 
-Các role có hội thoại thêm `conversation`:
+Các role có hội thoại thêm `conversation`; `kind` là `interview` với interviewer và persona_agent, `thread` với assistant:
 
 ```json
 "conversation": {
   "kind": "interview",
-  "tail_tokens": 3000,
-  "summarize_after_tokens": 4000,
-  "summary_prompt_version": 1
+  "summary": { "tail_tokens": 1500, "summarize_after_tokens": 1000, "summary_prompt_version": 1 }
 }
 ```
 
@@ -133,7 +130,7 @@ Ràng buộc của report được viết thành `deny` và `comments`:
 | interviewer | `assigned` | |
 | các role còn lại | `assigned_and_list` | |
 
-`memory.scope` theo `13-agent-memory.md` mục 5.2. Giới hạn của câu hỏi cho người dùng nằm ở `question_rules` cấp definition (đã làm ở definition v2 cho `max_questions`, `min_choices`, `max_choices`), không ở từng review point: mọi node hỏi dùng chung một bộ luật, và prompt, output model và phần kiểm tra câu hỏi đều đọc từ cùng nguồn đó. Node nào cần luật riêng thì mới thêm trường ghi đè ở node đó.
+`memory.recap_scope` theo `13-agent-memory.md` mục 5.2; `memory` và `conversation` đã có trong definition v2 và `assistance.v1`. Giới hạn của câu hỏi cho người dùng nằm ở `question_rules` cấp definition (đã làm ở definition v2 cho `max_questions`, `min_choices`, `max_choices`), không ở từng review point: mọi node hỏi dùng chung một bộ luật, và prompt, output model và phần kiểm tra câu hỏi đều đọc từ cùng nguồn đó. Node nào cần luật riêng thì mới thêm trường ghi đè ở node đó.
 
 ## 5. Catalog: phần code mà definition chọn
 
