@@ -11,5 +11,5 @@ class MemoryScopeKind(StrEnum):
     THREAD = "thread"
     # The turns of one interview, read by the interviewer and the persona agent.
     INTERVIEW = "interview"
-    # The journals of the steps of one role in one run.
+    # The recaps that one role reads in one run.
     ROLE_RUN = "role_run"

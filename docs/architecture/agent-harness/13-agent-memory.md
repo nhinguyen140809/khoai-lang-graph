@@ -141,10 +141,10 @@ Mỗi loại hội thoại có một prompt tóm tắt với khung cố định,
 | Loại | Khung |
 |---|---|
 | Thread | Người dùng muốn gì; điều người dùng đã quyết hoặc từ chối; câu hỏi chưa trả lời; việc đã nhờ và kết quả; key của item và message được nhắc |
-| Phỏng vấn | Điều persona đã nói theo chủ đề của plan, kèm key message; câu đã hỏi; mâu thuẫn đã thấy; chủ đề chưa hỏi |
+| Phỏng vấn | Điều persona đã nói theo chủ đề, kèm key message; câu đã hỏi; mâu thuẫn đã thấy. Chủ đề chưa hỏi không nằm trong bản tóm tắt, vì interviewer đã đọc nó trong phần coverage do code dựng |
 | Recap role | Việc đã làm theo vòng; quyết định và lý do; việc còn dở |
 
-Quy tắc chung ([context design](04-context-design.md) mục 9A.2): không tóm tắt dữ liệu đọc lại được mà chỉ trỏ tới dữ liệu đó; lời của người dùng đi vào task brief qua chỉ thị, không phụ thuộc bản tóm tắt; model tóm tắt là model rẻ của role, khai báo trong `models.yaml`.
+Quy tắc chung ([context design](04-context-design.md) mục 9A.2): không tóm tắt dữ liệu đọc lại được mà chỉ trỏ tới dữ liệu đó; lời của người dùng đi vào task brief qua chỉ thị, không phụ thuộc bản tóm tắt; bản tóm tắt do model của role viết, gọi với reasoning tắt, nên không cần khai báo model riêng.
 
 ### 6.4 Compaction cho assistant
 

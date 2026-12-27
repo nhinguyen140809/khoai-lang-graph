@@ -34,6 +34,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import 
 from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import (
     TaskBrief,
     brief_of,
+    recaps_summed_up,
 )
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.step_status import StepStatus
@@ -44,6 +45,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.application.ports import EntryReader
     from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.application.step_result import ConversationSummary
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         REState,
         REStateUpdate,
@@ -75,6 +77,8 @@ class ReadingStep:
         self.reports: list[str] = []
         # What the agent of the step wrote for the later steps; never shown to the user.
         self.agent_notes: list[AgentNote] = []
+        # The summaries that the step made of the conversations it reads, saved with it.
+        self.summaries: list[ConversationSummary] = []
         self._stream = stream
 
     def add_notes(self, notes: Sequence[Note]) -> None:
@@ -191,6 +195,10 @@ def _guarded[S: ReadingStep](
         step = step_of(state, context)
         status = StepStatus.SUCCEEDED
         try:
+            if isinstance(step, StepContext):
+                step.brief, made = recaps_summed_up(step.brief, node_id, context)
+                if made is not None:
+                    step.summaries.append(made)
             update = fn(state, context, step)
         except Exception as exc:  # noqa: BLE001 - every failure of a node ends its step
             status = StepStatus.FAILED
@@ -206,6 +214,7 @@ def _guarded[S: ReadingStep](
             update.setdefault("current_stage", stage)
         given: tuple[str, ...] = ()
         recap = None
+        summaries = tuple(step.summaries) if status == StepStatus.SUCCEEDED else ()
         # A step that only reads is no step that a directive is for, and leaves no recap.
         if status == StepStatus.SUCCEEDED and isinstance(step, StepContext):
             given = tuple(step.brief.given)
@@ -222,6 +231,7 @@ def _guarded[S: ReadingStep](
                 tuple(step.notes),
                 given,
                 recap,
+                summaries,
             )
         )
         return update

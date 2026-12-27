@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from khoailanggraph.shared.agents.memory import ConversationRules
 from khoailanggraph.shared.kernel.step_recap import AgentNote
 from khoailanggraph.shared.texts.plain_text import shorten
 
@@ -43,13 +44,29 @@ class AgentNoteLimits:
 
 
 @dataclass(frozen=True)
+class SummaryRules:
+    """When the older part of what a role reads is summed up, and which version of the summary
+    prompt writes the summary."""
+
+    conversation: ConversationRules
+    prompt_version: int
+
+    def __post_init__(self) -> None:
+        if self.prompt_version < 1:
+            msg = "the version of a summary prompt is at least 1"
+            raise ValueError(msg)
+
+
+@dataclass(frozen=True)
 class RoleMemory:
     """Whose recaps a role reads in its run, of how many earlier runs of the project it reads its
-    own recaps, and the notes its agent leaves for the steps after it."""
+    own recaps, the notes its agent leaves for the steps after it, and when the older recaps it
+    reads are summed up (never, by default)."""
 
     recap_scope: RecapScope = RecapScope.OWN
     previous_runs: int = 1
     agent_notes: AgentNoteLimits = field(default_factory=AgentNoteLimits)
+    recap_summary: SummaryRules | None = None
 
     def __post_init__(self) -> None:
         if self.previous_runs < 0:

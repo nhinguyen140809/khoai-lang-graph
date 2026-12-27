@@ -14,10 +14,7 @@ from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LI
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.definition import definition_schema
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
-from khoailanggraph.modules.workflow.domain.role_conversation import (
-    ConversationKind,
-    RoleConversation,
-)
+from khoailanggraph.modules.workflow.domain.role_conversation import RoleConversation
 from khoailanggraph.modules.workflow.domain.role_execution import (
     ExecutionMode,
     RoleExecution,
@@ -28,9 +25,12 @@ from khoailanggraph.modules.workflow.domain.role_memory import (
     AgentNoteLimits,
     RecapScope,
     RoleMemory,
+    SummaryRules,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import messages
+from khoailanggraph.shared.agents.memory import ConversationRules
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.stage_name import StageName
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, EntryKind, ItemKind, LinkType
@@ -53,6 +53,7 @@ if TYPE_CHECKING:
         PersonaAspectDefinition,
         QuestionRules,
         StageDefinition,
+        SummaryRulesDefinition,
         ToolDefinition,
     )
     from khoailanggraph.shared.kernel.run_defaults import RunDefaults
@@ -256,12 +257,19 @@ class AgentRoles:
             default.agent_notes
             if notes is None
             else AgentNoteLimits(notes["max_notes"], notes["max_chars"]),
+            _summary_rules(entry.get("recap_summary")),
         )
 
     def conversation_of(self, role: AgentRole) -> RoleConversation | None:
         """The conversation that the steps of the role take turns in; none for most roles."""
         entry = self.agent_roles()[role].get("conversation")
-        return None if entry is None else RoleConversation(ConversationKind(entry["kind"]))
+        if entry is None:
+            return None
+        rules = _summary_rules(entry["summary"])
+        if rules is None:
+            msg = f"the conversation of {role} says when it is summed up"
+            raise ValueError(msg)
+        return RoleConversation(MemoryScopeKind(entry["kind"]), rules)
 
     def recap_roles(self, role: AgentRole) -> list[AgentRole]:
         """The roles whose recaps the role reads in its run, itself first: by its scope, the roles
@@ -375,3 +383,13 @@ class RunDefaultsRules:
             if error is not None:
                 problems.append({"field": field, "message": error.message})
         return problems
+
+
+def _summary_rules(entry: SummaryRulesDefinition | None) -> SummaryRules | None:
+    """The rules of a summary as the definition writes them; None when it writes none."""
+    if entry is None:
+        return None
+    return SummaryRules(
+        ConversationRules(entry["tail_tokens"], entry["summarize_after_tokens"]),
+        entry["summary_prompt_version"],
+    )

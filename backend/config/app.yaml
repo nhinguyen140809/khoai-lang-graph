@@ -150,9 +150,6 @@ runs:
     max_messages: 8  # HISTORY_MAX_MESSAGES
     # A longer message is cut.
     max_message_chars: 300  # HISTORY_MAX_MESSAGE_CHARS
-    # Of an interview, by the interviewer and the persona. Each turn sends them again, so a high
-    # number makes late turns slow enough for the model gateway to give up the call.
-    max_interview_messages: 8  # HISTORY_MAX_INTERVIEW_MESSAGES
   # A step that has worked for longer gets no further call to a model.
   step_timeout: 15m  # STEP_TIMEOUT
   # One search, or one read of a document.

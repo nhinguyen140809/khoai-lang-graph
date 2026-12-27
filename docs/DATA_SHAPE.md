@@ -567,13 +567,15 @@ A summary of the older part of a long conversation, written by a model so that t
 | `agent_role` | AgentRole? | Set when `scope_kind` is `role_run` |
 | `first_source_id` | UUID | The first message, turn or step that the summary covers |
 | `last_source_id` | UUID | The last one it covers; the next summary covers the parts after it |
-| `content` | string | Markdown, in the frame of the summary prompt of its scope kind |
+| `content` | string | Plain lines, in the frame of the summary prompt of its scope kind |
 | `model_id` | string | |
 | `prompt_version` | int | Version of the summary prompt |
 | `created_in_step_id` | ref\<RunStep\>? | The step whose transaction saved it; null for a summary of a thread, which is saved after the answer of the assistant |
 | `created_at` | datetime | |
 
-Unique on (`scope_kind`, `scope_id`, `agent_role`, `last_source_id`), so a summary made twice for the same parts is one row. Deleted with its project. A summary made inside the tool loop of one step is not saved here; it lives only in the trace, since a step that runs again runs its loop from the start.
+Unique on (`scope_kind`, `scope_id`, `agent_role`, `last_source_id`), so a summary made twice for the same parts is one row. Deleted with its project, and with the step that saved it when that step is taken back.
+
+When a summary is made is set per role in the workflow definition, with the same three numbers: `tail_tokens`, the newest part that is always read word for word; `summarize_after_tokens`, how much of the part before it may wait; `summary_prompt_version`. An interview uses those of `conversation.summary` of its role: the interviewer makes the summary with its model when it is due, and the persona agent reads the latest one and every turn after it, and never makes one. The recaps that a role reads use those of `memory.recap_summary`: the step makes the summary of the older recaps before it starts, and a role without it reads every recap. The summary is written by the model of the role with its reasoning off, and saved in the transaction of the step that made it. A summary made inside the tool loop of one step is not saved here; it lives only in the trace, since a step that runs again runs its loop from the start.
 
 ### RunEvent (MVP)
 

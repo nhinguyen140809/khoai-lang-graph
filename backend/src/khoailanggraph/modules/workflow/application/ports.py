@@ -9,6 +9,7 @@ disagree.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 
 from khoailanggraph.shared.kernel.workflow_kinds import (  # noqa: TC001 - the state of a workflow reads the annotations of `ArtifactRef` at run time
@@ -20,11 +21,13 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
+    from khoailanggraph.shared.agents.memory import MemorySummaryRecord
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.directive_item import DirectiveItem
     from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
     from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+    from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
     from khoailanggraph.shared.kernel.node_id import NodeId
     from khoailanggraph.shared.kernel.step_recap import StepRecap
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
@@ -158,6 +161,7 @@ class DirectiveSink(Protocol):
 class RecapRecord(TypedDict):
     """What an earlier step did, as a later step reads it."""
 
+    step_id: str
     agent_role: AgentRole
     sequence: int
     # False for a step of an earlier run of the project.
@@ -175,6 +179,26 @@ class StepRecaps(Protocol):
     def recaps_of_earlier_runs(self, run_id: str, role: AgentRole, runs: int) -> list[RecapRecord]:
         """The recaps of the steps of `role` in the last `runs` runs of the project before this
         one, the oldest run first."""
+        ...
+
+
+@dataclass(frozen=True)
+class SummaryScope:
+    """The conversation that a summary covers: its kind, its id (the transcript of an interview,
+    or the run whose recaps a role reads), and the role that reads the recaps, only for those."""
+
+    kind: MemoryScopeKind
+    scope_id: str
+    agent_role: AgentRole | None = None
+
+
+class MemorySummaries(Protocol):
+    """The summaries of the conversations that the steps read, in the transaction of the walk. A
+    summary that a step makes is handed in with its result and saved with it."""
+
+    def latest_summary(self, scope: SummaryScope) -> MemorySummaryRecord | None:
+        """The summary of the conversation that covers its newest parts; None when there is
+        none."""
         ...
 
 

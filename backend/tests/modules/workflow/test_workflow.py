@@ -22,7 +22,6 @@ import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.elicitation import (
     interview_coverage,
-    interviews,
     rework_elicitation,
 )
 from khoailanggraph.modules.workflow.requirements_graph.node_calls import links
@@ -60,7 +59,6 @@ from khoailanggraph.modules.artifacts.domain.rules import content_rules
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import (
     DirectiveSource,
-    InterviewWindow,
     ItemRef,
     ResearchSources,
     RunConfig,
@@ -1335,17 +1333,6 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
     )
 
     assert sink.closed == []
-
-
-def test_a_model_reads_only_the_last_messages_of_an_interview() -> None:
-    messages = [cast("ItemRecord", {"key": f"MSG-{number}"}) for number in range(5)]
-    context = fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()).with_elements(
-        InterviewWindow(max_messages=2)
-    )
-
-    recent = interviews.recent_messages(context, messages)
-
-    assert [message["key"] for message in recent] == ["MSG-3", "MSG-4"]
 
 
 def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:

@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.node_id import NodeId
 
 WHAT_YOU_DID = load_text(GRAPH_PACKAGE, "_what_you_did", 1)
+EARLIER_STEPS_IN_SHORT = load_text(GRAPH_PACKAGE, "_earlier_steps_in_short", 1)
 
 _REASONS: Mapping[DirectiveSource, StepReason] = {
     DirectiveSource.MESSAGE: StepReason.MESSAGE,
@@ -123,16 +124,25 @@ def _title(entry: ItemEntry) -> str:
     return value if isinstance(value, str) and value.strip() else entry.key
 
 
-def what_you_did(recaps: Sequence[RecapRecord], instructions: Mapping[str, str]) -> str:
-    """The part of the brief that tells the earlier steps, newest first; empty without any.
-    `instructions` holds the instruction of each directive that the step may read, by id."""
+def what_you_did(
+    recaps: Sequence[RecapRecord], instructions: Mapping[str, str], summary: str = ""
+) -> str:
+    """The part of the brief that tells the earlier steps, newest first, then the `summary` of
+    the steps before them; empty without any. `instructions` holds the instruction of each
+    directive that the step may read, by id."""
     shown = [record for record in recaps if not record["recap"].is_empty]
-    if not shown:
+    if not shown and not summary:
         return ""
-    lines = [
-        json.dumps(_line(record, instructions), ensure_ascii=False) for record in reversed(shown)
-    ]
-    return fill(WHAT_YOU_DID, {"steps": "\n".join(lines)})
+    lines = [recap_line(record, instructions) for record in reversed(shown)]
+    told = fill(WHAT_YOU_DID, {"steps": "\n".join(lines)})
+    if not summary:
+        return told
+    return f"{told}\n\n{fill(EARLIER_STEPS_IN_SHORT, {'summary': summary})}"
+
+
+def recap_line(record: RecapRecord, instructions: Mapping[str, str]) -> str:
+    """One earlier step as the brief tells it: one JSON object."""
+    return json.dumps(_line(record, instructions), ensure_ascii=False)
 
 
 def _line(record: RecapRecord, instructions: Mapping[str, str]) -> dict[str, object]:

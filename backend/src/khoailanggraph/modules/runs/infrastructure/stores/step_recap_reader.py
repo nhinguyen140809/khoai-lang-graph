@@ -82,6 +82,7 @@ class SqlStepRecaps(StepRecaps):
         steps = [run_step_of_row(row) for row in self._session.scalars(query).all()]
         return [
             RecapRecord(
+                step_id=str(step.id),
                 agent_role=step.agent_role,
                 sequence=step.sequence,
                 in_this_run=in_this_run,

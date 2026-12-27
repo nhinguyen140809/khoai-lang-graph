@@ -40,6 +40,7 @@ from khoailanggraph.modules.runs.infrastructure.stores.events import run_event_l
 from khoailanggraph.modules.runs.infrastructure.stores.interrupt_store import interrupt_store
 from khoailanggraph.modules.runs.infrastructure.stores.memory_summary_store import (
     memory_summary_store,
+    run_memory_summaries,
 )
 from khoailanggraph.modules.runs.infrastructure.stores.run_step_store import run_step_store
 from khoailanggraph.modules.runs.infrastructure.stores.run_store import run_store
@@ -67,6 +68,7 @@ __all__ = [
     "run_config_resolver",
     "run_directive_sink",
     "run_event_log",
+    "run_memory_summaries",
     "run_output",
     "run_role_models",
     "run_step_recaps",

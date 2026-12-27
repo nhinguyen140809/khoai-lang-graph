@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.workflow.application.ports import (
         DirectiveSink,
+        MemorySummaries,
         RunModelClients,
         Search,
         StepRecaps,
@@ -58,6 +59,9 @@ class RunContext:
     directive_sink: DirectiveSink | None = None
     # What the earlier steps did; without it, a step remembers none of them.
     step_recaps: StepRecaps | None = None
+    # The summaries of the conversations that the steps read; without it, a step reads every part
+    # of them word for word.
+    memory_summaries: MemorySummaries | None = None
     # Where the notes of a step go while it runs; without it, they are only kept with the result.
     note_stream: NoteStream | None = None
     elements: RunElements = field(default_factory=dict)
@@ -102,10 +106,3 @@ class WorkflowVersion:
     graph and the rules of."""
 
     number: int
-
-
-@dataclass(frozen=True)
-class InterviewWindow:
-    """How many of the last messages of an interview a model reads."""
-
-    max_messages: int

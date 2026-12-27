@@ -1,7 +1,7 @@
 """What a reader of a long conversation is given of it: a summary of the older part, and the newest
 part word for word.
 
-The parts of a conversation (messages, turns of an interview, journals of steps) are never deleted;
+The parts of a conversation (messages, turns of an interview, recaps of steps) are never deleted;
 a summary covers a run of them, from its first to its last source, and can be made again from them.
 A summary grows by one call at a time: the previous summary and the parts after it. Which parts
 there are, who writes the summary and where it is kept are the caller's: this module only chooses.
@@ -66,6 +66,12 @@ class ConversationView:
     recent: Sequence[MemoryItem]
     due: Sequence[MemoryItem]
 
+    @property
+    def after_summary(self) -> list[MemoryItem]:
+        """Every part after the summary, which a reader that does not make the summary reads word
+        for word."""
+        return [*self.due, *self.recent]
+
 
 class Summarizer(Protocol):
     """Writes the summary of a conversation."""
@@ -93,6 +99,20 @@ def conversation_view(
     if sum(estimator.tokens_in(item.text) for item in middle) > rules.summarize_after_tokens:
         return ConversationView(summary, after[tail_start:], middle)
     return ConversationView(summary, after, ())
+
+
+def brought_up_to_date(
+    view: ConversationView, summarizer: Summarizer
+) -> MemorySummaryRecord | None:
+    """The summary of `view` with its due parts added; None when no part is due, or when the
+    summarizer wrote nothing, in which case the reader reads them word for word."""
+    if not view.due:
+        return None
+    previous = view.summary
+    content = summarizer.summarize(None if previous is None else previous.content, view.due)
+    if not content.strip():
+        return None
+    return summarized(previous, view.due, content)
 
 
 def summarized(

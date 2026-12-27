@@ -14,7 +14,6 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcr
 )
 from khoailanggraph.modules.artifacts.domain.content.items import (
     InterviewMessageContent,
-    PersonaContent,
 )
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
@@ -29,23 +28,6 @@ from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_view,
-    transcript_lines,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_policy import (
-    apply_confidence_policy,
-    confidence_policy,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_providers import (
-    DecisionProviders,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
-    DecisionSettings,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_spec import (
-    DecisionSpec,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.gate_decisions import (
-    run_decision,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     kinds,
@@ -61,11 +43,15 @@ from khoailanggraph.modules.workflow.requirements_graph.elicitation.interview_co
     plan_data_items,
     plan_lines_of,
 )
+from khoailanggraph.modules.workflow.requirements_graph.elicitation.interview_turn_policy import (
+    interview_stops,
+)
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.interviews import (
     INTERVIEWER_KEY,
     merge_transcripts,
     participants_of,
-    recent_messages,
+    read_word_for_word,
+    remembered_interview,
     set_interview_status,
     transcript_of,
 )
@@ -75,13 +61,15 @@ from khoailanggraph.modules.workflow.requirements_graph.elicitation.stored_plan 
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     invoke,
-    log_decision,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs import (
     InterviewerTurnOutput,
     interviewer_output_for,
 )
 from khoailanggraph.modules.workflow.requirements_graph.personas import orchestrator
+from khoailanggraph.modules.workflow.requirements_graph.step.conversation_memory import (
+    RecalledConversation,
+)
 from khoailanggraph.modules.workflow.requirements_graph.step.refs import artifact_ref
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
@@ -98,15 +86,6 @@ from khoailanggraph.shared.types.errors import ErrorCode
 logger = structlog.get_logger(__name__)
 
 
-def _role_of(transcript: ArtifactRecord, message: ItemRecord) -> str:
-    """The role (`interviewer` or `persona`) of the participant who says a message."""
-    speaker = content_of(message, InterviewMessageContent).speaker
-    for participant in participants_of(transcript):
-        if participant["key"] == speaker:
-            return participant["role"]
-    return "persona"
-
-
 def _opening_question(step: ReadingStep) -> str:
     """The first opening question of the elicitation plan; empty when there is none."""
     plan = read_stored_plan(step)
@@ -114,18 +93,35 @@ def _opening_question(step: ReadingStep) -> str:
     return questions[0] if questions else ""
 
 
-def _plan_topics(step: ReadingStep) -> list[str]:
-    """The topics of the elicitation plan; none when the project has no plan."""
-    plan = read_stored_plan(step)
-    return [] if plan is None else plan.get("topics", [])
-
-
 @dataclass(frozen=True)
 class _Interview:
-    """The persona that is interviewed, and the messages of the interview so far."""
+    """The persona that is interviewed, the messages of the interview so far, and what the
+    interviewer reads of them."""
 
     persona: ItemRecord
     messages: list[ItemRecord]
+    memory: RecalledConversation
+
+
+def _interview_of(
+    context: RunContext,
+    step: StepContext,
+    persona: ItemRecord,
+    transcript: ArtifactRecord,
+    messages: list[ItemRecord],
+) -> _Interview:
+    """The interview of `persona` as the interviewer reads it; the interviewer sums up its older
+    turns when they are due."""
+    memory = remembered_interview(
+        context,
+        step,
+        roles.INTERVIEWER,
+        transcript=transcript,
+        persona=persona,
+        messages=messages,
+        makes_summary=True,
+    )
+    return _Interview(persona, messages, memory)
 
 
 def _ask_interviewer(
@@ -144,21 +140,21 @@ def _ask_interviewer(
     plan = read_stored_plan(step)
     plan_lines = "(no plan)" if plan is None else plan_lines_of(plan)
     data_items = plan_data_items(plan)
-    recent = recent_messages(context, messages)
     turn: InterviewerTurnOutput = invoke(
         roles.INTERVIEWER,
         context,
         interviewer_output_for(
             data_items,
             [] if plan is None else plan.get("topics", []),
-            [str(message["key"]) for message in recent],
+            [str(message["key"]) for message in messages],
         ),
         {
             "output_language": run_config.output_language.english_name,
             "plan": plan_lines,
             "coverage": coverage_lines(data_items, messages),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "transcript": "\n".join(transcript_lines(persona["key"], recent))
+            "interview_summary": interview.memory.summary,
+            "transcript": "\n".join(item.text for item in interview.memory.word_for_word)
             or "(none yet; this is the opening turn)",
             "turn": str(int(state["interview_turn"]) + 1),
             "max_turns": str(run_config.parameters.max_turns),
@@ -215,13 +211,11 @@ def _merged(state: REState, updates: REStateUpdate) -> REState:
 
 
 @safe_node(node_ids.INTERVIEWER)
-def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
+def interviewer_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
-    decision_settings = context.element(DecisionSettings)
-    decision_providers = context.element(DecisionProviders)
     max_turns = step.run_config.parameters.max_turns
     entries = step.entries
     # Cursor changes survive this invocation: they all go into one update dict.
@@ -235,7 +229,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     while (persona := orchestrator.next_persona(state, entries)) is not None:
         if orchestrator.exceeded_max_turns(state, turns_per_persona=max_turns):
             transcript, messages = transcript_of(step, persona)
-            interview = _Interview(persona, messages)
+            interview = _interview_of(context, step, persona, transcript, messages)
             last = _ask_interviewer(state, context, step, interview, limit_reached=True)
             _record_what_the_last_answer_gave(step, messages, last)
             closed = _close_interview(
@@ -252,63 +246,19 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
 
         transcript, messages = transcript_of(step, persona)
         turn_no = int(state["interview_turn"]) + 1
-        interview = _Interview(persona, messages)
+        interview = _interview_of(context, step, persona, transcript, messages)
         turn = _ask_interviewer(state, context, step, interview, limit_reached=False)
 
-        # Gate point 1/3 (interview_turn_policy): the decision layer of the run, when on, may
-        # stop an interview earlier than the interviewer's own `stop`, never later.
-        done_spec = DecisionSpec(
-            name="persona_complete",
-            kind="noul",
-            criteria=(
-                "this persona's answers substantially cover the elicitation-plan "
-                "topics and information gaps they can speak to; remaining gaps "
-                "belong to other personas or later rounds"
-            ),
-            default=turn.stop,
+        # Gate point 1/3 (interview_turn_policy).
+        stop = interview_stops(
+            context,
+            step,
+            persona=persona,
+            transcript=transcript,
+            read_messages=read_word_for_word(interview.memory, messages),
+            turn=turn,
+            turn_no=turn_no,
         )
-        profile = content_of(persona, PersonaContent)
-        decision_result = run_decision(
-            decision_settings,
-            context.model_clients,
-            "interview_turn_policy",
-            {
-                "persona": {
-                    "key": persona["key"],
-                    "name": profile.name,
-                    "stakeholder_type": profile.stakeholder_type,
-                },
-                "transcript": [
-                    {
-                        "role": _role_of(transcript, entry),
-                        "content": content_of(entry, InterviewMessageContent).content,
-                    }
-                    for entry in recent_messages(context, messages)
-                ],
-                "plan_topics": _plan_topics(step),
-                "turn": turn_no,
-                "max_turns": max_turns,
-                "llm_stop": turn.stop,
-                "llm_question": turn.question,
-            },
-            [done_spec],
-            providers=decision_providers,
-        )
-        stop = bool(turn.stop)
-        if decision_result is not None:
-            applied = apply_confidence_policy(
-                decision_result, done_spec, turn.stop, confidence_policy(decision_settings)
-            )
-            verdict = decision_result.value("persona_complete")
-            if verdict is not None and applied.is_applied:
-                stop = stop or bool(verdict)
-            log_decision(
-                node_ids.INTERVIEWER,
-                "interview_turn_policy",
-                decision_result,
-                [applied],
-                f"persona {persona['key']} llm_stop={turn.stop} final_stop={stop}",
-            )
 
         # An interview does not end before its first question: when the interviewer wrote none,
         # the one that the plan opens with is asked.

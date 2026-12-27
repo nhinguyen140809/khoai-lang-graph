@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs import (
         ExecutionConfig,
         InterruptStore,
+        MemorySummaryStore,
         Run,
         RunEventLog,
         RunStepStore,
@@ -59,6 +60,8 @@ class RunWalk:
     thread_messages: ThreadMessageStore
     # Where the results of a step that succeeded are kept.
     result_store: StepResultStore
+    # The summaries of the conversations that the steps read, in the transaction of the walk.
+    memory_summaries: MemorySummaryStore
     changes: ChangeSet
     trace: WalkTrace
     config: Mapping[str, object]

@@ -7,7 +7,6 @@ from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_view,
-    transcript_lines,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     kinds,
@@ -17,7 +16,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.interviews import (
     INTERVIEWER_KEY,
     merge_transcripts,
-    recent_messages,
+    remembered_interview,
     transcript_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
@@ -72,7 +71,17 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         msg = f"no interviewer question to answer for persona {persona['key']}"
         raise ValueError(msg)
 
-    recent = recent_messages(context, messages)
+    # The persona reads the summary that the interviewer made, and never makes one: it reads
+    # nothing but its own interview.
+    memory = remembered_interview(
+        context,
+        step,
+        roles.PERSONA_AGENT,
+        transcript=transcript,
+        persona=persona,
+        messages=messages,
+        makes_summary=False,
+    )
     answer: PersonaAnswerOutput = invoke(
         roles.PERSONA_AGENT,
         context,
@@ -84,7 +93,8 @@ def persona_agent_node(  # noqa: D103 - older than the rule
                 step.entries, step.project_id, persona, context.element(AgentSettings)
             ),
             "question": question,
-            "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
+            "interview_summary": memory.summary,
+            "conversation": "\n".join(item.text for item in memory.word_for_word) or "(none)",
         },
         SCHEMA_SAYS_ALL,
     )

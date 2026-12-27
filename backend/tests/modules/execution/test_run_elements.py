@@ -7,7 +7,6 @@ from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.modules.workflow import (
     AgentSettings,
     DecisionSettings,
-    InterviewWindow,
     ResearchSources,
     ThreadMessages,
 )
@@ -17,7 +16,6 @@ from support.settings import make_settings
 ELEMENTS_THE_NODES_READ = {
     AgentSettings,
     DecisionSettings,
-    InterviewWindow,
     ResearchSources,
     ThreadMessages,
 }
