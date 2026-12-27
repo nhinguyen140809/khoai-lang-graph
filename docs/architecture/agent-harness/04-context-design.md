@@ -199,6 +199,8 @@ Ngân sách là đề xuất ban đầu, cần chỉnh theo trace của bộ tas
 
 Ràng buộc của report được giữ: persona agent chỉ nhận persona của chính nó, statement của nhóm stakeholder mà nó thuộc về và cuộc phỏng vấn của chính nó, không nhận message của người dùng hay comment; validator không nhận comment; interviewer chỉ nhận comment được giao. Ràng buộc này được khai báo trong công thức của role (`withheld`: `comments` với validator và interviewer, thêm `messages`, `history`, `message` với persona agent) và được test kiểm tra (mục 9).
 
+**Ngân sách đã có trong code.** Ngân sách nằm trong `material.sections` của role trong definition: mỗi mục gồm `section` (placeholder của prompt), `budget_tokens` và `overflow` (`refuse`, `latest`, `index`); stability vẫn nằm trong công thức. `prompt_messages` áp ngân sách lên công thức bằng `Recipe.limited`; lời thông báo của `latest` và `index` nằm trong `prompts/_section_latest.v1.md` và `prompts/_section_index.v1.md` (`context/section_overflows.py`). Một section có thể nhận danh sách `SectionChunk` có key và title, nên `index` liệt kê title rồi key của từng entry. Definition v2 hiện chỉ đặt ngân sách cho analyst, role duy nhất đọc lại được phần bị lược bằng tool: `personas` 9.400 token (1,5 lần mức lớn nhất trong trace baseline 2026-12-21) và `current_analysis` 6.000 token theo bảng trên, cả hai `index`. Test kiểm tra mỗi section có ngân sách là section của công thức và chỉ role chạy `tool_loop` được dùng `index`.
+
 Role giữ kiểu một lần gọi (planner, router) và role chưa chuyển sang loop dùng cùng `ContextBuilder` với overflow `LatestOverflow` hoặc `RefuseOverflow`; hành vi giống hiện tại nhưng có ngân sách và có `SectionRecord`.
 
 ## 7. Context trong loop nhiều lượt

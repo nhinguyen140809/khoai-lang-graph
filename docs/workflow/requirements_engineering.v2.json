@@ -84,6 +84,12 @@
         "max_tool_calls_parameter": "analyst_max_tool_calls",
         "result_max_tokens": 2000,
         "clear_above_tokens": 42000
+      },
+      "material": {
+        "sections": [
+          { "section": "personas", "budget_tokens": 9400, "overflow": "index" },
+          { "section": "current_analysis", "budget_tokens": 6000, "overflow": "index" }
+        ]
       }
     },
     {

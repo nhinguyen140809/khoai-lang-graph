@@ -15,6 +15,8 @@ import operator
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import layout_of
+from khoailanggraph.shared.agents.context import SectionChunk
 from khoailanggraph.shared.ids.numbered_keys import nested_number
 
 if TYPE_CHECKING:
@@ -47,11 +49,27 @@ def prompt_view(item: ItemRecord) -> dict[str, object]:
 
 def prompt_views(items: list[ItemRecord]) -> str:
     """Every item of one list as one JSON object per line, sorted by key."""
-    lines = [
-        json.dumps(prompt_view(item), ensure_ascii=False)
+    return "\n".join(chunk.text for chunk in prompt_view_chunks(items))
+
+
+def prompt_view_chunks(items: list[ItemRecord]) -> list[SectionChunk]:
+    """Every item of one list as one JSON object, sorted by key: one chunk each, with the key and
+    the title of the item, so that a section too long to show whole can list them."""
+    return [
+        SectionChunk(_json_line(item), item["key"], item_title(item))
         for item in sorted(items, key=operator.itemgetter("key"))
     ]
-    return "\n".join(lines)
+
+
+def _json_line(item: ItemRecord) -> str:
+    return json.dumps(prompt_view(item), ensure_ascii=False)
+
+
+def item_title(item: ItemRecord) -> str:
+    """What the item is called: its title field, else its key."""
+    title_field = layout_of(item["kind"]).title_field
+    value = None if title_field is None else item["content"].get(title_field)
+    return value if isinstance(value, str) and value.strip() else item["key"]
 
 
 def summary_lines(items: list[ItemRecord], fields: tuple[str, ...]) -> str:

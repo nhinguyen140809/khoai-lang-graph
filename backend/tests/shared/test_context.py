@@ -13,9 +13,12 @@ from khoailanggraph.shared.agents.context import (
     IndexOverflow,
     LatestOverflow,
     Overflow,
+    Recipe,
     RefuseOverflow,
     Section,
     SectionChunk,
+    SectionLimit,
+    SectionRule,
     Stability,
 )
 from khoailanggraph.shared.agents.tokens import TokenEstimator
@@ -200,3 +203,41 @@ def test_the_last_section_of_a_stability_is_where_the_stable_start_ends() -> Non
 
     assert built.last_section_of(Stability.SLOW) == "terms"
     assert built.last_section_of(Stability.TURN) is None
+
+
+RECIPE = Recipe(
+    "reader", {"plan": SectionRule(Stability.SLOW), "notes": SectionRule(Stability.STEP)}
+)
+
+
+def test_a_limit_gives_a_section_of_the_recipe_its_budget_and_overflow() -> None:
+    limited = RECIPE.limited({"notes": SectionLimit(5, INDEX)})
+
+    assert limited.sections["notes"] == SectionRule(Stability.STEP, 5, INDEX)
+    assert limited.sections["plan"] == RECIPE.sections["plan"]
+
+
+def test_a_limit_of_a_section_the_recipe_does_not_have_is_refused() -> None:
+    with pytest.raises(ValueError, match="has no section \\['other'\\]"):
+        RECIPE.limited({"other": SectionLimit(5, INDEX)})
+
+
+def test_a_text_given_as_chunks_keeps_them_and_reads_as_their_lines() -> None:
+    chunks = [SectionChunk("a", "K1", "Alpha"), SectionChunk("b", "K2", "Beta")]
+
+    sections = RECIPE.sections_of({"plan": "the plan", "notes": chunks})
+    built = ContextBuilder(ONE_TO_ONE).build(sections)
+
+    assert sections[1].chunks == chunks
+    assert built.texts == {"plan": "the plan", "notes": "a\nb"}
+
+
+def test_no_chunks_read_as_an_empty_text() -> None:
+    sections = RECIPE.sections_of({"plan": "", "notes": []})
+
+    assert ContextBuilder(ONE_TO_ONE).build(sections).texts["notes"] == ""
+
+
+def test_a_budget_is_above_zero() -> None:
+    with pytest.raises(ValueError, match="above 0"):
+        SectionLimit(0, INDEX)
