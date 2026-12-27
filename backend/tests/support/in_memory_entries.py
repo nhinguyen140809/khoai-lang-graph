@@ -71,7 +71,17 @@ class InMemoryKeyNumbers(KeyNumbers):
 
     def __init__(self, last: Mapping[tuple[ProjectId, str], int] | None = None) -> None:
         self._last = Counter(last or {})
+        self._given: dict[tuple[ProjectId, str], tuple[int, int]] = {}
 
     def next_number(self, project_id: ProjectId, counter: str) -> int:
-        self._last[project_id, counter] += 1
-        return self._last[project_id, counter]
+        key = (project_id, counter)
+        first_before = self._given.get(key, (self._last[key], 0))[0]
+        self._last[key] += 1
+        self._given[key] = (first_before, self._last[key])
+        return self._last[key]
+
+    def give_back(self) -> None:
+        for key, (first_before, last) in self._given.items():
+            if self._last[key] == last:
+                self._last[key] = first_before
+        self._given.clear()

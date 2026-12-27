@@ -87,3 +87,9 @@ class IntegrityError(DomainError):
 
     def __str__(self) -> str:
         return "; ".join(str(violation) for violation in self.violations)
+
+
+def refuse(violations: Sequence[Violation]) -> None:
+    """Raise `IntegrityError` when a write broke any rule."""
+    if violations:
+        raise IntegrityError(violations)

@@ -105,6 +105,9 @@ class SqlKeyNumbers(KeyNumbers):
 
     def __init__(self, session: Session) -> None:
         self._session = session
+        # For each counter that gave numbers here: the last number before the first one given,
+        # and the last one given.
+        self._given: dict[tuple[ProjectId, str], tuple[int, int]] = {}
 
     def next_number(self, project_id: ProjectId, counter: str) -> int:
         """The next number of a counter of a project."""
@@ -112,9 +115,22 @@ class SqlKeyNumbers(KeyNumbers):
         if row is None:
             row = ProjectKeyCounterRow(project_id=project_id, prefix=counter, last_number=0)
             self._session.add(row)
+        before = int(row.last_number)
         row.last_number += 1
         self._session.flush()
+        first_before = self._given.get((project_id, counter), (before, before))[0]
+        self._given[project_id, counter] = (first_before, int(row.last_number))
         return int(row.last_number)
+
+    def give_back(self) -> None:
+        """See the port. The counters stay locked by the transaction that changed them, so no
+        other one gave a number meanwhile."""
+        for (project_id, counter), (first_before, last) in self._given.items():
+            row = self._session.get(ProjectKeyCounterRow, (project_id, counter))
+            if row is not None and row.last_number == last:
+                row.last_number = first_before
+        self._given.clear()
+        self._session.flush()
 
 
 def artifact_entry(row: ArtifactRow) -> ArtifactEntry:
