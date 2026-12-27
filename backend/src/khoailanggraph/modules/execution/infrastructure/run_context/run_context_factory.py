@@ -78,6 +78,9 @@ class RunContextFactory:
             step_recaps=run_step_recaps(self.session),
             decision_ledger=run_decision_ledger(self.session),
             user_decisions=StepDecisions(self.steps, dependencies.graphs.wait_for_user),
+            waiting_message_ids=lambda: [
+                str(message.id) for message in self.walk.pending_messages()
+            ],
             memory_summaries=run_memory_summaries(self.session),
             model_clients=HookedModelClients(
                 dependencies.model_clients(),

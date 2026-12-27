@@ -1,22 +1,18 @@
-"""The checks before each step of a run: whether it may begin, stop the run, or wait for the intent
-router to read the messages that came meanwhile. The run asks them in order; the first that does
-not let the step proceed decides."""
+"""The checks before each step of a run: whether it may begin or stops the run. The run asks them
+in order; the first that does not let the step proceed decides."""
 
 from __future__ import annotations
 
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.domain import messages
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sized
+    from collections.abc import Callable
 
     from khoailanggraph.modules.workflow import NodeId
-
-INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 
 
 class Verdict(StrEnum):
@@ -24,8 +20,6 @@ class Verdict(StrEnum):
 
     PROCEED = "proceed"
     STOP = "stop"
-    # The messages that wait go to the intent router before the step.
-    REDIRECT = "redirect"
     # A step asked the user: the walk stops until the user answers.
     WAIT = "wait"
 
@@ -47,19 +41,6 @@ class CancelGuard(StepGuard):
     def check(self, node: NodeId) -> Verdict:  # noqa: ARG002 - the shape of a guard
         """Stop once the run is cancelled."""
         return Verdict.STOP if self._cancelled() else Verdict.PROCEED
-
-
-class MessageGuard(StepGuard):
-    """A message that the user sent meanwhile is read by the intent router before the next step."""
-
-    def __init__(self, pending_messages: Callable[[], Sized]) -> None:
-        self._pending_messages = pending_messages
-
-    def check(self, node: NodeId) -> Verdict:
-        """Redirect to the intent router while messages wait, unless it is the next step."""
-        if node != INTENT_ROUTER and len(self._pending_messages()):
-            return Verdict.REDIRECT
-        return Verdict.PROCEED
 
 
 class StepLimitGuard(StepGuard):

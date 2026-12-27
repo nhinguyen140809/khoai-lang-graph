@@ -59,6 +59,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections import (
+        DefinitionGraph,
+    )
     from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
         WorkflowDefinition,
     )
@@ -75,6 +78,8 @@ class BlueprintNode:
 
     id: str
     function: NodeFunction
+    # Whether a run of the node is a step of the run; the safe point is not.
+    is_step: bool = True
 
 
 @dataclass(frozen=True)
@@ -150,34 +155,53 @@ NODE_FUNCTIONS: dict[NodeId, NodeFunction] = {
 def requirements_blueprint(definition: WorkflowDefinition) -> GraphBlueprint:
     """The nodes and the edges of the requirements workflow, from one version of its definition."""
     graph = definition.graph
-    nodes = tuple(
-        BlueprintNode(node_id, _on_trail(node_id, function))
-        for node_id, function in NODE_FUNCTIONS.items()
+    nodes = (
+        *(
+            BlueprintNode(node_id, _on_trail(node_id, function))
+            for node_id, function in NODE_FUNCTIONS.items()
+        ),
+        BlueprintNode(node_ids.SAFE_POINT, safe_point_node, is_step=False),
     )
-    checkpoints = set(graph.checkpoint_names())
     targets_of: dict[NodeId, list[NodeId]] = {}
     for edge in graph.edges():
         targets = targets_of.setdefault(edge["source"], [])
         if edge["target"] not in targets:
             targets.append(edge["target"])
-    plain_edges = []
-    routed_edges = [
+    # Every node goes to the safe point, which goes on along the edges of the node it follows.
+    plain_edges = tuple(
+        PlainEdge(source, node_ids.SAFE_POINT) for source in targets_of if source != node_ids.START
+    )
+    after_nodes = {target for targets in targets_of.values() for target in targets}
+    routed_edges = (
         RoutedEdge(
             node_ids.START,
             partial(next_node_in, graph, node_ids.START),
             tuple(targets_of.get(node_ids.START, ())),
-        )
-    ]
-    for source, targets in targets_of.items():
-        if source == node_ids.START:
-            continue
-        if len(targets) == 1 and source not in checkpoints:
-            plain_edges.append(PlainEdge(source, targets[0]))
-        else:
-            routed_edges.append(
-                RoutedEdge(source, partial(next_node_in, graph, source), (*targets, node_ids.END))
-            )
-    return GraphBlueprint(nodes, tuple(plain_edges), tuple(routed_edges))
+        ),
+        RoutedEdge(
+            node_ids.SAFE_POINT,
+            partial(after_safe_point, graph),
+            (*sorted(after_nodes | {node_ids.INTENT_ROUTER}), node_ids.END),
+        ),
+    )
+    return GraphBlueprint(nodes, plain_edges, routed_edges)
+
+
+def safe_point_node(_state: REState, context: RunContext) -> REStateUpdate:
+    """The point between two nodes: the ids of the messages that the user sent meanwhile."""
+    waiting = context.waiting_message_ids
+    return {"waiting_messages": [] if waiting is None else waiting()}
+
+
+def after_safe_point(graph: DefinitionGraph, state: REState) -> NodeId:
+    """The node after the safe point: the intent router while messages wait, else the node after
+    the one that ran last. A run that reaches its end leaves the messages to the run that they
+    start, and an intent router that runs next reads them anyway."""
+    trail = state.get("trail", [])
+    following = next_node_in(graph, trail[-1] if trail else node_ids.START, state)
+    if state.get("waiting_messages") and following not in {node_ids.END, node_ids.INTENT_ROUTER}:
+        return node_ids.INTENT_ROUTER
+    return following
 
 
 def _on_trail(node_id: NodeId, function: NodeFunction) -> NodeFunction:

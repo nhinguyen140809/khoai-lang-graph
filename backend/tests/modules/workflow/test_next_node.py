@@ -15,6 +15,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 )
 from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
     NODE_FUNCTIONS,
+    after_safe_point,
     requirements_blueprint,
 )
 from khoailanggraph.modules.workflow.requirements_graph.routing.conditions import CONDITIONS
@@ -142,6 +143,24 @@ def test_every_node_is_reached_from_the_start_and_reaches_the_end() -> None:
                 todo.append(edge["source"])
     assert forward == set(NODES)
     assert backward == set(NODES)
+
+
+def test_the_safe_point_goes_on_along_the_edges_of_the_node_before_it() -> None:
+    state = _state(trail=[node_ids.ANALYST], response_analyst_status=None)
+
+    assert after_safe_point(GRAPH, state) == next_node(node_ids.ANALYST, state, LATEST_VERSION)
+
+
+def test_the_safe_point_turns_to_the_intent_router_while_a_message_waits() -> None:
+    state = _state(trail=[node_ids.ANALYST], waiting_messages=["message-1"])
+
+    assert after_safe_point(GRAPH, state) == node_ids.INTENT_ROUTER
+
+
+def test_a_message_does_not_keep_a_run_that_reached_its_end_or_failed() -> None:
+    failed = _state(trail=[node_ids.ANALYST], waiting_messages=["m"], status=RunStatus.FAILED)
+
+    assert after_safe_point(GRAPH, failed) == node_ids.END
 
 
 def test_a_failed_run_goes_to_the_end() -> None:

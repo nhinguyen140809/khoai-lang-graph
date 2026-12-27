@@ -63,6 +63,15 @@ def _given_context(node: NodeFunction) -> _GraphNode:
     return run
 
 
+def _with_context(node: NodeFunction) -> _GraphNode:
+    """A node that is no step of the run, as the graph calls it with the context of the run."""
+
+    def run(state: REState, *, runtime: Runtime[RunContext]) -> Mapping[str, object]:
+        return node(state, runtime.context)
+
+    return run
+
+
 def _end_marked(node_id: str) -> str:
     """The id of a node, with the two ends of the blueprint turned into those of LangGraph."""
     if node_id == workflow.node_ids.END:
@@ -78,7 +87,10 @@ def compile_blueprint(
     """Assemble and compile the graph of a blueprint, with an optional checkpointer."""
     builder = StateGraph(REState, context_schema=RunContext)
     for node in blueprint.nodes:
-        builder.add_node(node.id, _given_context(node.function))
+        builder.add_node(
+            node.id,
+            _given_context(node.function) if node.is_step else _with_context(node.function),
+        )
     for edge in blueprint.plain_edges:
         builder.add_edge(_end_marked(edge.source), _end_marked(edge.target))
     for routed in blueprint.routed_edges:
