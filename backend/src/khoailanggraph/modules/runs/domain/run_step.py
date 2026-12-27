@@ -27,7 +27,8 @@ class RunStep:
     """A step of a run, numbered from 1 in its run.
 
     A step runs until it succeeds or fails, and changes no more after that; only `undo`, which
-    takes back a step that a stopped process left, changes an ended step. `notes` and `produced`
+    takes back a step that a stopped process left, changes an ended step. A step that asked the
+    user waits for the answer, then runs on as the same step. `notes` and `produced`
     are the JSON values that the step keeps, read only. `recap` is what a step that succeeded did,
     for the steps after it; a step that failed or was taken back has none. What its calls cost is
     kept in the ledger of the usage."""
@@ -93,6 +94,31 @@ class RunStep:
     def is_running(self) -> bool:
         """Whether the step has not ended yet."""
         return self.status is StepStatus.RUNNING
+
+    @property
+    def is_waiting(self) -> bool:
+        """Whether the step asked the user and waits for the answer."""
+        return self.status is StepStatus.WAITING
+
+    def wait(self) -> None:
+        """The node of the step asked the user: the step waits for the answer."""
+        self._check_running()
+        self.status = StepStatus.WAITING
+
+    def run_on(self) -> None:
+        """The user answered what the step asked: the step runs on."""
+        if not self.is_waiting:
+            raise invalid_state(messages.STEP_NOT_WAITING.format(status=self.status))
+        self.status = StepStatus.RUNNING
+
+    def drop_wait(self, now: datetime, reason: str) -> None:
+        """The run was cancelled while the step waited for the user: the step ends failed for
+        `reason`."""
+        if not self.is_waiting:
+            raise invalid_state(messages.STEP_NOT_WAITING.format(status=self.status))
+        self.status = StepStatus.FAILED
+        self.error = reason
+        self.finished_at = now
 
     def record_calls(self, model_id: str | None, calls: int) -> None:
         """The calls of models that the step made so far: their count and the model of the last

@@ -24,6 +24,7 @@ from khoailanggraph.shared.kernel.node_id import NodeId
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
+    from khoailanggraph.modules.runs import RunStep
     from khoailanggraph.modules.workflow import REState, RunContext
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
@@ -41,6 +42,8 @@ THREAD_ID = "thread_id"
 CHECKPOINT_ID = "checkpoint_id"
 # The field of the state that counts the steps of a run.
 STEP_SEQ = "step_seq"
+# The key under which a state that the graph streams holds what a node asked the user.
+ASKED_USER_KEY = "__interrupt__"
 
 
 class StreamMode(StrEnum):
@@ -64,6 +67,10 @@ class WalkStart:
     new_thread: bool = False
     # The kept state that the walk goes on from, instead of the latest one of the thread.
     from_checkpoint: str | None = None
+    # The id of the decision of the user that the step which waited for it goes on with.
+    decision_id: str | None = None
+    # The step that waited for the user, which its node goes on as.
+    resumed_step: RunStep | None = None
 
     @classmethod
     def of_new_thread(cls, state: REState) -> WalkStart:
@@ -106,7 +113,7 @@ class StreamingGraph(Protocol):
 
     def stream(
         self,
-        graph_input: Mapping[str, object] | None,
+        graph_input: object,
         config: Mapping[str, object],
         *,
         stream_mode: list[StreamMode],
@@ -126,7 +133,7 @@ class GraphWalker:
 
     def walk(  # noqa: PLR0913 - the input, the thread and the three hooks of the run
         self,
-        graph_input: Mapping[str, object] | None,
+        graph_input: object,
         context: RunContext,
         *,
         thread_id: str,
@@ -136,7 +143,8 @@ class GraphWalker:
     ) -> Verdict:
         """Walk the thread `thread_id` from `graph_input`. `node_starting` may stop the walk or
         redirect it to the intent router, and `state_reached` stops it by returning True. Returns
-        `REDIRECT` when the walk must begin again at the intent router, else `STOP`."""
+        `REDIRECT` when the walk must begin again at the intent router, `WAIT` when a step asked
+        the user, else `STOP`."""
         for mode, payload in self._graph.stream(
             graph_input,
             {
@@ -153,6 +161,8 @@ class GraphWalker:
                     verdict = node_starting(str(task["name"]))
                     if verdict is not Verdict.PROCEED:
                         return verdict
+            elif isinstance(payload, Mapping) and ASKED_USER_KEY in payload:
+                return Verdict.WAIT
             elif state_reached(cast("REState", payload)):
                 return Verdict.STOP
         return Verdict.STOP

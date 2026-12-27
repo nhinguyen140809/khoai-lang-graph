@@ -26,6 +26,8 @@ class Verdict(StrEnum):
     STOP = "stop"
     # The messages that wait go to the intent router before the step.
     REDIRECT = "redirect"
+    # A step asked the user: the walk stops until the user answers.
+    WAIT = "wait"
 
 
 class StepGuard(Protocol):

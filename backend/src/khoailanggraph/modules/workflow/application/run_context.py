@@ -23,6 +23,7 @@ if TYPE_CHECKING:
         RunModelClients,
         Search,
         StepRecaps,
+        UserDecisions,
     )
     from khoailanggraph.modules.workflow.application.step_result import (
         NoteStream,
@@ -65,6 +66,8 @@ class RunContext:
     # What the user answered to the questions of the agents; without it, a step reads only the
     # answers that the state of the run keeps.
     decision_ledger: DecisionLedger | None = None
+    # How a step asks the user and waits for the answer; without it, no step can ask.
+    user_decisions: UserDecisions | None = None
     # The summaries of the conversations that the steps read; without it, a step reads every part
     # of them word for word.
     memory_summaries: MemorySummaries | None = None

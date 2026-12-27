@@ -46,6 +46,10 @@ class InterruptStore(Protocol):
         chose without asking anyone."""
         ...
 
+    def asked_in_step(self, step_id: UUID) -> list[Interrupt]:
+        """The interrupts that a step asked, the first first."""
+        ...
+
     def by_id(self, interrupt_id: UUID) -> Interrupt | None:
         """The interrupt with this id; None when there is none."""
         ...

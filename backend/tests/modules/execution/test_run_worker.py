@@ -3,7 +3,6 @@ repeats at most one step, and leaves no trace of the lost one in the documents."
 
 from __future__ import annotations
 
-import json
 from contextlib import contextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
@@ -294,7 +293,8 @@ async def test_a_worker_that_stops_at_any_commit_is_followed_by_one_that_ends_th
             pytest.skip("the walk has fewer commits")
         _work(app)
 
-    assert (await _run(client, run["id"]))["status"] == RunStatus.SUCCEEDED
+    ended = await _run(client, run["id"])
+    assert ended["status"] == RunStatus.SUCCEEDED, (ended.get("error"), _steps(session, run["id"]))
     steps = _steps(session, run["id"])
     assert [node for node, status in steps if status == StepStatus.SUCCEEDED] == expected_nodes
     assert len(steps) - len(expected_nodes) <= 1, "at most one step is done again"
@@ -325,19 +325,15 @@ async def test_the_answer_to_a_review_outlives_the_worker_that_took_it(
     _stop_in(app)
     _work(app)
 
-    lost, again = _steps(session, run["id"])[before : before + 2]
-    assert lost[0] == again[0]
-    assert (lost[1], again[1]) == (StepStatus.FAILED, StepStatus.SUCCEEDED)
+    steps = _steps(session, run["id"])
+    # The review step waited, went on with the answer, and ended once, in the worker after.
+    assert steps[before - 1] == ("checkpoint_analysis", StepStatus.SUCCEEDED)
+    assert steps[before] == ("analyst", StepStatus.SUCCEEDED)
+    assert StepStatus.FAILED not in {status for _node, status in steps}
     directives = session.scalars(
         select(DirectiveRow).where(DirectiveRow.human_decision_id.is_not(None))
     ).all()
     assert [directive.instruction for directive in directives] == [words]
-    states = session.scalars(
-        select(RunStepRow.state_json)
-        .where(RunStepRow.state_json.is_not(None))
-        .order_by(RunStepRow.sequence)
-    ).all()
-    assert words in json.loads(states[before] or b"{}")["human_feedback"]
 
 
 async def test_a_message_that_a_lost_step_took_in_is_read_again(

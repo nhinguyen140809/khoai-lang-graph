@@ -111,29 +111,6 @@ def fail_stopped_run(dependencies: StoppedRunDependencies, run: Run, message: st
     dependencies.runs.save(run)
 
 
-def undo_lost_step(
-    dependencies: StoppedRunDependencies, run: Run, review_step_id: UUID | None
-) -> RunStep | None:
-    """Undo the last step that a stopped process began in this part of the run, so that the walk
-    can begin it again, and return it; None when no step began yet.
-
-    A part starts with the run, or with the answer to the review that the step `review_step_id`
-    asked. The last step is done again even if it had ended, because what comes after it was not
-    recorded; this happens when the process stops between two steps.
-    """
-    steps = dependencies.steps
-    review_step = None if review_step_id is None else steps.by_id(review_step_id)
-    lost_step = steps.last_step_after(
-        run.id, review_step.sequence if review_step is not None else 0
-    )
-    if lost_step is None:
-        return None
-    undo_step_in_progress(dependencies, run, lost_step)
-    # The state after it counts no more; a step begins with the state of the last step that has one.
-    steps.keep_state(lost_step.id, None)
-    return lost_step
-
-
 def undo_step_in_progress(
     dependencies: StoppedRunDependencies, run: Run, lost_step: RunStep
 ) -> None:

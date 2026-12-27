@@ -12,6 +12,7 @@ from langgraph.graph import END, START, StateGraph
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.walk.step_boundary import StepBoundary
 from khoailanggraph.modules.workflow import REState, RunContext
+from khoailanggraph.shared.kernel.step_wait import StepWaitsForUser
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -38,7 +39,8 @@ def _given_context(node: NodeFunction) -> _GraphNode:
     """The node as the graph calls it: the context of the run comes from the runtime, so that no
     node needs to know LangGraph. Each step counts in `step_seq` of the state. A step that already
     succeeded from this state gives back what it returned then, and its node does not run again;
-    a step that runs is saved before the graph keeps the state after it."""
+    a step that runs is saved before the graph keeps the state after it, and a step that asked the
+    user stops the graph until the user answered."""
 
     def run(state: REState, *, runtime: Runtime[RunContext]) -> Mapping[str, object]:
         context = runtime.context
@@ -49,7 +51,12 @@ def _given_context(node: NodeFunction) -> _GraphNode:
         saved = boundary.saved_update()
         if saved is not None:
             return {**saved, "step_seq": step_seq}
-        update: REStateUpdate = {**node(state, context), "step_seq": step_seq}
+        try:
+            update: REStateUpdate = {**node(state, context), "step_seq": step_seq}
+        except StepWaitsForUser as waits:
+            # The step asked the user: the graph stops on its own signal, and runs the node again
+            # once the user answered.
+            raise waits.signal from None
         boundary.record(state, update)
         return update
 

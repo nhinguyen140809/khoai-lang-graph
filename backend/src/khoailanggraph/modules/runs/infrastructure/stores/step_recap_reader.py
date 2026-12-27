@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import or_, select
 
-from khoailanggraph.modules.runs.infrastructure.stores.run_step_store import run_step_of_row
+from khoailanggraph.modules.runs.infrastructure.repositories.run_step_rows import run_step_of_row
 from khoailanggraph.modules.runs.infrastructure.stores.run_store import SqlRunStore
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
 from khoailanggraph.modules.workflow import RecapRecord, StepRecaps

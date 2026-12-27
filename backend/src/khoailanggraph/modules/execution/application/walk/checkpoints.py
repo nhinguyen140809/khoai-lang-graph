@@ -29,6 +29,16 @@ class Checkpoint:
 class WalkGraphs(Protocol):
     """The graphs that the walks of the process run, and the states that their walks keep."""
 
+    def wait_for_user(self, asked: str) -> str:
+        """Stop the node that runs now until the user answers what `asked` names, by raising
+        `StepWaitsForUser`; when the walk goes on with the answer, give it back."""
+        ...
+
+    def answer_input(self, answer: str) -> object:
+        """What a walk writes into the thread of a run to go on with `answer` to the question that
+        stopped it."""
+        ...
+
     def graph_of(self, workflow_name: str, version: int) -> object:
         """The graph that a run of the workflow and version walks."""
         ...

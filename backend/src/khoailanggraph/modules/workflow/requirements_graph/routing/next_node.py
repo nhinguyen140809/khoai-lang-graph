@@ -28,14 +28,14 @@ if TYPE_CHECKING:
 # the edge was taken. The other kinds leave the end of the loop to a node or to the user.
 _RUNS_LIMIT = "runs"
 _USES_LIMIT = "uses"
-# The statuses of a run that leave the graph at once: a failed node, and a checkpoint that waits
-# for the user. The executor decides what happens next.
-_LEAVING_STATUSES = frozenset({RunStatus.FAILED, RunStatus.INTERRUPTED})
+# The statuses of a run that leave the graph at once: a failed node. The executor decides what
+# happens next.
+_LEAVING_STATUSES = frozenset({RunStatus.FAILED})
 
 
 def next_node_in(graph: DefinitionGraph, node: NodeId, state: REState) -> NodeId:
     """The node after `node`, for the state of the run. A walk that continues a run names where it
-    begins in `start_at`; a failed or waiting run leaves the graph at its end."""
+    begins in `start_at`; a failed run leaves the graph at its end."""
     if node == node_ids.START:
         if state.get("start_at"):
             return NodeId(state["start_at"])

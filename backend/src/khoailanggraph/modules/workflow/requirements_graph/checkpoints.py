@@ -1,22 +1,29 @@
 """The checkpoint nodes of the workflow: where the user reviews a document or answers questions.
 
 Each checkpoint is built from its node in the definition (HITL per the v1 option keys: approval or
-feedback). It never waits in a process: it hands the review to the executor, which stores it and
-continues the run from the node that the answer leads to.
+feedback). It asks the user through the run, which stops until the user answers, and goes on with
+the decision to the node that the chosen option leads to.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.application.ports import ArtifactRef
+from khoailanggraph.modules.workflow.application.ports import ArtifactRef, DecisionRequest
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
+from khoailanggraph.modules.workflow.requirements_graph.decided_review import (
+    AnsweredReview,
+    update_of_decision,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections import (
     checkpoint_purpose,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     latest_definition,
+)
+from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
+    user_decisions,
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.planner import (
     stop_prior_failure,
@@ -26,7 +33,6 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
-from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
@@ -39,7 +45,7 @@ if TYPE_CHECKING:
         CheckpointReview,
     )
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
-        InterruptPayload,
+        CheckpointOutcome,
         REState,
         REStateUpdate,
     )
@@ -69,11 +75,9 @@ def make_checkpoint(
 
     When the checkpoint is off (not in `run_config.review_checkpoints`, what experiment runs use)
     the default option is taken at once: the outcome is recorded as automatic and the artifacts
-    under review turn approved when that option approves. When it is on, the node does not wait:
-    it hands the review to the executor in `interrupt_payload` and ends the walk with the status
-    `interrupted`. The executor stores the interrupt and, when the user answers, continues the
-    workflow from the node that the chosen option leads to, so the state saved at this step is all
-    a resume needs and no process has to stay alive while the user thinks.
+    under review turn approved when that option approves. When it is on, the node asks the user
+    and the run stops until the user answers; no process stays alive while the user thinks. The
+    step then runs again from the state the graph kept, and goes on with the decision.
     """
     spec = latest_definition().graph.nodes()[node_id]
     options = list(spec.get("options", []))
@@ -81,7 +85,7 @@ def make_checkpoint(
     @safe_node(node_id)
     def node(
         state: REState,
-        _context: RunContext,
+        context: RunContext,
         step: StepContext,
     ) -> REStateUpdate:
         # A checkpoint sits on a plain edge in places (checkpoint_plan right after the
@@ -109,28 +113,29 @@ def make_checkpoint(
                 questions = _questions_to_ask(spec, state)
                 if not questions:
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
-                    outcome = review.unasked_outcome(node_id)
-                    return {"checkpoint_outcomes": [outcome]}
+                    return {"checkpoint_outcomes": [review.unasked_outcome(node_id)]}
                 asked: CheckpointReview = {
                     **review.checkpoint_review(spec, None),
                     "questions": questions,
                 }
             else:
                 asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
-            payload: InterruptPayload = {
-                "node": node_id,
-                "prompt": asked["prompt"],
-                "options": asked["options"],
-                "questions": asked["questions"],
-                "review_artifacts": review_artifacts,
-            }
-            return {
-                "status": RunStatus.INTERRUPTED,
-                "interrupt_payload": payload,
-            }
+            decision = user_decisions(context).decision_on(
+                DecisionRequest(
+                    node=node_id,
+                    prompt=asked["prompt"],
+                    options=[dict(option) for option in asked["options"]],
+                    questions=[dict(question) for question in asked["questions"]],
+                    review_artifacts=[dict(ref) for ref in review_artifacts],
+                )
+            )
+            reviewed = tuple(record["artifact_id"] for record in records)
+            return update_of_decision(
+                state, context, step, AnsweredReview(node_id, asked, decision, reviewed)
+            )
 
         chosen = next((option for option in options if option["is_default"]), None)
-        outcome = {
+        outcome: CheckpointOutcome = {
             "node": node_id,
             "option": "" if chosen is None else chosen["key"],
             "feedback": "",

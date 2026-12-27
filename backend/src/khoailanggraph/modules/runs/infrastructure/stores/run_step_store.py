@@ -3,21 +3,20 @@ with the synchronous session of the walk."""
 
 from __future__ import annotations
 
-from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
 from khoailanggraph.modules.runs.application.run_state.run_step_store import RunStepStore
-from khoailanggraph.modules.runs.domain.run_step import RunStep
+from khoailanggraph.modules.runs.infrastructure.repositories.run_step_rows import (
+    run_step_of_row,
+    write_step,
+)
 from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
 from khoailanggraph.shared.database.json_bytes import (
-    json_bytes,
     json_bytes_with_text,
     read_object,
-    read_objects,
 )
-from khoailanggraph.shared.kernel.step_recap import StepRecap
 from khoailanggraph.shared.kernel.step_status import StepStatus
 
 if TYPE_CHECKING:
@@ -27,31 +26,8 @@ if TYPE_CHECKING:
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.runs.domain.run_step import RunStep
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
-
-
-def run_step_of_row(row: RunStepRow) -> RunStep:
-    """The step that a row keeps."""
-    return RunStep(
-        id=row.id,
-        run_id=row.run_id,
-        sequence=row.sequence,
-        node=row.node,
-        agent_role=row.agent_role,
-        stage=row.stage,
-        status=row.status,
-        iteration=row.iteration,
-        subject_item_id=row.subject_item_id,
-        model_id=row.model_id,
-        llm_calls=row.llm_calls,
-        notes=tuple(MappingProxyType(note) for note in read_objects(row.notes_json)),
-        produced=tuple(MappingProxyType(entry) for entry in read_objects(row.produced_json)),
-        error=row.error,
-        started_at=row.started_at,
-        finished_at=row.finished_at,
-        recap=None if row.recap_json is None else StepRecap.of_json(read_object(row.recap_json)),
-        step_seq=row.step_seq,
-    )
 
 
 class SqlRunStepStore(RunStepStore):
@@ -77,7 +53,7 @@ class SqlRunStepStore(RunStepStore):
             started_at=step.started_at,
             step_seq=step.step_seq,
         )
-        _write(row, step)
+        write_step(row, step)
         self._session.add(row)
         self._session.flush()
         self._rows[step.id] = row
@@ -93,7 +69,7 @@ class SqlRunStepStore(RunStepStore):
         if row is None:
             msg = "the step to keep is not stored"
             raise ValueError(msg)
-        _write(row, step)
+        write_step(row, step)
 
     def running_steps_of_run(self, run_id: RunId) -> list[RunStep]:
         """See the port."""
@@ -187,18 +163,6 @@ class SqlRunStepStore(RunStepStore):
     def _first(self, query: Select[RunStepRow]) -> RunStep | None:
         steps = self._steps(query)
         return steps[0] if steps else None
-
-
-def _write(row: RunStepRow, step: RunStep) -> None:
-    """Write the fields of a step that change while it runs and when it ends."""
-    row.status = step.status
-    row.model_id = step.model_id
-    row.llm_calls = step.llm_calls
-    row.notes_json = json_bytes([dict(note) for note in step.notes])
-    row.produced_json = json_bytes_with_text([dict(entry) for entry in step.produced])
-    row.error = step.error
-    row.finished_at = step.finished_at
-    row.recap_json = None if step.recap is None else json_bytes(step.recap.as_json())
 
 
 def run_step_store(session: Session) -> RunStepStore:

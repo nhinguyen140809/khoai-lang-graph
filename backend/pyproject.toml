@@ -747,6 +747,7 @@ ignore_imports = [
     "khoailanggraph.modules.execution.infrastructure.walk.checkpoint_savers -> langgraph",
     "khoailanggraph.modules.execution.infrastructure.walk.workflow_graphs -> langgraph",
     "khoailanggraph.modules.execution.infrastructure.walk.call_results -> langgraph",
+    "khoailanggraph.modules.execution.infrastructure.walk.langgraph_interrupts -> langgraph",
     # The agent loop, which runs on the agent of LangChain, a graph of LangGraph.
     "khoailanggraph.shared.agents.** -> langgraph",
 ]

@@ -25,10 +25,6 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report
 )
 from khoailanggraph.modules.workflow.application.ports import ArtifactRef  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_graph.definition import stage_names
-from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
-    AskedQuestion,
-    ReviewOption,
-)
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
@@ -47,17 +43,6 @@ class ItemRef(TypedDict):  # noqa: D101 - older than the rule
     kind: ItemKind
     key: str
     version: int
-
-
-class InterruptPayload(TypedDict):
-    """What a checkpoint asks the user when the run pauses there: the prompt, the options, the
-    questions, and the documents under review."""
-
-    node: NodeId
-    prompt: str
-    options: list[ReviewOption]
-    questions: list[AskedQuestion]
-    review_artifacts: list[ArtifactRef]
 
 
 class RunError(TypedDict):  # noqa: D101 - older than the rule
@@ -138,8 +123,6 @@ class REState(TypedDict):
     # — runtime channels of the executor, not part of the workflow state it shows —
     # The node that a walk begins at (a resume or a retry) instead of the entry rule.
     start_at: NodeId
-    # The review a checkpoint hands to the executor when it pauses the run.
-    interrupt_payload: InterruptPayload | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
     review_briefs: dict[NodeId, ReviewBrief]
     # How many steps the state has gone through: the key of the next step in its run, the same
@@ -159,9 +142,11 @@ class REState(TypedDict):
 
 class REStateUpdate(TypedDict, total=False):
     """What a node gives back: some fields of the state, each with the type it has there. The
-    graph adds the lists with a reducer to the state and replaces the other fields. The project,
-    the intent and the settings of the run are not here: no node rewrites them."""
+    graph adds the lists with a reducer to the state and replaces the other fields. The project and
+    the settings of the run are not here: no node rewrites them. The intent gains the answers that
+    the user gave about it."""
 
+    initial_intent: str
     first_run: bool
     elicitation_plan: ArtifactRef | None
     research_corpus: ArtifactRef | None
@@ -175,7 +160,6 @@ class REStateUpdate(TypedDict, total=False):
     response_validator_status: ValidationVerdict | None
     routed_target: NodeId
     start_at: NodeId
-    interrupt_payload: InterruptPayload | None
     review_briefs: dict[NodeId, ReviewBrief]
     step_seq: int
     heard_personas: list[str]
@@ -226,7 +210,6 @@ def make_initial_state(
         response_validator_status=None,
         routed_target=NodeId(""),
         start_at=NodeId(""),
-        interrupt_payload=None,
         review_briefs={},
         heard_personas=[],
         interview_turn=0,

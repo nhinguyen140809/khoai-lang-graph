@@ -33,7 +33,6 @@ from khoailanggraph.modules.execution.infrastructure.recording.change_sets impor
 from khoailanggraph.modules.execution.infrastructure.recording.journal import SqlRunJournal
 from khoailanggraph.modules.execution.infrastructure.recording.step_results import (
     SessionWalkTransaction,
-    SqlChangeSetStore,
     SqlStepResultStore,
 )
 from khoailanggraph.modules.execution.infrastructure.recording.tracing import walk_trace
@@ -46,7 +45,6 @@ from khoailanggraph.modules.runs import ExecutionConfig
 from khoailanggraph.modules.runs.adapters import (
     interrupt_store,
     memory_summary_store,
-    run_directive_sink,
     run_event_log,
     run_step_store,
     run_store,
@@ -159,8 +157,6 @@ class RunExecution:
                     start = StartingState(
                         self.walk,
                         SqlRunRewind(session),
-                        SqlChangeSetStore(session, journal, run.workflow_version),
-                        run_directive_sink(session),
                         execution.checkpoints,
                     ).build(resume_interrupt)
                     context = RunContextFactory(
@@ -188,6 +184,7 @@ class RunExecution:
             self.steps,
             graphs.graph_of(run.workflow_name, run.workflow_version),
             graphs.checkpoints_of(run.workflow_name, run.workflow_version),
+            graphs.answer_input,
             None if start_next is None else partial(start_next, session),
         )
 

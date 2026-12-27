@@ -46,6 +46,39 @@ class Search(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DecisionRequest:
+    """What a step asks the user: the prompt, the options and the questions, and the documents
+    under review, as the JSON entries of the definition."""
+
+    node: NodeId
+    prompt: str
+    options: Sequence[Mapping[str, object]]
+    questions: Sequence[Mapping[str, object]]
+    review_artifacts: Sequence[Mapping[str, object]]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UserDecision:
+    """What the user decided: the id of the decision, the option, their words and the answers to
+    the questions by their key."""
+
+    decision_id: str
+    option: str
+    feedback: str
+    answers: Mapping[str, Mapping[str, object]]
+
+
+class UserDecisions(Protocol):
+    """Asks the user from inside a step."""
+
+    def decision_on(self, request: DecisionRequest) -> UserDecision:
+        """What the user decided on `request`. The first time, the run stops to wait for the user
+        and this raises `StepWaitsForUser`; once the user answered, the step runs again and the
+        same call gives back the decision."""
+        ...
+
+
 class RunLimitError(AppError):
     """A limit of the run or of the user stopped the next call to a model.
 
@@ -150,8 +183,10 @@ class DirectiveSink(Protocol):
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        decision_id: str | None = None,
     ) -> str:
-        """Record one directive (`rework` or `intent`); returns its id."""
+        """Record one directive (`rework` or `intent`), issued by the step or by the decision
+        `decision_id` of the user; returns its id."""
         ...
 
     def read_directive(self, directive_id: str) -> ArtifactDirectiveRecord | None:

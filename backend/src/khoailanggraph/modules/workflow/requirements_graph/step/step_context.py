@@ -39,6 +39,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import (
 )
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.step_status import StepStatus
+from khoailanggraph.shared.kernel.step_wait import StepWaitsForUser
 from khoailanggraph.shared.types.errors import run_code_of
 
 if TYPE_CHECKING:
@@ -205,6 +206,9 @@ def _guarded[S: ReadingStep](
                 if made is not None:
                     step.summaries.append(made)
             update = fn(state, context, step)
+        except StepWaitsForUser:
+            # The step asked the user: it is not over, and runs again once the user answered.
+            raise
         except Exception as exc:  # noqa: BLE001 - every failure of a node ends its step
             status = StepStatus.FAILED
             update = {

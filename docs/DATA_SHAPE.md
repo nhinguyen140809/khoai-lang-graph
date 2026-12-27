@@ -512,7 +512,7 @@ One execution of one node. It backs the step timeline and the highlighted node i
 | `node` | string | Node name in the workflow graph |
 | `agent_role` | AgentRole? | Null for nodes that do not call an LLM |
 | `stage` | Stage | |
-| `status` | enum | `running`, `succeeded`, `failed`, `skipped` |
+| `status` | enum | `running`, `waiting` (paused until the user answers its interrupt), `succeeded`, `failed`, `skipped` |
 | `iteration` | int | Rework loop this step belongs to |
 | `subject_item_id` | ref\<ArtifactItem\>? | The item the step works on, when there is one. In version 1, the persona being interviewed |
 | `model_id` | string? | Model actually used, after fallbacks |

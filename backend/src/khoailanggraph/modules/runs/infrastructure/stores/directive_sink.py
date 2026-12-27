@@ -49,7 +49,7 @@ class SqlDirectiveStore(DirectiveStore):
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
-        decision_id: UUID | None = None,
+        decision_id: str | None = None,
     ) -> str:
         """Store a directive issued by the current step, or by the user with `decision_id`, and
         return its id."""
@@ -57,8 +57,9 @@ class SqlDirectiveStore(DirectiveStore):
             id=new_id(),
             run_id=RunId(UUID(run_id)),
             kind=kind,
-            issued_by_step_id=self.step_id(),
-            human_decision_id=decision_id,
+            # A decision of the user issues its directive; no step does.
+            issued_by_step_id=self.step_id() if decision_id is None else None,
+            human_decision_id=None if decision_id is None else UUID(decision_id),
             target_node=target_node,
             source=source,
             iteration=iteration,
