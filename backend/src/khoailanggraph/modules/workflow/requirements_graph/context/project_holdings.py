@@ -36,6 +36,7 @@ from khoailanggraph.modules.workflow.requirements_graph.entries.live_items impor
     of_kind,
     without_superseded,
 )
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.narrowing import texts_in
 from khoailanggraph.shared.texts.plain_text import shorten
 
@@ -96,7 +97,7 @@ class ProjectHoldings:
     def prompt_inputs(self, messages: str) -> dict[str, str]:
         """What the router reads about the project beside the messages."""
         return {
-            "missing_keys": ", ".join(self.missing_keys(messages)) or "(none)",
+            "missing_keys": ", ".join(self.missing_keys(messages)) or EMPTY_INPUT,
             "project": self.overview(),
             "specification": index_lines(self.specification),
             "backlog": index_lines(self.backlog),

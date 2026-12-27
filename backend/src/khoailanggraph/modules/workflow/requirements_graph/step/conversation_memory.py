@@ -15,15 +15,13 @@ from khoailanggraph.modules.workflow.application.step_result import Conversation
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
 )
-from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.memory import (
     MemoryItem,
-    Summarizer,
     brought_up_to_date,
     conversation_view,
 )
-from khoailanggraph.shared.agents.model_client import ReasoningMode
-from khoailanggraph.shared.files.prompt_files import fill, load_text
+from khoailanggraph.shared.agents.prompt_summarizer import PromptSummarizer
+from khoailanggraph.shared.files.prompt_files import load_text
 from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 
 if TYPE_CHECKING:
@@ -32,7 +30,6 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import SummaryScope
     from khoailanggraph.modules.workflow.application.run_context import RunContext
     from khoailanggraph.modules.workflow.domain.role_memory import SummaryRules
-    from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 # The summary prompt of each kind of conversation that a step reads.
@@ -40,26 +37,6 @@ SUMMARY_PROMPTS: Mapping[MemoryScopeKind, str] = {
     MemoryScopeKind.INTERVIEW: "_interview_summary",
     MemoryScopeKind.ROLE_RUN: "_recap_summary",
 }
-
-
-class PromptSummarizer(Summarizer):
-    """Writes a summary with one call of a model on a summary prompt, which reads the previous
-    summary and the new lines."""
-
-    def __init__(self, client: ModelClient, prompt: str) -> None:
-        self._client = client
-        self._prompt = prompt
-
-    def summarize(self, previous: str | None, items: Sequence[MemoryItem]) -> str:
-        """See the port."""
-        text = fill(
-            self._prompt,
-            {
-                "previous_summary": previous or "",
-                "new_lines": "\n".join(item.text for item in items),
-            },
-        )
-        return self._client.turn([UserMessage(text)], (), ReasoningMode.OFF).text
 
 
 @dataclass(frozen=True)

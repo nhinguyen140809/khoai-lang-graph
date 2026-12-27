@@ -16,6 +16,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.execution.application.replies.reply_recording import (
         ReplyRunRecording,
     )
+    from khoailanggraph.modules.execution.application.replies.thread_summary import (
+        ThreadSummaryJob,
+    )
     from khoailanggraph.modules.projects import ProjectsFacade, ProjectSnapshot
     from khoailanggraph.modules.runs import NewRun, Run, RunChoices
     from khoailanggraph.modules.threads import AsyncThreadMessageStore, ThreadsFacade
@@ -91,4 +94,9 @@ class ReplyTransaction(Protocol):
 
     async def start_reply(self, job: ReplyJob) -> None:
         """Start the reply to a message that waited, whose run this transaction wrote."""
+        ...
+
+    async def start_thread_summary(self, job: ThreadSummaryJob) -> None:
+        """Start bringing the summary of a thread up to date, after the reply that this
+        transaction wrote."""
         ...

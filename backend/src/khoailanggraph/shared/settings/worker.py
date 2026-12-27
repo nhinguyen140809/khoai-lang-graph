@@ -23,6 +23,10 @@ class WorkerSettings(EnvSettings):
     worker_max_file_deletions: Annotated[
         PositiveInt, InFile("worker.max_concurrent.file_deletions")
     ]
+    # The summaries of long threads at the same time.
+    worker_max_thread_summaries: Annotated[
+        PositiveInt, InFile("worker.max_concurrent.thread_summaries")
+    ]
     # A worker that is silent for this long loses its jobs to another one.
     worker_lease: Annotated[Duration, InFile("worker.job.lease")]
     # Added to the wait for an answer, so it is short; a look is one query on an index.

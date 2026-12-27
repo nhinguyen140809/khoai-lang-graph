@@ -35,6 +35,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     safe_node,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 
 
 @safe_node(node_ids.BACKLOG_MANAGER)
@@ -47,7 +48,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     entries = step.entries
     spec_record = entries.read_artifact(step.project_id, kinds.REQUIREMENT_SPECIFICATION)
     spec_items = live_items(entries, spec_record)
-    spec_lines = prompt_views(spec_items) if spec_items else "(none)"
+    spec_lines = prompt_views(spec_items) if spec_items else EMPTY_INPUT
 
     backlog_record = entries.read_artifact(step.project_id, kinds.PRODUCT_BACKLOG)
     current_items = live_items(entries, backlog_record)

@@ -6,14 +6,25 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.assistant.application.ports import CommandTargets, ReplyContext
+from khoailanggraph.modules.assistant.application.ports import (
+    CommandTargets,
+    ReplyContext,
+    ThreadHistory,
+)
 from khoailanggraph.modules.assistant.application.reply import ReplyRequest
 from khoailanggraph.modules.assistant.application.reply import decide as decide_reply
 from khoailanggraph.modules.assistant.infrastructure import tools
 from khoailanggraph.modules.assistant.infrastructure.commands import SqlCommandTargets
-from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
+from khoailanggraph.modules.runs import MemoryScope
+from khoailanggraph.modules.runs.adapters import (
+    memory_summary_store,
+    project_run_reads,
+    run_role_models,
+)
+from khoailanggraph.modules.threads import MessageId
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
+from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 from khoailanggraph.shared.time.system_clock import monotonic_now
 
 if TYPE_CHECKING:
@@ -46,6 +57,8 @@ class Asked:
     project: ProjectSnapshot
     thread: ThreadSnapshot
     content: str
+    # The place of the message in its thread: the history is what came before it.
+    message_sequence: int
     user_id: UserId
     settings: RunSettings
     usage: UsageSettings
@@ -91,14 +104,24 @@ class SqlReplyContext(ReplyContext):
             ]
         )
 
-    async def history(self) -> str:
-        """The last messages of the thread, the oldest first."""
-        settings = self._asked.settings
-        latest = await async_thread_message_store(self._session).reads.latest_messages(
-            self._asked.thread.id, settings.history_max_messages
+    async def history(self) -> ThreadHistory:
+        """The latest summary of the thread, and the messages after it that came before the one
+        that the assistant answers."""
+        thread_id = self._asked.thread.id
+        scope = MemoryScope(kind=MemoryScopeKind.THREAD, scope_id=thread_id)
+        summary = await self._session.run_sync(
+            lambda session: memory_summary_store(session).latest(scope)
         )
-        limit = settings.history_max_message_chars
-        return "\n".join(message.history_line(limit) for message in reversed(latest)) or "(none)"
+        after = None if summary is None else MessageId(summary.last_source_id)
+        messages = await async_thread_message_store(self._session).reads.messages_after(
+            thread_id, after
+        )
+        lines = [
+            message.history_line()
+            for message in messages
+            if message.sequence < self._asked.message_sequence
+        ]
+        return ThreadHistory("" if summary is None else summary.content, "\n".join(lines))
 
     def tool_catalog(self) -> str:
         """The reads that the model may ask for, one line each."""

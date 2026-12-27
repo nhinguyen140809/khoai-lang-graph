@@ -42,6 +42,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     safe_node,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.texts.plain_text import shorten_to_sentence
 
 
@@ -94,7 +95,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
             ),
             "question": question,
             "interview_summary": memory.summary,
-            "conversation": "\n".join(item.text for item in memory.word_for_word) or "(none)",
+            "conversation": "\n".join(item.text for item in memory.word_for_word) or EMPTY_INPUT,
         },
         SCHEMA_SAYS_ALL,
     )

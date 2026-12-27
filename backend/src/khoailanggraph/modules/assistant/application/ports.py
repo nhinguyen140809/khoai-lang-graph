@@ -3,6 +3,7 @@ keeps a reply. Both work in the transaction that the caller holds."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
@@ -17,6 +18,15 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, ThreadId
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.user_id import UserId
+
+
+@dataclass(frozen=True)
+class ThreadHistory:
+    """What the assistant reads of the messages before the one it answers: the summary of the older
+    ones (empty without one), and the ones after the summary, one line each, oldest first."""
+
+    summary: str
+    recent: str
 
 
 class ReplyContext(Protocol):
@@ -37,8 +47,8 @@ class ReplyContext(Protocol):
         """The head of the project: what it is called and where its work stands."""
         ...
 
-    async def history(self) -> str:
-        """The last messages of the thread, the oldest first."""
+    async def history(self) -> ThreadHistory:
+        """The messages of the thread before the one that the assistant answers."""
         ...
 
     def tool_catalog(self) -> str:

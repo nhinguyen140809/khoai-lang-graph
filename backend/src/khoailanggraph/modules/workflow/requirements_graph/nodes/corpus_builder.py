@@ -62,6 +62,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     safe_node,
 )
 from khoailanggraph.shared.agents.chat_messages import ChatMessage
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.agents.model_client import Chat, ReasoningMode
 from khoailanggraph.shared.search.contract import SearchHit
 
@@ -151,7 +152,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
             "plan": plan_json,
             "target_sources_num": str(wanted),
             "current_sources": held_lines or "(none yet)",
-            "directive": directive or "(none)",
+            "directive": directive or EMPTY_INPUT,
             "search_results": corpus_search.hits_as_json_lines(hits) or "(no hits)",
         },
         corpus_fields(),

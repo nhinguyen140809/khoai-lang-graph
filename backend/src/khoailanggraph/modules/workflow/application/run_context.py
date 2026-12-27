@@ -94,9 +94,11 @@ class ResearchSources:
 
 @dataclass(frozen=True)
 class ThreadMessages:
-    """The messages of the thread that the run answers, and the lines of the ones before them."""
+    """The messages of the thread that the run answers, and what came before them: the summary of
+    the older messages (empty without one), and the lines of the messages after it."""
 
     pending: Sequence[Mapping[str, str]] = ()
+    history_summary: str = ""
     history: Sequence[str] = ()
 
 

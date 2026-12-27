@@ -234,7 +234,7 @@
       "required": ["kind", "summary"],
       "description": "The conversation that the steps of the role take turns in. Its turns are remembered by the conversation, so the steps of the role leave no recap.",
       "properties": {
-        "kind": { "enum": ["interview"], "description": "interview: the turns of one interview of a persona." },
+        "kind": { "enum": ["interview", "thread"], "description": "interview: the turns of one interview of a persona. thread: the messages of a thread, which every role that answers in it reads." },
         "summary": { "$ref": "#/$defs/summaryRules", "description": "When the older turns of the conversation are summed up." }
       }
     },

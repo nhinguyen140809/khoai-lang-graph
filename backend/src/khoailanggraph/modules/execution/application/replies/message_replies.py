@@ -5,7 +5,8 @@ request ends there. The reply asks the assistant what the message is. A message 
 application is replied to in that run. A message about the work of the project takes the run away
 and goes where it always went: it starts a run of the main workflow, or waits as pending in the one
 that is unfinished. A message that came while the assistant was replying to another waits, and is
-replied to when that run ends, one after the other.
+replied to when that run ends, one after the other. After each reply, the summary of the older
+messages of the thread is brought up to date apart from the reply, so that nobody waits for it.
 
 `ReplyTransaction` says how the work that follows is started, so the same reply is written by a
 worker and by the process of the API.
@@ -19,6 +20,7 @@ import structlog
 
 from khoailanggraph.modules.assistant import DecisionKind, Watcher
 from khoailanggraph.modules.execution.application.replies.reply_job import ReplyJob, SentMessage
+from khoailanggraph.modules.execution.application.replies.thread_summary import ThreadSummaryJob
 from khoailanggraph.modules.execution.domain import messages
 from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES, NewRun, UnfinishedRunExistsError
 from khoailanggraph.modules.workflow import (
@@ -159,8 +161,10 @@ class MessageReplies:
         if run is None or run.status not in UNFINISHED_RUN_STATUSES:
             return  # cancelled meanwhile: neither replied to nor handed on
         recorder = transaction.stores.recorder
+        summary_job = ThreadSummaryJob(user_id, thread.project_id, thread.id)
         if outcome.decision.kind != DecisionKind.WORKFLOW:
             await recorder.finish(thread, run, outcome)
+            await transaction.start_thread_summary(summary_job)
             return
         # The costs of the run stay in the ledger when the run is removed: a message about the work
         # has no run of the assistant.
@@ -174,6 +178,7 @@ class MessageReplies:
             await self._enter_workflow(
                 transaction, SentMessage(user_id, thread, project, arrived, job.choices)
             )
+        await transaction.start_thread_summary(summary_job)
 
     async def _reply_next(self, job: ReplyJob) -> None:
         """Start the reply to the message of the thread that waits longest, when one does."""

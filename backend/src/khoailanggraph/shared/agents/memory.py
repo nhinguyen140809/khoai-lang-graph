@@ -94,11 +94,21 @@ def conversation_view(
     after = _after(items, summary)
     if after is None:
         summary, after = None, list(items)
+    return view_after_summary(after, summary, rules, estimator)
+
+
+def view_after_summary(
+    after: Sequence[MemoryItem],
+    summary: MemorySummaryRecord | None,
+    rules: ConversationRules,
+    estimator: TokenEstimator,
+) -> ConversationView:
+    """As `conversation_view`, for a reader that reads only the parts `after` the summary."""
     tail_start = _tail_start(after, rules.tail_tokens, estimator)
     middle = after[:tail_start]
     if sum(estimator.tokens_in(item.text) for item in middle) > rules.summarize_after_tokens:
         return ConversationView(summary, after[tail_start:], middle)
-    return ConversationView(summary, after, ())
+    return ConversationView(summary, list(after), ())
 
 
 def brought_up_to_date(

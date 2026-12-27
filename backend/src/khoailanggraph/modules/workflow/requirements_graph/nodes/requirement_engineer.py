@@ -5,11 +5,9 @@ from collections.abc import Sequence
 
 import structlog
 
-from khoailanggraph.modules.artifacts.domain.content.items import LatentNeedContent
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
-from khoailanggraph.modules.artifacts.domain.content.items.latent_need import LatentNeedDisposition
 from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import value_meanings
@@ -50,7 +48,6 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
 from khoailanggraph.modules.workflow.requirements_graph.definition.value_lists import (
     PRIORITY_VALUE_LIST,
 )
-from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
     live_items,
 )
@@ -71,6 +68,9 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls i
     invoke,
     log_decision,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.analysis_sections import (
+    analysis_sections,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.closed_fields import (
     specification_fields,
@@ -221,37 +221,9 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     current_items = live_items(entries, spec_record)
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
-    # Only verified analysis flows back into the law the way analyst.v1 demands.
-    verified_lines = prompt_views(analysis_items) if analysis_items else "(none)"
-
     inputs = {
         "output_language": run_config.output_language.english_name,
-        "analyzed_requirements": verified_lines,
-        "latent_needs": prompt_views(
-            [
-                entry
-                for entry in analysis_items
-                if entry["kind"] == kinds.LATENT_NEED
-                and content_of(entry, LatentNeedContent).disposition is LatentNeedDisposition.OPEN
-            ]
-        )
-        or "(none)",
-        "assumptions": prompt_views(
-            [entry for entry in analysis_items if entry["kind"] == kinds.ASSUMPTION]
-        )
-        or "(none)",
-        "conflicts": prompt_views(
-            [
-                entry
-                for entry in analysis_items
-                if is_open_question(entry, of_kinds=frozenset({kinds.CONFLICT}))
-            ]
-        )
-        or "(none)",
-        "open_questions": prompt_views(
-            [entry for entry in analysis_items if is_open_question(entry)]
-        )
-        or "(none)",
+        **analysis_sections(analysis_items),
         "current_specification": current_lines,
         "directive": step.brief.instruction(
             step.brief.decisions(node_ids.CHECKPOINT_ANALYSIS),

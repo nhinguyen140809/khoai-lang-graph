@@ -14,9 +14,12 @@ from typing import TYPE_CHECKING, Protocol
 from khoailanggraph.modules.execution.infrastructure.run_context.uploaded_hits import (
     uploaded_documents_as_hits,
 )
+from khoailanggraph.modules.runs import MemoryScope
+from khoailanggraph.modules.threads import MessageId
 from khoailanggraph.modules.workflow import ResearchSources, ThreadMessages
 from khoailanggraph.shared.ids.random_ids import UUID
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
+from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -24,7 +27,6 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
 
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
-    from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.shared.search.contract import DocumentSearch, SearchOptions
 
 
@@ -68,32 +70,30 @@ class FixedElementFactory[T](RunElementFactory[T]):
         return self.element
 
 
-@dataclass(frozen=True)
 class ThreadMessagesFactory(RunElementFactory[ThreadMessages]):
-    """The messages of the thread that a run answers, and the lines of the last ones before them."""
-
-    runs: RunSettings
+    """The messages of the thread that a run answers, and what came before them: the latest
+    summary of the thread, and the messages after it."""
 
     def kind(self) -> type[ThreadMessages]:  # noqa: PLR6301 - the shape of the port
         """The messages of the thread."""
         return ThreadMessages
 
-    def element_for(self, run: RunScope) -> ThreadMessages:
+    def element_for(self, run: RunScope) -> ThreadMessages:  # noqa: PLR6301 - the shape of the port
         """The messages that wait for the run, and the history before them."""
-        return ThreadMessages(run.walk.pending_for_router, self._history(run.walk))
-
-    def _history(self, walk: RunWalk) -> list[str]:
-        """The last messages of the thread before the ones the router reads now, oldest first."""
-        runs = self.runs
-        waiting = {entry["id"] for entry in walk.pending_for_router}
-        latest = walk.thread_messages.reads.latest_messages(
-            walk.thread_id, runs.history_max_messages + len(waiting)
+        walk = run.walk
+        summary = walk.memory_summaries.latest(
+            MemoryScope(kind=MemoryScopeKind.THREAD, scope_id=walk.thread_id)
         )
-        earlier = [message for message in latest if str(message.id) not in waiting]
-        return [
-            message.history_line(runs.history_max_message_chars)
-            for message in reversed(earlier[: runs.history_max_messages])
+        after = None if summary is None else MessageId(summary.last_source_id)
+        waiting = {entry["id"] for entry in walk.pending_for_router}
+        history = [
+            message.history_line()
+            for message in walk.thread_messages.reads.messages_after(walk.thread_id, after)
+            if str(message.id) not in waiting
         ]
+        return ThreadMessages(
+            walk.pending_for_router, "" if summary is None else summary.content, history
+        )
 
 
 @dataclass(frozen=True)
