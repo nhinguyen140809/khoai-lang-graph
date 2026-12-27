@@ -13,8 +13,8 @@ from khoailanggraph.modules.execution.application.resumption.run_recovery import
     StoppedRunDependencies,
     undo_step_in_progress,
 )
-from khoailanggraph.modules.execution.application.walk.graph_walker import WalkStart
 from khoailanggraph.modules.execution.application.walk.project_refs import project_refs
+from khoailanggraph.modules.execution.application.walk.workflow_walker import WalkStart
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
     NodeId,
@@ -58,7 +58,7 @@ class StartingState:
         if kept is None:
             retried_from = self.walk.run_store.retried_step_of(run)
             if retried_from is not None:
-                return WalkStart(state=self._forked_state(retried_from), graph_input=None)
+                return WalkStart(state=self._forked_state(retried_from))
             return WalkStart.of_new_thread(self._started_state())
         asked = self._asked_step(resume_interrupt)
         for step in self.walk.step_store.running_steps_of_run(run.id):
@@ -66,10 +66,10 @@ class StartingState:
                 self._undo_lost(step)
         state = workflow.checked_state(kept.state)
         if asked is None or resume_interrupt is None:
-            return WalkStart(state=state, graph_input=None)
+            return WalkStart(state=state)
         if not asked.is_waiting:
             # The step went on with the answer before the process stopped: it runs again with it.
-            return WalkStart(state=state, graph_input=None, resumed_step=asked)
+            return WalkStart(state=state, resumed_step=asked)
         decision = self.walk.interrupts.user_decision_of(resume_interrupt)
         if decision is None:
             msg = "the run has no decided interrupt to continue from"
@@ -78,12 +78,7 @@ class StartingState:
             # Something else: the words of the user are a message of the thread, which goes to the
             # intent router, and the router writes the directive for the step that does the work.
             self._say_something_else(decision.feedback or "")
-        return WalkStart(
-            state=state,
-            graph_input=None,
-            decision_id=str(decision.id),
-            resumed_step=asked,
-        )
+        return WalkStart(state=state, decision_id=str(decision.id), resumed_step=asked)
 
     def _undo_lost(self, step: RunStep) -> None:
         """Undo a step that a stopped process left running, so that its node runs again. The

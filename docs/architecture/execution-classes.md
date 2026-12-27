@@ -12,15 +12,17 @@ below adds only what the figures do not show.
 
 ![Class diagram of the execution of a run](diagrams/execution-run-classes.drawio.svg)
 
-- Only `GraphWalker` imports `langgraph`. It builds the graph by looping over the steps of the
-  definition, so no code lists the steps a second time. The router returns `state.step` or `END`, so
-  the library never decides the order.
+- The walk of a run depends on the port `WorkflowWalker` (`start`, `resume`, `continue_after_stop`),
+  which tells it, as events, when a node is about to run, the state kept after it and when a step
+  asked the user. `GraphWalker` in `modules/execution/infrastructure/walk/` implements it with
+  LangGraph; only the modules of that folder import `langgraph`. The graph is built by looping over
+  the steps of the definition, so no code lists the steps a second time.
 - `StepExecution` records the progress itself, so the graph runs with `invoke()`.
-- A review point stops the graph with `interrupt()`. The checkpointer of `GraphWalker` keeps the
-  control state, and the answer resumes the graph from there (decision A3 in section 6 of
-  [the target architecture](agent-harness/07-target-architecture.md), #131). The code on `main` does
-  not use one yet: the answer sets the next step in the saved state and queues the run again,
-  and the next walk starts there.
+- A review point stops the graph with `interrupt()`. The saver that `CheckpointSaverFactory` opens
+  keeps the control state, and the decision resumes the graph from there (decision A3 in section 6
+  of [the target architecture](agent-harness/07-target-architecture.md), #131).
+  `LangGraphCheckpointStore` reads and copies the kept states; `InMemoryCheckpointStore` and
+  `FakeWorkflowWalker` in `tests/support` keep the same contracts without LangGraph.
 - `DatabaseStateStore` and `MemoryStateStore` keep one contract (refuse a stale claim, save all or
   nothing), so one test suite runs against both.
 
@@ -55,7 +57,7 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 3 | JobQueue | Built: `shared/jobs`, on a table of its own. `background.commit_and_start` writes the job of a run when `RUN_EXECUTION=worker` |
 | 4 | Worker, RunJobHandler | Built: `shared/jobs/worker.py` and `modules/execution/infrastructure/walk/run_jobs.py`, which asks `run_recovery.job_has_work` and `give_up_job` whether a job has a walk to do. A lease that runs out takes the place of a sweeper; the next worker undoes a step that a lost worker left running and goes on from the latest checkpoint instead of failing the run |
 | 5 | RunExecution | Built in two parts. `modules/execution/application/walk/walk_execution.py` (`WalkExecution`: `walk_from`, `fail_unexpected`, `finish`) walks the graph and ends the run; `modules/execution/infrastructure/walk/run_execution.py` (`execute`) opens the session and builds the walk. `RunWalk` (`application/run_walk.py`) holds the stores, the limits and the spending of one walk, over the ports of `application/ports.py` (`WalkTransaction`, `RunJournal`, `WalkTrace`, `StepResultStore`, `ChangeSetStore`, `RunRewind`) until `DatabaseStateStore` takes them. `StartingState` (`application/starting_state.py`) builds the state a walk begins with, the part of `RunService.answer` and `retry` that the execution still does |
-| 6 | GraphWalker | Built in `modules/execution/application/walk/graph_walker.py`: it streams the graph that the workflow of the run gives for the version the run froze (`GraphWorkflow.graph_for` in `modules/workflow/workflows.py`) and sets the recursion limit. The graph is still built by `modules/workflow/requirements_graph/graph.py`, with `routing.route_start` for the start edge |
+| 6 | GraphWalker | Built in `modules/execution/infrastructure/walk/graph_walker.py` as the implementation of the port `WorkflowWalker` (`modules/execution/application/walk/workflow_walker.py`): it streams the graph that `WorkflowGraphs.walker_of` compiles from the blueprint of the workflow and version the run froze, in the thread of the run, and sets the recursion limit |
 | 7 | StepExecution | Built in `modules/execution/application/walk/step_execution.py`: `begin`, `finish`, the checkpoint and the messages handed to the router, and the text, notes and usage of the calls of the step. Still to move: the error codes of `nodes.safe_node`; one change set for each step |
 | 8 | Guards | Built in `modules/execution/application/walk/step_guards.py` before each step: `StepGuard`, `Verdict`, `CancelGuard`, `StepLimitGuard` (a message sent meanwhile turns the walk to the intent router at the `safe_point` node that the graph puts after each node); and in `call_guards.py` before each call of a model: `CallGuard`, `StepTimeGuard`, `RunCostGuard`, `MonthBudgetGuard` |
 | 9 | DatabaseStateStore | `RunWalk.commit`, the step row of `StepExecution.begin` and `finish`, `RunJournal.emit` for `append_event` |

@@ -19,7 +19,7 @@ STATE_OWNERS = ("main", "shared.http.state.app_state")
 # The only module that knows how the state of a request is kept.
 REQUEST_STATE_OWNER = "shared.http.state.request_state"
 # The only module that hands a graph what its nodes need.
-GRAPH_WALKER = "modules.execution.application.walk.graph_walker"
+GRAPH_WALKER = "modules.execution.infrastructure.walk.graph_walker"
 GRAPH_CONFIG = "configurable"
 SETTINGS_PACKAGE = "shared.settings"
 SCRIPTS = BACKEND / "scripts"

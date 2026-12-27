@@ -182,9 +182,8 @@ class RunExecution:
         return WalkExecution(
             self.walk,
             self.steps,
-            graphs.graph_of(run.workflow_name, run.workflow_version),
+            graphs.walker_of(run.workflow_name, run.workflow_version, self.walk.limits.max_steps),
             graphs.checkpoints_of(run.workflow_name, run.workflow_version),
-            graphs.answer_input,
             None if start_next is None else partial(start_next, session),
         )
 
