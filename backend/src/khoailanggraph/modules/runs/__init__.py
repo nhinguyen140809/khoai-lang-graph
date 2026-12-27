@@ -3,6 +3,7 @@ package holds the entities and the ports of the run state store; the composition
 other modules the runs through the adapters in `adapters`, each built over the database session of
 a request."""
 
+from khoailanggraph.modules.runs.application.ports import KeptRunStates
 from khoailanggraph.modules.runs.application.project_run_reads import ProjectRunReads
 from khoailanggraph.modules.runs.application.run_config_resolution import RunPolicy
 from khoailanggraph.modules.runs.application.run_state.interrupt_store import (
@@ -36,6 +37,7 @@ __all__ = [
     "Interrupt",
     "InterruptStatus",
     "InterruptStore",
+    "KeptRunStates",
     "MemoryScope",
     "MemorySummary",
     "MemorySummaryStore",

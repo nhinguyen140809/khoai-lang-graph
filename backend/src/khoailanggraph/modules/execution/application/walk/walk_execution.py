@@ -110,11 +110,22 @@ class WalkExecution:
         return verdict
 
     def _state_reached(self, state: REState) -> bool:
-        """The graph kept a state: the step that led there ended. True stops the walk."""
+        """The graph kept a state: the step that led there ended, and names it. True stops the
+        walk."""
         self.walk.state = state
+        self._note_checkpoint(state)
         if self.steps.replayed is not None:
             return self.steps.end_replay()
         return self.steps.take_stop()
+
+    def _note_checkpoint(self, state: REState) -> None:
+        """The step that ended with `state` names the state that the graph kept."""
+        ended_seq = state.get("step_seq", 0) - 1
+        if ended_seq < 0:
+            return
+        kept = self.checkpoints.latest(self.walk.run.id)
+        if kept is not None and kept.state.get("step_seq") == state.get("step_seq"):
+            self.walk.step_store.note_checkpoint(self.walk.run.id, ended_seq, kept.checkpoint_id)
 
     def fail_unexpected(self, exc: Exception) -> None:
         """The walk stopped on an error that no node caught: the run fails with it."""

@@ -119,7 +119,8 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     notes_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     # What a step that succeeded did, for the steps after it.
     recap_json: Mapped[bytes | None] = mapped_column(nullable=True)
-    state_json: Mapped[bytes | None] = mapped_column(nullable=True)
+    # The id of the state that the walk of the run kept after the step, in the thread of the run.
+    checkpoint_id: Mapped[str | None] = mapped_column(String, nullable=True)
     # How many steps the state before the step had gone through, and what the step returned when
     # it succeeded: a walk that runs the step again from that state takes the update back.
     step_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)

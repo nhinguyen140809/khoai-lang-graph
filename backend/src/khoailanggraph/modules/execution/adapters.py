@@ -44,6 +44,9 @@ from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings im
     CheckpointBackend,
     CheckpointSettings,
 )
+from khoailanggraph.modules.execution.infrastructure.walk.kept_run_states import (
+    CheckpointKeptRunStates,
+)
 from khoailanggraph.modules.execution.infrastructure.walk.workflow_graphs import WorkflowGraphs
 
 __all__ = [
@@ -54,6 +57,7 @@ __all__ = [
     "RUN_JOB",
     "THREAD_SUMMARY_JOB",
     "CheckpointBackend",
+    "CheckpointKeptRunStates",
     "CheckpointSettings",
     "FixedElementFactory",
     "HookedModelClients",

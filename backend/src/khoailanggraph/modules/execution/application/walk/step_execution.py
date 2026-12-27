@@ -228,7 +228,8 @@ class StepExecution:
         else:
             step.succeed(self.walk.clock(), produced, recap)
         walk.step_store.save(step)
-        walk.step_store.keep_state(step.id, state, None if failed else self.returned)
+        if not failed:
+            walk.step_store.keep_update(step.id, self.returned)
         walk.run.reach(
             StageName(state.get("current_stage", walk.run.current_stage)),
             int(state.get("iteration_count", 0)),
