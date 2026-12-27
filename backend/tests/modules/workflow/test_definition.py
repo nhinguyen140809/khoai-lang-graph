@@ -248,12 +248,12 @@ def test_the_matrix_template_says_so_and_an_earlier_version_is_read_by_key() -> 
     assert not first.documents.shows_traceability_matrix("full_project")
 
 
-def test_a_role_that_says_nothing_of_its_execution_answers_with_one_structured_output() -> None:
+def test_the_analyst_works_with_tools_and_every_other_role_answers_with_one_output() -> None:
     roles = wf.latest_definition().roles
+    modes = {role: roles.execution_of(role).mode for role in roles.role_names()}
 
-    assert {roles.execution_of(role).mode for role in roles.role_names()} == {
-        ExecutionMode.STRUCTURED_OUTPUT
-    }
+    assert modes.pop(agent_roles.ANALYST) is ExecutionMode.TOOL_LOOP
+    assert set(modes.values()) == {ExecutionMode.STRUCTURED_OUTPUT}
 
 
 @pytest.mark.parametrize(

@@ -21,7 +21,7 @@ from khoailanggraph.modules.execution.infrastructure.recording.journal import Sq
 from khoailanggraph.modules.execution.infrastructure.run_recovery import recover_runs
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
-from khoailanggraph.modules.workflow.requirements_graph.nodes import analyst
+from khoailanggraph.modules.workflow.requirements_graph.nodes import analyst_loop
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.ids.random_ids import new_id
@@ -60,7 +60,7 @@ async def test_a_step_that_fails_midway_leaves_none_of_its_writes(
     the client is told of none."""
     thread_id = await open_thread(client)
 
-    with patch.object(analyst, "link_each", side_effect=RuntimeError("no more")):
+    with patch.object(analyst_loop, "set_summary", side_effect=RuntimeError("no more")):
         run = (await send_task(client, thread_id, []))["run"]
 
     assert run["status"] == "failed"
@@ -87,7 +87,7 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
         raise _Crash
 
     crashed = False
-    with patch.object(analyst, "link_each", crash):
+    with patch.object(analyst_loop, "set_summary", crash):
         try:
             await send_task(client, thread_id, [])
         except BaseException as exc:  # noqa: BLE001 - the crash is the point of the test

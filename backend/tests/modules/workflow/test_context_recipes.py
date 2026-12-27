@@ -57,9 +57,10 @@ def _assistant_prompt() -> LoadedPrompt:
 
 
 def _cases() -> list[tuple[Recipe, LoadedPrompt]]:
+    role_catalog = latest_definition().roles
     roles = [
-        (recipe_of(AgentRole(role)), _prompt_of(role))
-        for role in latest_definition().roles.agent_roles()
+        (recipe_of(AgentRole(role), role_catalog.execution_of(role).mode), _prompt_of(role))
+        for role in role_catalog.agent_roles()
     ]
     return [*roles, (ASSISTANT, _assistant_prompt())]
 
@@ -133,9 +134,8 @@ def _requests_of(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
     answer = FakeChatModel._generate  # noqa: SLF001 - the one place that every request passes
 
     def recorded(self: FakeChatModel, messages: Sequence[BaseMessage], **kwargs: Any) -> Any:
-        assert self._bound_schema is not None
         text = "\n".join(str(message.content) for message in messages)
-        requests.setdefault(self._bound_schema.__name__, []).append(text)
+        requests.setdefault(self.answer_name, []).append(text)
         return answer(self, messages, **kwargs)
 
     monkeypatch.setattr(FakeChatModel, "_generate", recorded)
