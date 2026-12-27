@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from http.client import HTTPException
 from typing import TYPE_CHECKING
+from urllib.error import HTTPError
 
 import structlog
 
@@ -55,6 +56,13 @@ class EngineSearch(DocumentSearch):
                 rankings.append(self.engine.find(query, options or {}, deadline))
             except REQUEST_FAILURES as error:
                 failed = True
-                # The message of the error may hold the URL, and a URL may hold a key.
-                logger.warning("search_query_failed", source=self.name, error=type(error).__name__)
+                # The message of the error may hold the URL, and a URL may hold a key, so only the
+                # type and the HTTP status are kept: the status tells a spent quota (432 at
+                # Tavily) from a refused or a broken request.
+                logger.warning(
+                    "search_query_failed",
+                    source=self.name,
+                    error=type(error).__name__,
+                    status=error.code if isinstance(error, HTTPError) else None,
+                )
         return SearchResult(fused(rankings), (self.name,) if failed else ())
