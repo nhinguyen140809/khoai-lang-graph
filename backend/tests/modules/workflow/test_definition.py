@@ -108,6 +108,12 @@ def test_every_agent_role_says_which_kinds_it_reads_and_writes() -> None:
         assert "writes" in role, role["key"]
 
 
+def test_every_agent_role_reads_the_kinds_it_writes() -> None:
+    """A step reads what it changes: the keys, the links and the quotes of its own document."""
+    for role in wf.latest_definition().roles.agent_roles().values():
+        assert set(role["writes"]) <= set(role["reads"]), role["key"]
+
+
 def test_checkpoint_options_route_and_default_exactly_once() -> None:
     nodes = wf.latest_definition().graph.nodes()
     per_node_targets: dict[str, set[str]] = {node_id: set() for node_id in nodes}
