@@ -175,6 +175,7 @@ class InMemoryDirectiveSink(DirectiveSink):
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        decision_id: str | None = None,
     ) -> str:
         directive_id = f"directive-{len(self.rows) + 1:04d}"
         self.rows.append(
@@ -183,6 +184,7 @@ class InMemoryDirectiveSink(DirectiveSink):
                 "run_id": run_id,
                 "kind": kind,
                 "target_node": target_node,
+                "decision_id": decision_id,
                 "source": source,
                 "consumed_by_step_id": None,
                 "iteration": iteration,

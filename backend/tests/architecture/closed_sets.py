@@ -21,6 +21,9 @@ NOT_CLOSED_SETS: dict[str, str] = {
     "modules.workflow.requirements_graph.step.state.REState.initial_intent": (
         "the words that the user wrote to start the run"
     ),
+    "modules.workflow.requirements_graph.step.state.REStateUpdate.initial_intent": (
+        "the words that the user wrote to start the run, with the answers they gave about it"
+    ),
     "modules.workflow.requirements_graph.step.state.make_initial_state.initial_intent": (
         "the words that the user wrote to start the run"
     ),

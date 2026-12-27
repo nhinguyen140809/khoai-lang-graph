@@ -34,6 +34,15 @@ export const nodeCases = [
     nodes: { checkpoint: { status: 'running', visits: 1, lastStepId: 's2' } },
   },
   {
+    name: 'a step that waits for the answer of the user',
+    steps: [
+      buildStep({ sequence: 1, node: 'a' }),
+      buildStep({ sequence: 2, node: 'checkpoint', status: 'waiting' }),
+    ],
+    runStatus: 'interrupted' as const,
+    nodes: { checkpoint: { status: 'waiting', visits: 1, lastStepId: 's2' } },
+  },
+  {
     name: 'a failed step',
     steps: [buildStep({ sequence: 1, node: 'a', status: 'failed' })],
     runStatus: 'failed' as const,

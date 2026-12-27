@@ -12,7 +12,11 @@ from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.runs.application.ports import RunEventsBesideWalk, ThreadOfRun
-    from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
+    from khoailanggraph.modules.runs.domain.repositories import (
+        InterruptRepository,
+        RunRepository,
+        WaitingStepRepository,
+    )
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.time.clock import Clock
@@ -20,12 +24,14 @@ if TYPE_CHECKING:
 
 # Part of RunService.
 class RunCancellation:
-    """Stops a run, with the interrupt that waits in it, under the lock of its thread."""
+    """Stops a run, with the interrupt and the step that wait in it, under the lock of its
+    thread."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the stores that a cancel changes, and its clock
         self,
         runs: RunRepository,
         interrupts: InterruptRepository,
+        steps: WaitingStepRepository,
         *,
         thread: ThreadOfRun,
         events: RunEventsBesideWalk,
@@ -33,16 +39,18 @@ class RunCancellation:
     ) -> None:
         self._runs = runs
         self._interrupts = interrupts
+        self._steps = steps
         self._thread = thread
         self._events = events
         self._clock = clock
 
     async def cancel(self, run_id: RunId) -> Run:
-        """Cancel the run and its pending interrupt, keep the stage it reached in its thread, and
-        mark the messages that waited for it as not delivered. The lock of the thread is taken
-        first, so that a walk or an answer of the run never writes over the cancel. The cancel is
-        committed, then the stream of the run is told that it is done. A finished run raises
-        `invalid_state`; a run gone since the caller found it raises `not_found`."""
+        """Cancel the run, its pending interrupt and the step that waits for it, keep the stage
+        it reached in its thread, and mark the messages that waited for it as not delivered. The
+        lock of the thread is taken first, so that a walk or an answer of the run never writes
+        over the cancel. The cancel is committed, then the stream of the run is told that it is
+        done. A finished run raises `invalid_state`; a run gone since the caller found it raises
+        `not_found`."""
         run = await self._runs.locked(run_id)
         if run is None:
             raise not_found(messages.RUN_NOT_FOUND)
@@ -50,6 +58,9 @@ class RunCancellation:
         for interrupt in await self._interrupts.pending_of_run(run.id):
             interrupt.cancel()
             await self._interrupts.save(interrupt)
+        for step in await self._steps.waiting_of_run(run.id):
+            step.drop_wait(self._clock(), messages.STEP_CANCELLED_WHILE_WAITING)
+            await self._steps.save(step)
         await self._thread.record_stage(run.thread_id, run.current_stage)
         await self._undeliver_waiting_messages(run)
         await self._runs.save(run)

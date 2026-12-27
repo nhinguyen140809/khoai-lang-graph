@@ -11,9 +11,13 @@ from uuid import UUID
 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.walk.project_refs import heard_persona
-from khoailanggraph.modules.runs import MemoryScope, MemorySummary, ReviewRequest, RunStep
+from khoailanggraph.modules.execution.application.walk.step_interrupts import (
+    ask_user,
+    record_automatic_outcomes,
+)
+from khoailanggraph.modules.runs import MemoryScope, MemorySummary, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
-from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
+from khoailanggraph.modules.workflow import NodeId, StageName
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
@@ -26,7 +30,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.execution.application.walk.graph_walker import NodeReturn
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
-    from khoailanggraph.modules.workflow import REState, StepResult
+    from khoailanggraph.modules.workflow import DecisionRequest, REState, StepResult
     from khoailanggraph.shared.ids.id_source import IdSource
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.model_id import ModelId
@@ -60,6 +64,10 @@ class StepExecution:
     # The step that ended in the thread of its node. Its span was opened in the thread of the
     # walk, which ends it there once the graph kept the state after the step.
     ended_step: RunStep | None = None
+    # How many questions the node of the step put to the user so far in this run of the node.
+    asked: int = 0
+    # The step that waited for the user and runs on when its node begins again.
+    resumed_step: RunStep | None = None
 
     def saved_update_of_step(self) -> Mapping[str, object] | None:
         """The update that the step which begins returned when it succeeded before."""
@@ -74,6 +82,11 @@ class StepExecution:
         self.replayed = walk.step_store.succeeded_update(run.id, step_seq)
         if self.replayed is not None:
             self.returned = {}
+            return
+        self.asked = 0
+        resumed, self.resumed_step = self.resumed_step, None
+        if resumed is not None and resumed.node == node:
+            self._run_on(resumed)
             return
         spec = workflow.definition_of_run(run.workflow_version).graph.nodes().get(node)
         node_stage = None if spec is None else spec.get("stage")
@@ -96,12 +109,32 @@ class StepExecution:
             step_seq=step_seq,
         )
         walk.step_store.add(step)
+        self._started(step, UsageTotals(), subject["key"] if subject else None)
+        self._name_project(step)
+        if node == INTENT_ROUTER:
+            self._hand_messages_to_router(step)
+        walk.commit()
+
+    def _run_on(self, step: RunStep) -> None:
+        """The step that waited for the user runs on: its node begins again with the answer."""
+        walk = self.walk
+        if step.is_waiting:
+            step.run_on()
+            walk.step_store.save(step)
+        usage = walk.costs.usage_of_sources([step.id]).get(step.id, UsageTotals())
+        self._started(step, usage, None)
+        self.calls = step.llm_calls
+        walk.commit()
+
+    def _started(self, step: RunStep, usage: UsageTotals, persona_key: object) -> None:
+        """The node of `step` begins: its span, its counts and the event that tells it."""
+        walk = self.walk
         self.step = step
         walk.trace.begin_step(step)
         self.started = walk.monotonic_clock()
         self.text_buffer = []
         self.returned = {}
-        self.usage = UsageTotals()
+        self.usage = usage
         self.calls = 0
         self.model_id = None
         journal = walk.journal
@@ -109,18 +142,14 @@ class StepExecution:
         journal.tell(
             RunEventType.NODE_START,
             {
-                "node": node,
+                "node": step.node,
                 "step_id": str(step.id),
                 "agent_role": step.agent_role,
                 "stage": step.stage,
                 "iteration": step.iteration,
-                "persona_key": subject["key"] if subject else None,
+                "persona_key": persona_key,
             },
         )
-        self._name_project(step)
-        if node == INTENT_ROUTER:
-            self._hand_messages_to_router(step)
-        walk.commit()
 
     def _name_project(self, step: RunStep) -> None:
         """A project created without a name gets one from the intent of its first run."""
@@ -152,20 +181,18 @@ class StepExecution:
 
     def end_replay(self) -> bool:
         """The step that ran again ended with what it returned before. Returns True when the walk
-        must stop here: the step stopped it at a review that still waits, or the run was
-        cancelled."""
+        must stop here: the run was cancelled."""
         replayed, self.replayed = self.replayed, None
         if replayed is None:
             return False
-        self.walk.paused = bool(replayed.get("interrupt_payload"))
-        return self.walk.paused or self.walk.cancelled()
+        return self.walk.cancelled()
 
     def record(self, began_from: REState, update: NodeReturn) -> None:
         """The node of the step returned `update`: the step ends and is saved with the state after
         it, in one transaction."""
         self.returned = update
         after = workflow.checked_state(workflow.state_after(began_from, update))
-        self.stops_walk = self.finish(after)
+        self.stops_walk = self._finish(after)
 
     def take_stop(self) -> bool:
         """The step that ended: its span ends, and whether it stops the walk is told once."""
@@ -175,14 +202,14 @@ class StepExecution:
         stops, self.stops_walk = self.stops_walk, False
         return stops
 
-    def finish(self, state: REState) -> bool:
+    def _finish(self, state: REState) -> bool:
         """The step ended with `state`: record it. Returns True when the walk must stop here."""
         walk = self.walk
         step = self.step
         if step is None:
             return False
         failed = self.returned.get("status") == RunStatus.FAILED
-        self.store_calls()
+        self._store_calls()
         if not failed:
             walk.result_store.save(walk.results)
         recap = next((r.recap for r in reversed(walk.results) if r.recap is not None), None)
@@ -215,76 +242,41 @@ class StepExecution:
                 "usage": asdict(self.usage),
             },
         )
-        self._record_checkpoint(step)
+        record_automatic_outcomes(self.walk, step, self.returned)
         self.ended_step = step
         self.step = None
         walk.journal.step = None
         walk.commit()
         return walk.paused or failed or walk.cancelled()
 
-    def _record_checkpoint(self, step: RunStep) -> None:
-        """A checkpoint step: store the interrupt it holds, or the one it resolved at once."""
-        walk = self.walk
-        payload = self.returned.get("interrupt_payload")
-        spec = workflow.definition_of_run(walk.run.workflow_version).graph.nodes().get(step.node)
-        if payload:
-            review = self._review_request(
-                step,
-                prompt=str(payload.get("prompt", "")),
-                options=payload["options"],
-                questions=payload["questions"],
-                review_artifacts=payload["review_artifacts"],
-            )
-            interrupt_id = walk.interrupts.ask(review)
-            walk.paused = True
-            walk.journal.tell(
-                RunEventType.INTERRUPT,
-                {
-                    "node": step.node,
-                    "step_id": str(step.id),
-                    "payload": {
-                        "interrupt_id": str(interrupt_id),
-                        "prompt": review.prompt,
-                        "options": payload["options"],
-                        "questions": [
-                            {"source": QuestionSource.DEFINITION, **question}
-                            for question in payload["questions"]
-                        ],
-                        "review_artifacts": payload["review_artifacts"],
-                    },
-                },
-            )
-            return
-        for outcome in self.returned.get("checkpoint_outcomes", []):
-            if not outcome.get("automatic") or outcome.get("silent"):
-                continue
-            review = self._review_request(
-                step,
-                prompt="" if spec is None else spec.get("prompt", ""),
-                options=[] if spec is None else spec.get("options", []),
-                questions=[] if spec is None else spec.get("questions", []),
-                review_artifacts=[],
-            )
-            walk.interrupts.answer_at_once(review, outcome["option"], self.walk.clock())
+    def ask(self, request: DecisionRequest) -> UUID:
+        """The interrupt that holds the next question that the node of the step puts to the user:
+        kept the first time the node asks it, and found again when the node runs again."""
+        step = self.step
+        if step is None:
+            msg = "no step asks the user between two steps"
+            raise RuntimeError(msg)
+        asked_before = self.walk.interrupts.asked_in_step(step.id)
+        index, self.asked = self.asked, self.asked + 1
+        if index < len(asked_before):
+            return asked_before[index].id
+        return ask_user(self.walk, step, request)
 
-    def _review_request(
-        self,
-        step: RunStep,
-        *,
-        prompt: str,
-        options: Sequence[Mapping[str, object]],
-        questions: Sequence[Mapping[str, object]],
-        review_artifacts: Sequence[Mapping[str, object]],
-    ) -> ReviewRequest:
-        return ReviewRequest(
-            run_id=self.walk.run.id,
-            step_id=step.id,
-            node=step.node,
-            prompt=prompt,
-            options=options,
-            questions=questions,
-            review_artifacts=review_artifacts,
-        )
+    def wait(self) -> None:
+        """The node of the step asked the user: the step waits for the answer, and the walk
+        stops."""
+        walk = self.walk
+        step = self.step
+        if step is None:
+            return
+        self._store_calls()
+        step.wait()
+        walk.step_store.save(step)
+        walk.trace.end_step(None)
+        self.step = None
+        walk.journal.step = None
+        walk.paused = True
+        walk.commit()
 
     def add_call(self, model_id: ModelId, usage: UsageTotals) -> None:
         """A call of a model ended: its usage counts for the step and the run, and is stored."""
@@ -293,10 +285,10 @@ class StepExecution:
         self.walk.run_usage = self.walk.run_usage.plus(usage)
         self.calls += 1
         self.model_id = model_id
-        self.store_calls()
-        self.record_cost(model_id, usage)
+        self._store_calls()
+        self._record_cost(model_id, usage)
 
-    def record_cost(self, model_id: ModelId, usage: UsageTotals) -> None:
+    def _record_cost(self, model_id: ModelId, usage: UsageTotals) -> None:
         """Keep what a call cost the user in the ledger of the costs, as a cost of its step."""
         if (step := self.step) is None:
             return
@@ -314,7 +306,7 @@ class StepExecution:
             )
         )
 
-    def store_calls(self) -> None:
+    def _store_calls(self) -> None:
         """Write the calls that the step made so far, and the model of the last one, to its row."""
         if (step := self.step) is not None:
             step.record_calls(self.model_id, self.calls)

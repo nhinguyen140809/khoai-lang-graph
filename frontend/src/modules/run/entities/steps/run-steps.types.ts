@@ -8,7 +8,7 @@ import { runUsageSchema, stepNoteKinds } from '../runs/runs.types'
 // TODO: replace with the types generated into src/shared/api/generated/ once they exist.
 
 /** The statuses of a step of a run. */
-export const runStepStatuses = ['running', 'succeeded', 'failed', 'skipped'] as const
+export const runStepStatuses = ['running', 'waiting', 'succeeded', 'failed', 'skipped'] as const
 
 export type RunStepStatus = (typeof runStepStatuses)[number]
 

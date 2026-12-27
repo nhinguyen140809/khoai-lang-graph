@@ -13,7 +13,7 @@ from khoailanggraph.modules.runs.infrastructure.repositories.repositories import
     interrupt_of_row,
     run_of_row,
 )
-from khoailanggraph.modules.runs.infrastructure.stores.run_step_store import run_step_of_row
+from khoailanggraph.modules.runs.infrastructure.repositories.run_step_rows import run_step_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.step_status import StepStatus

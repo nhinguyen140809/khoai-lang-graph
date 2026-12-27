@@ -50,6 +50,8 @@ class WalkExecution:
     graph: object
     # The states that the graph keeps in the thread of the run.
     checkpoints: CheckpointStore
+    # What the walk writes into the thread to go on with the answer of the user.
+    answer_input: Callable[[str], object]
     # Starts the run that the pending messages started, in the transaction that ends this one;
     # without it the caller walks that run next.
     start_next: Callable[[RunId], None] | None = None
@@ -63,7 +65,11 @@ class WalkExecution:
         if start.new_thread:
             self.checkpoints.forget(run_id)
         self.walk.state = start.state
-        graph_input, from_checkpoint = start.graph_input, start.from_checkpoint
+        self.steps.resumed_step = start.resumed_step
+        graph_input: object = start.graph_input
+        if start.decision_id is not None:
+            graph_input = self.answer_input(start.decision_id)
+        from_checkpoint = start.from_checkpoint
         while True:
             verdict = walker.walk(
                 graph_input,
@@ -73,6 +79,8 @@ class WalkExecution:
                 node_starting=partial(self._node_starting, guards),
                 state_reached=self._state_reached,
             )
+            if verdict is Verdict.WAIT:
+                self.steps.wait()
             if verdict is not Verdict.REDIRECT:
                 return
             graph_input, from_checkpoint = {"start_at": INTENT_ROUTER}, None
@@ -87,8 +95,14 @@ class WalkExecution:
         ]
 
     def _node_starting(self, guards: list[StepGuard], node: NodeId) -> Verdict:
-        """A node is about to run: the guards before it, then its step."""
-        verdict = verdict_of(guards, node)
+        """A node is about to run: the guards before it, then its step. The step that waited for
+        the user goes on with the answer first: a message sent meanwhile comes after it."""
+        resumed = self.steps.resumed_step
+        verdict = (
+            Verdict.PROCEED
+            if resumed is not None and resumed.node == node
+            else verdict_of(guards, node)
+        )
         if verdict is Verdict.PROCEED:
             self.steps.begin(node)
         return verdict

@@ -19,6 +19,7 @@ from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure.repositories.repositories import (
     SqlInterruptRepository,
     SqlRunRepository,
+    SqlWaitingStepRepository,
 )
 from khoailanggraph.modules.runs.infrastructure.run_adapters import (
     PolicyRetrySettingsResolution,
@@ -142,6 +143,7 @@ def run_cancellation(db: deps.DbSession) -> RunCancellation:
     return RunCancellation(
         SqlRunRepository(db),
         SqlInterruptRepository(db),
+        SqlWaitingStepRepository(db),
         thread=SqlThreadOfRun(db),
         events=SqlRunEventsBesideWalk(db),
         clock=utcnow,

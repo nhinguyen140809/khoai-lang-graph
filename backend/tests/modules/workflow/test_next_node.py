@@ -142,9 +142,10 @@ def test_every_node_is_reached_from_the_start_and_reaches_the_end() -> None:
     assert backward == set(NODES)
 
 
-def test_a_failed_run_or_one_that_waits_for_the_user_goes_to_the_end() -> None:
-    for status in (RunStatus.FAILED, RunStatus.INTERRUPTED):
-        assert next_node(node_ids.ANALYST, _state(status=status), LATEST_VERSION) == node_ids.END
+def test_a_failed_run_goes_to_the_end() -> None:
+    assert next_node(node_ids.ANALYST, _state(status=RunStatus.FAILED), LATEST_VERSION) == (
+        node_ids.END
+    )
 
 
 def test_a_walk_starts_at_the_node_it_names_or_at_the_intent_router() -> None:
