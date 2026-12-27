@@ -1,4 +1,5 @@
-"""The runs of a project, with their steps, events, reviews and directives."""
+"""The runs of a project, with their steps, events, reviews and directives, and the summaries of
+its long conversations."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     HumanDecisionRow,
     InterruptRow,
+    MemorySummaryRow,
     RunEventRow,
     RunRow,
     RunStepRow,
@@ -35,3 +37,6 @@ class RunsProjectDataEraser(ProjectDataEraser):
         for table in (HumanDecisionRow, InterruptRow, DirectiveRow, RunEventRow, RunStepRow):
             await self._db.execute(delete(table).where(table.run_id.in_(run_ids)))
         await self._db.execute(delete(RunRow).where(RunRow.project_id == project_id))
+        await self._db.execute(
+            delete(MemorySummaryRow).where(MemorySummaryRow.project_id == project_id)
+        )
