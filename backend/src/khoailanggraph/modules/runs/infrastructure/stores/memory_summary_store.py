@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from khoailanggraph.modules.runs.application.run_state.memory_summary_store import (
     MemorySummaryStore,
@@ -14,6 +14,9 @@ from khoailanggraph.modules.runs.domain.memory_summary import MemoryScope, Memor
 from khoailanggraph.modules.runs.infrastructure.tables import MemorySummaryRow
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+    from uuid import UUID
+
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
 
@@ -39,6 +42,13 @@ class SqlMemorySummaryStore(MemorySummaryStore):
             return
         self._session.add(_row_of(summary))
         self._session.flush()
+
+    def forget_created_in(self, step_ids: Collection[UUID]) -> None:
+        """See the port."""
+        if step_ids:
+            self._session.execute(
+                delete(MemorySummaryRow).where(MemorySummaryRow.created_in_step_id.in_(step_ids))
+            )
 
 
 def _of_scope(scope: MemoryScope) -> Select[MemorySummaryRow]:
@@ -80,3 +90,9 @@ def _row_of(summary: MemorySummary) -> MemorySummaryRow:
         created_in_step_id=summary.created_in_step_id,
         created_at=summary.created_at,
     )
+
+
+def memory_summary_store(session: Session) -> MemorySummaryStore:
+    """The summaries of long conversations, read and changed through the synchronous session of a
+    walk."""
+    return SqlMemorySummaryStore(session)

@@ -520,7 +520,7 @@ One execution of one node. It backs the step timeline and the highlighted node i
 | `usage` | Usage | Sum over the LLM calls of the step |
 | `produced` | ItemRef[] | Derived. Items created or changed by this step, from the item revisions the step wrote |
 | `notes` | StepNote[] | The short notes the step wrote while it worked, in the order written; empty when it wrote none |
-| `journal` | StepJournal? | What the step did, kept so that later steps remember it; set when the step succeeded. See below |
+| `recap` | StepRecap? | What the step did, kept so that later steps remember it; set when the step succeeded. See below |
 | `error` | string? | |
 | `started_at` | datetime | |
 | `finished_at` | datetime? | |
@@ -536,22 +536,24 @@ One short note of a step to the user, shown inside the line of the step in the c
 | `text` | string | Markdown, one short sentence of at most 100 characters that the agent writes, shortened to 160 characters at a word by the server when it is longer, in the output language of the run |
 | `created_at` | datetime | |
 
-#### StepJournal (MVP)
+#### StepRecap (MVP)
 
-The memory of one step: what a later step of the same role, and of the roles allowed to read it, is told that this step did. It is saved in the same transaction as the writes of the step, so a step that fails or stops leaves none. StepNote is for the user while the step works; StepJournal is for the agents that come after.
+The memory of one step: what a later step of the same role, and of the roles allowed to read it, is told that this step did. The server builds every field but `agent_notes` from the saved writes of the step and the directives the step took in; `agent_notes` is what the agent wrote for the steps after it. It is saved in the same transaction as the writes of the step, so a step that fails or stops leaves none, and a step that is taken back loses it. StepNote is for the user while the step works; StepRecap is for the agents that come after.
 
 | Field | Type | Notes |
 |---|---|---|
-| `reason` | enum | Why the step ran: `start`, `rework`, `message`, `review`, `comment` |
+| `reason` | enum | Why the step ran: `start` (it took in no directive), `rework` (an analysis or a failed validation sent the work back), `message` (a message of the user, sent to the node by the router), `review` (what the user wrote at a review) |
+| `iteration` | int | The rework round of the step |
 | `directive_ids` | ref\<Directive\>[] | The directives the step took in |
-| `created` | ItemRef[] | Built by the server from the writes of the step: items the step created |
-| `superseded` | `{ old: ItemRef, new: ItemRef }[]` | Built by the server: items the step replaced, with the item that replaced each |
-| `lifecycle_changes` | `{ item: ItemRef, field: string, from: string?, to: string }[]` | Built by the server: lifecycle fields the step changed |
-| `answered_comment_ids` | ref\<Comment\>[] | Built by the server: comments the step answered |
-| `outcome` | string? | The outcome the step returned, a key of the outcomes of its node in the definition |
-| `agent_notes` | `{ kind: enum(reason, left_undone, check_next), text: string }[]` | Written by the agent: why it chose what it chose, what it left undone and why, what the next step should check. At most the number of notes and the length that the definition gives the role. A note of the agent, not a fact: it never overrides an item or a decision of the user |
+| `created` | RecapItem[] | Items the step created |
+| `changed` | RecapItem[] | Items whose lifecycle fields the step changed |
+| `superseded` | RecapItem[] | Items the step replaced |
+| `links_added` | int | How many links the step added |
+| `agent_notes` | `{ kind: enum(reason, left_undone, check_next), text: string }[]` | Written by the agent: why it chose what it chose, what it left undone and why, what the next step should check. The server keeps the first notes up to the number and the length that the definition gives the role (`memory.agent_notes`), none when it gives none. A note of the agent, not a fact: it never overrides an item or a decision of the user |
 
-Which roles read the journal of which steps is set per role in the workflow definition (`memory_scope`), within the material rules of the report; see [Agent memory](architecture/agent-harness/13-agent-memory.md).
+A RecapItem is `{ key: string, title: string }`: the key of the item and its title when the step wrote it; the title is the key for a kind without a title field.
+
+Which roles read the recaps of which steps is set per role in the workflow definition (`memory.recap_scope`: `own`, `upstream` or `run`; `memory.previous_runs`: of how many earlier runs of the project the role reads its own recaps, 1 when not set). A run that retries another from one of its steps reads none of the recaps of that step and the steps after it. A role that holds a conversation (`conversation` in the definition, such as the interviewer and the persona agent in an interview) leaves no recap: its turns are remembered by the conversation. See [Agent memory](architecture/agent-harness/13-agent-memory.md).
 
 ### MemorySummary (MVP)
 
@@ -560,7 +562,7 @@ A summary of the older part of a long conversation, written by a model so that t
 | Field | Type | Notes |
 |---|---|---|
 | `project_id` | ref\<Project\> | |
-| `scope_kind` | enum | `thread`: the messages of a thread, read by the assistant and the intent router. `interview`: the turns of one interview. `role_run`: the journals of one role in one run |
+| `scope_kind` | enum | `thread`: the messages of a thread, read by the assistant and the intent router. `interview`: the turns of one interview. `role_run`: the recaps of one role in one run |
 | `scope_id` | UUID | The thread, the interview transcript or the run |
 | `agent_role` | AgentRole? | Set when `scope_kind` is `role_run` |
 | `first_source_id` | UUID | The first message, turn or step that the summary covers |

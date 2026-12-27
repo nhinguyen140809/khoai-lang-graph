@@ -17,6 +17,7 @@ from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.question_type import QuestionType
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.stage_name import StageName
+from khoailanggraph.shared.kernel.step_recap import AgentNoteKind, StepReason
 from khoailanggraph.shared.kernel.step_status import StepStatus
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 from khoailanggraph.shared.texts.language import Language
@@ -65,6 +66,36 @@ class StepNote(BaseModel):
     created_at: IsoDatetime
 
 
+class RecapItem(BaseModel):
+    """An item that a step wrote, by its key and its title when the step wrote it."""
+
+    key: str
+    title: str
+
+
+class AgentNote(BaseModel):
+    """A note that the agent of a step wrote for the steps after it: a note, never a fact."""
+
+    kind: AgentNoteKind
+    text: str
+
+
+class StepRecap(BaseModel):
+    """What a step that succeeded did: why it ran, in which round, the directives it took in and
+    the items it wrote, built from its saved changes, and the notes its agent left for the steps
+    after it."""
+
+    reason: StepReason
+    iteration: int
+    directive_ids: list[str]
+    created: list[RecapItem]
+    # The items whose lifecycle fields the step changed.
+    changed: list[RecapItem]
+    superseded: list[RecapItem]
+    links_added: int
+    agent_notes: list[AgentNote]
+
+
 class RunStep(BaseModel):  # noqa: D101 - older than the rule
     id: str
     run_id: str
@@ -80,6 +111,8 @@ class RunStep(BaseModel):  # noqa: D101 - older than the rule
     usage: Usage
     produced: list[ItemRef]
     notes: list[StepNote]
+    # None for a step that failed, was taken back, or ran before steps kept a recap.
+    recap: StepRecap | None
     error: str | None
     started_at: IsoDatetime
     finished_at: IsoDatetime | None

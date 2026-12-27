@@ -18,6 +18,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.value_lists i
     Priority,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
+    AgentNotes,
     ItemDraft,
     ItemTitle,
     NarratedOutput,
@@ -145,6 +146,7 @@ class AnalysisSubmission(NarratedOutput):
     summary: Summary
     key_findings: list[str]
     open_questions: list[str]
+    agent_notes: AgentNotes
 
 
 class AnalystOutput(AnalysisSubmission):

@@ -103,6 +103,8 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     produced_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     # The short notes the step wrote to the user while it worked, in order.
     notes_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    # What a step that succeeded did, for the steps after it.
+    recap_json: Mapped[bytes | None] = mapped_column(nullable=True)
     state_json: Mapped[bytes | None] = mapped_column(nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

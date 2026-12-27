@@ -14,6 +14,7 @@ from khoailanggraph.modules.execution.application.resumption.run_recovery import
 from khoailanggraph.modules.execution.application.walk.ports import RunRewind
 from khoailanggraph.modules.runs.adapters import (
     interrupt_store,
+    memory_summary_store,
     run_event_log,
     run_step_store,
     run_store,
@@ -80,3 +81,5 @@ class SqlRunRewind(RunRewind):
         # later step removed is not brought back, because a link keeps no record of the step that
         # removed it; the coverage view reports the gap instead.
         remove_links_of_steps(self._session, project_id, later)
+        # A summary that a replayed step made covers a conversation that the step takes back.
+        memory_summary_store(self._session).forget_created_in(later)

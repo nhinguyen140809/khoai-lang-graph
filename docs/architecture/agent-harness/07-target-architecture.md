@@ -190,13 +190,13 @@ S4 cần nhóm duyệt riêng vì nó đổi cách diễn đạt một tiêu ch�
 
 ### 6.1 Cơ chế của S4
 
-**Mỗi nơi lưu có một trách nhiệm.** Checkpointer lưu state điều khiển: bước hiện tại, vòng, số lượt, id của interrupt đang chờ và số thứ tự `step_seq`. Khi phát triển, checkpointer là `SqliteSaver`. Trên server, checkpointer là `PostgresSaver`, dùng bảng riêng trong cùng instance Postgres. Database của hệ thống lưu phần còn lại: entry, version, link, comment, message, chỉ thị, nhật ký bước, bản tóm tắt và `run_steps`. State không chứa nội dung của entry hay của memory ([agent memory](13-agent-memory.md) mục 7).
+**Mỗi nơi lưu có một trách nhiệm.** Checkpointer lưu state điều khiển: bước hiện tại, vòng, số lượt, id của interrupt đang chờ và số thứ tự `step_seq`. Khi phát triển, checkpointer là `SqliteSaver`. Trên server, checkpointer là `PostgresSaver`, dùng bảng riêng trong cùng instance Postgres. Database của hệ thống lưu phần còn lại: entry, version, link, comment, message, chỉ thị, recap của bước, bản tóm tắt và `run_steps`. State không chứa nội dung của entry hay của memory ([agent memory](13-agent-memory.md) mục 7).
 
 **Một bước được ghi như sau.**
 
 1. Mỗi lần chạy node có một khóa gồm `run_id` và `step_seq`. Vì `step_seq` được lấy từ state đầu vào, nên chạy lại từ cùng một checkpoint luôn cho cùng một khóa.
 2. Trước khi gọi role, `StepExecution` tìm khóa này trong `run_steps`. Nếu bước đã `succeeded`, nó trả lại `state_update` đã lưu, không gọi model và không ghi gì thêm.
-3. Nếu bước chưa xong, `StepExecution` chạy role. Sau đó nó lưu change set, nhật ký bước, bản tóm tắt và dòng `run_steps` trong một transaction. Dòng `run_steps` chứa trạng thái `succeeded`, khóa của bước và `state_update`.
+3. Nếu bước chưa xong, `StepExecution` chạy role. Sau đó nó lưu change set, recap của bước, bản tóm tắt và dòng `run_steps` trong một transaction. Dòng `run_steps` chứa trạng thái `succeeded`, khóa của bước và `state_update`.
 4. Node trả `state_update` cho LangGraph, và LangGraph ghi checkpoint. Durability được đặt là `sync`, nên node sau chỉ bắt đầu khi checkpoint đã ghi xong.
 
 Nhờ trình tự này, process có thể dừng ở bất kỳ thời điểm nào mà dữ liệu vẫn đúng:

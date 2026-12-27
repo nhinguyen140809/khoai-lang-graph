@@ -7,6 +7,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+    from uuid import UUID
+
     from khoailanggraph.modules.runs.domain.memory_summary import MemoryScope, MemorySummary
 
 
@@ -25,4 +28,8 @@ class MemorySummaryStore(MemorySummaryReader, Protocol):
     def add(self, summary: MemorySummary) -> None:
         """Keep a new summary. A summary of the same parts of the same conversation is kept once:
         the second one changes nothing."""
+        ...
+
+    def forget_created_in(self, step_ids: Collection[UUID]) -> None:
+        """Delete the summaries that the steps made, when the steps are taken back."""
         ...

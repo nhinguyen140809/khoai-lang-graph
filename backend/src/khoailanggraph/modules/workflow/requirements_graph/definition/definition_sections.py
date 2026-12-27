@@ -14,12 +14,21 @@ from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LI
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.definition import definition_schema
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
+from khoailanggraph.modules.workflow.domain.role_conversation import (
+    ConversationKind,
+    RoleConversation,
+)
 from khoailanggraph.modules.workflow.domain.role_execution import (
     ExecutionMode,
     RoleExecution,
     RoleTool,
 )
 from khoailanggraph.modules.workflow.domain.role_material import OverflowKind, SectionBudget
+from khoailanggraph.modules.workflow.domain.role_memory import (
+    AgentNoteLimits,
+    RecapScope,
+    RoleMemory,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition import messages
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
@@ -232,6 +241,42 @@ class AgentRoles:
             SectionBudget(entry["section"], entry["budget_tokens"], OverflowKind(entry["overflow"]))
             for entry in material["sections"]
         )
+
+    def memory_of(self, role: AgentRole) -> RoleMemory:
+        """What the role remembers of the earlier steps and leaves for the later ones; its own
+        recaps, those of the latest earlier run, and no note, when the definition does not say."""
+        entry = self.agent_roles()[role].get("memory")
+        if entry is None:
+            return RoleMemory()
+        default = RoleMemory()
+        notes = entry.get("agent_notes")
+        return RoleMemory(
+            RecapScope(entry.get("recap_scope", default.recap_scope)),
+            entry.get("previous_runs", default.previous_runs),
+            default.agent_notes
+            if notes is None
+            else AgentNoteLimits(notes["max_notes"], notes["max_chars"]),
+        )
+
+    def conversation_of(self, role: AgentRole) -> RoleConversation | None:
+        """The conversation that the steps of the role take turns in; none for most roles."""
+        entry = self.agent_roles()[role].get("conversation")
+        return None if entry is None else RoleConversation(ConversationKind(entry["kind"]))
+
+    def recap_roles(self, role: AgentRole) -> list[AgentRole]:
+        """The roles whose recaps the role reads in its run, itself first: by its scope, the roles
+        that write a kind that it reads, from the reads and writes of the definition. A role
+        that holds a conversation leaves no recap, so none is read of it."""
+        scope = self.memory_of(role).recap_scope
+        roles = self.agent_roles()
+        others = [other for other in roles if other != role and self.conversation_of(other) is None]
+        own = [] if self.conversation_of(role) is not None else [role]
+        if scope is RecapScope.OWN:
+            return own
+        if scope is RecapScope.RUN:
+            return [*own, *others]
+        reads = set(roles[role].get("reads", []))
+        return [*own, *(other for other in others if reads & set(roles[other].get("writes", [])))]
 
     def role_names(self) -> list[AgentRole]:
         """The names of the agent roles, in the order of the file."""

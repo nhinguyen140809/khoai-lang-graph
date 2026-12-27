@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
     from khoailanggraph.shared.kernel.directive_source import DirectiveSource
     from khoailanggraph.shared.kernel.node_id import NodeId
+    from khoailanggraph.shared.kernel.step_recap import StepRecap
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
     from khoailanggraph.shared.types.model_id import ModelId
@@ -151,6 +152,29 @@ class DirectiveSink(Protocol):
 
     def read_directive(self, directive_id: str) -> ArtifactDirectiveRecord | None:
         """One directive, for the nodes that re-enter a stage."""
+        ...
+
+
+class RecapRecord(TypedDict):
+    """What an earlier step did, as a later step reads it."""
+
+    agent_role: AgentRole
+    sequence: int
+    # False for a step of an earlier run of the project.
+    in_this_run: bool
+    recap: StepRecap
+
+
+class StepRecaps(Protocol):
+    """What the earlier steps that succeeded did, read in the transaction of the walk."""
+
+    def recaps_of_run(self, run_id: str, roles: Sequence[AgentRole]) -> list[RecapRecord]:
+        """The recaps of the steps of `roles` in the run, the first step first."""
+        ...
+
+    def recaps_of_earlier_runs(self, run_id: str, role: AgentRole, runs: int) -> list[RecapRecord]:
+        """The recaps of the steps of `role` in the last `runs` runs of the project before this
+        one, the oldest run first."""
         ...
 
 

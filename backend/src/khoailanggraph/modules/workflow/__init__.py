@@ -12,10 +12,12 @@ from khoailanggraph.modules.workflow.application.ports import (
     DirectiveSink,
     EntryReader,
     ItemRecord,
+    RecapRecord,
     RoleModelProblems,
     RunLimitError,
     RunModelClients,
     Search,
+    StepRecaps,
 )
 from khoailanggraph.modules.workflow.application.run_context import (
     InterviewWindow,
@@ -175,6 +177,7 @@ __all__ = [
     "QuestionType",
     "REState",
     "REStateUpdate",
+    "RecapRecord",
     "ResearchSources",
     "ReviewBrief",
     "RoleModelProblems",
@@ -187,6 +190,7 @@ __all__ = [
     "Search",
     "StageName",
     "StagedEntryReader",
+    "StepRecaps",
     "StepResult",
     "StepStatus",
     "ThreadMessages",

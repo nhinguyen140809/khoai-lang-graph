@@ -2,7 +2,7 @@
 checked answer; with the small helpers that every node shares around the call."""
 
 from collections.abc import Mapping, Sequence
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 import structlog
 from pydantic import BaseModel
@@ -31,6 +31,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
     definition_of_run,
     latest_definition,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
+    AgentNoteOutput,
+)
 from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
     AgentSettings,
 )
@@ -43,6 +46,7 @@ from khoailanggraph.shared.agents.context import ContextBuilder, SectionText, St
 from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
+from khoailanggraph.shared.kernel.step_recap import AgentNote
 
 logger = structlog.get_logger(__name__)
 
@@ -81,10 +85,20 @@ class ReportedOutput(Protocol):
         ...
 
 
+@runtime_checkable
+class NotesForLaterSteps(Protocol):
+    """An output whose agent leaves notes for the later steps."""
+
+    agent_notes: list[AgentNoteOutput]
+
+
 def tell_user(context: RunContext, step: ReadingStep, output: ReportedOutput) -> None:
-    """What the node tells the user: its notes while it worked, then its report as a message."""
+    """What the node tells the user: its notes while it worked, then its report as a message.
+    The notes that the agent left for the later steps are kept with the step."""
     step.add_notes(output.first_notes(context.element(AgentSettings).max_notes_per_answer))
     step.add_report(output.report)
+    if isinstance(output, NotesForLaterSteps):
+        step.agent_notes.extend(AgentNote(note.kind, note.text) for note in output.agent_notes)
 
 
 def directive_sink(context: RunContext) -> DirectiveSink:

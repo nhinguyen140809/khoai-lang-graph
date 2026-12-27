@@ -62,7 +62,7 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 | `review.py:38` | `OTHER_LABEL` | Lời cho người dùng | Bảng chữ của definition (như `label` của role) |
 | `routing.py:185` | `CHECKPOINT_ROUTES` | Cạnh của graph | `edges` (giai đoạn 7, `../definition-driven-graph.md`) |
 | `executor.py:99` | `ENTRY_NODES` | Cạnh của graph | `entry` của definition (definition đã có khối `entry`; code dùng hằng số riêng) |
-| Chưa có | `memory_scope`, danh sách chặn của report | Ký ức và material | `memory`, `material.deny` (mục 4) |
+| Chưa có | `memory.recap_scope`, danh sách chặn của report | Ký ức và material | `memory`, `material.deny` (mục 4) |
 
 `prompts.py` ghi "no prompt text lives in Python", nhưng `corpus_search.py` và planner vẫn có chỉ dẫn gửi cho model trong code. Đây là vi phạm luật hiện có, không phải thiết kế mới.
 
@@ -106,7 +106,7 @@ Mỗi phần tử của `agent_roles` mở rộng như sau. Tên field là đề
     "scope": "inputs",
     "agent_notes": { "max_notes": 5, "max_chars": 300 },
     "previous_runs": 1,
-    "journal_budget_tokens": 1500,
+    "recap_budget_tokens": 1500,
     "summary_prompt_version": 1
   },
   "output": { "max_chars": null }
@@ -128,7 +128,7 @@ Ràng buộc của report được viết thành `deny` và `comments`:
 
 | Role | `comments` | `deny` |
 |---|---|---|
-| persona_agent | `none` | `user_messages`, `comments`, `other_interviews`, `journals_of_other_roles` |
+| persona_agent | `none` | `user_messages`, `comments`, `other_interviews`, `recaps_of_other_roles` |
 | validator | `none` | `comments` |
 | interviewer | `assigned` | |
 | các role còn lại | `assigned_and_list` | |
@@ -141,11 +141,11 @@ Definition chỉ chọn từ những thành phần code đã có; code giữ cá
 
 | Catalog | Ở đâu | Phần tử |
 |---|---|---|
-| Source của material | `shared/agents/context.py` (phần trừu tượng: `Section`, `Overflow`) và `modules/workflow/` (phần business: đọc plan, đọc transcript qua public interface của module sở hữu dữ liệu, rồi dựng text cho model) | `plan_topics`, `personas_index`, `transcripts_index`, `analysis_index`, `spec_index`, `backlog_index`, `open_issues`, `task_brief`, `journal`, `conversation`, `comments_assigned`, `comments_list` |
+| Source của material | `shared/agents/context.py` (phần trừu tượng: `Section`, `Overflow`) và `modules/workflow/` (phần business: đọc plan, đọc transcript qua public interface của module sở hữu dữ liệu, rồi dựng text cho model) | `plan_topics`, `personas_index`, `transcripts_index`, `analysis_index`, `spec_index`, `backlog_index`, `open_issues`, `task_brief`, `recap`, `conversation`, `comments_assigned`, `comments_list` |
 | Tool | Danh mục tool của workflow | Theo `03-tools-design.md` |
 | Overflow | `shared/agents/context.py` | `refuse`, `latest`, `index` (`RefuseOverflow`, `LatestOverflow`, `IndexOverflow`) |
-| Phạm vi ký ức | `shared/agents/memory.py` | `own`, `inputs`, `run` |
-| Mục bị chặn | module dựng material | `user_messages`, `comments`, `other_interviews`, `journals_of_other_roles` |
+| Phạm vi ký ức | `shared/agents/memory.py` | `own`, `upstream`, `run` |
+| Mục bị chặn | module dựng material | `user_messages`, `comments`, `other_interviews`, `recaps_of_other_roles` |
 
 Module sở hữu dữ liệu (artifacts, documents) chỉ trả dữ liệu qua public interface và không biết dữ liệu được hiển thị cho model thế nào. Cách hiển thị là phần dịch giữa model và domain, cùng chỗ với domain tool, nên thuộc workflow.
 

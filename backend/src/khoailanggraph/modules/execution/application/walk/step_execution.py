@@ -136,6 +136,7 @@ class StepExecution:
         self.store_calls()
         if not failed:
             walk.result_store.save(walk.results)
+        recap = next((r.recap for r in reversed(walk.results) if r.recap is not None), None)
         _forget_results(walk.results)
         produced = [dict(ref) for ref in walk.journal.produced()]
         if failed:
@@ -144,7 +145,7 @@ class StepExecution:
             step.fail(self.walk.clock(), message, produced)
             walk.fail(run_code_named(error.get("code")), message)
         else:
-            step.succeed(self.walk.clock(), produced)
+            step.succeed(self.walk.clock(), produced, recap)
         walk.step_store.save(step)
         walk.step_store.keep_state(step.id, state)
         walk.run.reach(

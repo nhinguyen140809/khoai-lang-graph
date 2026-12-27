@@ -20,6 +20,7 @@ if TYPE_CHECKING:
         DirectiveSink,
         RunModelClients,
         Search,
+        StepRecaps,
     )
     from khoailanggraph.modules.workflow.application.step_result import (
         NoteStream,
@@ -55,6 +56,8 @@ class RunContext:
     model_clients: RunModelClients
     # Where a node reads what the user asked of a document; without it, nothing was asked.
     directive_sink: DirectiveSink | None = None
+    # What the earlier steps did; without it, a step remembers none of them.
+    step_recaps: StepRecaps | None = None
     # Where the notes of a step go while it runs; without it, they are only kept with the result.
     note_stream: NoteStream | None = None
     elements: RunElements = field(default_factory=dict)

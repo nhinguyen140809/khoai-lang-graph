@@ -175,6 +175,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             "backlog": prompt_views(backlog_items) if backlog_items else "(none)",
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
             "iteration": str(iteration),
+            "directive": step.brief.instruction(),
         },
         validation_fields(),
     )
