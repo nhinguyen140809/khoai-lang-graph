@@ -92,7 +92,7 @@
     { "id": "__end__", "kind": "end", "label": "END" }
   ],
   "edges": [
-    { "source": "__start__", "target": "planner", "label": null, "conditional": true, "option": null, "condition": null, "limit": null },
+    { "source": "__start__", "target": "planner", "label": "first run", "conditional": true, "option": null, "condition": "first_run", "limit": null },
     { "source": "__start__", "target": "intent_router", "label": "later runs", "conditional": true, "option": null, "condition": null, "limit": null },
     { "source": "intent_router", "target": "planner", "label": null, "conditional": true, "option": null, "condition": "routed_to", "limit": null },
     { "source": "intent_router", "target": "interviewer", "label": null, "conditional": true, "option": null, "condition": "routed_to", "limit": null },

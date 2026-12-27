@@ -50,5 +50,7 @@ class WorkflowGraphs(WalkGraphs):
     def checkpoints_of(self, workflow_name: str, version: int) -> ThreadCheckpointStore:
         """See the port."""
         return ThreadCheckpointStore(
-            self.graph_of(workflow_name, version), self._saver.delete_thread
+            self.graph_of(workflow_name, version),
+            self._saver.delete_thread,
+            workflow.blueprint_of(workflow_name, version).source_into,
         )

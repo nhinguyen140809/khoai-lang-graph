@@ -100,23 +100,21 @@ def _walked_store() -> tuple[ThreadCheckpointStore, RunId]:
         return BlueprintNode(name, run)
 
     saver = InMemorySaver()
-    graph = compile_blueprint(
-        GraphBlueprint(
-            nodes=(counted(FIRST), counted(SECOND)),
-            plain_edges=(
-                PlainEdge(node_ids.START, FIRST),
-                PlainEdge(FIRST, SECOND),
-                PlainEdge(SECOND, node_ids.END),
-            ),
-            routed_edges=(),
+    blueprint = GraphBlueprint(
+        nodes=(counted(FIRST), counted(SECOND)),
+        plain_edges=(
+            PlainEdge(node_ids.START, FIRST),
+            PlainEdge(FIRST, SECOND),
+            PlainEdge(SECOND, node_ids.END),
         ),
-        saver,
+        routed_edges=(),
     )
+    graph = compile_blueprint(blueprint, saver)
     run_id = RunId(uuid4())
     state = make_initial_state("project-1", "An idea", {}, first_run=True)
     state["step_seq"] = 0
     graph.invoke(state, {"configurable": {"thread_id": str(run_id)}}, context=fake_run_context())
-    return ThreadCheckpointStore(graph, saver.delete_thread), run_id
+    return ThreadCheckpointStore(graph, saver.delete_thread, blueprint.source_into), run_id
 
 
 def test_the_enum_values_of_a_state_come_back_as_their_enums() -> None:
@@ -153,6 +151,29 @@ def test_the_store_finds_the_state_before_and_after_a_step_by_its_key() -> None:
     assert after.checkpoint_id == before.checkpoint_id
     assert latest is not None
     assert (latest.state["step_seq"], latest.next_nodes) == (2, ())
+
+
+def test_a_copy_of_the_state_before_a_step_begins_another_run_that_runs_that_step_next() -> None:
+    store, run_id = _walked_store()
+    before = store.before_step(run_id, 1, NodeId(SECOND))
+    assert before is not None
+    retry = RunId(uuid4())
+
+    forked = store.fork(before, retry, {"status": RunStatus.RUNNING, "error": None})
+
+    assert forked.next_nodes == (SECOND,)
+    assert forked.state["step_seq"] == 1
+    assert forked.state["status"] == RunStatus.RUNNING
+    assert store.before_step(run_id, 1, NodeId(SECOND)) == before, "the source thread is kept"
+
+
+def test_a_state_that_runs_nothing_next_cannot_begin_another_run() -> None:
+    store, run_id = _walked_store()
+    ended = store.latest(run_id)
+    assert ended is not None
+
+    with pytest.raises(ValueError, match="cannot be copied"):
+        store.fork(ended, RunId(uuid4()), {})
 
 
 def test_a_forgotten_run_has_no_state_kept() -> None:

@@ -328,13 +328,9 @@ def test_get_graph_topology_matches_definition() -> None:
     definition_pairs = {
         (str(row["source"]), str(row["target"])) for row in wf.latest_definition().graph.edges()
     }
-    # Backend-only edges: every error drains to the end, and a walk that continues a run may
-    # begin at any node (`start_at`).
+    # Backend-only edges: every error drains to the end.
     application_edges = {
-        pair
-        for pair in edges
-        if not (pair[1] == "__end__" and pair[0] != "validator")
-        and not (pair[0] == "__start__" and pair not in definition_pairs)
+        pair for pair in edges if not (pair[1] == "__end__" and pair[0] != "validator")
     }
     assert application_edges == definition_pairs
 

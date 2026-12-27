@@ -9,20 +9,20 @@ from khoailanggraph.modules.workflow import state_after, update_between
 
 def test_a_list_with_a_reducer_gains_the_items_and_another_field_is_replaced() -> None:
     after = state_after(
-        {"trail": ["planner"], "human_feedback": [], "start_at": ""},
-        {"trail": ["researcher"], "start_at": "researcher"},
+        {"trail": ["planner"], "human_feedback": [], "routed_target": ""},
+        {"trail": ["researcher"], "routed_target": "researcher"},
     )
 
     assert after == {
         "trail": ["planner", "researcher"],
         "human_feedback": [],
-        "start_at": "researcher",
+        "routed_target": "researcher",
     }
 
 
 def test_the_update_between_two_states_holds_what_changed_and_turns_one_into_the_other() -> None:
-    before = {"trail": ["planner"], "status": "interrupted", "start_at": ""}
-    after = {"trail": ["planner", "checkpoint_plan"], "status": "running", "start_at": ""}
+    before = {"trail": ["planner"], "status": "interrupted", "routed_target": ""}
+    after = {"trail": ["planner", "checkpoint_plan"], "status": "running", "routed_target": ""}
 
     update = update_between(before, after)
 

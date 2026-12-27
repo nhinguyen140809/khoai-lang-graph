@@ -1,6 +1,6 @@
 """The states of a run that its walk keeps between two steps, and the port that reads them. A walk
 goes on from the latest one after its process stopped or after the user answered a review, and a
-retry begins from the one before a step of another run."""
+retry begins from a copy of the one before a step of another run."""
 
 from __future__ import annotations
 
@@ -62,6 +62,12 @@ class CheckpointStore(Protocol):
     def before_step(self, run_id: RunId, step_seq: int, node: NodeId) -> Checkpoint | None:
         """The state that the step with this key began from at `node`; the latest one when the
         walk began that step more than once."""
+        ...
+
+    def fork(self, source: Checkpoint, into: RunId, changes: Mapping[str, object]) -> Checkpoint:
+        """Copy `source`, with `changes` over its fields, as the first state of the thread of the
+        run `into`, so that its walk runs next what `source` ran next. Raises `ValueError` when
+        no node of the graph leads there for that state."""
         ...
 
     def forget(self, run_id: RunId) -> None:

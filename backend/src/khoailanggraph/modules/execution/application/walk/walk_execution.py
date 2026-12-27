@@ -83,7 +83,9 @@ class WalkExecution:
                 self.steps.wait()
             if verdict is not Verdict.REDIRECT:
                 return
-            graph_input, from_checkpoint = {"start_at": INTENT_ROUTER}, None
+            # The walk begins again at the entry of the graph, which leads to the intent router
+            # once the run is no longer the first one of its project.
+            graph_input, from_checkpoint = {"first_run": False}, None
 
     def _guards(self) -> list[StepGuard]:
         return [
