@@ -42,12 +42,19 @@ class ItemKeys(Protocol):
     def next_key(self, kind: ItemKind, content: Mapping[str, object], place: ItemPlace) -> str:
         """The key of a new item of a kind; a key is given once."""
 
+    def give_back(self) -> None:
+        """Give back the numbers of the keys given so far, whose items will never be saved, so
+        that the same work done again gets the same keys."""
+
 
 class KeyNumbers(Protocol):
     """Gives the running numbers of the item keys."""
 
     def next_number(self, project_id: ProjectId, counter: str) -> int:
         """The next number of a counter of a project; a number is given once."""
+
+    def give_back(self) -> None:
+        """Give back the numbers given so far, when no number was given after them."""
 
 
 class SchemaItemKeys(ItemKeys):
@@ -70,6 +77,10 @@ class SchemaItemKeys(ItemKeys):
         else:
             prefix, counter = by["prefixes"][content[by["field"]]], by["counter"]
         return numbered_key(prefix, self._numbers.next_number(place.project_id, counter))
+
+    def give_back(self) -> None:
+        """See the port."""
+        self._numbers.give_back()
 
 
 @cache
