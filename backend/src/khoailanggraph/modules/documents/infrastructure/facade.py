@@ -16,8 +16,7 @@ from khoailanggraph.modules.documents.infrastructure.repositories import (
 )
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
-    from sqlalchemy.orm import Session
+    from khoailanggraph.shared.database.session_types import AsyncSession, Session
 
 
 def documents_facade(db: AsyncSession) -> DocumentsFacade:

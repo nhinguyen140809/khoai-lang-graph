@@ -27,7 +27,7 @@ from khoailanggraph.shared.types.errors import ErrorCode
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from sqlalchemy.ext.asyncio import AsyncSession
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

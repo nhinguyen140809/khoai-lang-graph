@@ -11,7 +11,7 @@ from khoailanggraph.modules.threads.application.thread_access import ThreadAcces
 from khoailanggraph.modules.threads.infrastructure.repositories import SqlThreadRepository
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 
 def threads_facade(db: AsyncSession) -> ThreadsFacade:

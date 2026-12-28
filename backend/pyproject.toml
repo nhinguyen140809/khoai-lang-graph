@@ -827,6 +827,22 @@ ignore_imports = [
     "khoailanggraph.modules.*.infrastructure.** -> sqlalchemy",
 ]
 
+# The routes and the facades take a session and hand it to the code that queries; they write no
+# query themselves, so that every query is found in a repository, a store or a read model.
+[[tool.importlinter.contracts]]
+name = "The routes and the facades write no database query"
+type = "forbidden"
+source_modules = [
+    "khoailanggraph.modules.artifacts.infrastructure.api",
+    "khoailanggraph.modules.execution.infrastructure.message_api",
+    "khoailanggraph.modules.runs.infrastructure.api",
+    "khoailanggraph.modules.threads.infrastructure.api",
+    "khoailanggraph.modules.*.infrastructure.facade",
+    "khoailanggraph.modules.*.infrastructure.dependencies",
+]
+forbidden_modules = ["sqlalchemy"]
+allow_indirect_imports = true
+
 # The shared code has three levels, from the top down: what keeps the state of the application
 # (the database, the file storage, the HTTP layer, the jobs, the security, the clock and the ids),
 # the settings that hand each part its values, and the code below them, which reads neither.

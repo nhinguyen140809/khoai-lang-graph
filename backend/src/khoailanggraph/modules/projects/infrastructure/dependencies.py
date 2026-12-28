@@ -27,8 +27,6 @@ from khoailanggraph.shared.types.errors import ErrorCode
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from sqlalchemy.ext.asyncio import AsyncSession
-
     from khoailanggraph.modules.projects.application.ports import (
         AgentRoles,
         ItemCounts,
@@ -37,6 +35,7 @@ if TYPE_CHECKING:
         RunOverview,
         UnfinishedRuns,
     )
+    from khoailanggraph.shared.database.session_types import AsyncSession
 
 
 # Builds the eraser of a module over the database session of a deletion.
