@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from khoailanggraph.modules.runs.application.ports import (
+    KeptRunCalls,
     MonthlyBudget,
     RetrySettings,
     RetrySettingsResolution,
@@ -224,6 +225,16 @@ class FakeRunEventsBesideWalk(RunEventsBesideWalk):
         return len(self.appended)
 
 
+class FakeKeptRunCalls(KeptRunCalls):
+    """Keeps nothing and counts the runs whose calls were forgotten."""
+
+    def __init__(self) -> None:
+        self.forgotten: list[RunId] = []
+
+    async def forget(self, run_id: RunId) -> None:
+        self.forgotten.append(run_id)
+
+
 class FakeMonthlyBudget(MonthlyBudget):
     def __init__(self, *, exceeded: bool = False) -> None:
         self.exceeded = exceeded
@@ -386,13 +397,14 @@ async def test_a_cancel_stops_the_run_and_what_waits_in_it_under_the_lock() -> N
         WaitingMessage(id=uuid4(), run_id=reply.id),
     )
     thread = FakeThreadOfRun(for_run, for_no_run, for_reply)
-    events = FakeRunEventsBesideWalk()
+    events, kept_calls = FakeRunEventsBesideWalk(), FakeKeptRunCalls()
     cancellation = RunCancellation(
         runs,
         InMemoryInterruptRepository(interrupt),
         InMemoryWaitingStepRepository(asked),
         thread=thread,
         events=events,
+        kept_calls=kept_calls,
         clock=lambda: NOW,
     )
 
@@ -405,17 +417,19 @@ async def test_a_cancel_stops_the_run_and_what_waits_in_it_under_the_lock() -> N
     assert thread.stages == {run.thread_id: STAGE}
     assert thread.undelivered == [for_run.id, for_no_run.id], "the reply keeps what waits for it"
     assert (events.appended, cancelled.last_event_id) == ([(run.id, RunEventType.DONE)], 1)
+    assert kept_calls.forgotten == [run.id], "no step of a cancelled run runs again"
 
 
 async def test_a_cancel_of_a_finished_run_changes_nothing() -> None:
     run = _run(status=RunStatus.SUCCEEDED)
-    thread = FakeThreadOfRun()
+    thread, kept_calls = FakeThreadOfRun(), FakeKeptRunCalls()
     cancellation = RunCancellation(
         InMemoryRunRepository(run),
         InMemoryInterruptRepository(),
         InMemoryWaitingStepRepository(),
         thread=thread,
         events=FakeRunEventsBesideWalk(),
+        kept_calls=kept_calls,
         clock=lambda: NOW,
     )
 
@@ -423,7 +437,7 @@ async def test_a_cancel_of_a_finished_run_changes_nothing() -> None:
         await cancellation.cancel(run.id)
 
     assert raised.value.code is ErrorCode.INVALID_STATE
-    assert (thread.stages, thread.undelivered) == ({}, [])
+    assert (thread.stages, thread.undelivered, kept_calls.forgotten) == ({}, [], [])
 
 
 async def test_a_cancel_of_a_run_gone_since_reads_like_a_missing_one() -> None:
@@ -433,6 +447,7 @@ async def test_a_cancel_of_a_run_gone_since_reads_like_a_missing_one() -> None:
         InMemoryWaitingStepRepository(),
         thread=FakeThreadOfRun(),
         events=FakeRunEventsBesideWalk(),
+        kept_calls=FakeKeptRunCalls(),
         clock=lambda: NOW,
     )
 

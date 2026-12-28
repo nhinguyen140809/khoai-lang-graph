@@ -47,6 +47,15 @@ class KeptRunStates(Protocol):
         ...
 
 
+class KeptRunCalls(Protocol):
+    """The calls that the steps of the runs kept, so that a step that runs again does not call
+    them again."""
+
+    async def forget(self, run_id: RunId) -> None:
+        """Forget the calls that every step of the run kept."""
+        ...
+
+
 class MonthlyBudget(Protocol):
     """The budget of the month of a user, which new work of a model spends."""
 
