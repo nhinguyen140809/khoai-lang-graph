@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ItemAdded,
+    ItemDeleted,
     ItemSuperseded,
     LinkAdded,
 )
@@ -48,6 +49,7 @@ class SpanWalkTrace(WalkTrace):
         counts = {
             "items_created": sum(isinstance(change, ItemAdded) for change in changes),
             "items_superseded": sum(isinstance(change, ItemSuperseded) for change in changes),
+            "items_deleted": sum(isinstance(change, ItemDeleted) for change in changes),
             "links_created": sum(isinstance(change, LinkAdded) for change in changes),
         }
         self._step.add_event("save", counts, {})

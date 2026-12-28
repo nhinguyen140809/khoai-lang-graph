@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ItemAdded,
     ItemChanged,
+    ItemDeleted,
     ItemSuperseded,
     LinkAdded,
 )
@@ -21,12 +22,13 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class ChangeSummary:
-    """The keys of the items that the changes add, change and supersede, each once, and how many
-    links they add."""
+    """The keys of the items that the changes add, change, supersede and delete, each once, and
+    how many links they add."""
 
     added: tuple[str, ...]
     changed: tuple[str, ...]
     superseded: tuple[str, ...]
+    deleted: tuple[str, ...]
     links_added: int
 
 
@@ -39,10 +41,12 @@ def summary_of(changes: Sequence[Change], entries: StagedEntryLookup) -> ChangeS
     superseded = [
         entries.item(change.item_id).key for change in changes if isinstance(change, ItemSuperseded)
     ]
+    deleted = [change.item.key for change in changes if isinstance(change, ItemDeleted)]
     links = sum(isinstance(change, LinkAdded) for change in changes)
     return ChangeSummary(
         tuple(dict.fromkeys(added)),
         tuple(dict.fromkeys(changed)),
         tuple(dict.fromkeys(superseded)),
+        tuple(dict.fromkeys(deleted)),
         links,
     )

@@ -20,7 +20,9 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 
-type Snapshot = tuple[dict[ArtifactId, ArtifactEntry], dict[ItemId, ItemEntry], list[LinkEntry]]
+type Snapshot = tuple[
+    dict[ArtifactId, ArtifactEntry], dict[ItemId, ItemEntry], set[ItemId], list[LinkEntry]
+]
 
 
 class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a way to keep each entry
@@ -31,21 +33,24 @@ class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a wa
         # The new and the changed entries, in the order they were first put.
         self._artifacts: dict[ArtifactId, ArtifactEntry] = {}
         self._items: dict[ItemId, ItemEntry] = {}
+        # The saved items that the changes delete.
+        self._deleted: set[ItemId] = set()
         self._links: list[LinkEntry] = []
 
     def clear(self) -> None:
         """Forget the new and the changed entries."""
         self._artifacts.clear()
         self._items.clear()
+        self._deleted.clear()
         self._links.clear()
 
     def snapshot(self) -> Snapshot:
         """The new and the changed entries as they are now."""
-        return dict(self._artifacts), dict(self._items), list(self._links)
+        return dict(self._artifacts), dict(self._items), set(self._deleted), list(self._links)
 
     def go_back_to(self, snapshot: Snapshot) -> None:
         """Forget what was put since the snapshot."""
-        self._artifacts, self._items, self._links = snapshot
+        self._artifacts, self._items, self._deleted, self._links = snapshot
 
     # - artifacts -
     def put_artifact(self, artifact: ArtifactEntry) -> ArtifactEntry:
@@ -113,6 +118,11 @@ class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a wa
         del self._items[item_id]
         self._links = [link for link in self._links if link.source_id != item_id]
 
+    def delete_item(self, item_id: ItemId) -> None:
+        """Hide an item, which then reads like a missing one."""
+        self._items.pop(item_id, None)
+        self._deleted.add(item_id)
+
     def item(self, item_id: ItemId) -> ItemEntry:
         """An item by its id; `KeyError` when there is none."""
         found = self.find_item(item_id)
@@ -127,12 +137,14 @@ class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a wa
 
     def find_item(self, item_id: ItemId) -> ItemEntry | None:
         """An item by its id, or None when it does not exist or was deleted."""
+        if item_id in self._deleted:
+            return None
         return self._items.get(item_id) or self._saved.item(item_id)
 
     def items_of(self, artifact_id: ArtifactId) -> list[ItemEntry]:
         """The items of an artifact, in the order of their positions."""
         saved = self._saved.items_of(artifact_id)
-        items = [self._items.get(item.id, item) for item in saved]
+        items = [self._items.get(item.id, item) for item in saved if item.id not in self._deleted]
         return sorted(
             items + self._new_items(artifact_id, saved), key=lambda item: (item.position, item.key)
         )

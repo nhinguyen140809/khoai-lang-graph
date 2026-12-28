@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ItemAdded,
     ItemChanged,
+    ItemDeleted,
     ItemMoved,
     ItemSuperseded,
     LinkAdded,
@@ -37,7 +38,7 @@ def without_item(changes: Sequence[Change], item_id: ItemId) -> list[Change]:
 
 
 def _is_about(change: Change, item_id: ItemId) -> bool:
-    if isinstance(change, ItemAdded):
+    if isinstance(change, ItemAdded | ItemDeleted):
         return change.item.id == item_id
     if isinstance(change, ItemChanged | ItemMoved | ItemSuperseded):
         return change.item_id == item_id

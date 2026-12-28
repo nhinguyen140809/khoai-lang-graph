@@ -15,7 +15,10 @@ from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
+    ArtifactItemRow,
+    ItemRevisionRow,
+)
 from khoailanggraph.modules.execution.infrastructure.recording.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.recording.journal import SqlRunJournal
 from khoailanggraph.modules.execution.infrastructure.run_recovery import recover_runs
@@ -32,6 +35,8 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from httpx import AsyncClient
     from sqlalchemy.orm import Session
+
+    from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 
 # The change reason that these changes are written with.
 REWORK = ChangeReason.REWORK
@@ -181,7 +186,7 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
         rewritten = changes.rewrite_item(first.id, {**content, "title": "Shorter"}, reason=REWORK)
         changes.add_link(LinkEntry(LinkType("supersedes"), added.id, first.id))
         changes.add_link(LinkEntry(LinkType("supersedes"), added.id, second.id))
-        changes.supersede_item(third.id)
+        changes.delete_item(third.id)
         changes.change_item(assumption.id, {"validation_status": "confirmed"}, reason=REWORK)
         changes.move_item(assumption.id, section.id, 1, reason=REWORK)
         changes.move_item(section.id, None, 1, reason=REWORK)
@@ -202,6 +207,18 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
             saved.items_of(analysis_id),
             [set(saved.links_from(item_id)) for item_id in written],
         )
+        assert _deletion_of(session, third.id) == (True, ChangeReason.DELETED)
+
+
+def _deletion_of(session: Session, item_id: ItemId) -> tuple[bool, ChangeReason | None]:
+    """Whether the item is deleted, and the reason of its last version."""
+    row = session.get_one(ArtifactItemRow, item_id, populate_existing=True)
+    last_reason = session.scalars(
+        select(ItemRevisionRow.change_reason)
+        .where(ItemRevisionRow.item_id == item_id)
+        .order_by(ItemRevisionRow.version.desc())
+    ).first()
+    return row.deleted_at is not None, last_reason
 
 
 async def test_a_link_stays_up_to_date_while_the_words_of_its_target_do(

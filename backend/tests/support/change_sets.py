@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from itertools import count
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -10,6 +11,7 @@ from khoailanggraph.modules.artifacts.domain.change_sets.change_set import Chang
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
 from khoailanggraph.modules.artifacts.domain.kinds.keys import SchemaItemKeys
 from khoailanggraph.modules.artifacts.domain.kinds.links import SECTION_KIND
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
@@ -240,6 +242,11 @@ class SavedProject(InMemoryEntryLookup):
         return self.add_item(
             key, STORY, content, artifact_id=artifact_id_of(BACKLOG), parent=parent
         )
+
+    def supersede(self, key: str) -> None:
+        """Mark a saved item as one that another item took the place of."""
+        item_id = item_id_of(key)
+        self.items[item_id] = replace(self.items[item_id], review_status=ReviewStatus.SUPERSEDED)
 
 
 # The last number of each counter in a project that a test filled: far above its own keys.

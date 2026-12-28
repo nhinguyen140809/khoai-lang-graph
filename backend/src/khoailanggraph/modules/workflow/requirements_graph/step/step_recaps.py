@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ItemAdded,
     ItemChanged,
+    ItemDeleted,
     ItemSuperseded,
 )
 from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import layout_of
@@ -102,6 +103,7 @@ def recap_of(
         created=items(summary.added),
         changed=items(summary.changed),
         superseded=items(summary.superseded),
+        deleted=items(summary.deleted),
         links_added=summary.links_added,
         agent_notes=tuple(agent_notes),
     )
@@ -111,7 +113,7 @@ def _titles(changes: ChangeSet) -> dict[str, str]:
     """The title of each item that the changes write, by its key."""
     written: list[ItemEntry] = []
     for change in changes.changes:
-        if isinstance(change, ItemAdded):
+        if isinstance(change, ItemAdded | ItemDeleted):
             written.append(change.item)
         elif isinstance(change, ItemChanged | ItemSuperseded):
             written.append(changes.entries.item(change.item_id))
@@ -160,6 +162,7 @@ def _line(record: RecapRecord, instructions: Mapping[str, str]) -> dict[str, obj
         "created": [_named(item) for item in recap.created],
         "changed": [_named(item) for item in recap.changed],
         "superseded": [_named(item) for item in recap.superseded],
+        "deleted": [_named(item) for item in recap.deleted],
     }
     line.update({name: value for name, value in fields.items() if value})
     if recap.links_added:

@@ -8,6 +8,7 @@ import pytest
 
 from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ItemAdded,
+    ItemDeleted,
     ItemSuperseded,
     LinkAdded,
 )
@@ -179,9 +180,9 @@ def test_a_repeated_link_takes_the_place_of_the_saved_one(
     assert changes.entries.links_from(item_id_of("ASM-001")) == [again]
 
 
-def test_a_superseded_item_takes_no_new_link(changes: ChangeSet) -> None:
-    changes.supersede_item(item_id_of("RAW-001"))
-    changes.supersede_item(item_id_of("US-003"))
+def test_a_superseded_item_takes_no_new_link(saved: SavedProject, changes: ChangeSet) -> None:
+    saved.supersede("RAW-001")
+    saved.supersede("US-003")
 
     assert _refused_rules(
         changes, LinkEntry(CONCERNS, item_id_of("ASM-001"), item_id_of("RAW-001"))
@@ -216,21 +217,22 @@ def test_a_split_and_a_merge(changes: ChangeSet) -> None:
     ]
 
 
-def test_a_superseded_item_supersedes_nothing(changes: ChangeSet) -> None:
-    changes.supersede_item(item_id_of("RAW-002"))
+def test_a_superseded_item_supersedes_nothing(saved: SavedProject, changes: ChangeSet) -> None:
+    saved.supersede("RAW-002")
 
     assert _refused_rules(
         changes, LinkEntry(SUPERSEDES, item_id_of("RAW-002"), item_id_of("RAW-001"))
     ) == {RuleName.CURRENT_ITEM}
 
 
-def test_an_item_is_dropped_without_a_replacement(changes: ChangeSet) -> None:
-    dropped = changes.supersede_item(item_id_of("RAW-001"))
-    again = changes.supersede_item(item_id_of("RAW-001"))
+def test_an_item_without_a_replacement_is_deleted(changes: ChangeSet) -> None:
+    raw = changes.entries.item(item_id_of("RAW-001"))
 
-    assert dropped.review_status == ReviewStatus.SUPERSEDED
-    assert again == dropped
-    assert changes.changes == (ItemSuperseded(item_id_of("RAW-001")),)
+    changes.delete_item(item_id_of("RAW-001"))
+
+    assert changes.entries.find_item(raw.id) is None
+    assert raw.key not in {item.key for item in changes.entries.items_of(raw.artifact_id)}
+    assert changes.changes == (ItemDeleted(raw),)
 
 
 class _WorkFailedError(Exception):
@@ -240,33 +242,34 @@ class _WorkFailedError(Exception):
 def test_the_changes_of_failed_work_are_undone_together(changes: ChangeSet) -> None:
     def drop_then_fail() -> None:
         with changes.all_or_nothing():
-            changes.supersede_item(item_id_of("RAW-001"))
+            changes.delete_item(item_id_of("RAW-001"))
             raise _WorkFailedError
 
     with pytest.raises(_WorkFailedError):
         drop_then_fail()
 
     assert changes.changes == ()
-    assert _status(changes, "RAW-001") != ReviewStatus.SUPERSEDED
+    assert changes.entries.find_item(item_id_of("RAW-001")) is not None
 
 
 def test_the_summary_names_each_changed_item_once_by_key(changes: ChangeSet) -> None:
-    changes.supersede_item(item_id_of("RAW-001"))
-    changes.supersede_item(item_id_of("RAW-001"))
-    changes.supersede_item(item_id_of("RAW-002"))
+    changes.add_link(LinkEntry(SUPERSEDES, item_id_of("RAW-003"), item_id_of("RAW-001")))
+    changes.rewrite_item(item_id_of("RAW-001"), raw_content("RAW-001"), reason=REWORK)
+    changes.delete_item(item_id_of("RAW-002"))
 
     summary = changes.summary()
 
-    assert (summary.added, summary.superseded, summary.links_added) == (
+    assert (summary.added, summary.superseded, summary.deleted, summary.links_added) == (
         (),
-        ("RAW-001", "RAW-002"),
-        0,
+        ("RAW-001",),
+        ("RAW-002",),
+        1,
     )
 
 
 def test_an_epic_that_holds_stories_is_not_dropped(changes: ChangeSet) -> None:
     with pytest.raises(IntegrityError) as refused:
-        changes.supersede_item(item_id_of("EP-001"))
+        changes.delete_item(item_id_of("EP-001"))
 
     assert {entry.rule for entry in refused.value.violations} == {RuleName.HOLDS_ITEMS}
 
@@ -324,8 +327,8 @@ def test_the_same_words_again_are_no_change(changes: ChangeSet) -> None:
     assert changes.changes == ()
 
 
-def test_a_superseded_item_is_not_written_again(changes: ChangeSet) -> None:
-    changes.supersede_item(item_id_of("RAW-001"))
+def test_a_superseded_item_is_not_written_again(saved: SavedProject, changes: ChangeSet) -> None:
+    saved.supersede("RAW-001")
 
     with pytest.raises(IntegrityError) as refused:
         changes.rewrite_item(item_id_of("RAW-001"), raw_content("Better"), reason=REWORK)
