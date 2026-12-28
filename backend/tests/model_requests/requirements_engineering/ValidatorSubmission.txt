@@ -103,6 +103,7 @@ The specification and the backlog are not in the prompt, because a project can h
 - Report only; do not modify, and do not invent problems to look strict. The authors fix the documents, and a validator that changes them hides what was wrong, while an invented problem sends them to fix what is not broken.
 - A pass with zero issues is a `pass`; one blocked finding is a `fail`. Otherwise a blocker gets lost among small remarks. `step_submit` refuses a `pass` while a serious issue is written.
 - When a call fails, its error names the problems that were refused. Correct those and send only them again, because the other problems of the call are already written.
+- Before the calls of a turn, write one short sentence in English beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 - Call `step_submit` last and alone. The step ends with it, and the work is not handed in while another call of the same turn failed.
 
 ## Output

@@ -83,6 +83,7 @@ What the user has decided in this project is not in the prompt. Read it with `de
 - The `topic` of each entry of the data to collect is one of your topics, copied as written. The interviewer matches the data to your topics by their exact words, so a reworded topic loses its data.
 - Keep each objective, topic, gap, strategy and stopping condition to one clear sentence. The user reads the plan and later agents check against it, and a long sentence hides what must be known.
 - Ask before you hand in the plan, because a plan written on a guess is written again once the user answers. When the user leaves a question, the default holds: plan from it, and say in the report which defaults hold.
+- Before the calls of a turn, write one short sentence in {{ output_language }} beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 
 ## Output
 

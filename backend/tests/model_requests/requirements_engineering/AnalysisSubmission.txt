@@ -122,6 +122,7 @@ Write many items in few calls. One call of a `change_add_` tool writes many item
 - Mark an ambiguity issue or a conflict `open` only when a stakeholder or the user can settle it. When nobody can, write an assumption instead. The requirement engineer asks the user about an open issue that changes the specification, so an issue that nobody can settle is a wasted question. Say in its description what the user would have to decide, so that the requirement engineer can ask it without reading the interviews again.
 - Never invent a number, a limit or a name that no persona gave. Write the gap as an ambiguity issue. A number made up here becomes a limit that testers hold the product to.
 - On a rework loop, start from the current analysis and write only what changes. An item that you write again is saved as a new version, so an unchanged one only adds noise to the history.
+- Before the calls of a turn, write one short sentence in English beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 - Call `step_submit` last and alone. The step ends with it, and the work is not handed in while another call of the same turn failed, or while the analysis holds no raw requirement or no analyzed requirement.
 
 ## Output

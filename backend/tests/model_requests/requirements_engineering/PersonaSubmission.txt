@@ -136,6 +136,7 @@ The stakeholder observations are not in the prompt, because a project can have m
 - Each persona's `stakeholder_type` is copied verbatim from the plan's `stakeholder_types`: the exact term only, never a synonym, a sentence or an explanation. The interviews are planned for each type of the plan, and a synonym breaks that link.
 - `face` names only what `<faces>` holds: the variant of a part of the catalog (never a variant of another part), a palette of the catalog, and a token of a color role of the catalog. The system drops a choice the catalog does not hold or that does not fit the age of the persona, and the seed of the item draws what the face does not name.
 - When a call fails, its error names the personas that were refused. Correct those and send only them again, because the other personas of the call are already written.
+- Before the calls of a turn, write one short sentence in English beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 - Call `step_submit` last and alone. The step ends with it, and the work is not handed in while another call of the same turn failed.
 
 ## Output

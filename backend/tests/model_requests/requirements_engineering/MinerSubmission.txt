@@ -93,6 +93,7 @@ Return one observation for every distinct evaluative dimension a stakeholder gro
 - Do not link observations across documents; this step mines one document only. The step links each observation to the document itself.
 - Write every text field except `evidence` in English.
 - When a call fails, its error names the observations that were refused. Correct those and send only them again, because the other observations of the call are already written.
+- Before the calls of a turn, write one short sentence in English beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 - Call `step_submit` last and alone. The step ends with it, and the work is not handed in while another call of the same turn failed.
 
 ## Output
