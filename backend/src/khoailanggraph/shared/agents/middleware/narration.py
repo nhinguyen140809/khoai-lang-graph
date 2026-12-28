@@ -31,10 +31,13 @@ if TYPE_CHECKING:
 
 
 class LoopNoteKind(StrEnum):
-    """What a note of a loop tells the user."""
+    """What a note of an agent tells the user: one set for the notes of the loop and those that
+    the agent writes in its answer."""
 
     # What the model is doing, did or is about to do, in its own words.
     DOING = "doing"
+    # Something that the user may care about, such as a gap or a problem met on the way.
+    FINDING = "finding"
     # What one call of a tool was about.
     TOOL = "tool"
 

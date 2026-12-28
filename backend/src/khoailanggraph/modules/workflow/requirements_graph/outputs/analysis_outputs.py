@@ -19,9 +19,10 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.value_lists i
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     AgentNotes,
+    HandedInOutput,
     ItemDraft,
     ItemTitle,
-    NarratedOutput,
+    Notes,
     Report,
     Summary,
     keys_of,
@@ -131,7 +132,7 @@ class ConflictDraft(ItemDraft):  # noqa: D101 - older than the rule
     resolved_by: str | MessageLink | None
 
 
-class AnalysisSubmission(NarratedOutput):
+class AnalysisSubmission(HandedInOutput):
     """What the analyst hands in about its analysis as a whole: the report to the user, the review
     that follows, the summary, and the findings and questions of the analysis."""
 
@@ -152,6 +153,7 @@ class AnalysisSubmission(NarratedOutput):
 class AnalystOutput(AnalysisSubmission):
     """The whole analysis in one answer: the submission, and every item that the step writes."""
 
+    notes: Notes
     raw_requirements: list[RawRequirementDraft]
     analyzed_requirements: list[AnalyzedRequirementDraft]
     latent_needs: list[LatentNeedDraft]

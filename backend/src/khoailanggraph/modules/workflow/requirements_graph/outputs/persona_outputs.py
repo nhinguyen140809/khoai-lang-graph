@@ -11,6 +11,7 @@ from pydantic import Field, create_model, model_validator
 from khoailanggraph.modules.workflow.requirements_graph.outputs.face_output import FaceOutput  # noqa: TC001 - pydantic resolves the field annotations at run time
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     AgentNotes,
+    HandedInOutput,
     ItemDraft,
     NarratedOutput,
     OutputModel,
@@ -251,7 +252,7 @@ class PersonaDraft(PersonaProfile, ItemDraft):
     supersedes: list[str] = Field(default_factory=list, description=_SUPERSEDES_DESCRIPTION)
 
 
-class PersonaSubmission(PersonaSetOutput):
+class PersonaSubmission(HandedInOutput, PersonaSetOutput):
     """What the persona generator hands in after it wrote its personas with its tools: what is said
     about the set as a whole."""
 

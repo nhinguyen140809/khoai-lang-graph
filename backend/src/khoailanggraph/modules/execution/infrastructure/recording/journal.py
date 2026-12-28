@@ -18,6 +18,7 @@ from khoailanggraph.modules.runs.adapters import run_event_log
 from khoailanggraph.modules.threads import ArtifactLink, ItemLink, MessageAuthor, NewMessage
 from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.workflow import ItemRef, definition_of_run, fit_note, latest_definition
+from khoailanggraph.shared.agents.middleware.narration import LoopNoteKind
 from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.time.system_clock import utcnow
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
 # The kinds of note a step may keep. `thinking` is not one of them: no output model produces it,
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here
 # rather than kept with a value nothing writes.
-STEP_NOTE_KINDS = frozenset({"doing", "finding", "tool"})
+STEP_NOTE_KINDS = frozenset(LoopNoteKind)
 
 
 def step_note_fields(note: Mapping[str, str], workflow_version: int) -> dict[str, str] | None:

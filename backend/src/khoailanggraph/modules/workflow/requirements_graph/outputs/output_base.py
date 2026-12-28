@@ -11,6 +11,7 @@ from khoailanggraph.modules.workflow.application.notes import fit_note
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition,
 )
+from khoailanggraph.shared.agents.middleware.narration import LoopNoteKind
 from khoailanggraph.shared.kernel.step_recap import AgentNoteKind
 
 # The short name of an item, as the content schemas describe it: shown in lists and links.
@@ -115,7 +116,7 @@ class StepNoteOutput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["doing", "finding"]
+    kind: Literal[LoopNoteKind.DOING, LoopNoteKind.FINDING]
     text: Annotated[str, BeforeValidator(_shortened)] = Field(
         description="The note in plain words: one short sentence, about 100 characters.",
     )
@@ -132,8 +133,9 @@ Notes = Annotated[
             "`kind` and a `text`. Begin with a `doing` note, in the present tense, that says "
             'what you are doing now or are about to do, such as "I am comparing what the '
             'students and the librarians say about booking." Add a `finding` for something '
-            "the user may care about, such as a conflict, a gap or a surprise; a `finding` says "
-            "one thing, so two findings are two notes. Keep every note to one short sentence "
+            "the user may care about, such as a conflict, a gap, a surprise or a problem that "
+            "you met on the way; a `finding` says one thing, so two findings are two notes. "
+            "Keep every note to one short sentence "
             "of at most 100 characters that names two or three concrete things at most; never "
             'list everything you looked at, and do not join two points with "but" or '
             '"and". A good `finding`: "The idea does not say how a group of eight is '
@@ -182,6 +184,32 @@ AgentNotes = Annotated[
 ]
 
 
+def _findings_only(notes: list[StepNoteOutput]) -> list[StepNoteOutput]:
+    """The findings among the notes: what the agent did, the user read while it worked."""
+    return [note for note in notes if note.kind is LoopNoteKind.FINDING]
+
+
+# The notes of a hand-in at the end of a loop: only findings, since the user read what the agent
+# did while it worked.
+Findings = Annotated[
+    list[StepNoteOutput],
+    AfterValidator(_findings_only),
+    Field(
+        default_factory=list,
+        max_length=5,
+        description=(
+            "The findings that you still want the user to read at the end, at most five, each "
+            'with `kind` "finding" and a `text`: something the user may care about, such as a '
+            "conflict, a gap, a surprise or a problem that you met on the way. A finding says "
+            "one thing in one short sentence of at most 100 characters, in the output "
+            "language and in plain words. Name things by what they say, never by their keys, "
+            "ids or field names. Do not repeat the report, and leave the list empty when you "
+            "have no finding."
+        ),
+    ),
+]
+
+
 class NarratedOutput(OutputModel):
     """An output that tells the user how the work went. `notes` is its first field, so that a
     model that writes the fields in order writes them before the rest, and the server can send
@@ -192,3 +220,10 @@ class NarratedOutput(OutputModel):
     def first_notes(self, limit: int) -> list[dict[str, str]]:
         """The first `limit` notes, in the order written."""
         return [{"kind": note.kind, "text": note.text} for note in self.notes[:limit]]
+
+
+class HandedInOutput(NarratedOutput):
+    """What an agent hands in at the end of its loop. Its notes are only findings, since the user
+    read what it did while it worked."""
+
+    notes: Findings

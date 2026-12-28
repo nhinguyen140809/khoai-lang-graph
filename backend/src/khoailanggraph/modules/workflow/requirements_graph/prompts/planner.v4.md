@@ -87,9 +87,9 @@ What the user has decided in this project is not in the prompt. Read it with `de
 
 ## Output
 
-Hand in the plan with `step_submit`, with `notes`, `report` and `summary`:
+Hand in the plan with `step_submit`, with `report` and `summary`, and `notes` when you have a finding:
 
-- `notes`: the first note is a `doing` note that says what you are doing now, in the present tense, such as "I am planning the interviews around the students and the librarians."
+- `notes`: the findings that you still want the user to read, such as a part of the idea that no stakeholder type covers. Leave it empty when you have none, because the user already read what you did while you worked.
 - `report`: one to three sentences to the user about the plan: who you will interview and about what, which defaults hold for the questions the user left, and anything in the idea that is unclear; the server turns them into a message of the chat. Name things by what they say, never by their keys.
 - `summary`: one or two sentences about what the plan says, for the top of the artifact; describe the content, not what you did, which is the `report`.
 

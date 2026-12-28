@@ -27,9 +27,6 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
     MinerSubmission,
     ObservationDraft,
 )
-from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
-    AgentSettings,
-)
 from khoailanggraph.modules.workflow.requirements_graph.research.stakeholder_groups import (
     group_name,
 )
@@ -85,7 +82,6 @@ def mine_with_tools(
     """Mine each document with a loop of tool calls, and return what was found in each, under its
     title. The observations are among the changes of the step."""
     readings: list[tuple[str, str]] = []
-    max_notes = context.element(AgentSettings).max_notes_per_answer
     for document in documents:
         view = {name: value for name, value in prompt_view(document).items() if name != _TEXT_FIELD}
         sections: dict[str, SectionText] = {
@@ -104,7 +100,6 @@ def mine_with_tools(
             linked_documents=(kinds.RESEARCH_CORPUS,),
         )
         submission = hand_in_with_tools(context, step, definition, role_loop, sections)
-        step.add_notes(submission.first_notes(max_notes))
         readings.append((content_of(document, SourceDocumentContent).title, submission.report))
     return readings
 

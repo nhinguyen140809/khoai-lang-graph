@@ -1540,14 +1540,14 @@ Read the interviews with your tools, write the requirements analysis with severa
       }
     },
     "additionalProperties": false,
-    "description": "Hand in your work: the arguments of this call hold the report to the user and the rest of the work that no other tool wrote. When you write items, call it after every item and link is written; the hand-in is refused while the document that you write holds no item of a kind that the step must write, and the error names those kinds. The step ends with this call, so call it last and alone, after the other calls have worked and after the user has answered what you asked.",
+    "description": "Hand in your work: the arguments of this call hold the report to the user, the findings that you still want the user to read in `notes`, and the rest of the work that no other tool wrote. Leave `notes` empty when you have no finding, because the user already read what you did while you worked. When you write items, call it after every item and link is written; the hand-in is refused while the document that you write holds no item of a kind that the step must write, and the error names those kinds. The step ends with this call, so call it last and alone, after the other calls have worked and after the user has answered what you asked.",
     "properties": {
       "notes": {
-        "description": "One to five short notes to the user, in the order you write them, each with a `kind` and a `text`. Begin with a `doing` note, in the present tense, that says what you are doing now or are about to do, such as \"I am comparing what the students and the librarians say about booking.\" Add a `finding` for something the user may care about, such as a conflict, a gap or a surprise; a `finding` says one thing, so two findings are two notes. Keep every note to one short sentence of at most 100 characters that names two or three concrete things at most; never list everything you looked at, and do not join two points with \"but\" or \"and\". A good `finding`: \"The idea does not say how a group of eight is recognised.\" When there is more to say, write another note instead of a longer one: the notes arrive one after another, so several short ones read better than one long one. Write in the output language, in plain words, as you would explain it to a colleague who does not build software. Name things by what they say, never by their keys, ids or field names, and never mention JSON, prompts or tools. Do not repeat the report: notes tell what you are doing and what you notice on the way, the report tells what the work ended with. You may use Markdown for **bold** and *italic* only. Always write the `doing` note; add a `finding` only when you have one, and never pad.",
+        "description": "The findings that you still want the user to read at the end, at most five, each with `kind` \"finding\" and a `text`: something the user may care about, such as a conflict, a gap, a surprise or a problem that you met on the way. A finding says one thing in one short sentence of at most 100 characters, in the output language and in plain words. Name things by what they say, never by their keys, ids or field names. Do not repeat the report, and leave the list empty when you have no finding.",
         "items": {
           "$ref": "#/$defs/StepNoteOutput"
         },
-        "minItems": 1,
+        "maxItems": 5,
         "title": "Notes",
         "type": "array"
       },
@@ -1606,7 +1606,6 @@ Read the interviews with your tools, write the requirements analysis with severa
       }
     },
     "required": [
-      "notes",
       "report",
       "key_findings",
       "open_questions"
