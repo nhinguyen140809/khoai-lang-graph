@@ -28,6 +28,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings 
     AgentSettings,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_graph.step.state import ItemRef
 from khoailanggraph.modules.workflow.requirements_graph.tools.loop_words import (
     STEP_CONTEXT_WORDS,
     STEP_LOOP_WORDS,
@@ -79,8 +80,8 @@ class LoopDocument:
 @dataclass(frozen=True)
 class RoleLoop[Submission: BaseModel]:
     """What one role brings to the loop: its role and its node, the document it writes, the kinds
-    of item it writes, what it hands in to end its step, and the kinds of item that its document
-    must hold before it may hand in."""
+    of item it writes, what it hands in to end its step, the kinds of item that its document must
+    hold before it may hand in, and the other documents whose items its drafts link to by key."""
 
     role: AgentRole
     node: NodeId
@@ -88,6 +89,7 @@ class RoleLoop[Submission: BaseModel]:
     drafts: tuple[DraftKind, ...]
     submission: type[Submission]
     required_kinds: tuple[ItemKind, ...] = ()
+    linked_documents: tuple[ArtifactKind, ...] = ()
 
 
 def hand_in_with_tools[Submission: BaseModel](
@@ -103,6 +105,12 @@ def hand_in_with_tools[Submission: BaseModel](
     execution = definition.roles.execution_of(role_loop.role)
     artifact_id = document_id(step, role_loop.document)
     known = known_of(step)
+    for linked_kind in role_loop.linked_documents:
+        linked = step.entries.read_artifact(step.project_id, linked_kind)
+        for item in live_items(step.entries, linked):
+            known[item["key"]] = ItemRef(
+                item_id=item["item_id"], kind=item["kind"], key=item["key"], version=item["version"]
+            )
     current = live_items(
         step.entries, step.entries.read_artifact(step.project_id, role_loop.document.kind)
     )

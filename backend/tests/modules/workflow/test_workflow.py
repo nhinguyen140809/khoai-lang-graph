@@ -30,7 +30,7 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes import (
     intent_router,
     interviewer,
     planner,
-    requirement_engineer,
+    specification_frame,
     validator,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
@@ -88,6 +88,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
     GRAPH_PACKAGE,
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.analyst_loop import analysis_drafts
+from khoailanggraph.modules.workflow.requirements_graph.nodes.requirement_engineer_loop import (
+    specification_drafts,
+)
 from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs import (
     InterviewerTurnOutput,
 )
@@ -1299,7 +1302,7 @@ def test_the_requirement_that_answers_an_open_question_closes_it() -> None:
     }
     sink = _RecordingSink(question)
 
-    requirement_engineer._close_resolved(  # noqa: SLF001 - older than the rule
+    specification_frame.close_resolved(
         _step_over(sink),
         [cast("ItemRecord", question)],
         [ResolutionDraft(ambiguity="AMB-001", resolution="A session lasts 30 minutes.")],
@@ -1326,7 +1329,7 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
     }
     sink = _RecordingSink(settled)
 
-    requirement_engineer._close_resolved(  # noqa: SLF001 - older than the rule
+    specification_frame.close_resolved(
         _step_over(sink),
         [cast("ItemRecord", settled)],
         [ResolutionDraft(ambiguity="AMB-002", resolution="An administrator.")],
@@ -1345,7 +1348,7 @@ def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:
         for tool in definition.roles.execution_of(role).tools
     }
 
-    add_tools = drafts_by_tool(analysis_drafts(()))
+    add_tools = drafts_by_tool((*analysis_drafts(()), *specification_drafts()))
     for name in named:
         assert name in BUILDERS or name in add_tools
         assert load_tool_description(GRAPH_PACKAGE, name)

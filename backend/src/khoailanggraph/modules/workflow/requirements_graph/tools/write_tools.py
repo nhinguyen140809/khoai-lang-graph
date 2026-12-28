@@ -44,7 +44,7 @@ from khoailanggraph.shared.agents.tools import (
 from khoailanggraph.shared.files.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from pydantic.fields import FieldInfo
 
@@ -73,6 +73,11 @@ KINDS_MISSING = load_text(GRAPH_PACKAGE, "_kinds_missing", 1)
 HANDED_IN = load_text(GRAPH_PACKAGE, "_handed_in", 1)
 
 
+# A change that a step makes to the drafts of one call before it writes them, such as a second
+# opinion on the values of some of their fields, asked for all of them at once.
+type DraftRevision = Callable[[Sequence[ItemDraft]], Sequence[ItemDraft]]
+
+
 @dataclass(frozen=True)
 class DraftKind:
     """How a draft of one kind of item is written: its schema, the link type of each of its fields
@@ -83,6 +88,11 @@ class DraftKind:
     draft: type[ItemDraft]
     links: Mapping[str, LinkType]
     closed_fields: Sequence[ClosedField] = ()
+    revision: DraftRevision | None = None
+
+    def revised(self, drafts: Sequence[ItemDraft]) -> Sequence[ItemDraft]:
+        """The drafts as the step writes them, after the revision of their kind, if it has one."""
+        return drafts if self.revision is None else self.revision(drafts)
 
     @property
     def tool_name(self) -> str:
@@ -159,6 +169,7 @@ class DocumentWrites:
     ) -> tuple[list[tuple[ItemDraft, ItemRef]], list[ToolError]]:
         """The items of the drafts with their links, in order, each written whole or not at all:
         those written, and the error of each that was not, which names its position."""
+        drafts = spec.revised(drafts)
         written: list[tuple[ItemDraft, ItemRef]] = []
         refused: list[ToolError] = []
         for position, draft in enumerate(drafts, start=1):

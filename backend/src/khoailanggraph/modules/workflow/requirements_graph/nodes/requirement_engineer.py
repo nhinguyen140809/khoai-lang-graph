@@ -1,21 +1,13 @@
 """The requirement engineer: writes the requirement specification from the analysis, after the
 questions it may ask, and closes the issues that the new version resolves."""
 
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
-from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
-from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-from khoailanggraph.modules.workflow.application.ports import (
-    ItemRecord,
-)
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
-from khoailanggraph.modules.workflow.requirements_graph.context.open_issues import (
-    is_open_question,
-)
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
 )
@@ -46,6 +38,14 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls i
 from khoailanggraph.modules.workflow.requirements_graph.nodes.analysis_sections import (
     analysis_sections,
 )
+from khoailanggraph.modules.workflow.requirements_graph.nodes.requirement_engineer_loop import (
+    specify_with_tools,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.specification_frame import (
+    SPECIFICATION_TITLE,
+    close_resolved,
+    frame_of,
+)
 from khoailanggraph.modules.workflow.requirements_graph.nodes.type_priority_review import (
     RequirementUnderReview,
     TypeAndPriority,
@@ -59,7 +59,6 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.review_outputs i
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     EngineerOutput,
-    ResolutionDraft,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
@@ -71,7 +70,13 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import works_with_tools
 from khoailanggraph.shared.files.prompt_files import load_text
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.application.ports import (
+        ItemRecord,
+    )
 
 logger = structlog.get_logger(__name__)
 
@@ -102,43 +107,6 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
             spec_draft.derived_from = lawful
 
 
-def _close_resolved(
-    step: StepContext,
-    analysis_items: Sequence[ItemRecord],
-    resolutions: Sequence[ResolutionDraft],
-) -> None:
-    """The questions this specification answers are closed on the analysis itself.
-
-    An ambiguity left open is a hole the validator reports again in every iteration and a tester
-    can never fill, so the requirement that settles it records the decision where the question was
-    raised. A question that is not open (already resolved, dismissed, or written by another run) is
-    left as it is.
-    """
-    open_questions: dict[str, ItemRecord] = {
-        str(entry["key"]): entry for entry in analysis_items if is_open_question(entry)
-    }
-    for resolution in resolutions:
-        entry = open_questions.get(str(resolution.ambiguity))
-        if entry is None:
-            logger.warning(
-                "resolution of a question that is not open",
-                ambiguity=resolution.ambiguity,
-            )
-            continue
-        try:
-            step.changes.update_item_content(
-                str(entry["item_id"]),
-                {"status": "resolved", "resolution": str(resolution.resolution)},
-                reason=ChangeReason.GENERATED,
-                expected_version=int(entry["version"]),
-            )
-        except StaleItemError:
-            logger.warning(
-                "question changed while the step closed it",
-                ambiguity=resolution.ambiguity,
-            )
-
-
 SPEC_ASK_TASK = load_text(definition.GRAPH_PACKAGE, "_specification_questions", 1)
 
 SPEC_WRITE_TASK = load_text(definition.GRAPH_PACKAGE, "_specification_write", 1)
@@ -154,6 +122,9 @@ def requirement_engineer_node(  # noqa: D103, PLR0914 - older than the rule
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
+    run_definition = definition.definition_of_run(context.element(WorkflowVersion).number)
+    if works_with_tools(run_definition, roles.REQUIREMENT_ENGINEER):
+        return specify_with_tools(state, context, step, run_definition, SPEC_ASKS)
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -215,28 +186,15 @@ def requirement_engineer_node(  # noqa: D103, PLR0914 - older than the rule
     _normalize_engineer_derived_from(draft, known)
 
     if spec_record is not None:
-        ref = step.changes.update_artifact_content(
-            spec_record["artifact_id"],
-            {
-                "purpose": draft.purpose,
-                "scope": draft.scope,
-                "out_of_scope": draft.out_of_scope,
-                "definitions": [item.model_dump(mode="json") for item in draft.definitions],
-            },
-        )
+        ref = step.changes.update_artifact_content(spec_record["artifact_id"], frame_of(draft))
         artifact_id: str = str(ref["artifact_id"])
         set_summary(step, artifact_id, draft.summary)
     else:
         created = step.changes.create_artifact(
             step.project_id,
             kinds.REQUIREMENT_SPECIFICATION,
-            title="Requirement specification",
-            content={
-                "purpose": draft.purpose,
-                "scope": draft.scope,
-                "out_of_scope": draft.out_of_scope,
-                "definitions": [item.model_dump(mode="json") for item in draft.definitions],
-            },
+            title=SPECIFICATION_TITLE,
+            content=frame_of(draft),
             summary=draft.summary,
         )
         artifact_id = str(created["artifact_id"])
@@ -260,6 +218,6 @@ def requirement_engineer_node(  # noqa: D103, PLR0914 - older than the rule
     for spec_draft, item in zip(draft.requirements, written, strict=True):
         link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, spec_draft.depends_on)
 
-    _close_resolved(step, analysis_items, draft.resolutions)
+    close_resolved(step, analysis_items, draft.resolutions)
     tell_user(context, step, draft)
     return asked.update | review_for(state, node_ids.CHECKPOINT_SPEC, draft)

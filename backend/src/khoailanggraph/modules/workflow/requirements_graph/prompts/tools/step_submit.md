@@ -1,3 +1,3 @@
-<!-- The description of the tool with which the analyst hands in its work and ends its step. -->
+<!-- The description of the tool with which a role hands in its work and ends its step. -->
 
-Hand in the analysis when every item and link is written: the report to the user, the summary, the key findings, the open questions and, when the review has something to add, its question. The step ends with this call, so call it last and alone, after the other calls have worked. The hand-in is refused while the analysis holds no raw requirement or no analyzed requirement.
+Hand in your work when every item and link is written: the report to the user, the summary and the other fields of this call. The step ends with this call, so call it last and alone, after the other calls have worked. The hand-in is refused while the document that you write holds no item of a kind that the step must write; the error names those kinds.

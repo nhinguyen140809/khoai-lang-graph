@@ -28,6 +28,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     ReadingStep,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.agents.context import SectionText
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
 
@@ -95,7 +96,7 @@ def ask_before_writing(
     context: RunContext,
     step: ReadingStep,
     asks: AskFirst,
-    inputs: Mapping[str, str],
+    inputs: Mapping[str, SectionText],
 ) -> AskRound:
     """Let the agent ask before it writes its draft. With questions, the update sends them to the
     checkpoint of the agent; with none, it records that there was nothing to ask, and the agent

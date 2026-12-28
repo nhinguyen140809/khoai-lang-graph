@@ -113,7 +113,7 @@ def invoke[T: BaseModel](
     role: AgentRole,
     context: RunContext,
     schema: type[T],
-    prompt_values: Mapping[str, str],
+    prompt_values: Mapping[str, SectionText],
     closed_fields: Sequence[ClosedField],
 ) -> T:
     """Ask the model of the role in this run for a checked answer; its calls count for the run, and
@@ -128,7 +128,7 @@ def ask_model[T: BaseModel](  # noqa: PLR0913 - the definition is a keyword of t
     role: AgentRole,
     client: ModelClient,
     schema: type[T],
-    prompt_values: Mapping[str, str],
+    prompt_values: Mapping[str, SectionText],
     closed_fields: Sequence[ClosedField],
     *,
     definition: WorkflowDefinition | None = None,

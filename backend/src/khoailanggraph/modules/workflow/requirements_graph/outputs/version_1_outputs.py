@@ -28,6 +28,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.value_lists i
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     AgentNotes,
+    ItemDraft,
     NarratedOutput,
     OutputModel,
     Rationale,
@@ -181,8 +182,10 @@ class ResolutionDraft(OutputModel):  # noqa: D101 - older than the rule
     )
 
 
-class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class NewSpecRequirement(ItemDraft):
+    """A requirement of the specification: its statement, its class, how it is checked, and the
+    analyzed requirements it is derived from."""
+
     title: str
     statement: str
     type: RequirementType
@@ -194,11 +197,12 @@ class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
     verification_method: VerificationMethod
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class EngineerOutput(NarratedOutput):
-    """The frame of the specification plus its requirement items."""
+class SpecificationSubmission(NarratedOutput):
+    """What the requirement engineer hands in about its specification as a whole: the report to
+    the user, the review that follows, the summary, the frame of the specification and the open
+    questions of the analysis that it settles."""
 
     report: Report
     review: SpecificationReview | None = Field(
@@ -213,7 +217,6 @@ class EngineerOutput(NarratedOutput):
     scope: str
     out_of_scope: list[str]
     definitions: list[Definition]
-    requirements: list[NewSpecRequirement]
     resolutions: list[ResolutionDraft] = Field(
         default_factory=list,
         description=(
@@ -222,6 +225,13 @@ class EngineerOutput(NarratedOutput):
         ),
     )
     agent_notes: AgentNotes
+
+
+class EngineerOutput(SpecificationSubmission):
+    """The whole specification in one answer: the submission, and every requirement that the step
+    writes."""
+
+    requirements: list[NewSpecRequirement]
 
 
 class AcceptanceCriterionDraft(OutputModel):  # noqa: D101 - older than the rule
