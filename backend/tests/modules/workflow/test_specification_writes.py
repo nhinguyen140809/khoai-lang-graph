@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import ItemDraft
     from khoailanggraph.modules.workflow.requirements_graph.step.state import ItemRef
-    from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DraftKind
+    from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import DraftKind
     from khoailanggraph.shared.agents.tools import AgentTool
 
 (ADD_REQUIREMENT,) = specification_drafts()

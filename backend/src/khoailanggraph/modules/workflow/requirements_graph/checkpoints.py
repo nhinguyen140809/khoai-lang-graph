@@ -10,15 +10,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.application.ports import ArtifactRef, DecisionRequest
-from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.requirements_graph.decided_review import (
     AnsweredReview,
     update_of_decision,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
-from khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections import (
-    checkpoint_purpose,
-)
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     latest_definition,
 )
@@ -37,13 +33,6 @@ from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.run_context import RunContext
-    from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
-        NodeDefinition,
-    )
-    from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes import (
-        AskedQuestion,
-        CheckpointReview,
-    )
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         CheckpointOutcome,
         REState,
@@ -53,18 +42,6 @@ if TYPE_CHECKING:
         NodeFunction,
     )
     from khoailanggraph.shared.kernel.node_id import NodeId
-
-
-def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[AskedQuestion]:
-    """The questions of an `ask` checkpoint, which the agent chose.
-
-    They are in the brief that an agent wrote for the review that follows (`asks_before`), or, with
-    no review after it, in the brief written for the checkpoint itself."""
-    brief = state.get("review_briefs", {}).get(
-        latest_definition().graph.question_brief_key(spec["id"])
-    )
-    asking: NodeDefinition = {**spec, "agent_questions": True}
-    return review.checkpoint_review(asking, brief)["questions"]
 
 
 def make_checkpoint(
@@ -109,17 +86,7 @@ def make_checkpoint(
             for record in records
         ]
         if node_id in run_config.review_checkpoints:
-            if checkpoint_purpose(spec) is CheckpointPurpose.ASK:
-                questions = _questions_to_ask(spec, state)
-                if not questions:
-                    # Nothing to ask: the run goes on at once, without a pause that has no point.
-                    return {"checkpoint_outcomes": [review.unasked_outcome(node_id)]}
-                asked: CheckpointReview = {
-                    **review.checkpoint_review(spec, None),
-                    "questions": questions,
-                }
-            else:
-                asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
+            asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
             decision = user_decisions(context).decision_on(
                 DecisionRequest(
                     node=node_id,
@@ -152,7 +119,6 @@ def make_checkpoint(
     return node
 
 
-ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, kinds.PERSONA_CATALOG)
 checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, kinds.PERSONA_CATALOG)
 checkpoint_analysis = make_checkpoint(node_ids.CHECKPOINT_ANALYSIS, kinds.REQUIREMENTS_ANALYSIS)
 checkpoint_spec = make_checkpoint(node_ids.CHECKPOINT_SPEC, kinds.REQUIREMENT_SPECIFICATION)

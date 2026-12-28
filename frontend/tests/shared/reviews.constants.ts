@@ -1,3 +1,7 @@
+/** What the chat says above the questions that an agent asks inside its step. */
+export const agentAskPrompt =
+  'A few questions about what only you can decide, so that I can go on. Answer what you can; any of them may be left blank.'
+
 /** The reviews, by the node that asks for them, that a run can be set to stop at. */
 export const reviewNodes = {
   personas: 'checkpoint_personas',

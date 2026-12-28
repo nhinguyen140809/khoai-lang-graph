@@ -35,6 +35,8 @@ class RunParameters(BaseModel):
     planner_max_tool_calls: int = Field(default=6, ge=1, le=20)
     intent_router_max_turns: int = Field(default=3, ge=1, le=10)
     intent_router_max_tool_calls: int = Field(default=6, ge=1, le=20)
+    persona_generator_max_turns: int = Field(default=6, ge=1, le=12)
+    persona_generator_max_tool_calls: int = Field(default=16, ge=1, le=40)
     analyst_max_turns: int = Field(default=12, ge=1, le=30)
     analyst_max_tool_calls: int = Field(default=40, ge=1, le=100)
     requirement_engineer_max_turns: int = Field(default=12, ge=1, le=30)

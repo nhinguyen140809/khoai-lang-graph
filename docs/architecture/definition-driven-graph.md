@@ -72,13 +72,12 @@ Mỗi điều kiện là một hàm thuần `(state, edge) -> bool`, không đ�
 | `option` | Lựa chọn mới nhất của review ở node nguồn bằng `option` của edge | Các nhánh theo `_latest_outcome` trong `route_after_personas`, `route_after_analysis`, `route_after_spec` |
 | `first_run` | `state["first_run"]` đúng: run đầu tiên của project, chưa qua `intent_router` | `state["start_at"]` của các run sau ở version 1 |
 | `routed_to` | `state["routed_target"]` bằng đích của edge | `route_after_intent_router` |
-| `questions_waiting` | Node nguồn còn câu hỏi chờ trong `review_briefs` | `route_after_planner` |
 | `interviews_complete` | `orchestrator.interviews_complete(state)` | `route_after_interviewer` |
 | `analyst_needs_interviews` | `response_analyst_status == "needs_interviews"` | `route_after_analyst` |
 | `validator_failed` | `response_validator_status == "fail"` | `route_after_validator` |
 | `otherwise` | Luôn đúng | Nhánh mặc định của từng hàm |
 
-Các hàm `route_after_ask_*`, `route_after_plan` và `route_after_ask_message` chỉ có một đích, nên trở thành edge không điều kiện.
+Các hàm `route_after_ask_*`, `route_after_plan` và `route_after_ask_message` chỉ có một đích, nên trở thành edge không điều kiện. Sau đó các node `ask_*` đã bỏ, vì agent hỏi bằng tool `ask_user` trong loop của nó; điều kiện `questions_waiting` bỏ theo.
 
 ### 3.3 Luật chọn edge
 
@@ -101,7 +100,7 @@ Bảng edge sau khi thêm hai trường (thứ tự trong file là thứ tự du
 | `analyst` | `rework_elicitation`: `analyst_needs_interviews`; `checkpoint_analysis`: `otherwise` | |
 | `validator` | `requirement_engineer`: `validator_failed`; `__end__`: `otherwise` | |
 | `checkpoint_personas`, `checkpoint_analysis`, `checkpoint_spec` | Mỗi option một edge: `option` | Edge đi theo option `other` tới `intent_router` |
-| Các node còn lại | Một edge, `condition` là `null` | `corpus_builder`, `stakeholder_miner`, `persona_generator`, `persona_agent`, `rework_elicitation`, `requirement_engineer`, `backlog_manager`, `planner`, `ask_*` |
+| Các node còn lại | Một edge, `condition` là `null` | `corpus_builder`, `stakeholder_miner`, `persona_generator`, `persona_agent`, `rework_elicitation`, `requirement_engineer`, `backlog_manager`, `planner` |
 
 ### 3.4 Giới hạn của edge và bộ đếm
 
@@ -203,7 +202,7 @@ Chương 5, mục "Definition of the Workflow as Data" và phần mô tả Step,
 
 Các điểm sau khác với mục 3, theo thứ tự quan trọng của chúng.
 
-1. **`option` là trường của edge, không phải một điều kiện.** Một edge được đi khi `option` của nó là `null` hoặc bằng lựa chọn của người dùng ở node nguồn, và `condition` của nó là `null` hoặc đúng. Nhờ đó edge `checkpoint_personas -> analyst` (option `approve`, condition `interviews_complete`) và `checkpoint_personas -> interviewer` (option `approve`, không condition) cùng tồn tại. Danh mục điều kiện gồm sáu tên: `first_run`, `routed_to`, `questions_waiting`, `interviews_complete`, `analyst_needs_interviews`, `validator_failed`.
+1. **`option` là trường của edge, không phải một điều kiện.** Một edge được đi khi `option` của nó là `null` hoặc bằng lựa chọn của người dùng ở node nguồn, và `condition` của nó là `null` hoặc đúng. Nhờ đó edge `checkpoint_personas -> analyst` (option `approve`, condition `interviews_complete`) và `checkpoint_personas -> interviewer` (option `approve`, không condition) cùng tồn tại. Danh mục điều kiện gồm năm tên: `first_run`, `routed_to`, `interviews_complete`, `analyst_needs_interviews`, `validator_failed`.
 2. **Không có điều kiện `otherwise`.** Edge không có `condition` luôn đúng. Trong các edge cùng node nguồn và cùng option, edge cuối không có `condition` và không có giới hạn kiểu `runs` hoặc `uses`; test `test_the_last_edge_of_each_choice_has_no_condition` kiểm tra điều này.
 3. **Option mặc định.** Khi review chưa có kết quả (review bị bỏ qua và chưa ghi outcome), engine dùng option có `is_default` của node.
 4. **Bốn kind của `limit`:** `runs` (bỏ qua edge khi node nguồn đã chạy đủ số lần của tham số trong run), `uses` (bỏ qua edge khi nó đã được đi đủ số lần), `node` và `user`. Hai kind đầu do engine thực thi; hai kind sau chỉ ghi nhận. Bộ đếm là trường `trail` của `REState`; một state lưu trước khi có `trail` được đọc với `trail` rỗng.

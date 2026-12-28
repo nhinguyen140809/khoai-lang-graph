@@ -11,6 +11,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools import (
     decision_tools,
+    draft_kinds,
     read_tools,
     write_tools,
 )
@@ -56,7 +57,7 @@ class StepTools:
     scope: read_tools.ReadScope | None
     settings: AgentSettings
     writes: write_tools.DocumentWrites | None = None
-    drafts: Sequence[write_tools.DraftKind] = ()
+    drafts: Sequence[draft_kinds.DraftKind] = ()
     submission: type[BaseModel] | None = None
     required_kinds: Sequence[ItemKind] = ()
     asks: decision_tools.UserAsks | None = None
@@ -137,7 +138,7 @@ BUILDERS: dict[str, ToolBuilder] = {
 def tools_of(role_tools: Sequence[RoleTool], step: StepTools) -> list[AgentTool]:
     """The tools that a role names, in its order, each with its description."""
     tools: list[AgentTool] = []
-    drafts = write_tools.drafts_by_tool(step.drafts)
+    drafts = draft_kinds.drafts_by_tool(step.drafts)
     for named in role_tools:
         builder = BUILDERS.get(named.name)
         if builder is None and named.name in drafts:
@@ -149,7 +150,7 @@ def tools_of(role_tools: Sequence[RoleTool], step: StepTools) -> list[AgentTool]
     return tools
 
 
-def _change_add(spec: write_tools.DraftKind) -> ToolBuilder:
+def _change_add(spec: draft_kinds.DraftKind) -> ToolBuilder:
     return lambda step, words: write_tools.change_add(
         spec, step.document_writes(), words, step.settings.write_tools_max_items
     )

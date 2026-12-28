@@ -403,11 +403,11 @@ async def test_the_questions_of_the_agent_and_the_review_are_separate_interrupts
     client: AsyncClient,
 ) -> None:
     thread_id = await open_thread(client)
-    run = (await send_task(client, thread_id, ["ask_personas", "checkpoint_personas"]))["run"]
+    run = (await send_task(client, thread_id, ["persona_generator", "checkpoint_personas"]))["run"]
 
     ask = await pending_interrupt(client, run["id"])
 
-    assert (ask["node"], ask["purpose"]) == ("ask_personas", "ask")
+    assert (ask["node"], ask["purpose"]) == ("persona_generator", "ask")
     assert ask["review_artifacts"] == []
     (question,) = ask["questions"]
     assert question["source"] == "agent"
@@ -556,7 +556,7 @@ async def test_the_answers_to_the_questions_of_the_agent_are_checked_and_continu
     client: AsyncClient,
 ) -> None:
     thread_id = await open_thread(client)
-    run = (await send_task(client, thread_id, ["ask_personas"]))["run"]
+    run = (await send_task(client, thread_id, ["persona_generator"]))["run"]
     interrupt = await pending_interrupt(client, run["id"])
 
     refused = await resume_run(
@@ -575,7 +575,7 @@ async def test_the_answers_to_the_questions_of_the_agent_are_checked_and_continu
     assert refused.status_code == 422
     assert accepted.status_code == 202
     interrupts = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
-    ask = next(item for item in interrupts if item["node"] == "ask_personas")
+    ask = next(item for item in interrupts if item["node"] == "persona_generator")
     assert ask["decision"]["answers"]["focus"]["choice_keys"] == ["mentors"]
 
 
@@ -585,7 +585,7 @@ async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
     """A client reads every field of an answer; the run could not be loaded when an answer had
     been stored as it was sent. An answer stored that way before is returned whole as well."""
     thread_id = await open_thread(client)
-    run = (await send_task(client, thread_id, ["ask_personas"]))["run"]
+    run = (await send_task(client, thread_id, ["persona_generator"]))["run"]
     interrupt = await pending_interrupt(client, run["id"])
 
     accepted = await resume_run(
@@ -595,7 +595,7 @@ async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
     assert accepted.status_code == 202
     whole = {"focus": {"choice_keys": ["mentors"], "text": None, "number": None}}
     interrupts = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
-    ask = next(item for item in interrupts if item["node"] == "ask_personas")
+    ask = next(item for item in interrupts if item["node"] == "persona_generator")
     assert ask["decision"]["answers"] == whole
 
     async with container_of(app).session_factory()() as session:
@@ -607,26 +607,27 @@ async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
         stored.answers_json = b'{"focus": {"choice_keys": ["mentors"]}}'
         await session.commit()
     interrupts = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
-    ask = next(item for item in interrupts if item["node"] == "ask_personas")
+    ask = next(item for item in interrupts if item["node"] == "persona_generator")
     assert ask["decision"]["answers"] == whole
 
 
-async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_answers(
+async def test_the_persona_generator_asks_inside_its_loop_and_writes_from_the_answer(
     client: AsyncClient,
 ) -> None:
-    seen_by_the_generator: list[str] = []
+    asked_by_the_generator: list[str] = []
 
     class RecordingData(DemoData):
         @staticmethod
-        def GeneratorOutputV2(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
-            seen_by_the_generator.append(user)
-            return dict(DemoData.GeneratorOutputV2(system, user, call_number))
+        def PersonaQuestions(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            asked_by_the_generator.append(user)
+            return dict(DemoData.PersonaQuestions(system, user, call_number))
 
     thread_id = await open_thread(client)
     with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
-        run = (await send_task(client, thread_id, ["ask_personas", "checkpoint_personas"]))["run"]
+        run = (await send_task(client, thread_id, ["persona_generator", "checkpoint_personas"]))[
+            "run"
+        ]
         ask = await pending_interrupt(client, run["id"])
-        written_before_the_answers = list(seen_by_the_generator)
         answered = await resume_run(
             client,
             run["id"],
@@ -635,21 +636,15 @@ async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_a
         )
         review = await pending_interrupt(client, run["id"])
 
-    assert ask["node"] == "ask_personas"
-    assert written_before_the_answers == [], "no persona is written before the answers"
+    assert ask["node"] == "persona_generator"
     assert answered.status_code == 202
     assert review["node"] == "checkpoint_personas"
-    (written,) = seen_by_the_generator
-    assert "Whom should the interviews focus on? The mentors" in written
+    # The turns before the question come back from the record: the model is asked them once.
+    assert len(asked_by_the_generator) == 1
     steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
     walked = [step["node"] for step in steps["items"]]
-    start = walked.index("persona_generator")
-    assert walked[start : start + 4] == [
-        "persona_generator",
-        "ask_personas",
-        "persona_generator",
-        "checkpoint_personas",
-    ]
+    assert walked.count("persona_generator") == 1, "the step that asked goes on after the answer"
+    assert walked[walked.index("persona_generator") + 1] == "checkpoint_personas"
 
 
 async def test_the_engineer_asks_inside_its_loop_and_writes_from_the_answer(

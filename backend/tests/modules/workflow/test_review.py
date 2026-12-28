@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.modules.workflow import NodeId, QuestionSource
-from khoailanggraph.modules.workflow.requirements_graph import checkpoints
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
@@ -22,6 +21,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
 )
 from khoailanggraph.modules.workflow.requirements_graph.routing.next_node import next_node
 from khoailanggraph.modules.workflow.requirements_graph.step.review import (
+    agent_question,
     checkpoint_review,
     describe_answers,
 )
@@ -238,33 +238,30 @@ def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> Non
     assert other["requires_feedback"] is True
 
 
-def test_the_questions_before_a_review_are_choices_with_the_assumption_of_the_agent() -> None:
-    ask = wf.latest_definition().graph.nodes()[NodeId("ask_personas")]
-    # The brief as the persona generator leaves it for the review of the personas.
-    brief: ReviewBrief = {
-        "questions": [
-            {
-                "key": "login",
-                "kind": "single_select",
-                "prompt": "How do students sign in?",
-                "choices": [
-                    {
-                        "key": "campus",
-                        "label": "With their campus account",
-                        "description": "No new password to keep; the campus login does it all.",
-                    },
-                    {"key": "own", "label": "With an account of this app"},
-                ],
-                "default_choice_keys": ["campus"],
-            },
-            {"key": "notes", "kind": "free_text", "prompt": "Anything else to know?"},
-        ]
-    }
-    state = {"review_briefs": {"checkpoint_personas": brief}}
+def test_the_questions_of_an_agent_are_choices_with_its_assumption() -> None:
+    written = [
+        {
+            "key": "login",
+            "kind": "single_select",
+            "prompt": "How do students sign in?",
+            "choices": [
+                {
+                    "key": "campus",
+                    "label": "With their campus account",
+                    "description": "No new password to keep; the campus login does it all.",
+                },
+                {"key": "own", "label": "With an account of this app"},
+            ],
+            "default_choice_keys": ["campus"],
+        },
+        {"key": "notes", "kind": "free_text", "prompt": "Anything else to know?"},
+    ]
 
-    questions = checkpoints._questions_to_ask(ask, state)  # type: ignore[arg-type]  # noqa: SLF001 - older than the rule
+    questions = [agent_question(question, set()) for question in written]
 
-    login = questions[0]
+    login, notes = questions
+    assert login is not None
+    assert notes is not None
     assert login["type"] == "single_select"
     default = login["default_answer"]
     assert default is not None
@@ -273,70 +270,36 @@ def test_the_questions_before_a_review_are_choices_with_the_assumption_of_the_ag
     assert login["choices"][-1]["requires_text"] is True
     assert login["choices"][0]["description"].startswith("No new password")
     assert "description" not in login["choices"][1], "a choice without words has none"
-    assert questions[1]["type"] == "free_text"
-
-
-def test_an_ask_without_a_brief_has_no_question() -> None:
-    ask = wf.latest_definition().graph.nodes()[NodeId("ask_personas")]
-    assert checkpoints._questions_to_ask(ask, {}) == []  # type: ignore[typeddict-item]  # noqa: SLF001 - older than the rule
+    assert notes["type"] == "free_text"
 
 
 def _outcome(node: NodeId, feedback: str, *, automatic: bool = False) -> CheckpointOutcome:
     return CheckpointOutcome(node=node, option="", feedback=feedback, automatic=automatic)
 
 
-def test_what_the_user_answered_to_the_questions_before_a_review_is_read_after_it() -> None:
-    state = {
-        "checkpoint_outcomes": [
-            _outcome(node_ids.ASK_PERSONAS, "- Who books the rooms? Students"),
-            _outcome(node_ids.CHECKPOINT_PERSONAS, "Add a librarian."),
-            # The agent asked again after a rework, and the user said the same.
-            _outcome(node_ids.ASK_PERSONAS, "- Who books the rooms? Students"),
-            _outcome(node_ids.ASK_PERSONAS, "- How many steps on a phone? Five steps"),
-        ]
-    }
+def test_without_a_ledger_the_decisions_are_the_answer_at_the_latest_review() -> None:
+    outcomes = [
+        _outcome(node_ids.CHECKPOINT_PERSONAS, "Add a librarian."),
+        _outcome(node_ids.CHECKPOINT_ANALYSIS, "Keep the rooms."),
+        _outcome(node_ids.CHECKPOINT_PERSONAS, "Add a librarian and a porter."),
+    ]
 
-    decided = TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(
-        node_ids.CHECKPOINT_PERSONAS
-    )
+    decided = TaskBrief(outcomes=outcomes).decisions(node_ids.CHECKPOINT_PERSONAS)
 
-    assert decided.splitlines().count("- Who books the rooms? Students") == 1
-    assert "- How many steps on a phone? Five steps" in decided
-    assert "Add a librarian." in decided
+    assert decided == "Add a librarian and a porter."
 
 
-def test_questions_that_were_not_answered_are_not_read_as_decisions() -> None:
-    state = {
-        "checkpoint_outcomes": [
-            _outcome(node_ids.ASK_PERSONAS, "- A default nobody chose? Students", automatic=True),
-            _outcome(node_ids.CHECKPOINT_ANALYSIS, "- Another review's question? Keep them"),
-        ]
-    }
+def test_a_review_that_answered_itself_is_not_read_as_a_decision() -> None:
+    outcomes = [_outcome(node_ids.CHECKPOINT_PERSONAS, "A default nobody chose", automatic=True)]
 
-    assert (
-        TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(node_ids.CHECKPOINT_PERSONAS)
-        == ""
-    )
-
-
-def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
-    def state(briefs: dict[str, Any]) -> Any:
-        return {"status": "ok", "review_briefs": briefs}
-
-    waiting = {"checkpoint_personas": {"questions": [{"key": "groups"}]}}
-    written = {"checkpoint_personas": {"prompt": "I wrote six interviewees."}}
-    version = wf.latest_definition().version
-
-    assert next_node(node_ids.PERSONA_GENERATOR, state(waiting), version) == "ask_personas"
-    assert next_node(node_ids.PERSONA_GENERATOR, state(written), version) == "checkpoint_personas"
-    assert next_node(node_ids.PERSONA_GENERATOR, state({}), version) == "checkpoint_personas"
-    assert next_node(node_ids.ASK_PERSONAS, state(waiting), version) == "persona_generator"
+    assert TaskBrief(outcomes=outcomes).decisions(node_ids.CHECKPOINT_PERSONAS) == ""
 
 
 def test_the_agents_that_ask_in_their_loop_go_on_to_their_review() -> None:
     version = wf.latest_definition().version
     asked: Any = {"status": "ok", "review_briefs": {}}
 
+    assert next_node(node_ids.PERSONA_GENERATOR, asked, version) == "checkpoint_personas"
     assert next_node(node_ids.ANALYST, asked, version) == "checkpoint_analysis"
     assert next_node(node_ids.REQUIREMENT_ENGINEER, asked, version) == "checkpoint_spec"
 

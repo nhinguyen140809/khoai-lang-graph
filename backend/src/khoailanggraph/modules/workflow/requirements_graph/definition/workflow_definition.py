@@ -20,9 +20,8 @@ version 1 has. `definition.v1.json` stays committed, as the version a run of
 version 1 used.
 
 Version 2 puts every agent role on a prompt that names the topics of the common settings it reads,
-instead of the whole common settings. The persona generator asks before it writes, at
-`ask_personas`; the planner and the requirement engineer ask inside their loops with the tool
-`ask_user`.
+instead of the whole common settings. The agents that ask the user do so inside their loops, with
+the tool `ask_user`.
 
 A version is read through `WorkflowDefinition`, never as raw JSON: `latest_definition()` is the
 version a new run uses, `definition_at(version)` the one a past run used. It keys the raw lists of

@@ -103,6 +103,8 @@ Lý do còn đúng là thứ tự ghi: `ToolNode` chạy các tool call của m�
 
 **Đề xuất.** Giữ task hỏi riêng; đo trong eval tỷ lệ lần gọi hỏi trả về rỗng. Nếu tỷ lệ này cao và chi phí đáng kể, thử phương án một lần gọi trên cùng bộ task. Khi role chuyển sang loop, `ask_user` thay cả hai.
 
+**Trạng thái.** Đã làm theo hướng cuối: planner, intent router, persona generator và requirement engineer đều chạy loop và hỏi bằng `ask_user`; task hỏi riêng và node `ask_*` đã bỏ. Một loop không hỏi thì không tốn lần gọi thêm nào, nên vấn đề của mục này không còn.
+
 ### 3.5 Store của trace (A6)
 
 **Thiết kế lúc review.** [05](05-tracing-design.md) mục 2.2 so ba phương án store (LangSmith, Langfuse, bảng riêng); MLflow chỉ được xét làm viewer.
