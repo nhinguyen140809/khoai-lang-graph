@@ -34,6 +34,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings 
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import (
     ReadingStep,
 )
+from khoailanggraph.shared.agents.chat_messages import ChatMessage
 from khoailanggraph.shared.agents.closed_fields import ClosedField
 from khoailanggraph.shared.agents.context import ContextBuilder, Stability
 from khoailanggraph.shared.agents.model_client import ModelClient
@@ -119,13 +120,24 @@ def ask_model[T: BaseModel](  # noqa: PLR0913 - the definition is a keyword of t
     names, and ask the client for a checked answer. The limits of the questions come from the
     definition, so that the prompt, the output model and the check say the same numbers.
     `definition` is the one of the run; a call outside a run reads the latest."""
-    definition = definition or latest_definition()
+    messages = prompt_messages(role, client, prompt_values, definition or latest_definition())
+    return StructuredOutputAgent(client, schema, closed_fields).hand_in(messages)
+
+
+def prompt_messages(
+    role: AgentRole,
+    client: ModelClient,
+    prompt_values: Mapping[str, str],
+    definition: WorkflowDefinition,
+) -> list[ChatMessage]:
+    """The messages of the prompt of the role in `definition`, with what the role reads by the
+    recipe of the way it runs, and the limits of the questions of the definition."""
     entry = definition.roles.agent_roles().get(role)
     if entry is None:
         msg = f"role '{role}' has no agent_roles entry in the workflow definition"
         raise ValueError(msg)
     prompt = prompt_loader.load_cached(GRAPH_PACKAGE, role, int(entry["prompt_version"]))
-    recipe = recipe_of(role)
+    recipe = recipe_of(role, definition.roles.execution_of(role).mode)
     rules = {
         key: str(value)
         for key, value in definition.graph.question_rules().items()
@@ -134,7 +146,4 @@ def ask_model[T: BaseModel](  # noqa: PLR0913 - the definition is a keyword of t
     sections = recipe.sections_of({**rules, **prompt_values})
     built = ContextBuilder(client.token_estimator).build(sections, role)
     built.check_order(prompt.system + prompt.user)
-    messages = prompt_loader.assemble_prompt(
-        prompt, built.texts, built.last_section_of(Stability.SLOW)
-    )
-    return StructuredOutputAgent(client, schema, closed_fields).hand_in(messages)
+    return prompt_loader.assemble_prompt(prompt, built.texts, built.last_section_of(Stability.SLOW))

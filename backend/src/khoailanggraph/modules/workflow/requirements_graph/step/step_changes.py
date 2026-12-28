@@ -16,7 +16,10 @@ from khoailanggraph.shared.kernel.aggregate_ids import (
 )
 
 if TYPE_CHECKING:
+    from contextlib import AbstractContextManager
+
     from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_sets.change_summary import ChangeSummary
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
     from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import (
@@ -36,6 +39,14 @@ class StepChanges:
     def __init__(self, changes: ChangeSet, access: EntryAccess = ANY_KIND) -> None:
         self._changes = changes
         self._access = access
+
+    def all_or_nothing(self) -> AbstractContextManager[None]:
+        """Changes that make sense only together: when one fails, none of them stays."""
+        return self._changes.all_or_nothing()
+
+    def summary(self) -> ChangeSummary:
+        """What the changes of the step do to the items so far, by key."""
+        return self._changes.summary()
 
     # - artifacts -
     def create_artifact(  # noqa: PLR0913 - the fields of an artifact

@@ -72,7 +72,7 @@ def kind_of(known: Known, reference: LinkRef | MessageLink) -> str | None:
     return None if item is None else item["kind"]
 
 
-def _quotes_of(reference: LinkRef | MessageLink) -> tuple[str | None, str | None]:
+def quotes_of(reference: LinkRef | MessageLink) -> tuple[str | None, str | None]:
     """The words a link is about, on the source and on the target; none for a bare key."""
     if isinstance(reference, str):
         return None, None
@@ -178,7 +178,7 @@ def link_each(
                 key=key,
             )
             continue
-        source_quote, target_quote = _quotes_of(reference)
+        source_quote, target_quote = quotes_of(reference)
         add_link(
             step,
             source_id=source_id,

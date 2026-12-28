@@ -1,0 +1,3 @@
+<!-- The description of the tool that writes conflicts with their links. -->
+
+Write conflicts between requirements or stakeholders, up to {{ max_items }} in one call, each with the requirements in `concerns`, the personas in `involves` and, once an answer settles it, that answer in `resolved_by`. To change only the status of a conflict, write it again with its key as the `ref`. `ref` and `supersedes` work as in change_add_raw_requirement. Each item is written with its links, or not at all: the result names the items written and the error names each item that was refused, so send only those again.

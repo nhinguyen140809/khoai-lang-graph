@@ -17,7 +17,10 @@ from khoailanggraph.modules.workflow.application.ports import (
 from khoailanggraph.modules.workflow.domain.role_execution import RoleTool
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
 from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import (
+    ENTRIES_OVERVIEW,
     ENTRIES_READ,
+    TRANSCRIPT_READ,
+    TRANSCRIPT_SEARCH,
     ReadScope,
     entries_overview,
     entries_read,
@@ -25,7 +28,6 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import 
     transcript_search,
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import (
-    BUILDERS,
     StepTools,
     UnknownToolError,
     tools_of,
@@ -191,7 +193,8 @@ def test_a_search_that_finds_nothing_says_so() -> None:
 
 def test_the_tools_that_a_role_names_come_in_its_order_with_their_descriptions() -> None:
     settings = get_settings().agents
-    named = [RoleTool(name) for name in reversed(BUILDERS)]
+    readers = (ENTRIES_OVERVIEW, ENTRIES_READ, TRANSCRIPT_READ, TRANSCRIPT_SEARCH)
+    named = [RoleTool(name) for name in reversed(readers)]
 
     tools = tools_of(named, StepTools(_scope(), settings))
 

@@ -16,6 +16,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles
 from khoailanggraph.shared.agents.context import Recipe, SectionRule, Stability
 from khoailanggraph.shared.kernel.agent_role import AgentRole
@@ -147,9 +148,23 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
 )
 
 
-def recipe_of(role: AgentRole) -> Recipe:
-    """The recipe of a role; `ValueError` for a role that has none."""
-    recipe = RECIPES.get(role)
+# A role that works with tools reads what it needs through them, so its prompt holds less: the
+# analyst reads the interviews with its tools, and the analysis as a list of keys and titles.
+TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
+    {
+        agent_roles.ANALYST: _recipe(
+            agent_roles.ANALYST,
+            _CHOICES,
+            ("topics", "personas"),
+            ("current_analysis", "directive"),
+        ),
+    }
+)
+
+
+def recipe_of(role: AgentRole, mode: ExecutionMode = ExecutionMode.STRUCTURED_OUTPUT) -> Recipe:
+    """The recipe of a role that runs in `mode`; `ValueError` for a role that has none."""
+    recipe = (TOOL_LOOP_RECIPES if mode is ExecutionMode.TOOL_LOOP else RECIPES).get(role)
     if recipe is None:
         msg = f"the role '{role}' has no context recipe"
         raise ValueError(msg)

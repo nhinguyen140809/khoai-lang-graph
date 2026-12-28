@@ -22,11 +22,12 @@ CHARS_PER_TOKEN = 4
 
 class FakeModelClient(ModelClient):
     """A model that answers each turn with the next of the given messages, raises a given error,
-    and keeps what it read in each turn."""
+    and keeps what it read in each turn: the messages, and the names of the tools it was given."""
 
     def __init__(self, *replies: AssistantMessage | Exception) -> None:
         self.replies = list(replies)
         self.read: list[list[ChatMessage]] = []
+        self.tools_read: list[list[str]] = []
 
     @property
     def model_id(self) -> ModelId:
@@ -48,6 +49,7 @@ class FakeModelClient(ModelClient):
         reasoning: ReasoningMode = ReasoningMode.DEFAULT,
     ) -> AssistantMessage:
         self.read.append(list(messages))
+        self.tools_read.append([tool.__name__ for tool in tools])
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply

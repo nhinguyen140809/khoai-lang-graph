@@ -302,6 +302,13 @@ Analyze the interviews above and return the requirements analysis in the output 
           "title": "Ref",
           "type": "string"
         },
+        "supersedes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supersedes",
+          "type": "array"
+        },
         "title": {
           "description": "A short name of at most 60 characters that tells the point of the item at a glance.",
           "title": "Title",
@@ -381,13 +388,6 @@ Analyze the interviews above and return the requirements analysis in the output 
             }
           ],
           "title": "Resolved By"
-        },
-        "supersedes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Supersedes",
-          "type": "array"
         }
       },
       "required": [
@@ -412,6 +412,13 @@ Analyze the interviews above and return the requirements analysis in the output 
         "ref": {
           "title": "Ref",
           "type": "string"
+        },
+        "supersedes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supersedes",
+          "type": "array"
         },
         "title": {
           "description": "A short name of at most 60 characters that tells the point of the item at a glance.",
@@ -472,13 +479,6 @@ Analyze the interviews above and return the requirements analysis in the output 
           },
           "title": "Involves",
           "type": "array"
-        },
-        "supersedes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Supersedes",
-          "type": "array"
         }
       },
       "required": [
@@ -500,6 +500,13 @@ Analyze the interviews above and return the requirements analysis in the output 
         "ref": {
           "title": "Ref",
           "type": "string"
+        },
+        "supersedes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supersedes",
+          "type": "array"
         },
         "title": {
           "description": "A short name of at most 60 characters that tells the point of the item at a glance.",
@@ -546,13 +553,6 @@ Analyze the interviews above and return the requirements analysis in the output 
           },
           "title": "Concerns",
           "type": "array"
-        },
-        "supersedes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Supersedes",
-          "type": "array"
         }
       },
       "required": [
@@ -585,6 +585,13 @@ Analyze the interviews above and return the requirements analysis in the output 
         "ref": {
           "title": "Ref",
           "type": "string"
+        },
+        "supersedes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supersedes",
+          "type": "array"
         },
         "title": {
           "description": "A short name of at most 60 characters that tells the point of the item at a glance.",
@@ -676,13 +683,6 @@ Analyze the interviews above and return the requirements analysis in the output 
             }
           ],
           "title": "Resolved By"
-        },
-        "supersedes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Supersedes",
-          "type": "array"
         }
       },
       "required": [
@@ -810,6 +810,13 @@ Analyze the interviews above and return the requirements analysis in the output 
           "title": "Ref",
           "type": "string"
         },
+        "supersedes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supersedes",
+          "type": "array"
+        },
         "title": {
           "description": "A short name of at most 60 characters that tells the point of the item at a glance.",
           "title": "Title",
@@ -843,13 +850,6 @@ Analyze the interviews above and return the requirements analysis in the output 
             "type": "string"
           },
           "title": "Involves",
-          "type": "array"
-        },
-        "supersedes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Supersedes",
           "type": "array"
         }
       },
@@ -900,6 +900,13 @@ Analyze the interviews above and return the requirements analysis in the output 
           "title": "Ref",
           "type": "string"
         },
+        "supersedes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Supersedes",
+          "type": "array"
+        },
         "title": {
           "description": "A short name of at most 60 characters that tells the point of the item at a glance.",
           "title": "Title",
@@ -930,13 +937,6 @@ Analyze the interviews above and return the requirements analysis in the output 
           },
           "minItems": 1,
           "title": "Evidenced By",
-          "type": "array"
-        },
-        "supersedes": {
-          "items": {
-            "type": "string"
-          },
-          "title": "Supersedes",
           "type": "array"
         }
       },
@@ -1160,6 +1160,7 @@ Analyze the interviews above and return the requirements analysis in the output 
     }
   },
   "additionalProperties": false,
+  "description": "The whole analysis in one answer: the submission, and every item that the step writes.",
   "properties": {
     "notes": {
       "description": "One to five short notes to the user, in the order you write them, each with a `kind` and a `text`. Begin with a `doing` note, in the present tense, that says what you are doing now or are about to do, such as \"I am comparing what the students and the librarians say about booking.\" Add a `finding` for something the user may care about, such as a conflict, a gap or a surprise; a `finding` says one thing, so two findings are two notes. Keep every note to one short sentence of at most 100 characters that names two or three concrete things at most; never list everything you looked at, and do not join two points with \"but\" or \"and\". A good `finding`: \"The idea does not say how a group of eight is recognised.\" When there is more to say, write another note instead of a longer one: the notes arrive one after another, so several short ones read better than one long one. Write in the output language, in plain words, as you would explain it to a colleague who does not build software. Name things by what they say, never by their keys, ids or field names, and never mention JSON, prompts or tools. Do not repeat the report: notes tell what you are doing and what you notice on the way, the report tells what the work ended with. You may use Markdown for **bold** and *italic* only. Always write the `doing` note; add a `finding` only when you have one, and never pad.",
@@ -1200,6 +1201,20 @@ Analyze the interviews above and return the requirements analysis in the output 
       "default": null,
       "description": "One or two sentences, in the output language, about what the document says, for the top of it: the content, not what you did. Null when there is nothing to sum up.",
       "title": "Summary"
+    },
+    "key_findings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Key Findings",
+      "type": "array"
+    },
+    "open_questions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Open Questions",
+      "type": "array"
     },
     "raw_requirements": {
       "items": {
@@ -1242,33 +1257,19 @@ Analyze the interviews above and return the requirements analysis in the output 
       },
       "title": "Conflicts",
       "type": "array"
-    },
-    "key_findings": {
-      "items": {
-        "type": "string"
-      },
-      "title": "Key Findings",
-      "type": "array"
-    },
-    "open_questions": {
-      "items": {
-        "type": "string"
-      },
-      "title": "Open Questions",
-      "type": "array"
     }
   },
   "required": [
     "notes",
     "report",
+    "key_findings",
+    "open_questions",
     "raw_requirements",
     "analyzed_requirements",
     "latent_needs",
     "assumptions",
     "ambiguity_issues",
-    "conflicts",
-    "key_findings",
-    "open_questions"
+    "conflicts"
   ],
   "title": "AnalystOutput",
   "type": "object"
