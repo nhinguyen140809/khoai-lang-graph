@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from langchain_core.messages import AIMessage
 from openai import LengthFinishReasonError
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
@@ -53,6 +54,10 @@ class ScriptedModel:
 
     def with_structured_output(self, schema: type[BaseModel]) -> ScriptedModel:
         self.schema = schema
+        return self
+
+    def bind_tools(self, tools: list[type[BaseModel]], **options: object) -> ScriptedModel:
+        del tools, options
         return self
 
     def invoke(self, messages: list[Any], config: object = None) -> object:
@@ -108,6 +113,15 @@ def test_a_lost_connection_is_tried_again_without_blaming_the_model() -> None:
     _client(model).structured(ASKED, Sorted, BINS)
 
     assert model.calls[1][1] == SENT
+
+
+def test_a_turn_of_a_loop_that_lost_its_connection_is_made_again() -> None:
+    model = ScriptedModel(ConnectionError("reset"), AIMessage(content="Sorted."))
+
+    reply = _client(model).turn(ASKED, [Sorted])
+
+    assert reply.text == "Sorted."
+    assert [sent for _, sent in model.calls] == [SENT, SENT]
 
 
 def test_an_output_cut_at_the_length_limit_is_asked_for_shorter() -> None:
