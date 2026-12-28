@@ -240,8 +240,9 @@ class AcceptanceCriterionDraft(OutputModel):  # noqa: D101 - older than the rule
     then: str
 
 
-class NewBacklogItem(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class NewBacklogItem(ItemDraft):
+    """A draft of an epic or a user story of the backlog, with the requirements it implements."""
+
     item_type: BacklogItemType
     title: str
     as_a: str | None
@@ -252,11 +253,11 @@ class NewBacklogItem(OutputModel):  # noqa: D101 - older than the rule
     story_points: int | None
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class BacklogOutput(NarratedOutput):
-    """The frame of the backlog plus its items, in backlog order."""
+class BacklogSubmission(NarratedOutput):
+    """What the backlog manager hands in about the backlog as a whole: the report to the user, the
+    summary and the frame of the backlog."""
 
     report: Report
     summary: Summary
@@ -269,5 +270,10 @@ class BacklogOutput(NarratedOutput):
             "change is reviewed. It is apart from the acceptance criteria of one item."
         )
     )
-    items: list[NewBacklogItem]
     agent_notes: AgentNotes
+
+
+class BacklogOutput(BacklogSubmission):
+    """The whole backlog in one answer: the submission, and its items in backlog order."""
+
+    items: list[NewBacklogItem]

@@ -1720,7 +1720,7 @@ def _backlog(system: str, user: str, call_number: int) -> dict[str, Any]:
                 ],
                 "should",
                 3,
-                ["REQ-004"],
+                ["REQ-006"],
                 [],
             ),
         ]

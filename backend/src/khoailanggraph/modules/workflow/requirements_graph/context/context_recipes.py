@@ -165,6 +165,12 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
             ("analysis", "open_questions"),
             ("current_specification", "directive", "task"),
         ),
+        agent_roles.BACKLOG_MANAGER: _recipe(
+            agent_roles.BACKLOG_MANAGER,
+            _LANGUAGE,
+            ("specification",),
+            ("current_backlog", "directive", "task"),
+        ),
     }
 )
 
