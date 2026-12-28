@@ -153,11 +153,16 @@ def test_a_topic_that_fits_none_of_the_plan_is_left_out() -> None:
 
 
 def test_a_value_the_agent_never_settles_stops_the_run_and_says_which() -> None:
-    final, _ = _run(_Careless({"stakeholder_type": "Student"}))
+    model = _Careless({"stakeholder_type": "Student"})
 
+    final, _ = _run(model)
+
+    # The corpus builder is told which value to choose again; it keeps no page without one, so
+    # the step ends without its work.
     assert final["status"] == "failed"
     assert final["error"]["code"] == "output_invalid"
-    assert "sources[0].source_type" in final["error"]["message"]
+    assert final["error"]["message"].startswith("corpus_builder_node: ")
+    assert any("`items[0].source_type`" in request for request in model.asked)
 
 
 class _KindForStage(DemoData):

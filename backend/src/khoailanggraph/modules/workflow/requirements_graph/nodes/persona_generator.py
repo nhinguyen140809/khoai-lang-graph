@@ -5,7 +5,7 @@ import json
 from collections.abc import Mapping, Sequence
 
 from khoailanggraph.modules.artifacts.domain.content.faces import catalog_view_lines
-from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
@@ -14,8 +14,8 @@ from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views imp
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
-    definition_of_run,
-    latest_definition,
+    WorkflowDefinition,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.stored_plan import (
     StoredPlan,
@@ -104,7 +104,8 @@ def persona_generator_node(
     grounds = PersonaGrounds(
         {record["key"]: record for record in observation_records},
         persona_aspect_list(
-            None if plan_record is None else stored_plan_of(plan_record["content"])
+            None if plan_record is None else stored_plan_of(plan_record["content"]),
+            run_definition_of(context),
         ),
         stakeholder_types,
         of_kind(live_items(step.entries, catalog_record), kinds.PERSONA),
@@ -121,7 +122,7 @@ def persona_generator_node(
         "faces": "\n".join(catalog_view_lines()),
         "target_personas_num": str(step.run_config.parameters.target_personas_num),
     }
-    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    run_definition = run_definition_of(context)
     if works_with_tools(run_definition, roles.PERSONA_GENERATOR):
         # The observations are read with the tools, a page at a time, so that the prompt does not
         # grow with the research of the project.
@@ -222,12 +223,15 @@ PERSONAS_REVISE_TASK = load_text(GRAPH_PACKAGE, "_personas_revise", 1)
 PERSONAS_WRITE_WITH_TOOLS_TASK = load_text(GRAPH_PACKAGE, "_personas_write_with_tools", 1)
 
 
-def persona_aspect_list(plan: StoredPlan | None) -> list[dict[str, str]]:
-    """The aspects every persona is scored on: the ones the system defines (the first tier), then
-    the ones that the plan proposes for the project (the second tier), without a repeated key."""
+def persona_aspect_list(
+    plan: StoredPlan | None, definition: WorkflowDefinition
+) -> list[dict[str, str]]:
+    """The aspects every persona is scored on: the ones that `definition` defines (the first
+    tier), then the ones that the plan proposes for the project (the second tier), without a
+    repeated key."""
     aspects = [
         {**{name: str(value) for name, value in aspect.items()}, "tier": "system"}
-        for aspect in latest_definition().documents.persona_aspects()
+        for aspect in definition.documents.persona_aspects()
     ]
     taken = {entry["key"] for entry in aspects}
     for entry in [] if plan is None else plan.get("persona_aspects", []):

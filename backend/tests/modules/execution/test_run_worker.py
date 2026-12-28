@@ -171,6 +171,8 @@ def _work_until_commit(app: FastAPI, number: int, script: DemoCalls) -> bool:
         except _Stop:
             _number_again_from(app, keys)
             script.counts = calls
+            # A new worker holds nothing of the turns that the lost one still meant to send.
+            script.loop_turns = []
             return True
     return False
 

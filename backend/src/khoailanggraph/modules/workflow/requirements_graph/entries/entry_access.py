@@ -9,14 +9,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    latest_definition,
-)
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Collection
+
+    from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+        WorkflowDefinition,
+    )
 
 
 class KindNotDeclaredError(Exception):
@@ -48,26 +49,26 @@ class EntryAccess:
 ANY_KIND = EntryAccess(NodeId("any"))
 
 
-def access_of(node_id: NodeId) -> EntryAccess:
-    """The kinds that the step of a node may read and write, as the definition gives them."""
-    node = latest_definition().graph.nodes()[node_id]
-    role = node.get("agent_role")
+def access_of(node_id: NodeId, definition: WorkflowDefinition) -> EntryAccess:
+    """The kinds that the step of a node may read and write, as `definition` gives them."""
+    node = definition.graph.nodes()[node_id]
+    role = definition.graph.role_of(node_id)
     if role is not None:
-        spec = latest_definition().roles.agent_roles()[role]
+        spec = definition.roles.agent_roles()[role]
         return EntryAccess(node_id, _kinds(spec.get("reads")), _kinds(spec.get("writes")))
-    if node_id in latest_definition().graph.checkpoint_nodes():
+    if node_id in definition.graph.checkpoint_nodes():
         shown = _kinds(node.get("review_artifact_kinds", []))
         return EntryAccess(node_id, shown, shown)
     return EntryAccess(node_id)
 
 
-def writers_of(kinds: Collection[ArtifactKind]) -> list[NodeId]:
-    """The agent nodes whose step writes one of `kinds`, in the order of the definition."""
+def writers_of(kinds: Collection[ArtifactKind], definition: WorkflowDefinition) -> list[NodeId]:
+    """The agent nodes whose step writes one of `kinds`, in the order of `definition`."""
     return [
         NodeId(node_id)
-        for node_id in latest_definition().graph.nodes()
-        if (writes := access_of(NodeId(node_id)).writes) is not None
-        and node_id not in latest_definition().graph.checkpoint_nodes()
+        for node_id in definition.graph.nodes()
+        if (writes := access_of(NodeId(node_id), definition).writes) is not None
+        and node_id not in definition.graph.checkpoint_nodes()
         and writes & set(kinds)
     ]
 

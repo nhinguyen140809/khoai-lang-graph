@@ -11,7 +11,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     DirectiveSink,
     UserDecisions,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.application.step_agents import StructuredOutputAgent
 from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
 from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes import (
@@ -29,8 +29,8 @@ from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_polic
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
     WorkflowDefinition,
-    definition_of_run,
     latest_definition,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     AgentNoteOutput,
@@ -127,7 +127,7 @@ def invoke[T: BaseModel](
 ) -> T:
     """Ask the model of the role in this run for a checked answer; its calls count for the run, and
     its prompt is the one that the definition of the run names."""
-    definition = definition_of_run(context.element(WorkflowVersion).number)
+    definition = run_definition_of(context)
     return ask_model(
         role, context.client_of(role), schema, prompt_values, closed_fields, definition=definition
     )

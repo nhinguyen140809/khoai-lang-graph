@@ -4,6 +4,7 @@ each answer gave, and closes the interview."""
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import structlog
 
@@ -33,6 +34,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
     kinds,
     node_ids,
     value_lists,
+)
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.interview_coverage import (
     DataCoverage,
@@ -80,8 +84,16 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
+    AskingLoop,
+    hand_in_after_asking,
+    works_with_tools,
+)
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.errors import ErrorCode
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.agents.context import SectionText
 
 logger = structlog.get_logger(__name__)
 
@@ -140,34 +152,36 @@ def _ask_interviewer(
     plan = read_stored_plan(step)
     plan_lines = "(no plan)" if plan is None else plan_lines_of(plan)
     data_items = plan_data_items(plan)
-    turn: InterviewerTurnOutput = invoke(
-        roles.INTERVIEWER,
-        context,
-        interviewer_output_for(
-            data_items,
-            [] if plan is None else plan.get("topics", []),
-            [str(message["key"]) for message in messages],
+    schema = interviewer_output_for(
+        data_items,
+        [] if plan is None else plan.get("topics", []),
+        [str(message["key"]) for message in messages],
+    )
+    sections: dict[str, SectionText] = {
+        "output_language": run_config.output_language.english_name,
+        "plan": plan_lines,
+        "coverage": coverage_lines(data_items, messages),
+        "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
+        "interview_summary": interview.memory.summary,
+        "transcript": "\n".join(item.text for item in interview.memory.word_for_word)
+        or "(none yet; this is the opening turn)",
+        "turn": str(int(state["interview_turn"]) + 1),
+        "max_turns": str(run_config.parameters.max_turns),
+        # Said either way: an empty tag was read as a reached limit, and the interviewer
+        # ended interviews before their first question (5 of 6 replays of a real turn).
+        "limit_reached": "yes" if limit_reached else "no",
+        "directive": step.brief.instruction(
+            step.brief.decisions(node_ids.CHECKPOINT_PERSONAS),
+            step.brief.feedback(node_ids.CHECKPOINT_ANALYSIS),
         ),
-        {
-            "output_language": run_config.output_language.english_name,
-            "plan": plan_lines,
-            "coverage": coverage_lines(data_items, messages),
-            "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "interview_summary": interview.memory.summary,
-            "transcript": "\n".join(item.text for item in interview.memory.word_for_word)
-            or "(none yet; this is the opening turn)",
-            "turn": str(int(state["interview_turn"]) + 1),
-            "max_turns": str(run_config.parameters.max_turns),
-            # Said either way: an empty tag was read as a reached limit, and the interviewer
-            # ended interviews before their first question (5 of 6 replays of a real turn).
-            "limit_reached": "yes" if limit_reached else "no",
-            "directive": step.brief.instruction(
-                step.brief.decisions(node_ids.CHECKPOINT_PERSONAS),
-                step.brief.feedback(node_ids.CHECKPOINT_ANALYSIS),
-            ),
-            "open_assumptions": open_assumptions_lines(step),
-        },
-        SCHEMA_SAYS_ALL,
+        "open_assumptions": open_assumptions_lines(step),
+    }
+    run_definition = run_definition_of(context)
+    if works_with_tools(run_definition, roles.INTERVIEWER):
+        asking = AskingLoop(roles.INTERVIEWER, node_ids.INTERVIEWER, schema)
+        return hand_in_after_asking(context, step, run_definition, asking, sections)
+    turn: InterviewerTurnOutput = invoke(
+        roles.INTERVIEWER, context, schema, sections, SCHEMA_SAYS_ALL
     )
     return turn
 

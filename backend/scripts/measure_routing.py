@@ -36,8 +36,12 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.intent_router import (
     ROUTE_WITH_TOOLS_TASK,
-    ROUTER_LOOP,
+    router_loop,
     router_sections,
+)
+from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import (
+    router_targets,
+    target_lines,
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools.decision_tools import UserAsks
 from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
@@ -45,6 +49,7 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop imp
     run_role_loop,
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import StepTools
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -126,19 +131,27 @@ def choose(router: Router, request: Request, project: ProjectHoldings) -> Choice
     messages = "\n".join(
         f"{index}. {message}" for index, message in enumerate(request.messages, start=1)
     )
+    definition = latest_definition()
     sections = router_sections(
         project, messages, ThreadMessages(history=request.history), OUTPUT_LANGUAGE
     )
+    submission = router_loop(definition).submission
     # A request is measured on its own, before the user decided anything in its project.
     asks = UserAsks(request.key, node_ids.INTENT_ROUTER, True, None, _AskEndsTheLoop())  # noqa: FBT003 - the run stops for the user
-    step_tools = StepTools(None, router.settings, submission=ROUTER_LOOP.submission, asks=asks)
-    loop_run = LoopRun(router.client, step_tools, ROUTER_LOOP.submission, RunParameters())
+    step_tools = StepTools(None, router.settings, submission=submission, asks=asks)
+    loop_run = LoopRun(router.client, step_tools, submission, RunParameters())
     try:
         answer = run_role_loop(
             agent_roles.INTENT_ROUTER,
-            latest_definition(),
+            definition,
             loop_run,
-            {**sections, "task": ROUTE_WITH_TOOLS_TASK},
+            # No step of a run came before a request that is measured on its own.
+            {
+                **sections,
+                "targets": target_lines(router_targets(definition)),
+                "steps": EMPTY_INPUT,
+                "task": ROUTE_WITH_TOOLS_TASK,
+            },
         )
     except RouterAskedError:
         return Choice(ASK)

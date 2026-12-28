@@ -10,12 +10,18 @@ from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
     Search,
 )
-from khoailanggraph.modules.workflow.application.run_context import ResearchSources, RunContext
+from khoailanggraph.modules.workflow.application.run_context import (
+    ResearchSources,
+    RunContext,
+)
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     summary_lines,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    run_definition_of,
+)
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
     live_items,
     of_kind,
@@ -23,6 +29,10 @@ from khoailanggraph.modules.workflow.requirements_graph.entries.live_items impor
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     invoke,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.corpus_builder_loop import (
+    CorpusSearch,
+    build_corpus_with_tools,
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.planner import (
     plan_terms,
@@ -43,7 +53,9 @@ from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings 
     AgentSettings,
 )
 from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources import (
+    CORPUS_TITLE,
     best_pages,
+    corpus_summary,
     new_pages,
     origin_of,
     with_every_upload,
@@ -61,7 +73,10 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
-from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import step_notes
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
+    step_notes,
+    works_with_tools,
+)
 from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
 from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.agents.middleware.replay import (
@@ -70,7 +85,7 @@ from khoailanggraph.shared.agents.middleware.replay import (
     replayed_call,
 )
 from khoailanggraph.shared.agents.model_client import ReasoningMode
-from khoailanggraph.shared.search.contract import SearchHit, SearchOptions, SearchResult
+from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
 
 logger = structlog.get_logger(__name__)
 
@@ -82,18 +97,12 @@ SEARCH_OPTIONS = "options"
 HITS_FIELD = "hits"
 FAILED_FIELD = "failed"
 
-# The title of the research corpus that the step creates when the project has none.
-CORPUS_TITLE = "Research corpus"
 
-
-def _search_for_corpus(
-    state: REState,
-    context: RunContext,
-    step: ReadingStep,
-    search: Search,
-    brief: list[ChatMessage],
-) -> list[SearchHit]:
-    """The pages that the corpus builder finds by searching on its own, as the brief says."""
+def search_setup(
+    state: REState, context: RunContext, step: ReadingStep, search: Search
+) -> corpus_search.SearchSetup:
+    """What stands behind the search of the corpus builder in a step: the search and the grading
+    of the pages, each kept for a rerun of the step, and the notes of the step."""
     limits = context.element(AgentSettings)
     idea = str(state["initial_intent"])
     client = context.client_of(roles.CORPUS_BUILDER)
@@ -120,14 +129,13 @@ def _search_for_corpus(
     def grade(query: str, pages: Sequence[Mapping[str, object]]) -> list[page_grading.Voice]:
         return page_grading.voices_of(grade_with, idea, query, pages, limits)
 
-    setup = corpus_search.SearchSetup(
+    return corpus_search.SearchSetup(
         kept_search,
         limits,
         notes=step_notes(step),
         grade=grade,
         kept_calls=calls,
     )
-    return corpus_search.run_search_loop(client, setup, brief)
 
 
 def _encode_search(result: SearchResult) -> str:
@@ -149,43 +157,66 @@ def _plan_json(plan_record: ArtifactRecord | None) -> str:
 
 
 @safe_node(node_ids.CORPUS_BUILDER)
-def corpus_builder_node(  # noqa: PLR0914 - older than the rule
+def corpus_builder_node(
     state: REState,
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
     """The corpus step (MAJ-EVAL): search the world, keep what carries voices.
 
-    The agent searches on its own, then one structured call curates the pages it found. A corpus
-    that exists only grows: the agent searches for what it lacks, or not at all.
+    With tools, one loop searches and keeps the pages it chooses by their ids; otherwise the agent
+    searches on its own, then one structured call curates the pages it found. A corpus that exists
+    only grows: the agent searches for what it lacks, or not at all.
     """
     if stop_prior_failure(state):
         return {}
-    run_config = step.run_config
     entries = step.entries
-    plan_record, topics, stakeholder_types = plan_terms(step)
+    plan_record, _, _ = plan_terms(step)
     corpus_record = entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS)
     held = of_kind(live_items(entries, corpus_record), kinds.SOURCE_DOCUMENT)
-    directive = step.brief.instruction()
-    wanted = int(run_config.parameters.target_sources_num)
-
     research = context.element(ResearchSources)
     documents_tool = research.uploaded_documents
     uploaded = documents_tool(str(step.project_id)) if documents_tool is not None else []
-    uploaded = new_pages(uploaded, held)
-    held_lines = summary_lines(held, ("title", "source_type", "relevance_reason"))
     search_brief = corpus_search.SearchBrief(
         str(state["initial_intent"]),
         _plan_json(plan_record),
-        wanted,
+        int(step.run_config.parameters.target_sources_num),
         step.run_config.output_language.english_name,
     )
-    brief = corpus_search.task_messages(search_brief, held=held_lines, request=directive)
-    found = _search_for_corpus(state, context, step, research.search, brief)
+    work = CorpusSearch(
+        search_brief,
+        held,
+        summary_lines(held, ("title", "source_type", "relevance_reason")),
+        new_pages(uploaded, held),
+        step.brief.instruction(),
+    )
+    setup = search_setup(state, context, step, research.search)
+    run_definition = run_definition_of(context)
+    if works_with_tools(run_definition, roles.CORPUS_BUILDER):
+        built = build_corpus_with_tools(context, step, run_definition, setup, work)
+        return {"research_corpus": built}
+    return _search_then_curate(state, context, step, setup, work)
+
+
+def _search_then_curate(  # noqa: PLR0914 - older than the rule, moved out of the node
+    state: REState,
+    context: RunContext,
+    step: StepContext,
+    setup: corpus_search.SearchSetup,
+    work: CorpusSearch,
+) -> REStateUpdate:
+    """The corpus of a role without tools: the agent searches on its own, then one structured
+    call curates the pages it found."""
+    _, topics, stakeholder_types = plan_terms(step)
+    corpus_record = step.entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS)
+    held, uploaded, wanted = work.held, work.uploads, work.brief.target
+    brief = corpus_search.task_messages(work.brief, held=work.held_lines, request=work.request)
+    client = context.client_of(roles.CORPUS_BUILDER)
+    found = corpus_search.run_search_loop(client, setup, brief)
     if not found and not held:
         # The agent never called the tool: the queries of the plan still find some documents.
         queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
-        found = list(research.search(queries).hits)
+        found = list(context.element(ResearchSources).search(queries).hits)
     hits = [*uploaded, *new_pages(found, held)]
     if corpus_record is not None and held and not hits:
         return {"research_corpus": artifact_ref(corpus_record)}
@@ -196,12 +227,12 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         context,
         CorpusBuilderOutput,
         {
-            "output_language": run_config.output_language.english_name,
+            "output_language": work.brief.output_language,
             "intent": state["initial_intent"],
-            "plan": search_brief.plan,
+            "plan": work.brief.plan,
             "target_sources_num": str(wanted),
-            "current_sources": held_lines or "(none yet)",
-            "directive": directive or EMPTY_INPUT,
+            "current_sources": work.held_lines or "(none yet)",
+            "directive": work.request or EMPTY_INPUT,
             "search_results": corpus_search.hits_as_json_lines(hits) or "(no hits)",
         },
         corpus_fields(),
@@ -234,7 +265,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         kinds.RESEARCH_CORPUS,
         title=CORPUS_TITLE,
         content={"selection_rationale": draft.selection_rationale},
-        summary=f"{len(held) + len(draft.sources)} documents",
+        summary=corpus_summary(len(held) + len(draft.sources)),
     )
     for source in draft.sources:
         content = source.model_dump(mode="json", exclude={"ref"})

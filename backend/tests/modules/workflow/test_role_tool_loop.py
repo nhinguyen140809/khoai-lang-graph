@@ -24,7 +24,7 @@ def test_the_definition_says_which_role_works_with_tools() -> None:
     definition = latest_definition()
 
     assert works_with_tools(definition, roles.ANALYST)
-    assert not works_with_tools(definition, roles.INTERVIEWER)
+    assert not works_with_tools(definition, roles.PERSONA_AGENT)
 
 
 def test_a_role_that_names_no_parameter_for_a_limit_is_refused() -> None:

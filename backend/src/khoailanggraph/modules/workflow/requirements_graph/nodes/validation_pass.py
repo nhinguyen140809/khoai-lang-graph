@@ -35,6 +35,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
     node_ids,
     stage_names,
 )
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    run_definition_of,
+)
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import writers_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import live_items
@@ -230,5 +233,5 @@ def _validation_directives(
             instruction=found,
             items=[],
         )
-        for node in writers_of(REWRITTEN_AFTER_VALIDATION)
+        for node in writers_of(REWRITTEN_AFTER_VALIDATION, run_definition_of(context))
     ]

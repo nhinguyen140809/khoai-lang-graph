@@ -186,6 +186,7 @@ class EdgeDefinition(TypedDict):
     option: str | None
     condition: NotRequired[ConditionName | None]
     limit: NotRequired[EdgeLimit | None]
+    when: NotRequired[str]
 
 
 class QuestionRules(TypedDict):

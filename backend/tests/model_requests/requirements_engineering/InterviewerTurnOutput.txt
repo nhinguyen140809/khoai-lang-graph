@@ -90,6 +90,13 @@ Ask exactly one question per turn, following the elicitation plan and building o
 4. Ask one question that builds on the previous answers. Be specific, ask for numbers and examples.
 5. Stop when the stopping conditions of the plan hold for this persona and `<coverage>` shows the data of its topics is there, or when `<limit_reached>` is `yes`.
 6. When you stop, write the summary: one sentence about what the interviewee said.
+7. Hand in the turn with `step_submit`.
+
+Most turns need no other tool, so hand in at once. Read first only when the prompt leaves out what you need:
+
+- When `<interview_summary>` names an older message that you want to dig into or quote, read it with `transcript_read`, by its position, because the summary keeps only the gist.
+- When you summarize an interview that started before `<transcript>`, read the whole interview with `transcript_read`, so that the summary rests on what the person said and not on the notes.
+- When `<directive>` or `<open_assumptions>` names an item by its key, read it with `entries_read` before you ask about it.
 
 ## Rules
 
@@ -100,10 +107,15 @@ Ask exactly one question per turn, following the elicitation plan and building o
 - Write the question in English.
 - Set `stop` to true only when the plan is sufficiently covered for this persona, not for the whole project, or when `<limit_reached>` is `yes`. When `<limit_reached>` is `yes`, ask nothing: set `stop` to true and leave `question` empty.
 - Write the summary in English, from what the interviewee said in `<interview_summary>` and `<transcript>` and nothing else. Name things by what they say, never by keys. The analyst reads the summary as the interview itself, so a thing that you add becomes a requirement.
+- Before the calls of a turn that reads, write one short sentence in English beside them that says what you are about to read and why, such as "I read her first answers again, because she named a workaround there." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
+- Call `step_submit` last and alone. The turn ends with it, and the turn is not handed in while another call of the same turn failed.
 - An assumption in `<open_assumptions>` is something the analysis had to take as true without confirmation. When this persona is one who could settle one of them, ask the question that settles it, worded from that person's own experience and never read from the list. At most one per interview.
 
 ## Output
 
+What `step_submit` hands in:
+
+- `question` and `stop`: the question of this turn, or `stop` set to true with `question` empty.
 - `report`: when `stop` is true, one to three sentences to the user about what this interview showed, in your own words and not copied from the summary. Null when you ask a question.
 - `covered_by_last_answer`: the data of the plan that the last answer gave, copied exactly as `<coverage>` lists it. Empty on the first turn.
 - `topic`, `question_kind` and `follows_up_on`: the topic of your question, whether it is the opening question, a follow-up or a new topic, and, for a follow-up, the key of the message it digs into.
@@ -130,7 +142,7 @@ PER-002#3 persona: The coordinator writes in our group chat on Sunday, and I nev
 </transcript>
 ```
 
-The output of a turn that digs deeper:
+What `step_submit` hands in for a turn that digs deeper:
 
 ```json
 {
@@ -147,7 +159,7 @@ The output of a turn that digs deeper:
 }
 ```
 
-The output of the turn that ends the interview, when every topic that she can speak to is covered. `question` is empty, and `topic`, `question_kind` and `follows_up_on` are null:
+What `step_submit` hands in for the turn that ends the interview, when every topic that she can speak to is covered. `question` is empty, and `topic`, `question_kind` and `follows_up_on` are null:
 
 ```json
 {
@@ -243,139 +255,205 @@ no
 
 ## Task
 
-Decide whether this persona's interview is complete. If it is, stop and write the summary. Otherwise ask the next question and return the turn in the output format.
+Decide whether this persona's interview is complete. If it is, stop and write the summary. Otherwise choose the next question. Then hand in the turn with `step_submit`.
 
 ===== form of the answer =====
-{
-  "additionalProperties": false,
-  "properties": {
-    "question": {
-      "title": "Question",
-      "type": "string"
-    },
-    "stop": {
-      "default": false,
-      "title": "Stop",
-      "type": "boolean"
-    },
-    "summary": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "When you stop: one sentence, at most 160 characters, about what the interviewee said (who they are, then what they care about), using only what they said. Null when you ask a question.",
-      "title": "Summary"
-    },
-    "report": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "When you stop: one to three sentences to the user, in the output language, about what this interview showed: who the person is and what matters most to them. The summary is for the document; this is for the user, so say it in your own words and do not copy the summary. Name things by what they say, never by their key. You may use Markdown for **bold**, *italic* and a short list; never headings, tables, links or code. When you name three or more things side by side, put them in a list with one `- ` bullet per thing. Null when you ask a question.",
-      "title": "Report"
-    },
-    "covered_by_last_answer": {
-      "description": "The data of the plan that the last answer of the person gave, each copied exactly as the plan lists it. Judge by what the person actually said, not by what they might know. Empty on the first turn and when the answer gave none.",
-      "items": {
-        "enum": [
-          "how the person looked for a mentor or advice the last time",
-          "how long it took and how many people answered",
-          "how often sessions happen or are wanted",
-          "what is arranged by message today and what goes wrong",
-          "what the person is not willing to show to others",
-          "how many hours a week a mentor can give",
-          "what a request must contain to be accepted",
-          "which checks are required before a mentor is shown",
-          "who answers when a session goes wrong",
-          "which figures are reported, how often and to whom"
+[
+  {
+    "description": "Read the interview of one persona, one message per line as `<key> <speaker>: <text>`. The key of a message, such as `PER-001#4`, is what an `evidenced_by` link names. Give `first_position` and `last_position` to read only the messages between them, both included; leave them out to read the whole interview.",
+    "properties": {
+      "persona": {
+        "description": "The key of the persona, such as PER-001.",
+        "title": "Persona",
+        "type": "string"
+      },
+      "first_position": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
         ],
-        "type": "string"
+        "default": null,
+        "description": "The position of the first message to read.",
+        "title": "First Position"
       },
-      "title": "Covered By Last Answer",
-      "type": "array"
+      "last_position": {
+        "anyOf": [
+          {
+            "minimum": 1,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The position of the last message to read.",
+        "title": "Last Position"
+      }
     },
-    "topic": {
-      "anyOf": [
-        {
-          "enum": [
-            "mentor discovery and search",
-            "session booking and scheduling",
-            "privacy of student interactions",
-            "mentor availability limits",
-            "verification and moderation",
-            "usage reporting"
-          ],
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "The topic of the plan that your question is about, copied as written.",
-      "title": "Topic"
-    },
-    "question_kind": {
-      "anyOf": [
-        {
-          "enum": [
-            "opening",
-            "follow_up",
-            "new_topic"
-          ],
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "`opening` for the question that starts the interview, `follow_up` when it digs into what the person just said, `new_topic` when it moves on. Null when you stop.",
-      "title": "Question Kind"
-    },
-    "follows_up_on": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "For a follow-up, the key of the message that it digs into, as it is listed in the transcript. Null otherwise.",
-      "title": "Follows Up On"
-    },
-    "top_findings": {
-      "description": "When you stop: the three or four problems or wishes that this interview raised, one plain sentence each, in the output language, using only what the person said.",
-      "items": {
-        "type": "string"
-      },
-      "title": "Top Findings",
-      "type": "array"
-    },
-    "follow_ups": {
-      "description": "When you stop: questions that the interview left open for a later round, in the output language. Empty when nothing is left open.",
-      "items": {
-        "type": "string"
-      },
-      "title": "Follow Ups",
-      "type": "array"
-    }
+    "required": [
+      "persona"
+    ],
+    "title": "transcript_read",
+    "type": "object"
   },
-  "required": [
-    "question"
-  ],
-  "title": "InterviewerTurnOutput",
-  "type": "object"
-}
+  {
+    "description": "Read items of the project by key, such as `RR-003` or `PER-001`. Each item comes back as one JSON object with its key, its content and its links, which name the keys of the items it points to. A key that names no item you may read is listed at the end. Ask for at most 20 keys in one call; read more in further calls of the same turn.",
+    "properties": {
+      "keys": {
+        "description": "The keys of the items to read.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "title": "Keys",
+        "type": "array"
+      }
+    },
+    "required": [
+      "keys"
+    ],
+    "title": "entries_read",
+    "type": "object"
+  },
+  {
+    "additionalProperties": false,
+    "description": "Hand in your work: the arguments of this call hold the report to the user, the findings that you still want the user to read in `notes`, and the rest of the work that no other tool wrote. Leave `notes` empty when you have no finding, because the user already read what you did while you worked. When you write items, call it after every item and link is written; the hand-in is refused while the document that you write holds no item of a kind that the step must write, and the error names those kinds. The step ends with this call, so call it last and alone, after the other calls have worked and after the user has answered what you asked.",
+    "properties": {
+      "question": {
+        "title": "Question",
+        "type": "string"
+      },
+      "stop": {
+        "default": false,
+        "title": "Stop",
+        "type": "boolean"
+      },
+      "summary": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "When you stop: one sentence, at most 160 characters, about what the interviewee said (who they are, then what they care about), using only what they said. Null when you ask a question.",
+        "title": "Summary"
+      },
+      "report": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "When you stop: one to three sentences to the user, in the output language, about what this interview showed: who the person is and what matters most to them. The summary is for the document; this is for the user, so say it in your own words and do not copy the summary. Name things by what they say, never by their key. You may use Markdown for **bold**, *italic* and a short list; never headings, tables, links or code. When you name three or more things side by side, put them in a list with one `- ` bullet per thing. Null when you ask a question.",
+        "title": "Report"
+      },
+      "covered_by_last_answer": {
+        "description": "The data of the plan that the last answer of the person gave, each copied exactly as the plan lists it. Judge by what the person actually said, not by what they might know. Empty on the first turn and when the answer gave none.",
+        "items": {
+          "enum": [
+            "how the person looked for a mentor or advice the last time",
+            "how long it took and how many people answered",
+            "how often sessions happen or are wanted",
+            "what is arranged by message today and what goes wrong",
+            "what the person is not willing to show to others",
+            "how many hours a week a mentor can give",
+            "what a request must contain to be accepted",
+            "which checks are required before a mentor is shown",
+            "who answers when a session goes wrong",
+            "which figures are reported, how often and to whom"
+          ],
+          "type": "string"
+        },
+        "title": "Covered By Last Answer",
+        "type": "array"
+      },
+      "topic": {
+        "anyOf": [
+          {
+            "enum": [
+              "mentor discovery and search",
+              "session booking and scheduling",
+              "privacy of student interactions",
+              "mentor availability limits",
+              "verification and moderation",
+              "usage reporting"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The topic of the plan that your question is about, copied as written.",
+        "title": "Topic"
+      },
+      "question_kind": {
+        "anyOf": [
+          {
+            "enum": [
+              "opening",
+              "follow_up",
+              "new_topic"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "`opening` for the question that starts the interview, `follow_up` when it digs into what the person just said, `new_topic` when it moves on. Null when you stop.",
+        "title": "Question Kind"
+      },
+      "follows_up_on": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "For a follow-up, the key of the message that it digs into, as it is listed in the transcript. Null otherwise.",
+        "title": "Follows Up On"
+      },
+      "top_findings": {
+        "description": "When you stop: the three or four problems or wishes that this interview raised, one plain sentence each, in the output language, using only what the person said.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Top Findings",
+        "type": "array"
+      },
+      "follow_ups": {
+        "description": "When you stop: questions that the interview left open for a later round, in the output language. Empty when nothing is left open.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Follow Ups",
+        "type": "array"
+      }
+    },
+    "required": [
+      "question"
+    ],
+    "title": "step_submit",
+    "type": "object"
+  }
+]

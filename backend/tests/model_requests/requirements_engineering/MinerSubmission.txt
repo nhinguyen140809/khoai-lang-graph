@@ -130,7 +130,7 @@ I want to build an online platform for university students to find mentors.
 </known_groups>
 
 <source>
-{"key": "SRC-001", "title": "Mentorship — Wikipedia", "url": "https://en.wikipedia.org/wiki/Mentorship", "publisher": "Wikipedia", "source_type": "survey", "year": "2024", "excerpt": "SRC excerpt 1: Mentorship — Wikipedia.", "origin": "web", "relevance_reason": "Student survey on discovery, booking and privacy"}
+{"key": "SRC-001", "title": "Mentorship — Wikipedia", "url": "https://en.wikipedia.org/wiki/Mentorship", "publisher": "Wikipedia", "source_type": "survey", "year": "2024", "excerpt": "We asked 240 students about mentoring platforms. Undergraduates overwhelmingly want a simple, fast interface: 61% said they would stop using a tool that needs more than a few taps to book a chat. Students also worry about visibility: \"I don't want my career questions visible to everyone,\" wrote one third-year respondent. Several complained that mentees get no reply from mentors: \"I messaged five m", "origin": "web", "relevance_reason": "Student survey on discovery, booking and privacy"}
 </source>
 
 ## Task

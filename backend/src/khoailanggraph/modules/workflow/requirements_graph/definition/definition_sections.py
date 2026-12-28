@@ -99,6 +99,10 @@ class DefinitionGraph:
         """The nodes, keyed by node id."""
         return {NodeId(entry["id"]): entry for entry in self._document["nodes"]}
 
+    def role_of(self, node: NodeId) -> AgentRole | None:
+        """The agent role that runs the node; none for a node that no agent runs."""
+        return self.nodes()[node].get("agent_role")
+
     def edges(self) -> list[EdgeDefinition]:
         """The edges, in the order of the file."""
         return list(self._document["edges"])
