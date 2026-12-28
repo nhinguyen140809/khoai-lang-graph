@@ -40,7 +40,7 @@ Mọi khẳng định ở mục 2 và 3 lấy từ việc đọc code tại comm
 Câu trả lời của người dùng cho câu hỏi của agent đi theo hai đường:
 
 - Câu hỏi về idea (`checkpoint_plan`): `_settle_asked_idea` ghép câu trả lời vào cuối `initial_intent` dưới dòng `Clarifications from the user`.
-- Câu hỏi trước một review (`ask_personas`, `ask_analysis`, `ask_spec`): câu trả lời thành các dòng `- <câu hỏi>: <câu trả lời>` trong `feedback` của `CheckpointOutcome`. `_decisions_of` gom các dòng này, bỏ dòng trùng bằng so sánh chuỗi, và đưa vào chỉ thị của interviewer, requirement engineer và backlog manager.
+- Câu hỏi trước một review (`ask_personas`; `ask_analysis` và `ask_spec` đã bỏ, xem mục 6): câu trả lời thành các dòng `- <câu hỏi>: <câu trả lời>` trong `feedback` của `CheckpointOutcome`. `_decisions_of` gom các dòng này, bỏ dòng trùng bằng so sánh chuỗi, và đưa vào chỉ thị của interviewer, requirement engineer và backlog manager.
 
 Câu hỏi và câu trả lời cũng được lưu bền trong database: `interrupts.questions_json` và `human_decisions.answers_json`. Không node nào đọc lại hai bảng này.
 
@@ -114,13 +114,14 @@ Quyết định của người dùng không nằm trong state nên không cần 
 
 Ba đề xuất đã được duyệt về hướng; mục này ghi thiết kế, và đoạn "Đã làm" dưới đây ghi phần đã implement cùng các điểm khác thiết kế.
 
-**Đã làm.** Đề xuất 1 và 2 đã có, đề xuất 3 chưa làm:
+**Đã làm.** Đề xuất 1 và 2 đã có; đề xuất 3 bỏ theo quyết định ngày 2026-12-27 (mục 6.3):
 
 - Port `DecisionLedger` (`entries_of_project(run_id)`) và kiểu `DecisionLedgerEntry` nằm trong `workflow/application/ports.py`. Adapter `SqlDecisionLedger` trong `runs/infrastructure/stores/decision_ledger_reader.py` đọc `interrupts` nối `human_decisions` của mọi run trong project, chỉ lấy quyết định do người dùng đưa ra (`decided_by` khác null) và chỉ lấy câu hỏi có `source` là `agent`. Walk nhận adapter qua `RunContext.decision_ledger`.
 - Mục của sổ giữ cả câu hỏi (cùng các lựa chọn) và câu trả lời gốc; `step/decision_ledger.py` viết các câu trả lời còn hiệu lực thành dòng `- <key>: <câu hỏi> <câu trả lời>`, câu để trống lấy giá trị mặc định. `asked_by` chỉ giữ node của interrupt, vì role của agent suy ra được từ node.
 - `TaskBrief.decisions` đọc sổ khi run có sổ: lời người dùng viết ở review mới nhất (trường `user_words` mới của `CheckpointOutcome`, để câu trả lời không xuất hiện hai lần), rồi các dòng của sổ. Run không có sổ, như test gọi node trực tiếp, vẫn đọc từ `checkpoint_outcomes`. Planner chuyển từ `feedback` sang `decisions`; persona generator, analyst, requirement engineer, interviewer và backlog manager đã đọc `decisions` từ trước. Intent router đọc sổ qua input mới `decisions` của prompt 6.
 - Khoá của sổ là `key` mà agent đã đặt cho câu hỏi (dạng `snake_case`), không thêm trường `topic`. Output có câu hỏi dạng structure giữ nguyên tới khi role chuyển sang tool `ask_user`; khi đó `topic` (hoặc `key`) là tham số của tool.
 - Luật "không hỏi lại" không nằm trong `_asking.v2.md`, vì đổi topic common buộc phải tăng version của năm prompt mà eval đã chạy. Luật nằm trong đoạn mở đầu của sổ (`_decision_ledger.v1.md`), là phần của chỉ thị chỉ xuất hiện khi sổ có câu trả lời; với intent router, luật nằm trong mục Rules của prompt 6, vì router coi nội dung trong thẻ dữ liệu là dữ liệu. Luật yêu cầu dùng lại `key` cũ khi phải hỏi lại và nêu điều đã đổi.
+- Requirement engineer (loop) đọc sổ bằng hai read tool có ghi lại như các read khác: `decisions_overview` liệt kê câu trả lời còn hiệu lực, `decisions_read` đọc câu hỏi, lựa chọn và mọi câu trả lời theo `key`. Chỉ thị của bước chỉ còn lời người dùng viết ở review (`TaskBrief.user_words`), vì quyết định đã đọc bằng tool. Agent hỏi bằng `ask_user`, và câu trả lời vào sổ cho các bước sau. Các role còn gọi model một lần vẫn nhận sổ trong brief.
 - `_may_ask` giữ điều kiện theo run. Agent ở run sau vẫn được hỏi, nhưng vòng hỏi đọc sổ trong chỉ thị nên không hỏi lại câu đã có; chặn hẳn vòng hỏi khi sổ có câu trả lời sẽ chặn cả câu hỏi mới của run sau.
 
 ### 6.1 Đề xuất 1: sổ quyết định ở cấp project
@@ -148,6 +149,8 @@ Prompt của các role đặt câu hỏi thêm một luật: không hỏi lại 
 
 ### 6.3 Đề xuất 3: code bỏ câu hỏi trùng
 
+**Bỏ, 2026-12-27.** Hai câu hỏi khác chữ, khác `key` có thể cùng nghĩa, và code so khớp theo key không nhận ra trường hợp này. Do đó việc xét một câu hỏi đã được hỏi hay chưa thuộc về agent: agent đọc sổ bằng read tool trước khi hỏi, và `ask_user` chỉ hỏi, không tra sổ ([03 tools design](03-tools-design.md#54-hỏi-người-dùng-bằng-tool)). Phần dưới đây giữ lại đề xuất ban đầu.
+
 `review.py`, nơi đã lọc câu hỏi của agent theo luật về số lượng và độ dài, bỏ thêm mọi câu hỏi có `question_key` đã có câu trả lời còn hiệu lực trong sổ, và ghi log số câu bị bỏ. Như vậy ràng buộc "không hỏi lại" được code bảo đảm, không chỉ dựa vào chỉ dẫn trong prompt.
 
 Để lọc được, mỗi câu hỏi của agent cần một key chủ đề ổn định. Output model của câu hỏi (`review.questions` của analyst, `questions` của intent router, `PlannerQuestionsOutput`, `PersonaQuestionsOutput` và `SpecificationQuestionsOutput`) thêm trường `topic`, là một chuỗi ngắn dạng `snake_case` do agent đặt, ví dụ `booking_approval`. Agent đọc sổ nên dùng lại được `topic` đã có. Hai câu hỏi khác chữ nhưng cùng `topic` được coi là trùng.
@@ -160,13 +163,12 @@ Khi role chuyển sang loop, `topic` là tham số của tool `ask_user`, và vi
 
 | Mức | Case |
 |---|---|
-| Unit | Sổ quyết định dựng đúng từ interrupt và quyết định; câu trả lời sau đè câu trước cùng `topic`; câu để trống ghi giá trị mặc định |
-| Unit | `review.py` bỏ câu hỏi trùng `topic` và giữ câu hỏi mới |
+| Unit | Sổ quyết định dựng đúng từ interrupt và quyết định; câu trả lời sau đè câu trước cùng `key`; câu để trống ghi giá trị mặc định |
 | Unit | `StateAssembler.for_retry` của bước đầu một run sau cho cùng state với `for_new_run` (S4) |
 | Unit | `base(project)` không tham chiếu transcript đã xóa (S7) |
 | Unit | Tập trường của `REState` bằng `state_schema` cộng các kênh điều khiển (S9) |
 | Integration | Run 1 trả lời câu hỏi về plan; run 2 đi lại qua planner và không hỏi lại câu đó (S1) |
-| Integration | Analyst làm lại sau review và không hỏi lại câu của `ask_analysis` (S2) |
+| Integration | Run sau đọc câu trả lời mà requirement engineer nhận bằng `ask_user` ở run trước (S2) |
 | Eval | Tỷ lệ câu hỏi trùng trên bộ task nhiều run |
 
 ## 8. Kế hoạch
@@ -174,9 +176,9 @@ Khi role chuyển sang loop, `topic` là tham số của tool `ask_user`, và vi
 | Thứ tự | Việc | Phụ thuộc |
 |---|---|---|
 | 1 | Sửa S5 (bỏ `human_feedback` khỏi state, sửa schema) và S7 (lọc `deleted_at`) | Không; sửa được ngay |
-| 1b | Sửa S11 trên kiến trúc hiện tại: persona generator và requirement engineer hỏi trước khi viết, theo mẫu của planner. Khi bước hỏi (node `ask_*`) đang bật và chưa được trả lời trong run, agent gọi một task hỏi với output nhỏ (`PersonaQuestionsOutput`, `SpecificationQuestionsOutput`). Nếu có câu hỏi, run sang `ask_personas` hoặc `ask_spec`, rồi quay lại agent để viết bản nháp theo câu trả lời; nếu không có, agent viết ngay. Khi bước hỏi tắt, agent không gọi model thêm lần nào. Review của hai bản nháp này không còn câu hỏi. Persona generator ghi version mới của catalog khi project đã có catalog. Đã làm trong definition v2 | Cạnh mới trong definition v2 |
+| 1b | Sửa S11 trên kiến trúc hiện tại: persona generator và requirement engineer hỏi trước khi viết, theo mẫu của planner. Khi bước hỏi (node `ask_*`) đang bật và chưa được trả lời trong run, agent gọi một task hỏi với output nhỏ (`PersonaQuestionsOutput`, `SpecificationQuestionsOutput`). Nếu có câu hỏi, run sang `ask_personas` hoặc `ask_spec`, rồi quay lại agent để viết bản nháp theo câu trả lời; nếu không có, agent viết ngay. Khi bước hỏi tắt, agent không gọi model thêm lần nào. Review của hai bản nháp này không còn câu hỏi. Persona generator ghi version mới của catalog khi project đã có catalog. Đã làm trong definition v2. Phần của requirement engineer sau đó chuyển sang `ask_user` trong loop, và `ask_spec` đã bỏ | Cạnh mới trong definition v2 |
 | 2 | Sổ quyết định (6.1) và đưa vào brief của các role đặt câu hỏi (6.2) | `ContextBuilder` và task brief của [04](04-context-design.md) |
-| 3 | Trường `topic` và lọc trùng ở `review.py` (6.3), `_asking.v2.md` | Bước 2; output model version mới |
+| 3 | Bỏ: agent tự xét câu hỏi trùng sau khi đọc sổ bằng tool (6.3) | |
 | 4 | `StateAssembler` gom ba đường vào (5.2), sửa S4 và S6 | Tách `executor.py` theo `target-design.md` |
 | 5 | `load_state` và upcaster (5.3) | [17 version changes](17-version-changes.md) |
 | 6 | Tách kênh điều khiển (S10) | Checkpointer của A3 |
@@ -185,9 +187,8 @@ Khi role chuyển sang loop, `topic` là tham số của tool `ask_user`, và vi
 
 - [ ] `human_feedback` không còn trong state; `CheckpointOutcome` chỉ giữ option và id quyết định
 - [ ] Truy vấn transcript của `_project_refs` lọc `deleted_at`
-- [ ] Sổ quyết định dựng từ `interrupts` và `human_decisions`, có `topic`
-- [ ] Mọi role đặt câu hỏi nhận sổ quyết định trong brief
-- [ ] `review.py` bỏ câu hỏi trùng `topic`
+- [x] Sổ quyết định dựng từ `interrupts` và `human_decisions`, khoá là `key` của câu hỏi
+- [x] Mọi role đặt câu hỏi nhận sổ quyết định: role gọi một lần trong brief, role dạng loop qua `decisions_overview` và `decisions_read`
 - [ ] `initial_intent` chỉ chứa message đầu
 - [ ] Retry bước đầu của run sau cho cùng state với run mới
 - [ ] Test so `REState` với `state_schema`

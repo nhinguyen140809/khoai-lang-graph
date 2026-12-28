@@ -9,7 +9,11 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
 )
-from khoailanggraph.modules.workflow.requirements_graph.tools import read_tools, write_tools
+from khoailanggraph.modules.workflow.requirements_graph.tools import (
+    decision_tools,
+    read_tools,
+    write_tools,
+)
 from khoailanggraph.shared.files.prompt_files import fill, load_tool_description
 
 if TYPE_CHECKING:
@@ -33,11 +37,16 @@ class NoWritesError(LookupError):
     """A tool that writes was named for a step that writes nothing."""
 
 
+class NoUserAsksError(LookupError):
+    """A tool of the decisions of the user was named for a step that cannot reach them."""
+
+
 @dataclass(frozen=True)
 class StepTools:
     """What the tools of one step are built with: what they read, the limits of the agents and,
     for a step that writes, what it writes into, the kinds of draft it writes, what it hands in
-    and the kinds of item that its document must hold before it may hand in."""
+    and the kinds of item that its document must hold before it may hand in, and for a step of an
+    agent node, how it reads the decisions of the user and asks."""
 
     scope: read_tools.ReadScope
     settings: AgentSettings
@@ -45,6 +54,7 @@ class StepTools:
     drafts: Sequence[write_tools.DraftKind] = ()
     submission: type[BaseModel] | None = None
     required_kinds: Sequence[ItemKind] = ()
+    asks: decision_tools.UserAsks | None = None
 
     def document_writes(self) -> write_tools.DocumentWrites:
         """What the write tools write into. Raises `NoWritesError` for a step that writes
@@ -52,6 +62,13 @@ class StepTools:
         if self.writes is None:
             raise NoWritesError
         return self.writes
+
+    def user_asks(self) -> decision_tools.UserAsks:
+        """How the step reads the decisions of the user and asks. Raises `NoUserAsksError` for a
+        step that was given none."""
+        if self.asks is None:
+            raise NoUserAsksError
+        return self.asks
 
     def hand_in(self) -> type[BaseModel]:
         """What the agent hands in. Raises `NoWritesError` for a step that hands in nothing."""
@@ -90,6 +107,13 @@ BUILDERS: dict[str, ToolBuilder] = {
     write_tools.STEP_SUBMIT: lambda step, words: write_tools.step_submit(
         step.hand_in(), words, step.writes, step.required_kinds
     ),
+    decision_tools.DECISIONS_OVERVIEW: lambda step, words: decision_tools.decisions_overview(
+        step.user_asks(), words
+    ),
+    decision_tools.DECISIONS_READ: lambda step, words: decision_tools.decisions_read(
+        step.user_asks(), words, step.settings.read_tools_max_keys
+    ),
+    decision_tools.ASK_USER: lambda step, words: decision_tools.ask_user(step.user_asks(), words),
 }
 
 

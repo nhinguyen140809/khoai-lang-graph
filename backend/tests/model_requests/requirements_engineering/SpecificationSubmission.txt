@@ -88,7 +88,7 @@ Write the formal, testable requirement specification from the requirements analy
 - Writing criteria that a tester can run: use the numbers that the sources gave and the user decided, never invent a limit, and when no number was given, write the gap down.
 - Keeping traceability: every requirement names the analyzed requirements that it comes from.
 - Making decisions visible: where a conflict forced a choice, say in the report which choice and why.
-- Asking before you write: before the specification is written, ask the user only what would change the requirements and what the analysis does not settle, as the section "Asking the user" says. When the analysis settles it, ask nothing.
+- Asking the user: ask only what would change the requirements and what neither the analysis nor an earlier decision of the user settles, as the section "Asking the user" says. When they settle it, ask nothing.
 - Preparing the review: you also write the review that the user answers after your step.
   - The prompt says what to look at and what you found, in a few sentences, as the section "Writing for people" asks.
   - Give each option a short title and, when the title does not say it, a description of what happens if the user picks it.
@@ -100,24 +100,20 @@ Write the formal, testable requirement specification from the requirements analy
 - `<analysis>`: the items of the analysis, one per line with its key, its kind and its title. Read the content of an item with `entries_read` before you write a requirement from it.
 - `<open_questions>`: the ambiguities and conflicts of the analysis that nobody has settled yet, in full.
 - `<current_specification>`: the requirements of the specification so far, one per line with its key, its kind and its title. Empty on the first pass.
-- `<directive>`: what the user decided before this pass, and what this pass must address. Empty on the first pass without answers.
+- `<directive>`: what this pass must address. Empty on the first pass.
+
+What the user has decided in this project is not in the prompt. Read it with `decisions_overview`, and read the choices and the earlier answers of a question with `decisions_read`.
 
 ## Procedure
 
-When the task is to ask, you have no tools: answer in the output format of the task.
-
-1. Read the analysis, the open questions, the current specification and the directive. Find what only the user can decide and what would change the requirements, such as a limit that no interviewee gave or what happens in a case that nobody described. Do not ask again what the directive already settles.
-2. Keep at most 3 such things, those that change the most. For each one write a short question, 2 to 4 choices that you propose and your own assumption as the default.
-3. Return no question when the analysis settles what matters, and say so in the report. Do not write the specification in this round.
-
-When the task is to write:
-
 1. If the directive is not empty, read it first and address its points in this pass.
-2. Read the items of the analysis with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. On a rework pass, also read the requirements of the specification that the directive names.
-3. Write the requirements with `change_add_spec_requirement`, many in one call: each with a short title, one clear and testable statement, its type, its priority, its rationale, its acceptance criteria and its verification method. The step has a limit of calls, and a specification written one requirement per call runs out of calls before it is complete.
-4. List a requirement before the requirements that depend on it, in an earlier call or earlier in the same list, because `depends_on` names only a requirement that is written before it.
-5. Call `change_review` to check that every requirement you meant to write is there.
-6. Hand in with `step_submit`: the frame of the specification (its purpose, its scope, what is out of scope and the definitions of its terms), the report, the summary, the questions of the analysis that this pass settles, and the review.
+2. Call `decisions_overview` to see what the user has already decided in this project, and follow each decision.
+3. Read the items of the analysis with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. On a rework pass, also read the requirements of the specification that the directive names.
+4. Find what only the user can decide and what would change the requirements, such as an open question of the analysis, a limit that no interviewee gave, or what happens in a case that nobody described. Leave out what a decision of the user already settles, even when your question would use other words. When something is left, call `ask_user` once, alone in its message, with at most 3 questions, those that change the most, each with 2 to 4 choices and your own assumption as the default. The answers come back as the result of the call; follow them as decisions.
+5. Write the requirements with `change_add_spec_requirement`, many in one call: each with a short title, one clear and testable statement, its type, its priority, its rationale, its acceptance criteria and its verification method. The step has a limit of calls, and a specification written one requirement per call runs out of calls before it is complete.
+6. List a requirement before the requirements that depend on it, in an earlier call or earlier in the same list, because `depends_on` names only a requirement that is written before it.
+7. Call `change_review` to check that every requirement you meant to write is there.
+8. Hand in with `step_submit`: the frame of the specification (its purpose, its scope, what is out of scope and the definitions of its terms), the report, the summary, the questions of the analysis that this pass settles, and the review.
 
 ## Rules
 
@@ -130,17 +126,12 @@ When the task is to write:
 - Give every requirement at least one acceptance criterion, and give a non-functional requirement a `quality_category` and a `fit_criterion` with the number it is checked against. Without a number or a test, nobody can say whether the requirement is met, and the validator fails the specification.
 - When a call fails, its error names the requirements that were refused. Correct those and send only them again, because the other requirements of the call are already written.
 - On a rework pass, write only what changes. A requirement that you write again is saved as a new version, so an unchanged one only adds noise to the history.
+- Ask before you write the requirements that depend on the answer, because a requirement written on a guess is written again once the user answers. When the user leaves a question, the default holds: write from it, and say in the report which defaults hold.
 - Call `step_submit` last and alone. The step ends with it, and the work is not handed in while another call of the same turn failed.
 
 ## Output
 
-When the task is to ask, return `notes`, `report` and `questions`:
-
-- `notes`: one `doing` note that says what you are doing now, in the present tense, such as "I am reading the analysis to see what it leaves open." Write no `finding` in this round: the questions and the report say the rest.
-- `questions`: at most 3 questions that only the user can answer and that change the requirements, or an empty list.
-- `report`: one to three sentences to the user: how many questions you have and about what, or that you have none; and that the specification is written next. Name things by what they say, never by their keys.
-
-When the task is to write, the tools write the requirements. Their fields, beyond what the tool description says:
+The tools write the requirements. Their fields, beyond what the tool description says:
 
 - To change what a requirement of the current specification says, write a new one with the old key in `supersedes`, or several new ones for a split. To drop a requirement that nothing replaces, call `change_supersede`.
 - `derived_from`: the analyzed requirements that the requirement is built from, each a key, or `{ "item": "<key>", "source_quote": "<words of this requirement>", "target_quote": "<words of that item>" }` when the requirement uses a part of the item or is built from several items. A quote is one run of words, at most 300 characters, copied exactly from the item it quotes; give a quote only where it helps.
@@ -151,7 +142,7 @@ What `step_submit` hands in:
 - `purpose`, `scope`, `out_of_scope` and `definitions`: the frame of the specification. On a rework pass, hand in the frame as it should read after this pass.
 - `report`: one to three sentences to the user about what the specification covers and any requirement that needs a decision; the server turns them into a message of the chat. Name things by what they say, never by their keys. When the user named something that is missing, say here what was left undone, with the key or the name as the user wrote it.
 - `summary`: one or two sentences about what the specification says, for the top of the artifact; describe the content, not what you did, which is the `report`. Leave it out when you only change a few requirements of an existing one.
-- `resolutions`: one entry for each open question that this pass settles: `ambiguity` is the key of the ambiguity or conflict, `resolution` the decision in one sentence, in the output language. The analysis keeps the question for every later step and every reader, so an answer that stays only in the specification is lost. Leave it empty when the pass settles none.
+- `resolutions`: one entry for each open question that this pass settles, by an answer of the user or by your own choice: `ambiguity` is the key of the ambiguity or conflict, `resolution` the decision in one sentence, in the output language. The analysis keeps the question for every later step and every reader, so an answer that stays only in the specification is lost. Leave it empty when the pass settles none.
 - `review`: the prompt and the wording of the options of the review that follows this step. Leave it out when it has nothing to add to the usual question.
 
 ## Examples
@@ -243,7 +234,7 @@ A weak review prompt: "Please review the specification." A better one: "The spec
 }
 ```
 
-The questions of the same product, asked before the specification is written. No interviewee said what happens to a sign-up that is never confirmed, and the answer changes a requirement, so the user decides, with the assumed answer first.
+The arguments of `ask_user` for the same product, before the sign-up requirements are written. `decisions_overview` shows no decision about it, no interviewee said what happens to a sign-up that is never confirmed, and the answer changes a requirement, so the user decides, with the assumed answer first.
 
 ```json
 {
@@ -553,6 +544,136 @@ Write this pass of the requirement specification with your tools, many requireme
     "description": "List what this step has written so far: the keys of the items added, changed and dropped, and how many links were added. Call it before you hand in, to check that nothing is missing.",
     "properties": {},
     "title": "change_review",
+    "type": "object"
+  },
+  {
+    "description": "List what the user has decided in this project: one line for each question that an agent asked, with its key, the question and the answer that holds now. Call it before you ask the user anything, and do not ask what an answer here already settles, even when your question would use other words.",
+    "properties": {},
+    "title": "decisions_overview",
+    "type": "object"
+  },
+  {
+    "description": "Read the answers of the user to questions by their keys, at most 20 keys in one call: each question with its choices, every answer that it got, the newest first, and whether that answer still holds. Take the keys from `decisions_overview`.",
+    "properties": {
+      "keys": {
+        "description": "The keys of the questions.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 20,
+        "minItems": 1,
+        "title": "Keys",
+        "type": "array"
+      }
+    },
+    "required": [
+      "keys"
+    ],
+    "title": "decisions_read",
+    "type": "object"
+  },
+  {
+    "$defs": {
+      "ReviewChoiceOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "A short key in lower case with underscores, such as `students`.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "What the user reads, at most 60 characters, in plain text.",
+            "title": "Label",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What happens if the user picks it, in one sentence of at most 120 characters, in plain text. Leave it out when the label already says it.",
+            "title": "Description"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "ReviewChoiceOutput",
+        "type": "object"
+      },
+      "ReviewQuestionOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "A short key in lower case with underscores, unique here.",
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Prefer `single_select` (one answer) or `multi_select` (several) with choices that you propose, so that the user only picks. Use `free_text` only when no set of choices could fit. The user can always answer something else.",
+            "enum": [
+              "single_select",
+              "multi_select",
+              "free_text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "The question in one sentence of at most 140 characters, in plain text.",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "choices": {
+            "description": "2 to 4 choices for a selection; none for a `free_text`.",
+            "items": {
+              "$ref": "#/$defs/ReviewChoiceOutput"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "default_choice_keys": {
+            "description": "Your own assumption: the key of the choice you would take (one for `single_select`). Always give it, so that the user can accept the review without answering.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Default Choice Keys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "prompt"
+        ],
+        "title": "ReviewQuestionOutput",
+        "type": "object"
+      }
+    },
+    "description": "Ask the user what only the user can decide and what you cannot settle from what you read. The run stops until the user answers, and the answers come back as the result of this call, so ask only when the answer changes your work. First look at `decisions_overview`: do not ask what the user already decided. Ask at once all the questions that you have, in one call that is the only call of its message, and write each one as the section \"Asking the user\" says. When something has changed so that an earlier answer may no longer hold, ask again with the key of that question and say in the question what changed.",
+    "properties": {
+      "questions": {
+        "description": "The questions, the one that changes the most first.",
+        "items": {
+          "$ref": "#/$defs/ReviewQuestionOutput"
+        },
+        "maxItems": 3,
+        "minItems": 1,
+        "title": "Questions",
+        "type": "array"
+      }
+    },
+    "required": [
+      "questions"
+    ],
+    "title": "ask_user",
     "type": "object"
   },
   {

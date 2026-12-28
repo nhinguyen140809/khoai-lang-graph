@@ -26,6 +26,7 @@ STEP_LOOP_WORDS = LoopWords(
         after_errors=load_text(GRAPH_PACKAGE, "_hand_in_after_errors", 1),
         again=load_text(GRAPH_PACKAGE, "_hand_in_again", 1),
     ),
+    ask_alone=load_text(GRAPH_PACKAGE, "_ask_alone", 1),
 )
 
 STEP_CONTEXT_WORDS = LoopContextWords(

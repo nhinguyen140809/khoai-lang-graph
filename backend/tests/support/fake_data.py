@@ -1831,7 +1831,6 @@ class DemoData:
     InterviewerTurnOutput = staticmethod(interviewer_turn_answer)
     PersonaAnswerOutput = staticmethod(_persona_answer)
     AnalystOutput = staticmethod(_analyst)
-    SpecificationQuestionsOutput = staticmethod(_no_questions)
     EngineerOutput = staticmethod(_engineer)
     BacklogOutput = staticmethod(_backlog)
     ValidatorOutput = staticmethod(_validation)

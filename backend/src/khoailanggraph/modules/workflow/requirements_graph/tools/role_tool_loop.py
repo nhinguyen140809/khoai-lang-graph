@@ -30,6 +30,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings 
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
 from khoailanggraph.modules.workflow.requirements_graph.step.state import ItemRef
+from khoailanggraph.modules.workflow.requirements_graph.tools.decision_tools import UserAsks
 from khoailanggraph.modules.workflow.requirements_graph.tools.loop_words import (
     STEP_CONTEXT_WORDS,
     STEP_LOOP_WORDS,
@@ -143,6 +144,7 @@ def hand_in_with_tools[Submission: BaseModel](
         role_loop.drafts,
         role_loop.submission,
         role_loop.required_kinds,
+        asks=_user_asks(context, step, role_loop.node),
     )
     client = context.client_of(role_loop.role)
     settings = ToolLoopSettings(
@@ -154,6 +156,18 @@ def hand_in_with_tools[Submission: BaseModel](
     )
     messages = prompt_messages(role_loop.role, client, sections, definition)
     return ToolLoopAgent(client, settings, role_loop.submission).hand_in(messages)
+
+
+def _user_asks(context: RunContext, step: StepContext, node: NodeId) -> UserAsks:
+    """How the step reads the decisions of the user and asks. The run stops for the user only when
+    the node is one of the points where the run stops for the user."""
+    return UserAsks(
+        context.run_id,
+        node,
+        node in step.run_config.review_checkpoints,
+        context.decision_ledger,
+        context.user_decisions,
+    )
 
 
 def works_with_tools(definition: WorkflowDefinition, role: AgentRole) -> bool:

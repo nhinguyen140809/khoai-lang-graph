@@ -59,7 +59,7 @@ def test_the_language_of_the_user_is_the_one_of_the_run() -> None:
 
 
 # The roles that put questions to the user, and so read how to ask.
-ASKING_ROLES = {"planner", "persona_generator", "analyst", "requirement_engineer", "intent_router"}
+ASKING_ROLES = {"planner", "persona_generator", "requirement_engineer", "intent_router"}
 
 
 # The roles that read what the user wrote about the documents, and so may read of a missing item.
@@ -172,7 +172,7 @@ def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None
 
 def test_the_check_and_the_output_models_use_the_limits_of_the_definition() -> None:
     rules = wf.latest_definition().graph.question_rules()
-    asked = review_outputs.SpecificationQuestionsOutput.model_fields["questions"].description
+    asked = review_outputs.PersonaQuestionsOutput.model_fields["questions"].description
 
     assert (
         rules["max_questions"],

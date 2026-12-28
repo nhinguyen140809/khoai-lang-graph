@@ -30,6 +30,7 @@ from khoailanggraph.shared.agents.loop_state import (
     calls_made,
     turns_of,
 )
+from khoailanggraph.shared.agents.middleware.ask_alone import AskAlone
 from khoailanggraph.shared.agents.middleware.call_order import TurnCalls, WrittenOrder
 from khoailanggraph.shared.agents.middleware.hand_in import HandIn
 from khoailanggraph.shared.agents.middleware.limits import AgentLimits
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 NO_HAND_IN_WORDS = "a loop with a tool that ends it needs the words of a refused hand-in"
+NO_ASK_ALONE_WORDS = "a loop with a tool that asks the user needs the words of a refused question"
 # The name of the graph of the agent, in the traces.
 AGENT_NAME = "agent_loop"
 # The durability of the agent, which keeps no state: see `AgentLoop.run`.
@@ -95,6 +97,8 @@ class LoopWords:
     last_turn: str | None = None
     # Required when a tool ends the loop.
     hand_in: HandInWords | None = None
+    # Why a call that asks the user is refused beside other calls; required when a tool asks.
+    ask_alone: str | None = None
 
 
 @dataclass(frozen=True)
@@ -137,6 +141,8 @@ class AgentLoop:
         self._tools = tools_by_name(tools)
         if any(tool.ends_loop for tool in tools) and words.hand_in is None:
             raise ValueError(NO_HAND_IN_WORDS)
+        if any(tool.alone for tool in tools) and words.ask_alone is None:
+            raise ValueError(NO_ASK_ALONE_WORDS)
         self._model = ClientChatModel(client)
         self._limits = limits
         self._words = words
@@ -179,8 +185,8 @@ class AgentLoop:
 
     def _middleware(self) -> list[LoopMiddleware]:
         """The middleware of one run, outermost first: the size of the conversation, the order of
-        the calls of a turn, the hand-in, the checks of each call, the limits, then the replay of
-        the calls that the step kept."""
+        the calls of a turn, the hand-in, the refusal of a question beside other calls, the checks
+        of each call, the limits, then the replay of the calls that the step kept."""
         words, limits, calls = self._words, self._limits, TurnCalls()
         context, kept_calls = self._keeping.context, self._keeping.calls
         middleware: list[LoopMiddleware] = [] if context is None else [context]
@@ -188,6 +194,8 @@ class AgentLoop:
         if words.hand_in is not None:
             hand_in = words.hand_in
             middleware.append(HandIn(self._tools, calls, hand_in.after_errors, hand_in.again))
+        if words.ask_alone is not None:
+            middleware.append(AskAlone(self._tools, words.ask_alone))
         checks = ToolCallChecks(self._tools, words.refused, words.unknown_tool)
         bounds = AgentLimits(
             self._tools,

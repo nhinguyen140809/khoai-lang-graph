@@ -79,8 +79,8 @@ L6 ở bản trước yêu cầu checkpoint không chứa message nào. Bản tr
 | Thành phần | Trách nhiệm | Vị trí |
 |---|---|---|
 | `AgentLoop` | Chạy các lượt của một role: gọi model, chạy tool, dừng theo điều kiện; nhận hàm gọi model và các tool qua tham số, nên không import LangGraph. Đã có code | `shared/agents/loop.py` (phần trừu tượng, A5) |
-| `ToolBatchRunner` | Chạy các tool call của một response: tool đọc đồng thời, tool ghi tuần tự theo thứ tự model viết, `step_submit` và `ask_user` sau cùng. Hiện là phần nội bộ của `loop.py`: mọi call chạy tuần tự, tool kết thúc chạy sau cùng | `shared/agents` |
-| Kết quả đã giữ của bước | Middleware `Replay` giữ câu trả lời của model và kết quả của tool có cờ `recorded` theo khóa của lời gọi, qua port `CallStore`. Execution cài port này bằng `StepCallStore`, giữ kết quả theo run và bước trong store của LangGraph, và xóa kết quả của run khi lượt walk kết thúc | `shared/agents/middleware/replay.py`; store ở `infrastructure` của Execution (chỉ nơi này import LangGraph) |
+| `ToolBatchRunner` | Chạy các tool call của một response: tool đọc đồng thời, tool ghi tuần tự theo thứ tự model viết, `step_submit` sau cùng, `ask_user` chỉ khi là call duy nhất của lượt. Hiện là các middleware của `shared/agents/middleware`: call ghi chạy theo thứ tự model viết, tool kết thúc chạy sau cùng, và `ask_user` chỉ chạy khi là call duy nhất của lượt (middleware `AskAlone`) | `shared/agents` |
+| Kết quả đã giữ của bước | Middleware `Replay` giữ câu trả lời của model và kết quả của tool có cờ `recorded` theo khóa của lời gọi, qua port `CallStore`. Execution cài port này bằng `StepCallStore`, giữ kết quả theo run và bước trong store của LangGraph, và xóa kết quả của run khi lượt walk kết thúc mà không dừng chờ người dùng, hoặc khi run đang chờ bị hủy | `shared/agents/middleware/replay.py`; store ở `infrastructure` của Execution (chỉ nơi này import LangGraph) |
 | `ChangeSet` | Đã có code, đọc thẳng từ database thay vì snapshot. Thay đổi chưa lưu của bước ([03](03-tools-design.md#4-change-set-ghi-từng-phần-thay-cho-viết-lại-toàn-bộ) mục 4) | `domain` của Artifacts |
 | `StepExecution` | Dựng context, chạy `AgentLoop`, commit change set cùng `run_steps` trong một transaction (A3 mục 6.1) | `application` của Execution |
 
@@ -100,7 +100,7 @@ L6 ở bản trước yêu cầu checkpoint không chứa message nào. Bản tr
 1. `call_model(turn)` trả response; lần chạy lại nhận response đã lưu.
 2. Nếu response không có tool call, hoặc chỉ có `step_submit` hợp lệ, loop kết thúc.
 3. `ToolBatchRunner` chạy các call: lô tool đọc qua `run_reads(turn)`, tool ghi áp lên `ChangeSet` theo thứ tự model viết.
-4. Nếu trong response có `ask_user` với câu hỏi chưa có trong sổ quyết định ([19](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)), node gọi `interrupt(câu hỏi)` (mục 5.1).
+4. Nếu trong response có `ask_user`, node gọi `interrupt(câu hỏi)` sau các call khác của response (mục 5.1). Agent đã tự xét câu hỏi trùng sau khi đọc sổ quyết định bằng tool ([19](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)); `ask_user` không tra sổ.
 5. Thêm response và kết quả vào danh sách message, sang lượt sau.
 
 Để node chạy lại cho kết quả đúng, code giữa các task chỉ được phụ thuộc vào input của bước và kết quả của task. Không đọc thời gian, số ngẫu nhiên hay database ngoài task; mọi đọc database trong loop đi qua `run_reads`.
@@ -151,20 +151,20 @@ Trước A3 (executor hiện tại, không checkpointer): task chạy như hàm 
 | planner | loop ngắn (tối đa 3 lượt) | Sau A3: `ask_user` trước khi viết plan, thay `PlannerQuestionsOutput` và node `checkpoint_plan`. Trước A3: task hỏi riêng như hiện tại |
 | intent_router | loop ngắn | Sau A3: `ask_user` khi message không rõ, thay node `ask_message` |
 | persona_generator | loop | Sau A3: `ask_user` ở các lượt đầu và khi gặp chỗ trống, thay `PersonaQuestionsOutput` và node `ask_personas`. Trước A3: task hỏi riêng |
-| analyst | loop | Câu hỏi cho bước sau giữ là field của `step_submit`, đưa ra ở `ask_analysis` trước review |
-| requirement_engineer | loop | Sau A3: `ask_user` ở các lượt đầu và khi gặp chỗ trống, thay `SpecificationQuestionsOutput` và node `ask_spec`. Trước A3: task hỏi riêng |
+| analyst | loop | Không hỏi; conflict mà người dùng phải chốt được ghi thành câu hỏi mở của analysis, và requirement engineer hỏi |
+| requirement_engineer | loop | `ask_user` sau khi đọc quyết định bằng `decisions_overview`, ở các lượt đầu và khi gặp chỗ trống; đã thay `SpecificationQuestionsOutput` và node `ask_spec` |
 | backlog_manager, validator, stakeholder_miner, corpus_builder | loop | Không hỏi |
 | interviewer, persona_agent | một lần gọi mỗi lượt phỏng vấn | Không hỏi |
 | assistant | loop (đã có) | Không hỏi; chuyển sang `AgentLoop` sau khi có eval, vì assistant đang chọn tool bằng structured output và việc chuyển đổi cách model gọi tool |
 
-Analyst giữ câu hỏi cho bước sau vì câu hỏi của nó là về conflict mà spec phải chốt; câu trả lời dành cho requirement engineer, không cho chính analyst ([19](19-run-state.md#3-vấn-đề)).
+Analyst không hỏi vì câu hỏi của nó là về conflict mà spec phải chốt; câu trả lời dành cho requirement engineer, không cho chính analyst ([19](19-run-state.md#3-vấn-đề)). Node `ask_analysis` đã bỏ.
 
 ## 8. Kiểm thử
 
 | Mức | Case |
 |---|---|
 | Unit | `AgentLoop` với `fake_llm`: dừng khi không có tool call, khi `step_submit` hợp lệ, khi hết `max_turns` |
-| Unit | `ToolBatchRunner`: tool ghi chạy theo thứ tự viết; link dùng được `ref` của item thêm trước trong cùng lô; call lỗi không dừng call sau; `ask_user` và `step_submit` chạy sau cùng |
+| Unit | `ToolBatchRunner`: tool ghi chạy theo thứ tự viết; link dùng được `ref` của item thêm trước trong cùng lô; call lỗi không dừng call sau; `step_submit` chạy sau cùng; `ask_user` bên cạnh call khác bị từ chối (`AskAlone`) |
 | Unit | Áp lại các call ghi trên cùng snapshot cho cùng `ChangeSet` |
 | Integration | Graph có checkpointer: dừng ở `ask_user`, trả lời, chạy tiếp; bản nháp phản ánh câu trả lời; số lần gọi `fake_llm` bằng số lượt mới |
 | Integration | Node ném lỗi sau lượt k; chạy lại thread: không lượt nào tới k bị gọi lại, kết quả commit giống lần chạy không lỗi |

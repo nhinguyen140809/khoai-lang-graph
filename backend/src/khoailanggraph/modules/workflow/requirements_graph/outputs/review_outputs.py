@@ -197,16 +197,17 @@ def _review_for(
     )
 
 
-# The personas and the specification ask before they are written, so their reviews hold no question.
-# The type checker reads each review as its base model; at run time it is the model whose option
-# keys can only be the options of its checkpoint.
+# No review of the requirements stage holds a question: the personas ask before they are written,
+# the analysis leaves its questions open for the specification, and the requirement engineer asks
+# inside its loop. The type checker reads each review as its base model; at run time it is the
+# model whose option keys can only be the options of its checkpoint.
 if TYPE_CHECKING:
     PersonasReview = ReviewBriefOutput
-    AnalysisReview = ReviewOutput
+    AnalysisReview = ReviewBriefOutput
     SpecificationReview = ReviewBriefOutput
 else:
     PersonasReview = _review_for(node_ids.CHECKPOINT_PERSONAS, ReviewBriefOutput)
-    AnalysisReview = _review_for(node_ids.CHECKPOINT_ANALYSIS)
+    AnalysisReview = _review_for(node_ids.CHECKPOINT_ANALYSIS, ReviewBriefOutput)
     SpecificationReview = _review_for(node_ids.CHECKPOINT_SPEC, ReviewBriefOutput)
 
 
@@ -239,21 +240,6 @@ class PersonaQuestionsOutput(QuestionsOutput):
             "plan and the observations do not settle, such as whether to add a persona for a "
             "stakeholder group that no document speaks for. Return an empty list when they "
             "settle it. " + _ASK_HOW
-        ),
-    )
-
-
-class SpecificationQuestionsOutput(QuestionsOutput):
-    """What the requirement engineer asks before it writes the specification."""
-
-    questions: list[ReviewQuestionOutput] = Field(
-        default_factory=list,
-        description=(
-            f"At most {MAX_QUESTIONS} questions whose answers would change the requirements "
-            "and that the "
-            "analysis does not settle, such as a limit that no interviewee gave or what happens "
-            "in a case that nobody described. Return an empty list when it settles them. "
-            + _ASK_HOW
         ),
     )
 

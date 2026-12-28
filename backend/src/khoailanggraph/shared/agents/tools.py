@@ -115,10 +115,11 @@ class CallTraits:
     ends_loop: bool = False
     parallel: bool = False
     recorded: bool = False
+    alone: bool = False
 
 
 class AgentTool(BaseTool):
-    """A tool of an agent loop. Build one with `read_tool` or `write_tool`."""
+    """A tool of an agent loop. Build one with `read_tool`, `write_tool` or `ask_tool`."""
 
     access: ToolAccess
     # A call that the tool accepts hands in the work and ends the loop.
@@ -129,6 +130,9 @@ class AgentTool(BaseTool):
     # A call may give another result when it is made again: the tool reads data that may change
     # meanwhile, or calls an outside service. A loop with a store of calls keeps its results.
     recorded: bool = False
+    # A call runs only when it is the one call of its turn: it stops the run until the user
+    # answers, and a rerun of the step would run the other calls of the turn again.
+    alone: bool = False
     arguments: type[BaseModel]
     runner: CallRunner
     response_format: Literal["content_and_artifact"] = CONTENT_AND_ARTIFACT
@@ -149,6 +153,7 @@ class AgentTool(BaseTool):
             ends_loop=traits.ends_loop,
             parallel=traits.parallel,
             recorded=traits.recorded,
+            alone=traits.alone,
             arguments=arguments,
             runner=runner,
         )
@@ -166,7 +171,7 @@ def read_tool[ArgsT: BaseModel](
     `parallel`, its calls run beside those of the other parallel tools of their turn; leave it off
     when `run` reads through something that one thread at a time may use. With `recorded`, a loop
     with a store of calls keeps its results, so that a rerun of the step reads them again."""
-    return _tool(arguments, ToolAccess.READ, ends_loop=False, parallel=parallel, recorded=recorded)
+    return _tool(arguments, ToolAccess.READ, CallTraits(parallel=parallel, recorded=recorded))
 
 
 def write_tool[ArgsT: BaseModel](
@@ -175,11 +180,20 @@ def write_tool[ArgsT: BaseModel](
     """Declare `run` as a tool that changes the work, with `arguments` as its schema. With
     `ends_loop`, a call that the tool accepts hands in the work: it runs after the other calls of
     its turn, and the loop goes on when it raises a `ToolError`."""
-    return _tool(arguments, ToolAccess.WRITE, ends_loop=ends_loop, parallel=False, recorded=False)
+    return _tool(arguments, ToolAccess.WRITE, CallTraits(ends_loop=ends_loop))
+
+
+def ask_tool[ArgsT: BaseModel](
+    arguments: type[ArgsT],
+) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
+    """Declare `run` as a tool that asks the user, with `arguments` as its schema: `run` may stop
+    the run until the user answers, and gives the answer. A call runs only when it is the one
+    call of its turn."""
+    return _tool(arguments, ToolAccess.READ, CallTraits(alone=True))
 
 
 def _tool[ArgsT: BaseModel](
-    arguments: type[ArgsT], access: ToolAccess, *, ends_loop: bool, parallel: bool, recorded: bool
+    arguments: type[ArgsT], access: ToolAccess, traits: CallTraits
 ) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
     def declare(run: Callable[[ArgsT], str]) -> AgentTool:
         def runner(given: Mapping[str, object]) -> tuple[str, BaseModel]:
@@ -190,7 +204,7 @@ def _tool[ArgsT: BaseModel](
             arguments=arguments,
             access=access,
             runner=runner,
-            traits=CallTraits(ends_loop=ends_loop, parallel=parallel, recorded=recorded),
+            traits=traits,
         )
 
     return declare

@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import REState
 
 # Where an agent may ask the user before it writes.
-ASKS = ["checkpoint_plan", "ask_personas", "ask_spec"]
+ASKS = ["checkpoint_plan", "ask_personas", "requirement_engineer"]
 
 
 class AsksNothing(DemoData):

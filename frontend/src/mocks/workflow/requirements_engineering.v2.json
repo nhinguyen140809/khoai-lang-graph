@@ -94,7 +94,7 @@
       },
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
-      "prompt_version": 4,
+      "prompt_version": 5,
       "reads": [
         "elicitation_plan",
         "persona_catalog",
@@ -144,7 +144,7 @@
       },
       "label": "Requirement engineer",
       "description": "Writes the requirement specification.",
-      "prompt_version": 4,
+      "prompt_version": 5,
       "reads": [
         "persona_catalog",
         "interview_transcript",
@@ -161,6 +161,9 @@
           { "name": "change_add_spec_requirement" },
           { "name": "change_supersede" },
           { "name": "change_review" },
+          { "name": "decisions_overview" },
+          { "name": "decisions_read" },
+          { "name": "ask_user" },
           { "name": "step_submit" }
         ],
         "max_turns_parameter": "requirement_engineer_max_turns",
@@ -483,20 +486,6 @@
       "stage": "interviewing"
     },
     {
-      "id": "ask_analysis",
-      "kind": "checkpoint",
-      "purpose": "ask",
-      "label": "ask_analysis",
-      "title": "Questions about the analysis",
-      "stage": "analysis_review",
-      "prompt": "A few questions about the analysis, so that the specification settles what only you can decide. Answer what you can; any of them may be left blank.",
-      "review_artifact_kinds": [],
-      "asks_before": "checkpoint_analysis",
-      "options": [],
-      "questions": [],
-      "agent_questions": true
-    },
-    {
       "id": "checkpoint_analysis",
       "kind": "checkpoint",
       "purpose": "review",
@@ -544,20 +533,6 @@
       "label": "requirement_engineer",
       "stage": "specification",
       "agent_role": "requirement_engineer"
-    },
-    {
-      "id": "ask_spec",
-      "kind": "checkpoint",
-      "purpose": "ask",
-      "label": "ask_spec",
-      "title": "Questions about the specification",
-      "stage": "specification_review",
-      "prompt": "A few questions, so that the specification settles what only you can decide before I write it. Answer what you can; any of them may be left blank.",
-      "review_artifact_kinds": [],
-      "asks_before": "checkpoint_spec",
-      "options": [],
-      "questions": [],
-      "agent_questions": true
     },
     {
       "id": "checkpoint_spec",
@@ -631,10 +606,7 @@
       "conditional": true,
       "option": null,
       "condition": "routed_to",
-      "limit": {
-        "kind": "user",
-        "parameter": null
-      }
+      "limit": { "kind": "user", "parameter": null }
     },
     {
       "source": "ask_message",
@@ -724,10 +696,7 @@
       "conditional": true,
       "option": null,
       "condition": "questions_waiting",
-      "limit": {
-        "kind": "user",
-        "parameter": null
-      }
+      "limit": { "kind": "user", "parameter": null }
     },
     {
       "source": "planner",
@@ -763,10 +732,7 @@
       "conditional": true,
       "option": null,
       "condition": "questions_waiting",
-      "limit": {
-        "kind": "user",
-        "parameter": null
-      }
+      "limit": { "kind": "user", "parameter": null }
     },
     {
       "source": "persona_generator",
@@ -838,10 +804,7 @@
       "conditional": false,
       "option": null,
       "condition": null,
-      "limit": {
-        "kind": "node",
-        "parameter": "max_turns"
-      }
+      "limit": { "kind": "node", "parameter": "max_turns" }
     },
     {
       "source": "analyst",
@@ -850,25 +813,13 @@
       "conditional": true,
       "option": null,
       "condition": "analyst_needs_interviews",
-      "limit": {
-        "kind": "uses",
-        "parameter": "max_reinterviews"
-      }
+      "limit": { "kind": "uses", "parameter": "max_reinterviews" }
     },
     {
       "source": "analyst",
-      "target": "ask_analysis",
+      "target": "checkpoint_analysis",
       "label": "OK",
       "conditional": true,
-      "option": null,
-      "condition": null,
-      "limit": null
-    },
-    {
-      "source": "ask_analysis",
-      "target": "checkpoint_analysis",
-      "label": null,
-      "conditional": false,
       "option": null,
       "condition": null,
       "limit": null
@@ -920,30 +871,9 @@
     },
     {
       "source": "requirement_engineer",
-      "target": "ask_spec",
-      "label": "questions",
-      "conditional": true,
-      "option": null,
-      "condition": "questions_waiting",
-      "limit": {
-        "kind": "user",
-        "parameter": null
-      }
-    },
-    {
-      "source": "requirement_engineer",
       "target": "checkpoint_spec",
       "label": "specification written",
       "conditional": true,
-      "option": null,
-      "condition": null,
-      "limit": null
-    },
-    {
-      "source": "ask_spec",
-      "target": "requirement_engineer",
-      "label": null,
-      "conditional": false,
       "option": null,
       "condition": null,
       "limit": null
@@ -991,10 +921,7 @@
       "conditional": true,
       "option": null,
       "condition": "validator_failed",
-      "limit": {
-        "kind": "runs",
-        "parameter": "max_iterations"
-      }
+      "limit": { "kind": "runs", "parameter": "max_iterations" }
     },
     {
       "source": "validator",
@@ -1362,10 +1289,7 @@
       "key": "search",
       "title": "Web search",
       "description": "Searches the web and academic papers for documents in which real people speak about the topic.",
-      "uses": {
-        "one": "Searched once",
-        "other": "Searched {count} times"
-      },
+      "uses": { "one": "Searched once", "other": "Searched {count} times" },
       "icon": "search",
       "acts": ["search", "read"]
     }
@@ -1406,11 +1330,7 @@
       "key": "source_type",
       "title": "Type of source",
       "values": [
-        {
-          "key": "study",
-          "title": "Study",
-          "description": "A published study or research paper."
-        },
+        { "key": "study", "title": "Study", "description": "A published study or research paper." },
         {
           "key": "survey",
           "title": "Survey",
@@ -1666,11 +1586,7 @@
       ]
     }
   ],
-  "question_rules": {
-    "max_questions": 3,
-    "min_choices": 2,
-    "max_choices": 4
-  },
+  "question_rules": { "max_questions": 3, "min_choices": 2, "max_choices": 4 },
   "persona_aspects": [
     {
       "key": "domain_expertise",

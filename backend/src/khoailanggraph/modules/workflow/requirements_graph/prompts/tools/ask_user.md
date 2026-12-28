@@ -1,0 +1,3 @@
+<!-- The description of the tool with which an agent asks the user inside its step. -->
+
+Ask the user what only the user can decide and what you cannot settle from what you read. The run stops until the user answers, and the answers come back as the result of this call, so ask only when the answer changes your work. First look at `decisions_overview`: do not ask what the user already decided. Ask at once all the questions that you have, in one call that is the only call of its message, and write each one as the section "Asking the user" says. When something has changed so that an earlier answer may no longer hold, ask again with the key of that question and say in the question what changed.

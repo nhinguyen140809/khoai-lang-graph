@@ -270,10 +270,9 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert spec["review_status"] == "approved"
     outcomes = final["checkpoint_outcomes"]
     # The agents that ask before they write do not ask when their checkpoint is off, so the run
-    # never walks `checkpoint_plan`, `ask_personas` or `ask_spec`.
+    # never walks `checkpoint_plan` or `ask_personas`.
     assert {outcome["node"] for outcome in outcomes} == {
         "checkpoint_personas",
-        "ask_analysis",
         "checkpoint_analysis",
         "checkpoint_spec",
     }
@@ -311,7 +310,7 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 23, "the nodes of the definition, the safe point and the two ends"
+    assert len(node_ids) == 21, "the nodes of the definition, the safe point and the two ends"
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
