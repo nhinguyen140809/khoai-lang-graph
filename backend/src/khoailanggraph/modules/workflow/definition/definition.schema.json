@@ -217,6 +217,16 @@
         "max_tool_calls_parameter": {
           "$ref": "#/$defs/name",
           "description": "The run parameter that holds the most tool calls of one loop, counted call by call."
+        },
+        "result_max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most estimated tokens of one tool result that the model reads; a longer result keeps its start and says how much is left out. Without it, results are not cut."
+        },
+        "clear_above_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The estimated tokens of the conversation of a loop above which every tool result before the last message of the model is replaced by a line that names its call. Without it, results are not cleared."
         }
       },
       "required": ["mode"],
