@@ -6,8 +6,8 @@ command is named by a key of the catalog (`commands.catalog.json`), which says w
 checked; the key is checked against that catalog when the answer is finished, so a new command is a
 line in the catalog and not a change here.
 
-A second shape, `AssistantStep`, is how the model asks to read one more thing before answering: the
-tools it may name are closed too, so a name it invents fails at validation.
+A second shape, `ToolCall`, is one read that the model makes before it answers: the tools that it
+may name are closed too, so a name it invents fails at validation.
 
 The assistant is given the head of the project and the reads it may make, not the whole project at
 once: what it needs it looks at with its tools.
@@ -67,17 +67,3 @@ class ToolCall(BaseModel):
 
     tool: ToolName
     key: str | None = None
-
-
-class AssistantStep(BaseModel):
-    """One move of the model: the tools to call together, or the answer.
-
-    The calls of a step do not depend on each other, so they cost one call of the model, however
-    many there are. A step that names calls and no answer is a use of tools, never a guess;
-    `max_reads` of the definition counts every call, across the steps.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    tool_calls: list[ToolCall] = Field(default_factory=list)
-    answer: AssistantDecision | None = None

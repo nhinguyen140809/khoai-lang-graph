@@ -8,11 +8,13 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.assistant.application.ports import (
     CommandTargets,
+    ReadToolSpec,
     ReplyContext,
     ThreadHistory,
 )
 from khoailanggraph.modules.assistant.application.reply import ReplyRequest
 from khoailanggraph.modules.assistant.application.reply import decide as decide_reply
+from khoailanggraph.modules.assistant.domain.decisions import ToolName
 from khoailanggraph.modules.assistant.infrastructure import tools
 from khoailanggraph.modules.assistant.infrastructure.commands import SqlCommandTargets
 from khoailanggraph.modules.runs import MemoryScope
@@ -123,9 +125,13 @@ class SqlReplyContext(ReplyContext):
         ]
         return ThreadHistory("" if summary is None else summary.content, "\n".join(lines))
 
-    def tool_catalog(self) -> str:
-        """The reads that the model may ask for, one line each."""
-        return tools.catalog_of(tools.READ_TOOLS, self._asked.limits)
+    def read_tools(self) -> list[ReadToolSpec]:
+        """The reads that the model may make, with the settings that their descriptions name."""
+        values = self._asked.limits.model_dump()
+        return [
+            ReadToolSpec(ToolName(tool.name), tool.description.format(**values), tool.arg)
+            for tool in tools.READ_TOOLS
+        ]
 
     async def run_tool(self, call: ToolCall) -> str:
         """What one read gives the model."""
