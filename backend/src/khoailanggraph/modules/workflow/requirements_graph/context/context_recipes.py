@@ -159,6 +159,12 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
             ("topics", "personas"),
             ("current_analysis", "directive"),
         ),
+        agent_roles.REQUIREMENT_ENGINEER: _recipe(
+            agent_roles.REQUIREMENT_ENGINEER,
+            _QUESTIONS,
+            ("analysis", "open_questions"),
+            ("current_specification", "directive", "task"),
+        ),
     }
 )
 

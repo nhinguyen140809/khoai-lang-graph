@@ -31,6 +31,9 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr
 from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs import (
     AnalystOutput,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
+    EngineerOutput,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -52,7 +55,10 @@ STRUCTURED_OUTPUT_KEY = "ls_structured_output_format"
 
 # The whole answer of a tool loop, by the schema of what the loop hands in: the demo dataset
 # answers it, and the model writes it call by call.
-_LOOP_ANSWERS: dict[str, type[BaseModel]] = {"AnalysisSubmission": AnalystOutput}
+_LOOP_ANSWERS: dict[str, type[BaseModel]] = {
+    "AnalysisSubmission": AnalystOutput,
+    "SpecificationSubmission": EngineerOutput,
+}
 
 
 class DemoCalls:

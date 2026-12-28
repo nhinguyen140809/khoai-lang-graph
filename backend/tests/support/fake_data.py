@@ -1038,6 +1038,7 @@ def _upload_flow_analysis() -> dict[str, Any]:
         "analyzed_requirements": [
             {
                 "ref": "A1",
+                "title": "Mentor search the uploaded record asks for",
                 "statement": (
                     "Students shall be able to search for mentors by skill and career field."
                 ),
@@ -1050,6 +1051,7 @@ def _upload_flow_analysis() -> dict[str, Any]:
             },
             {
                 "ref": "A2",
+                "title": "Quick booking the uploaded record asks for",
                 "statement": "Students shall be able to book a short session in a few taps.",
                 "type": "functional",
                 "quality_category": None,
@@ -1060,6 +1062,7 @@ def _upload_flow_analysis() -> dict[str, Any]:
             },
             {
                 "ref": "A3",
+                "title": "Privacy the uploaded record asks for",
                 "statement": "Student questions shall stay private to the conversation.",
                 "type": "functional",
                 "quality_category": None,
