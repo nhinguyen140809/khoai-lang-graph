@@ -409,7 +409,8 @@ def _mined(system: str, user: str, call_number: int) -> dict[str, Any]:
     return {"observations": [dict(entry) for entry in _MINED_BY_SOURCE[key]]}
 
 
-def _no_questions(system: str, user: str, call_number: int) -> dict[str, Any]:
+def no_questions(system: str, user: str, call_number: int) -> dict[str, Any]:
+    """An agent that asks before it writes, with nothing to ask."""
     return {"questions": []}
 
 
@@ -1820,8 +1821,6 @@ class DemoData:
         self.assistant_memory: dict[str, Any] = {}
 
     PlannerOutput = staticmethod(plan_answer)
-    # The idea settles what matters, so the planner has nothing to ask before it plans.
-    PlannerQuestionsOutput = staticmethod(_no_questions)
     CorpusBuilderOutput = staticmethod(corpus_answer)
     MinerOutput = staticmethod(_mined)
     # The generator asks whom to focus on before it writes; the analysis settles the specification.

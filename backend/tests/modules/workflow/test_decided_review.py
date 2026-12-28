@@ -35,13 +35,3 @@ def test_the_answers_about_a_message_go_back_to_the_router_with_the_message() ->
         "left the questions unanswered"
         in unanswered["review_briefs"][node_ids.ASK_MESSAGE]["answered_message"]
     )
-
-
-def test_the_answers_about_the_idea_become_a_part_of_the_idea() -> None:
-    state: Any = {"initial_intent": "A booking app", "review_briefs": {}}
-    update = settled_idea(
-        state, node_ids.CHECKPOINT_PLAN, node_ids.PLANNER, ["- Login: campus"], LATEST_VERSION
-    )
-
-    assert update["initial_intent"].endswith("Clarifications from the user:\n- Login: campus")
-    assert "review_briefs" not in update

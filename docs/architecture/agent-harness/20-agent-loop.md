@@ -148,7 +148,7 @@ Trước A3 (executor hiện tại, không checkpointer): task chạy như hàm 
 
 | Role | Kiểu bước | Hỏi người dùng |
 |---|---|---|
-| planner | loop ngắn (tối đa 3 lượt) | Sau A3: `ask_user` trước khi viết plan, thay `PlannerQuestionsOutput` và node `checkpoint_plan`. Trước A3: task hỏi riêng như hiện tại |
+| planner | loop ngắn (mặc định 3 lượt, tham số `planner_max_turns`) | `ask_user` trước khi viết plan, sau khi đọc quyết định bằng `decisions_overview`; đã thay `PlannerQuestionsOutput` và node `checkpoint_plan` |
 | intent_router | loop ngắn | Sau A3: `ask_user` khi message không rõ, thay node `ask_message` |
 | persona_generator | loop | Sau A3: `ask_user` ở các lượt đầu và khi gặp chỗ trống, thay `PersonaQuestionsOutput` và node `ask_personas`. Trước A3: task hỏi riêng |
 | analyst | loop | Không hỏi; conflict mà người dùng phải chốt được ghi thành câu hỏi mở của analysis, và requirement engineer hỏi |

@@ -109,7 +109,6 @@ def hand_in_with_tools[Submission: BaseModel](
     """Run the loop of the role on the prompt that `sections` fill, with the tools and the limits
     of its execution in the definition, and return what it handed in. The items it wrote are among
     the changes of the step."""
-    execution = definition.roles.execution_of(role_loop.role)
     artifact_id = document_id(step, role_loop.document)
     readable = access_of(role_loop.node).reads
     # The personas and the messages of their interviews are the evidence that a draft may cite,
@@ -132,13 +131,8 @@ def hand_in_with_tools[Submission: BaseModel](
         known,
         definition.documents.link_types(),
     )
-    scope = ReadScope(
-        step.entries,
-        step.project_id,
-        tuple(definition.documents.artifact_kinds() if readable is None else sorted(readable)),
-    )
     step_tools = StepTools(
-        scope,
+        _read_scope(step, definition, readable),
         context.element(AgentSettings),
         writes,
         role_loop.drafts,
@@ -146,7 +140,62 @@ def hand_in_with_tools[Submission: BaseModel](
         role_loop.required_kinds,
         asks=_user_asks(context, step, role_loop.node),
     )
-    client = context.client_of(role_loop.role)
+    return _hand_in(
+        context, step, definition, (role_loop.role, step_tools, role_loop.submission), sections
+    )
+
+
+@dataclass(frozen=True)
+class AskingLoop[Submission: BaseModel]:
+    """A short loop of a role that writes no item: its role, its node and what it hands in."""
+
+    role: AgentRole
+    node: NodeId
+    submission: type[Submission]
+
+
+def hand_in_after_asking[Submission: BaseModel](
+    context: RunContext,
+    step: StepContext,
+    definition: WorkflowDefinition,
+    asking_loop: AskingLoop[Submission],
+    sections: Mapping[str, SectionText],
+) -> Submission:
+    """Run the short loop of a role that writes no item: it reads what it may and what the user
+    decided, asks the user when it must, and hands in the whole of its work in one call."""
+    step_tools = StepTools(
+        _read_scope(step, definition, access_of(asking_loop.node).reads),
+        context.element(AgentSettings),
+        submission=asking_loop.submission,
+        asks=_user_asks(context, step, asking_loop.node),
+    )
+    parts = (asking_loop.role, step_tools, asking_loop.submission)
+    return _hand_in(context, step, definition, parts, sections)
+
+
+def _read_scope(
+    step: StepContext, definition: WorkflowDefinition, readable: frozenset[ArtifactKind] | None
+) -> ReadScope:
+    """What the read tools of the step may read: the documents of the node, or all of them."""
+    return ReadScope(
+        step.entries,
+        step.project_id,
+        tuple(definition.documents.artifact_kinds() if readable is None else sorted(readable)),
+    )
+
+
+def _hand_in[Submission: BaseModel](
+    context: RunContext,
+    step: StepContext,
+    definition: WorkflowDefinition,
+    role_loop: tuple[AgentRole, StepTools, type[Submission]],
+    sections: Mapping[str, SectionText],
+) -> Submission:
+    """Run the loop of the role with its tools and the limits of its execution in the
+    definition, and return what it handed in."""
+    role, step_tools, submission = role_loop
+    execution = definition.roles.execution_of(role)
+    client = context.client_of(role)
     settings = ToolLoopSettings(
         tools_of(execution.tools, step_tools),
         loop_limits(execution, step.run_config.parameters),
@@ -154,8 +203,8 @@ def hand_in_with_tools[Submission: BaseModel](
         loop_context(execution, client.token_estimator),
         context.kept_calls,
     )
-    messages = prompt_messages(role_loop.role, client, sections, definition)
-    return ToolLoopAgent(client, settings, role_loop.submission).hand_in(messages)
+    messages = prompt_messages(role, client, sections, definition)
+    return ToolLoopAgent(client, settings, submission).hand_in(messages)
 
 
 def _user_asks(context: RunContext, step: StepContext, node: NodeId) -> UserAsks:

@@ -57,7 +57,7 @@ class _Reading(DemoData):
         # The questions that the engineer asks inside its loop, each set once.
         self.engineer_questions: list[dict[str, Any]] = []
 
-    def LoopQuestions(self, system: str, user: str, call_number: int) -> dict[str, Any] | None:  # noqa: N802 - schema name
+    def EngineerQuestions(self, system: str, user: str, call_number: int) -> dict[str, Any] | None:  # noqa: N802 - schema name
         if not self.engineer_questions:
             return None
         asked = {"questions": list(self.engineer_questions)}

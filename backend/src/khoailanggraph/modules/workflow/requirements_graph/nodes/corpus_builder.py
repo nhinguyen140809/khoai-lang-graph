@@ -154,7 +154,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     plan_record, topics, stakeholder_types = plan_terms(step)
     corpus_record = entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS)
     held = of_kind(live_items(entries, corpus_record), kinds.SOURCE_DOCUMENT)
-    directive = step.brief.instruction(step.brief.feedback(node_ids.CHECKPOINT_PLAN))
+    directive = step.brief.instruction()
     wanted = int(run_config.parameters.target_sources_num)
 
     research = context.element(ResearchSources)

@@ -35,7 +35,7 @@ def _entry(answer: dict[str, object] | None, *, superseded: bool = False) -> Dec
         question_key="space",
         question=question,
         answer=answer,
-        asked_at=node_ids.CHECKPOINT_PLAN,
+        asked_at=node_ids.CHECKPOINT_SPEC,
         run_id="run-1",
         decided_at=NOW,
         superseded=superseded,
@@ -58,11 +58,11 @@ def test_a_step_reads_the_words_of_the_review_then_the_ledger_and_no_answer_twic
     entry = _entry(None)
     asked = asked_questions_of([entry["question"]])
     outcome = answered_outcome(
-        node_ids.CHECKPOINT_PLAN, "revise", "Add the evening hours.", asked, {}
+        node_ids.CHECKPOINT_SPEC, "revise", "Add the evening hours.", asked, {}
     )
     brief = TaskBrief(outcomes=[outcome], ledger=[entry])
 
-    told = brief.decisions(node_ids.CHECKPOINT_PLAN)
+    told = brief.decisions(node_ids.CHECKPOINT_SPEC)
 
     assert told.startswith("Add the evening hours.")
     assert told.count("Group rooms") == 1

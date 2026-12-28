@@ -578,8 +578,8 @@ async def test_latest_run_gives_its_cost_and_the_review_that_waits(
             ),
             InterruptRow(
                 run_id=run.id,
-                node="checkpoint_plan",
-                prompt="Is the plan right?",
+                node="checkpoint_personas",
+                prompt="Are the interviewees right?",
                 options_json=json.dumps([{"key": "approve", "label": "Approve"}]).encode("utf-8"),
                 questions_json=json.dumps([question]).encode("utf-8"),
             ),
@@ -590,7 +590,7 @@ async def test_latest_run_gives_its_cost_and_the_review_that_waits(
     text = await _tool(session, project, user, "latest_run")
 
     assert "cost 1.23 US dollars" in text
-    assert "a review waits for the user (checkpoint_plan): Is the plan right?" in text
+    assert "a review waits for the user (checkpoint_personas): Are the interviewees right?" in text
     assert "options: Approve" in text
     assert "- question: Who comes first? (choices: Mentors, Students)" in text
     assert "Answered before" not in text, "a review that was answered does not wait"

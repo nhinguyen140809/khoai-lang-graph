@@ -238,9 +238,9 @@ def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> Non
     assert other["requires_feedback"] is True
 
 
-def test_the_questions_before_the_research_are_choices_with_the_assumption_of_the_planner() -> None:
-    ask = wf.latest_definition().graph.nodes()[NodeId("checkpoint_plan")]
-    # The brief as the planner leaves it: what it asks the user before the research begins.
+def test_the_questions_about_a_message_are_choices_with_the_assumption_of_the_agent() -> None:
+    ask = wf.latest_definition().graph.nodes()[NodeId("ask_message")]
+    # The brief as the router leaves it: what it asks the user about a message.
     brief: ReviewBrief = {
         "questions": [
             {
@@ -260,7 +260,7 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
             {"key": "notes", "kind": "free_text", "prompt": "Anything else to know?"},
         ]
     }
-    state = {"review_briefs": {"checkpoint_plan": brief}}
+    state = {"review_briefs": {"ask_message": brief}}
 
     questions = checkpoints._questions_to_ask(ask, state)  # type: ignore[arg-type]  # noqa: SLF001 - older than the rule
 
@@ -309,7 +309,7 @@ def test_questions_that_were_not_answered_are_not_read_as_decisions() -> None:
     state = {
         "checkpoint_outcomes": [
             _outcome(node_ids.ASK_PERSONAS, "- A default nobody chose? Students", automatic=True),
-            _outcome(node_ids.CHECKPOINT_PLAN, "- Another review's question? Keep them"),
+            _outcome(node_ids.CHECKPOINT_ANALYSIS, "- Another review's question? Keep them"),
         ]
     }
 

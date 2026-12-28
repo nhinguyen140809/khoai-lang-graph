@@ -242,24 +242,3 @@ class PersonaQuestionsOutput(QuestionsOutput):
             "settle it. " + _ASK_HOW
         ),
     )
-
-
-class PlannerQuestionsOutput(QuestionsOutput):
-    """What the planner asks the user before it writes the plan."""
-
-    questions: list[ReviewQuestionOutput] = Field(
-        default_factory=list,
-        description=(
-            f"At most {MAX_QUESTIONS} questions whose answers would change the plan, the "
-            "research and the "
-            "interviews that follow and that the idea does not settle, such as who the users "
-            "are, the scale, the region, a rule that must hold or a system to connect to. Ask "
-            "only what the idea leaves open; return an empty list when it already settles "
-            f"these. Prefer `single_select` or `multi_select` with {_CHOICES} choices that "
-            "you propose from what you understand of the idea, and always give your own "
-            "assumption in `default_choice_keys`, so that the user only has to pick and may "
-            "accept the proposal without typing. Use `free_text` only when no set of choices "
-            "could fit. The user can always answer something else, so do not add a choice "
-            "for it."
-        ),
-    )

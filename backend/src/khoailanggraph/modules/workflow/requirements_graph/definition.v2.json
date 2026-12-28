@@ -13,9 +13,22 @@
       "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Planner",
       "description": "Turns the intent into an elicitation plan.",
-      "prompt_version": 3,
+      "prompt_version": 4,
       "reads": ["elicitation_plan"],
-      "writes": ["elicitation_plan"]
+      "writes": ["elicitation_plan"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "decisions_overview" },
+          { "name": "decisions_read" },
+          { "name": "ask_user" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "planner_max_turns",
+        "max_tool_calls_parameter": "planner_max_tool_calls",
+        "result_max_tokens": 2000,
+        "clear_above_tokens": 42000
+      }
     },
     {
       "key": "corpus_builder",
@@ -210,12 +223,6 @@
       "acts": ["plan", "write"]
     },
     {
-      "key": "planning_review",
-      "title": "Plan review",
-      "internal": false,
-      "parent": null
-    },
-    {
       "key": "research",
       "title": "Finding evidence for the interviewees",
       "internal": false,
@@ -321,19 +328,6 @@
       "label": "planner",
       "stage": "planning",
       "agent_role": "planner"
-    },
-    {
-      "id": "checkpoint_plan",
-      "kind": "checkpoint",
-      "purpose": "ask",
-      "label": "checkpoint_plan",
-      "title": "Answer the clarifying questions",
-      "stage": "planning_review",
-      "prompt": "A few questions, so that the plan, the research and the interviews fit your situation. Answer what you can; any of them may be left blank.",
-      "review_artifact_kinds": [],
-      "options": [],
-      "questions": [],
-      "agent_questions": true
     },
     {
       "id": "corpus_builder",
@@ -492,9 +486,7 @@
     { "source": "intent_router", "target": "requirement_engineer", "label": null, "conditional": true, "option": null, "condition": "routed_to", "limit": null },
     { "source": "intent_router", "target": "backlog_manager", "label": null, "conditional": true, "option": null, "condition": "routed_to", "limit": null },
     { "source": "intent_router", "target": "analyst", "label": null, "conditional": true, "option": null, "condition": null, "limit": null },
-    { "source": "checkpoint_plan", "target": "planner", "label": null, "conditional": false, "option": null, "condition": null, "limit": null },
-    { "source": "planner", "target": "checkpoint_plan", "label": "questions", "conditional": true, "option": null, "condition": "questions_waiting", "limit": {"kind": "user", "parameter": null} },
-    { "source": "planner", "target": "corpus_builder", "label": "plan written", "conditional": true, "option": null, "condition": null, "limit": null },
+    { "source": "planner", "target": "corpus_builder", "label": null, "conditional": false, "option": null, "condition": null, "limit": null },
     { "source": "corpus_builder", "target": "stakeholder_miner", "label": null, "conditional": false, "option": null, "condition": null, "limit": null },
     { "source": "stakeholder_miner", "target": "persona_generator", "label": null, "conditional": false, "option": null, "condition": null, "limit": null },
     { "source": "persona_generator", "target": "ask_personas", "label": "questions", "conditional": true, "option": null, "condition": "questions_waiting", "limit": {"kind": "user", "parameter": null} },
@@ -1338,6 +1330,24 @@
         "maximum": 150,
         "default": 60,
         "description": "The most tool calls that the backlog manager may make in one step, counted call by call, when it works with tools; handing in its work is not counted."
+      },
+      "planner_max_turns": {
+        "type": "integer",
+        "title": "Maximum planner turns",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 10,
+        "default": 3,
+        "description": "The most times the planner may be asked for its next tool calls in one step: one turn to read what the user decided, one to ask, one to hand in the plan. The step fails when it hands in nothing by then."
+      },
+      "planner_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum planner tool calls",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 6,
+        "description": "The most tool calls that the planner may make in one step, counted call by call; handing in the plan is not counted."
       },
       "target_sources_num": {
         "type": "integer",

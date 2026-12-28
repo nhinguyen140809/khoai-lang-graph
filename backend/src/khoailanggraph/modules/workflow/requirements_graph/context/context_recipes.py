@@ -153,6 +153,9 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
 # analyst reads the interviews with its tools, and the analysis as a list of keys and titles.
 TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
     {
+        # The planner reads the same small prompt in both modes: its tools read only what the user
+        # decided.
+        agent_roles.PLANNER: RECIPES[agent_roles.PLANNER],
         agent_roles.ANALYST: _recipe(
             agent_roles.ANALYST,
             _LANGUAGE,
