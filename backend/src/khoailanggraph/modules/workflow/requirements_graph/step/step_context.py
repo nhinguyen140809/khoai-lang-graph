@@ -24,6 +24,7 @@ from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access imp
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_reader import (
     StagedEntryReader,
 )
+from khoailanggraph.modules.workflow.requirements_graph.step.decision_ledger import ledger_of
 from khoailanggraph.modules.workflow.requirements_graph.step.step_changes import StepChanges
 from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import (
     agent_notes_kept,
@@ -132,6 +133,7 @@ def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFunction]:
                     state,
                     context.directive_sink,
                     recaps_for(node_id, context.run_id, context.step_recaps),
+                    ledger_of(context),
                 ),
                 **_run_of(state),
             ),

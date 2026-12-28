@@ -8,7 +8,8 @@ from their recaps, so that the step keeps what was already changed and does not 
 time; a run whose steps kept no recap is told the directives received before instead.
 
 What the user decided at a review, and answered to the questions before it, is not a directive:
-the step reads it so that it does not ask again.
+the step reads it so that it does not ask again. The answers come from the ledger of decisions of
+the project, which holds those of every run; a run read without it takes them from its own state.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
     latest_definition,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.conversation_memory import recalled
+from khoailanggraph.modules.workflow.requirements_graph.step.decision_ledger import ledger_text
 from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import (
     recap_line,
     what_you_did,
@@ -35,6 +37,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.application.ports import (
         ArtifactDirectiveRecord,
+        DecisionLedgerEntry,
         DirectiveSink,
         RecapRecord,
     )
@@ -60,6 +63,9 @@ class TaskBrief:
     recaps: Sequence[RecapRecord] = ()
     # The summary of the recaps older than `recaps`; empty when the step reads all of them.
     recap_summary: str = ""
+    # What the user answered to the questions of the agents in the project, the newest first;
+    # None when the run reads no ledger.
+    ledger: Sequence[DecisionLedgerEntry] | None = None
 
     @property
     def given(self) -> list[str]:
@@ -96,11 +102,16 @@ class TaskBrief:
         return ""
 
     def decisions(self, checkpoint: NodeId) -> str:
-        """What the user decided before `checkpoint` goes on, when they answered questions of the
-        agent: what they answered at its latest review, and what they answered to the questions
-        that were asked before it (the node with `asks_before` of `checkpoint`), in every round of
-        the run, each line once. An agent that comes back after a rework reads what the user
-        already said, so that it does not ask it again."""
+        """What the user decided before `checkpoint` goes on: what they wrote at its latest
+        review, then every answer of the ledger that still holds. An agent that comes back after
+        a rework, or in a later run, reads what the user already said, so that it does not ask
+        it again.
+
+        Without a ledger, the answers are those of the run: what the user answered at the latest
+        review of `checkpoint`, and to the questions that were asked before it (the node with
+        `asks_before` of `checkpoint`), in every round of the run, each line once."""
+        if self.ledger is not None:
+            return instruction_of(self._user_words(checkpoint), ledger_text(self.ledger))
         asks = {
             node_id
             for node_id, spec in latest_definition().graph.nodes().items()
@@ -115,18 +126,27 @@ class TaskBrief:
                     lines.append(line)
         return instruction_of(self.feedback(checkpoint), "\n".join(lines))
 
+    def _user_words(self, checkpoint: NodeId) -> str:
+        for outcome in reversed(self.outcomes):
+            if outcome["node"] == checkpoint:
+                if outcome.get("automatic"):
+                    return ""
+                return outcome.get("user_words", outcome["feedback"])
+        return ""
+
 
 def brief_of(
     node: NodeId,
     state: REState,
     directives: DirectiveSink | None,
     recaps: Sequence[RecapRecord] = (),
+    ledger: Sequence[DecisionLedgerEntry] | None = None,
 ) -> TaskBrief:
-    """The brief of a step of `node`: the directives of the run that are for the node, and the
-    recaps it reads."""
+    """The brief of a step of `node`: the directives of the run that are for the node, the
+    recaps it reads and the ledger of decisions of the project."""
     outcomes = list(state.get("checkpoint_outcomes", []))
     if directives is None:
-        return TaskBrief(outcomes=outcomes, recaps=recaps)
+        return TaskBrief(outcomes=outcomes, recaps=recaps, ledger=ledger)
     records = [
         record
         for directive_id in reversed(state.get("rework_directives", []))
@@ -138,6 +158,7 @@ def brief_of(
         handled=[record for record in records if record["consumed"]],
         outcomes=outcomes,
         recaps=recaps,
+        ledger=ledger,
     )
 
 

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.workflow.application.ports import (
+        DecisionLedger,
         DirectiveSink,
         MemorySummaries,
         RunModelClients,
@@ -59,6 +60,9 @@ class RunContext:
     directive_sink: DirectiveSink | None = None
     # What the earlier steps did; without it, a step remembers none of them.
     step_recaps: StepRecaps | None = None
+    # What the user answered to the questions of the agents; without it, a step reads only the
+    # answers that the state of the run keeps.
+    decision_ledger: DecisionLedger | None = None
     # The summaries of the conversations that the steps read; without it, a step reads every part
     # of them word for word.
     memory_summaries: MemorySummaries | None = None

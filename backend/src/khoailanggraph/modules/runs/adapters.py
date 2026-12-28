@@ -35,6 +35,9 @@ from khoailanggraph.modules.runs.infrastructure.read_models.thread_activity impo
 )
 from khoailanggraph.modules.runs.infrastructure.run_settings import RunExecutionMode, RunSettings
 from khoailanggraph.modules.runs.infrastructure.service import run_role_models
+from khoailanggraph.modules.runs.infrastructure.stores.decision_ledger_reader import (
+    run_decision_ledger,
+)
 from khoailanggraph.modules.runs.infrastructure.stores.directive_sink import run_directive_sink
 from khoailanggraph.modules.runs.infrastructure.stores.events import run_event_log
 from khoailanggraph.modules.runs.infrastructure.stores.interrupt_store import interrupt_store
@@ -66,6 +69,7 @@ __all__ = [
     "memory_summary_store",
     "project_run_reads",
     "run_config_resolver",
+    "run_decision_ledger",
     "run_directive_sink",
     "run_event_log",
     "run_memory_summaries",

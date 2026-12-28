@@ -96,6 +96,9 @@ class CheckpointOutcome(TypedDict):
     automatic: bool
     # True when nothing was asked, so that the record of the run shows no answer.
     silent: NotRequired[bool]
+    # The words that the user wrote at the review, without the answers to the questions of the
+    # agent, which the ledger of decisions keeps; absent in an outcome recorded before it.
+    user_words: NotRequired[str]
 
 
 class REState(TypedDict):

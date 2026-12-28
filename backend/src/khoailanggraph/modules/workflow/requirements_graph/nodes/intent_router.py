@@ -36,6 +36,10 @@ from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources 
     new_pages,
 )
 from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import router_targets
+from khoailanggraph.modules.workflow.requirements_graph.step.decision_ledger import (
+    ledger_lines,
+    ledger_of,
+)
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
     REStateUpdate,
@@ -92,16 +96,17 @@ def _holds(
     return bool(project_items(entries, project_id, artifact, kind))
 
 
-def ask_router(
+def ask_router(  # noqa: PLR0913 - the inputs of the prompt of the router
     client: ModelClient,
     holdings: ProjectHoldings,
     *,
     messages: str,
     thread: ThreadMessages,
     output_language: str,
+    decisions: str,
 ) -> IntentDirectiveOutput:
-    """The step that the router chooses for the messages, from what the project holds and what
-    came before them in `thread`."""
+    """The step that the router chooses for the messages, from what the project holds, what came
+    before them in `thread` and what the user already decided (`decisions`, lines of the ledger)."""
     return ask_model(
         roles.INTENT_ROUTER,
         client,
@@ -111,6 +116,7 @@ def ask_router(
             "messages": messages,
             "history_summary": thread.history_summary or EMPTY_INPUT,
             "history": "\n".join(thread.history) or EMPTY_INPUT,
+            "decisions": decisions or EMPTY_INPUT,
             **holdings.prompt_inputs(messages),
         },
         SCHEMA_SAYS_ALL,
@@ -164,6 +170,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         messages=messages,
         thread=thread,
         output_language=run_config.output_language.english_name,
+        decisions=ledger_lines(ledger_of(context) or []),
     )
     target = NodeId(_reachable_target(directive.target_node, entries, step.project_id))
     if target != directive.target_node:
