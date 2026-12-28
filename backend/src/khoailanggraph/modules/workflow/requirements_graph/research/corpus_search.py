@@ -11,8 +11,6 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import partial
-from importlib import resources
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field, create_model
@@ -31,9 +29,10 @@ from khoailanggraph.modules.workflow.requirements_graph.research.search_report i
     report_of,
 )
 from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
-from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords, Tool
+from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords
+from khoailanggraph.shared.agents.tools import read_tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
-from khoailanggraph.shared.files.prompt_files import fill, load_text
+from khoailanggraph.shared.files.prompt_files import fill, load_text, load_tool_description
 from khoailanggraph.shared.search.contract import SearchHit
 from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
@@ -45,7 +44,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
         AgentSettings,
     )
-    from khoailanggraph.shared.agents.loop import Chat
+    from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.search.contract import SearchOptions
     from khoailanggraph.shared.types.open_types import RuntimeType
 
@@ -130,15 +129,13 @@ def _search_web_schema() -> type[SearchWebArguments]:
 # The key of the tool in the `tools` of the definition: its title, its words and its mark.
 SEARCH_TOOL = "search"
 
-SEARCH_TOOL_DESCRIPTION = (
-    (resources.files(__package__) / "search_web.md").read_text(encoding="utf-8").strip()
-)
+SEARCH_TOOL_DESCRIPTION = load_tool_description(workflow_definition.GRAPH_PACKAGE, "search_web")
 
 
 SearchWeb = _search_web_schema()
 
 
-def search_tool(limits: AgentSettings) -> type[BaseModel]:
+def search_tool(limits: AgentSettings) -> type[SearchWebArguments]:
     """`SearchWeb` with its description, as the model gets it."""
     rounds = {"max_rounds": str(limits.corpus_search_max_rounds)}
     description = fill(SEARCH_TOOL_DESCRIPTION, rounds)
@@ -218,19 +215,21 @@ class SearchSetup:
     grade: Grade | None = None
 
 
-def run_search_loop(chat: Chat, setup: SearchSetup, messages: list[ChatMessage]) -> list[SearchHit]:
+def run_search_loop(
+    client: ModelClient, setup: SearchSetup, messages: Sequence[ChatMessage]
+) -> list[SearchHit]:
     """Let the agent search until it stops, and return every distinct page it found, those in which
-    the people of the study speak first.
-
-    `chat` asks the model (bound to `SearchWeb`) for its next message. The calls and their results
-    are added to `messages`.
-    """
+    the people of the study speak first."""
     found = _Found()
-    tool = Tool(SearchWeb, partial(_run_search, setup, found))
+
+    @read_tool(search_tool(setup.limits), parallel=True)
+    def search(call: SearchWebArguments) -> str:
+        return _run_search(setup, found, call)
+
     limits = LoopLimits(
         setup.limits.corpus_search_max_rounds, setup.limits.corpus_search_max_searches
     )
-    AgentLoop(chat, [tool], limits, LOOP_WORDS).run(messages)
+    AgentLoop(client, [search], limits, LOOP_WORDS).run(messages)
     return found.best_first()
 
 

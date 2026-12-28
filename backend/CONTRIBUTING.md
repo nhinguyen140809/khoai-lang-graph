@@ -247,7 +247,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 
 ([design](../docs/architecture/agent-harness/17-version-changes.md))
 
-- A run keeps the definition version it started with; prompts, tool descriptions and limits are read from that version, not the latest one (not in place yet: today nodes read the prompt version of the latest definition).
+- A run keeps the definition version it started with; prompts, tool descriptions and limits are read from that version, not the latest one.
 - A new definition version that drops a kind or a link type in use declares its `migrations` (not in place yet).
 - A change of the workflow state that removes or changes a field adds an upcaster and a fixture checkpoint of the previous version (not in place yet).
 

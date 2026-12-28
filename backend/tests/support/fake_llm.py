@@ -3,9 +3,14 @@
 `FakeChatModel` is a real LangChain chat model: nodes bind their structured
 output schema as a tool, the model answers with a tool call built from the
 demo dataset, and LangChain parses it back into the schema — the exact path a
-real provider takes. The dataset dispatches on the schema name and on the
-markers nodes embed in their prompts (PERSONA/ROLE/TURN/TRANSCRIPT OF), so the
-interview loop stays deterministic across runs.
+real provider takes. A step that runs as a tool loop binds its tools: the
+model then writes the same demo answer one kind of item per turn, all of the
+kind in one call of its add tool, and hands in the rest with the tool that ends
+the loop.
+
+The dataset dispatches on the schema name and on the markers nodes embed in
+their prompts (PERSONA/ROLE/TURN/TRANSCRIPT OF), so the interview
+loop stays deterministic across runs.
 
 A run maps a role to `fake:demo` via its run config to use this model.
 """
@@ -13,13 +18,19 @@ A run maps a role to `fake:demo` via its run config to use this model.
 from __future__ import annotations
 
 import json
+import re
 import time
+import typing
 from typing import TYPE_CHECKING, Any, cast
 
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, ToolCall, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import BaseModel, ConfigDict, PrivateAttr
+
+from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs import (
+    AnalystOutput,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -36,14 +47,25 @@ def set_call_delay(seconds: float) -> None:
     _call_delay_seconds = max(seconds, 0.0)
 
 
+# The key that LangChain passes to `bind_tools` when it asks for a structured answer.
+STRUCTURED_OUTPUT_KEY = "ls_structured_output_format"
+
+# The whole answer of a tool loop, by the schema of what the loop hands in: the demo dataset
+# answers it, and the model writes it call by call.
+_LOOP_ANSWERS: dict[str, type[BaseModel]] = {"AnalysisSubmission": AnalystOutput}
+
+
 class DemoCalls:
     """Per-schema call history, shared through the demo object: the models that
-    `bind_tools` clones hold the same history, so call numbers survive clones."""
+    `bind_tools` clones hold the same history, so call numbers survive clones.
+    It also holds the turns that a tool loop still has to send, since every turn
+    of a loop binds its tools again."""
 
-    __slots__ = ("counts",)
+    __slots__ = ("counts", "loop_turns")
 
     def __init__(self) -> None:
         self.counts: dict[str, int] = {}
+        self.loop_turns: list[list[ToolCall]] = []
 
     def next_call(self, schema_name: str) -> int:
         self.counts[schema_name] = self.counts.get(schema_name, 0) + 1
@@ -62,25 +84,46 @@ class FakeChatModel(BaseChatModel):
     demo: Any
 
     _bound_schema: type[BaseModel] | None = PrivateAttr(default=None)
+    _loop_tools: tuple[type[BaseModel], ...] = PrivateAttr(default=())
+    _in_loop: bool = PrivateAttr(default=False)
 
     @property
     def _llm_type(self) -> str:
         return "fake-demo"
 
+    @property
+    def answer_name(self) -> str:
+        """The name of the answer that a request asks for: the schema bound, or what a loop hands
+        in."""
+        if self._bound_schema is not None:
+            return self._bound_schema.__name__
+        return _base_name(_submit_tool(self._loop_tools))
+
+    @property
+    def answer_form(self) -> dict[str, Any] | list[dict[str, Any]]:
+        """The JSON schema of the answer, or those of the tools of a loop in their order."""
+        if self._bound_schema is not None:
+            return self._bound_schema.model_json_schema()
+        return [tool.model_json_schema() for tool in self._loop_tools]
+
     def bind_tools(self, tools: Any, **kwargs: Any) -> FakeChatModel:
-        """Remember the single structured-output schema the caller binds."""
+        """Remember the structured-output schema the caller binds, or the tools of a loop; a
+        structured answer is asked with the format of the structured output."""
         clone = FakeChatModel(demo=self.demo, callbacks=self.callbacks)
-        clone._bound_schema = next(
-            (
-                schema
-                for schema in tools
-                if isinstance(schema, type) and issubclass(schema, BaseModel)
-            ),
-            None,
+        schemas = tuple(
+            schema for schema in tools if isinstance(schema, type) and issubclass(schema, BaseModel)
         )
-        if clone._bound_schema is None:
-            msg = "FakeChatModel expects one Pydantic schema in bind_tools"
-            raise ValueError(msg)
+        hands_in = any(_base_name(schema) in _LOOP_ANSWERS for schema in schemas)
+        # A loop that hands in nothing that the dataset answers whole, such as the search of the
+        # corpus, is answered as one structured answer of its tool.
+        if STRUCTURED_OUTPUT_KEY in kwargs or (len(schemas) == 1 and not hands_in):
+            if len(schemas) != 1:
+                msg = "FakeChatModel expects one Pydantic schema for a structured answer"
+                raise ValueError(msg)
+            clone._bound_schema = schemas[0]
+        else:
+            clone._loop_tools = schemas
+            clone._in_loop = True
         return clone
 
     def _generate(
@@ -92,6 +135,8 @@ class FakeChatModel(BaseChatModel):
     ) -> ChatResult:
         if _call_delay_seconds:
             time.sleep(_call_delay_seconds)
+        if self._in_loop:
+            return ChatResult(generations=[ChatGeneration(message=self._loop_turn(messages))])
         schema = self._bound_schema
         system = str(messages[0].content) if messages and messages[0].type == "system" else ""
         user = str(messages[-1].content) if messages else ""
@@ -130,6 +175,127 @@ class FakeChatModel(BaseChatModel):
                     chunk=ChatGenerationChunk(message=AIMessageChunk(content=piece)),
                 )
         return ChatResult(generations=[ChatGeneration(message=message)])
+
+    def _loop_turn(self, messages: Sequence[BaseMessage]) -> AIMessage:
+        """The next turn of a tool loop: on the first, the demo answer split into turns."""
+        calls: DemoCalls | None = getattr(self.demo, "calls", None)
+        if calls is None:
+            msg = "a tool loop of the fake model needs the call history of the demo"
+            raise ValueError(msg)
+        if not any(_base_name(tool) in _LOOP_ANSWERS for tool in self._loop_tools):
+            return AIMessage(content="I am done.")
+        if not any(isinstance(message, AIMessage) for message in messages):
+            system = str(messages[0].content) if messages[0].type == "system" else ""
+            calls.loop_turns = _turns_of_loop(self.demo, self._loop_tools, system, messages[-1])
+        corrected = _corrected_calls(self.demo, messages)
+        if corrected:
+            return AIMessage(content="", tool_calls=corrected)
+        # A turn that calls a tool the model is not given, as in the last turn of a loop, is left
+        # out.
+        bound = {tool.__name__ for tool in self._loop_tools}
+        while calls.loop_turns:
+            turn = calls.loop_turns.pop(0)
+            if all(call["name"] in bound for call in turn):
+                return AIMessage(content="", tool_calls=turn)
+        return AIMessage(content="I have handed in my work.")
+
+
+# A line of a refused call that names a field: its number and its path, such as `items[0].topic`.
+_ISSUE_LINE = re.compile(r"^(\d+)\. `([^`]+)`", re.MULTILINE)
+# One step of such a path: a name, or the position in a list.
+_PATH_STEP = re.compile(r"(\w+)|\[(\d+)\]")
+
+
+def _corrected_calls(demo: Any, messages: Sequence[BaseMessage]) -> list[ToolCall]:
+    """The calls of the last turn that were refused, sent again with the values the dataset
+    chooses for the fields they name; a call with a field it chooses nothing for is left out."""
+    if not hasattr(demo, "Choices"):
+        return []
+    last_turn = next(
+        (message for message in reversed(messages) if isinstance(message, AIMessage)), None
+    )
+    if last_turn is None:
+        return []
+    sent = {call["id"]: call for call in last_turn.tool_calls}
+    corrected: list[ToolCall] = []
+    for message in messages[messages.index(last_turn) + 1 :]:
+        if not isinstance(message, ToolMessage) or message.status != "error":
+            continue
+        call = sent.get(message.tool_call_id)
+        refusal = str(json.loads(str(message.content))["error"]["message"])
+        fields = dict(_ISSUE_LINE.findall(refusal))
+        if call is None or not fields:
+            continue
+        chosen = invoke_demo(demo, "Choices", "", refusal) or {"choices": []}
+        values = {str(choice["number"]): choice["value"] for choice in chosen["choices"]}
+        if set(fields) <= set(values):
+            args = json.loads(json.dumps(call["args"]))
+            for number, path in fields.items():
+                _set_at(args, path, values[number])
+            corrected.append({**call, "args": args, "id": f"{call['id']}_again"})
+    return corrected
+
+
+def _set_at(args: dict[str, Any], path: str, value: object) -> None:
+    """Set the value at a path of the arguments of a call, such as `items[0].topic`."""
+    steps: list[str | int] = [name or int(position) for name, position in _PATH_STEP.findall(path)]
+    target: Any = args
+    for step in steps[:-1]:
+        target = target[step]
+    target[steps[-1]] = value
+
+
+def _turns_of_loop(
+    demo: Any, tools: Sequence[type[BaseModel]], system: str, user: BaseMessage
+) -> list[list[ToolCall]]:
+    """The demo answer of the loop as its turns: the items of one kind per turn, in the order of
+    the add tools, then the call that hands in the fields of the submission."""
+    submit = _submit_tool(tools)
+    whole = _LOOP_ANSWERS[_base_name(submit)]
+    answer = invoke_demo(demo, whole.__name__, system, str(user.content))
+    if answer is None:
+        return []
+    output = whole.model_validate(answer)
+    sections = {
+        typing.get_args(field.annotation)[0]: name
+        for name, field in whole.model_fields.items()
+        if typing.get_origin(field.annotation) is list
+        and isinstance(typing.get_args(field.annotation)[0], type)
+        and issubclass(typing.get_args(field.annotation)[0], BaseModel)
+    }
+    turns: list[list[ToolCall]] = []
+    for tool in tools:
+        section = sections.get(_draft_of(tool))
+        drafts = getattr(output, section) if section is not None else []
+        if drafts:
+            items = [draft.model_dump(mode="json") for draft in drafts]
+            turns.append([_tool_call(tool, {"items": items}, f"{len(turns)}_0")])
+    handed_in = output.model_dump(mode="json", include=set(submit.model_fields))
+    turns.append([_tool_call(submit, handed_in, f"{len(turns)}_0")])
+    return turns
+
+
+def _draft_of(tool: type[BaseModel]) -> type[BaseModel] | None:
+    """The draft that each item of a tool that writes several items follows, if the tool is one."""
+    field = tool.model_fields.get("items")
+    if field is None:
+        return None
+    (draft,) = typing.get_args(field.annotation) or (None,)
+    return draft if isinstance(draft, type) and issubclass(draft, BaseModel) else None
+
+
+def _submit_tool(tools: Sequence[type[BaseModel]]) -> type[BaseModel]:
+    """The tool of a loop that hands in its work."""
+    return next(tool for tool in tools if _base_name(tool) in _LOOP_ANSWERS)
+
+
+def _base_name(tool: type[BaseModel]) -> str:
+    """The name of the schema that a tool of a loop is built on."""
+    return tool.__mro__[1].__name__
+
+
+def _tool_call(tool: type[BaseModel], args: dict[str, Any], number: str) -> ToolCall:
+    return {"name": tool.__name__, "args": args, "id": f"call_{number}", "type": "tool_call"}
 
 
 def invoke_demo(

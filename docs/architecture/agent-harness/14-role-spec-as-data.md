@@ -41,7 +41,7 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 
 ### 3.1 Đã là data trong `definition.v2.json`
 
-`agent_roles` (`key`, `label`, `description`, `prompt_version`, cùng `reads` và `writes`: các artifact kind mà bước của role được đọc và ghi), `stages`, `nodes`, `edges` (builder vẫn viết tay trong `graph.py`), `artifact_kinds`, `item_kinds`, `link_types`, `tools`, `value_lists`, `persona_aspects`, `directive_kinds`, `export_templates`, `run_parameters_schema` (`max_turns`, `max_iterations`, số persona, số nguồn), `state_schema`.
+`agent_roles` (`key`, `label`, `description`, `prompt_version`, cùng `reads` và `writes`: các artifact kind mà bước của role được đọc và ghi, và `execution` của role chạy kiểu `tool_loop`, hiện là analyst), `stages`, `nodes`, `edges` (builder vẫn viết tay trong `graph.py`), `artifact_kinds`, `item_kinds`, `link_types`, `tools`, `value_lists`, `persona_aspects`, `directive_kinds`, `export_templates`, `run_parameters_schema` (`max_turns`, `max_iterations`, số persona, số nguồn), `state_schema`.
 
 ### 3.2 Còn trong code
 
@@ -56,7 +56,7 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 | `nodes.py:128` | `SOURCE_EXCERPT_LENGTH = 400` | Material | Ngân sách section |
 | `nodes.py:1024`, `1025` | `SALVAGE_SENTENCE_MIN`, `SALVAGE_SENTENCE_MAX` | Sửa output | Bỏ ở giai đoạn 6 (lỗi quay về model), không chuyển |
 | `config/app.yaml`, mục `agents.corpus_search` | `max_rounds`, `max_searches`, `max_shown_pages`, `max_snippet_chars` | Giới hạn loop và tool | `execution.loop` và `tools[].limits` của corpus_builder |
-| `prompts/_search_task.v1.md`, `prompts/_search_brief.v1.md`, `tools/search_web.md` | `SEARCH_TASK`, `BRIEF`, `SEARCH_TOOL_DESCRIPTION` | Chỉ dẫn gửi cho model, đã ở trong file | File prompt của corpus_builder và mô tả tool trong definition |
+| `prompts/_search_task.v1.md`, `prompts/_search_brief.v1.md`, `prompts/tools/search_web.md` | `SEARCH_TASK`, `BRIEF`, `SEARCH_TOOL_DESCRIPTION` | Chỉ dẫn gửi cho model, đã ở trong file | File prompt của corpus_builder và mô tả tool trong definition |
 | `prompts/_planner_*.v1.md`, `_personas_*.v1.md`, `_specification_*.v1.md` | `PLANNER_CLARIFY_TASK`, `PLANNER_PLAN_TASK`, `PERSONAS_ASK_TASK`, `PERSONAS_WRITE_TASK`, `PERSONAS_REVISE_TASK`, `SPEC_ASK_TASK`, `SPEC_WRITE_TASK` | Chỉ dẫn gửi cho model, đã ở trong file | File prompt của planner |
 | `review.py:28` đến `33` | Các giới hạn độ dài (`PROMPT_LENGTH`, `QUESTION_LENGTH`, ...) | Giới hạn của review | `question_rules` của definition, như ba giới hạn số lượng đã chuyển |
 | `review.py:38` | `OTHER_LABEL` | Lời cho người dùng | Bảng chữ của definition (như `label` của role) |
@@ -75,12 +75,19 @@ Mỗi phần tử của `agent_roles` mở rộng như sau. Tên field là đề
   "key": "analyst",
   "label": "Analyst",
   "description": "Extracts and analyzes requirements.",
-  "prompt_version": 3,
+  "prompt_version": 4,
   "execution": {
-    "mode": "loop",
-    "tools": ["entries_read", "entries_search", "transcript_read", "change_add", "change_supersede", "change_review"],
-    "loop": { "max_turns": 20, "max_tool_calls": 60 },
-    "max_attempts": 3
+    "mode": "tool_loop",
+    "tools": [
+      { "name": "entries_overview" },
+      { "name": "transcript_read" },
+      { "name": "change_add_raw_requirement" },
+      { "name": "change_supersede" },
+      { "name": "change_review" },
+      { "name": "step_submit" }
+    ],
+    "max_turns_parameter": "analyst_max_turns",
+    "max_tool_calls_parameter": "analyst_max_tool_calls"
   },
   "material": {
     "sections": [

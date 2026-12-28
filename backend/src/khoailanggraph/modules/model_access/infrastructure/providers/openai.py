@@ -57,6 +57,12 @@ class OpenAIModelProvider(ModelProvider):
             **_credentials(spec.profile, settings),
         )
 
+    @property
+    def cache_mark(self) -> None:
+        """OpenAI and the servers that copy its API cache every repeated start by themselves,
+        and the OpenAI client refuses a `cache_control` field."""
+        return None
+
     def early_finish_in(self, metadata: Mapping[str, object]) -> EarlyFinish | None:  # noqa: PLR6301 - the provider protocol calls it on an instance
         """What the `finish_reason` of the answer says."""
         return EARLY_FINISH_REASONS.get(str(metadata.get("finish_reason")))

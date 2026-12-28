@@ -13,6 +13,7 @@ from typing import Literal, NotRequired, TypedDict
 from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
 from khoailanggraph.modules.artifacts.domain.rules.placement_rules import ArtifactKindRules
+from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.question_type import QuestionType
@@ -29,9 +30,24 @@ type ConditionName = str
 # The types of a question that a checkpoint puts to the user.
 
 
+class RoleToolDefinition(TypedDict):
+    """A tool of a role, by its name."""
+
+    name: str
+
+
+class RoleExecutionDefinition(TypedDict):
+    """How a step of a role reaches its result; the keys of a tool loop are there only for one."""
+
+    mode: ExecutionMode
+    tools: NotRequired[list[RoleToolDefinition]]
+    max_turns_parameter: NotRequired[str]
+    max_tool_calls_parameter: NotRequired[str]
+
+
 class AgentRoleDefinition(TypedDict):
-    """An agent role: its prompt version, and the artifact kinds that its steps read and write
-    (any kind when the key is missing)."""
+    """An agent role: its prompt version, the artifact kinds that its steps read and write (any kind
+    when the key is missing), and how its steps run (one structured output when it is missing)."""
 
     key: AgentRole
     label: str
@@ -39,6 +55,7 @@ class AgentRoleDefinition(TypedDict):
     prompt_version: int
     reads: NotRequired[list[ArtifactKind]]
     writes: NotRequired[list[ArtifactKind]]
+    execution: NotRequired[RoleExecutionDefinition]
 
 
 class StageDefinition(TypedDict):

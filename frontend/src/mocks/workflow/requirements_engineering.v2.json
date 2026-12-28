@@ -65,14 +65,34 @@
       "key": "analyst",
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
-      "prompt_version": 3,
+      "prompt_version": 4,
       "reads": [
         "elicitation_plan",
         "persona_catalog",
         "interview_transcript",
         "requirements_analysis"
       ],
-      "writes": ["requirements_analysis"]
+      "writes": ["requirements_analysis"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "entries_overview" },
+          { "name": "entries_read" },
+          { "name": "transcript_search" },
+          { "name": "transcript_read" },
+          { "name": "change_add_raw_requirement" },
+          { "name": "change_add_latent_need" },
+          { "name": "change_add_analyzed_requirement" },
+          { "name": "change_add_assumption" },
+          { "name": "change_add_ambiguity_issue" },
+          { "name": "change_add_conflict" },
+          { "name": "change_supersede" },
+          { "name": "change_review" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "analyst_max_turns",
+        "max_tool_calls_parameter": "analyst_max_tool_calls"
+      }
     },
     {
       "key": "requirement_engineer",
@@ -1681,6 +1701,24 @@
         "maximum": 5,
         "default": 2,
         "description": "The most times the analyst may send the run back to the interviews in one run; after the last one, the analysis goes to the review with its open conflicts."
+      },
+      "analyst_max_turns": {
+        "type": "integer",
+        "title": "Maximum analyst turns",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 30,
+        "default": 12,
+        "description": "The most times the analyst may be asked for its next tool calls in one step, when it works with tools; the step fails when it hands in nothing by then."
+      },
+      "analyst_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum analyst tool calls",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 40,
+        "description": "The most tool calls that the analyst may make in one step, counted call by call, when it works with tools; handing in its work is not counted."
       },
       "target_sources_num": {
         "type": "integer",

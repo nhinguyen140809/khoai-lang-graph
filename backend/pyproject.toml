@@ -13,6 +13,7 @@ dependencies = [
     "jsonschema>=4.21",
     "langgraph>=1.2",
     "langchain-core>=0.3",
+    "langchain>=1.0",
     "pyyaml>=6.0",
     "python-multipart>=0.0.9",
     "sqlalchemy[asyncio]>=2.0",
@@ -50,7 +51,6 @@ dev = [
     "mypy>=1.10",
     "import-linter>=2.0",
     "types-jsonschema>=4.26.0.20261006",
-    "langchain>=1.0",
     "types-pyyaml>=6.0.12.20260906",
     "deptry>=0.23",
     "vulture>=2.14",
@@ -743,6 +743,8 @@ forbidden_modules = ["langgraph"]
 allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph -> langgraph",
+    # The agent loop, which runs on the agent of LangChain, a graph of LangGraph.
+    "khoailanggraph.shared.agents.** -> langgraph",
 ]
 
 [[tool.importlinter.contracts]]
@@ -783,14 +785,20 @@ forbidden_modules = [
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-# The callers of a model speak in the messages of the app (`shared/agents/chat_messages.py`); the
-# model access translates them to those of LangChain.
-name = "Only the model access imports LangChain"
+# The callers of a model speak in the messages of the app (`shared/agents/chat_messages.py`) and run
+# their tools in the agent loop of `shared/agents`. The model access translates the messages to those
+# of LangChain for a provider; the agent loop wraps the agent of LangChain, its middleware and its
+# tools, so that no caller depends on the library.
+name = "Only the model access and the agent loop import LangChain"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
-forbidden_modules = ["langchain_core"]
+forbidden_modules = ["langchain_core", "langchain"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.modules.model_access.** -> langchain_core"]
+ignore_imports = [
+    "khoailanggraph.modules.model_access.** -> langchain_core",
+    "khoailanggraph.shared.agents.** -> langchain_core",
+    "khoailanggraph.shared.agents.** -> langchain",
+]
 
 [[tool.importlinter.contracts]]
 name = "Only the HTTP layer imports the web framework"

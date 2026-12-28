@@ -11,6 +11,10 @@ from contextlib import contextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts.domain.change_sets.change_summary import (
+    ChangeSummary,
+    summary_of,
+)
 from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ArtifactApproved,
     ArtifactChanged,
@@ -226,7 +230,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
                 item_id, content, reason=reason, expected_version=expected_version
             )
         _refuse(self._rules.of_current(item))
-        with self._all_or_nothing():
+        with self.all_or_nothing():
             rewritten = self.add_item(
                 item.artifact_id,
                 item.kind,
@@ -286,7 +290,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
     # - helpers -
     def _add_link(self, link: LinkEntry, expected_version: int | None = None) -> None:
         _refuse(self._rules.of_link(link))
-        with self._all_or_nothing():
+        with self.all_or_nothing():
             self.entries.put_link(link)
             self._changes.append(LinkAdded(link))
             if link.link_type == SUPERSEDES:
@@ -296,15 +300,21 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
                 self._supersede(target, expected_version)
 
     @contextmanager
-    def _all_or_nothing(self) -> Iterator[None]:
-        """Several changes that make sense only together: when one is refused, none stays."""
+    def all_or_nothing(self) -> Iterator[None]:
+        """Several changes that make sense only together: when one is refused, or the work that
+        makes them fails, none stays."""
         made, entries = len(self._changes), self.entries.snapshot()
         try:
             yield
-        except IntegrityError:
+        except Exception:
             del self._changes[made:]
             self.entries.go_back_to(entries)
             raise
+
+    def summary(self) -> ChangeSummary:
+        """The keys of the items that the changes add, change and supersede, and how many links
+        they add."""
+        return summary_of(self._changes, self.entries)
 
     def _supersede(self, item: ItemEntry, expected_version: int | None) -> ItemEntry:
         if item.review_status == ReviewStatus.SUPERSEDED:

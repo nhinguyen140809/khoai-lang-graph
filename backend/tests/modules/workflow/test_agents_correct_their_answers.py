@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 from unittest.mock import patch
@@ -34,7 +35,12 @@ class _Careless(DemoData):
         self.asked: list[str] = []
 
     def AnalystOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
-        return _spoiled(DemoData.AnalystOutput(system, user, call_number), "raw_requirements")
+        answer = _spoiled(DemoData.AnalystOutput(system, user, call_number), "raw_requirements")
+        if "stakeholder_type" in self.chosen and self.chosen["stakeholder_type"] is None:
+            # The first persona is left out, so each other persona is interviewed under the key of
+            # the one before it; the items of the first quote no interview and are refused.
+            answer = _personas_moved_up(answer)
+        return answer
 
     def ValidatorOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         return _spoiled(DemoData.ValidatorOutput(system, user, call_number), "checks")
@@ -47,7 +53,7 @@ class _Careless(DemoData):
 
     def Choices(self, _system: str, user: str, _call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         self.asked.append(user)
-        fields = re.findall(r"^(\d+)\. `[^`]*\.(\w+)`", user, re.MULTILINE)
+        fields = re.findall(r"^(\d+)\. `(?:[^`]*\.)?(\w+)`", user, re.MULTILINE)
         return {
             "choices": [
                 {"number": int(number), "value": self.chosen[field]}
@@ -55,6 +61,14 @@ class _Careless(DemoData):
                 if field in self.chosen
             ]
         }
+
+
+def _personas_moved_up(answer: dict[str, Any]) -> dict[str, Any]:
+    text = json.dumps(answer)
+    for number in range(2, 10):
+        text = text.replace(f"PER-00{number}", f"PER-00{number - 1}")
+    moved: dict[str, Any] = json.loads(text)
+    return moved
 
 
 def _spoiled(answer: dict[str, Any], entries: str) -> dict[str, Any]:
@@ -76,6 +90,16 @@ def _values(sink: InMemoryStepResults, kind: str, field: str) -> list[object]:
     return [item["content"].get(field) for item in sink.items if item["kind"] == kind]
 
 
+def _first_raw_topic(sink: InMemoryStepResults) -> object:
+    """The topic of the raw requirement that the scripted model wrote wrong first; it is written
+    once its topic is chosen again, so it need not be the first item of the analysis."""
+    statement = DemoData.AnalystOutput("", "", 1)["raw_requirements"][0]["statement"]
+    items = [item for item in sink.items if item["kind"] == "raw_requirement"]
+    return next(item for item in items if item["content"]["statement"] == statement)["content"].get(
+        "topic"
+    )
+
+
 def _check_results(sink: InMemoryStepResults) -> list[str]:
     reports = [entry for entry in sink.artifacts if entry["kind"] == "validation_report"]
     return [check["result"] for check in reports[-1]["content"]["checks"]]
@@ -94,7 +118,7 @@ def test_the_values_that_the_agents_choose_again_are_kept() -> None:
     final, sink = _run(model)
 
     assert final["status"] == "succeeded", final.get("error")
-    assert _values(sink, "raw_requirement", "topic")[0] == "mentor discovery and search"
+    assert _first_raw_topic(sink) == "mentor discovery and search"
     assert _values(sink, "source_document", "source_type")[0] == "forum_thread"
     assert _values(sink, "persona", "stakeholder_type")[0] == "Student"
     assert _check_results(sink)[0] == "passed"
@@ -108,9 +132,24 @@ def test_what_fits_nothing_is_left_out_and_an_unread_check_did_not_pass() -> Non
     final, sink = _run(model)
 
     assert final["status"] == "succeeded", final.get("error")
-    assert _values(sink, "raw_requirement", "topic")[0] is None
     assert "Parent" not in _values(sink, "persona", "stakeholder_type")
     assert _check_results(sink)[0] == "failed"
+
+
+def test_a_topic_that_fits_none_of_the_plan_is_left_out() -> None:
+    model = _Careless(
+        {
+            "topic": None,
+            "result": "passed",
+            "source_type": "forum_thread",
+            "stakeholder_type": "Student",
+        }
+    )
+
+    final, sink = _run(model)
+
+    assert final["status"] == "succeeded", final.get("error")
+    assert _first_raw_topic(sink) is None
 
 
 def test_a_value_the_agent_never_settles_stops_the_run_and_says_which() -> None:

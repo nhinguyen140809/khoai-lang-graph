@@ -18,16 +18,21 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class SystemMessage:
-    """The instructions of the conversation."""
+    """The instructions of the conversation.
+
+    `stable_prefix_chars` is how many characters at the start of `text` stay the same from call to
+    call. A provider that caches only up to a mark puts the mark there; 0 asks for no mark."""
 
     text: str
+    stable_prefix_chars: int = 0
 
 
 @dataclass(frozen=True, slots=True)
 class UserMessage:
-    """What the app asks or tells the model."""
+    """What the app asks or tells the model; `stable_prefix_chars` as in `SystemMessage`."""
 
     text: str
+    stable_prefix_chars: int = 0
 
 
 @dataclass(frozen=True, slots=True)

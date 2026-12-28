@@ -14,6 +14,7 @@ from khoailanggraph.modules.artifacts.domain.content import registry
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import PerProject
 from khoailanggraph.modules.workflow import CheckpointPurpose, NodeId, checkpoint_purpose
 from khoailanggraph.modules.workflow.definition import catalogs
+from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
@@ -245,3 +246,37 @@ def test_the_matrix_template_says_so_and_an_earlier_version_is_read_by_key() -> 
     assert not latest.shows_traceability_matrix("product_backlog")
     assert first.documents.shows_traceability_matrix("traceability_matrix")
     assert not first.documents.shows_traceability_matrix("full_project")
+
+
+def test_the_analyst_works_with_tools_and_every_other_role_answers_with_one_output() -> None:
+    roles = wf.latest_definition().roles
+    modes = {role: roles.execution_of(role).mode for role in roles.role_names()}
+
+    assert modes.pop(agent_roles.ANALYST) is ExecutionMode.TOOL_LOOP
+    assert set(modes.values()) == {ExecutionMode.STRUCTURED_OUTPUT}
+
+
+@pytest.mark.parametrize(
+    ("execution", "valid"),
+    [
+        ({"mode": "structured_output"}, True),
+        (
+            {
+                "mode": "tool_loop",
+                "tools": [{"name": "entries_read"}],
+                "max_turns_parameter": "max_turns",
+                "max_tool_calls_parameter": "max_turns",
+            },
+            True,
+        ),
+        ({"mode": "tool_loop"}, False),
+        ({"mode": "one_shot"}, False),
+    ],
+)
+def test_a_tool_loop_names_its_tools_and_the_parameters_of_its_limits(
+    definition_schema: dict[str, Any], execution: dict[str, Any], *, valid: bool
+) -> None:
+    defs = definition_schema["$defs"]
+    validator = Draft202012Validator({"$defs": defs, "$ref": "#/$defs/roleExecution"})
+
+    assert validator.is_valid(execution) is valid

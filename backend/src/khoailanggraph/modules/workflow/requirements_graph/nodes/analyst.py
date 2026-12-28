@@ -11,13 +11,17 @@ from khoailanggraph.modules.artifacts.domain.content.items import InterviewMessa
 from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
     transcript_lines,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    definition_of_run,
+)
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.interviews import (
     INTERVIEWER_KEY,
     transcript_of,
@@ -41,6 +45,10 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import 
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     invoke,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.analyst_loop import (
+    ANALYSIS_TITLE,
+    analyse_with_tools,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs import (
     AnalystOutput,
@@ -166,6 +174,10 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
+    definition = definition_of_run(context.element(WorkflowVersion).number)
+    execution = definition.roles.execution_of(roles.ANALYST)
+    if execution.mode is ExecutionMode.TOOL_LOOP:
+        return analyse_with_tools(state, context, step, execution, definition)
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -219,7 +231,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         created = step.changes.create_artifact(
             step.project_id,
             kinds.REQUIREMENTS_ANALYSIS,
-            title="Requirements analysis",
+            title=ANALYSIS_TITLE,
             content={
                 "key_findings": analysis.key_findings,
                 "open_questions": analysis.open_questions,

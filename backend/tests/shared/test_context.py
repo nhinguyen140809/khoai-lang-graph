@@ -187,3 +187,16 @@ def test_the_open_span_records_what_each_section_became() -> None:
         ("fixed", 0),
     ]
     assert records[0]["source_keys"] == ["K2", "K3"]
+
+
+def test_the_last_section_of_a_stability_is_where_the_stable_start_ends() -> None:
+    built = ContextBuilder(ONE_TO_ONE).build(
+        [
+            _section("step", name="brief"),
+            _section("plan", name="plan", stability=Stability.SLOW),
+            _section("terms", name="terms", stability=Stability.SLOW),
+        ]
+    )
+
+    assert built.last_section_of(Stability.SLOW) == "terms"
+    assert built.last_section_of(Stability.TURN) is None

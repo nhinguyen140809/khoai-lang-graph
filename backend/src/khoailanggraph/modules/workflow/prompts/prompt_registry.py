@@ -213,21 +213,39 @@ def _validate_placeholders(
 def assemble_prompt(
     prompt: LoadedPrompt,
     values: Mapping[str, str],
+    stable_through: str | None = None,
 ) -> list[ChatMessage]:
     """Build the pair of messages: the system message first, then the user message.
 
     Every declared placeholder must be present in `values` — a node that
     forgets an input fails loudly instead of sending an empty tag.
+
+    The system message stays the same from call to call. The user message does up to the end of
+    the line of the placeholder `stable_through`, the last input that changes rarely; without it,
+    no part of the user message is marked as stable.
     """
     for input_spec in prompt.inputs:
         if input_spec.name not in values:
             msg = f"prompt '{prompt.role}': input '{input_spec.name}' was not provided"
             raise ValueError(msg)
 
+    system = fill(prompt.system, values).strip()
+    user = fill(prompt.user, values).strip()
     return [
-        SystemMessage(fill(prompt.system, values).strip()),
-        UserMessage(fill(prompt.user, values).strip()),
+        SystemMessage(system, stable_prefix_chars=len(system)),
+        UserMessage(user, stable_prefix_chars=_stable_chars(prompt.user, values, stable_through)),
     ]
+
+
+def _stable_chars(template: str, values: Mapping[str, str], through: str | None) -> int:
+    """How many characters of the filled user text come before the end of the line that holds the
+    placeholder `through`; 0 when the user part does not hold it."""
+    token = f"{{{{ {through} }}}}"
+    if through is None or token not in template:
+        return 0
+    end = template.find("\n", template.index(token) + len(token))
+    head = template if end < 0 else template[:end]
+    return len(fill(head, values).lstrip())
 
 
 @lru_cache
