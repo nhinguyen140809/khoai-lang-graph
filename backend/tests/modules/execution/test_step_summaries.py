@@ -27,7 +27,7 @@ def test_each_summary_of_the_step_is_kept_with_the_step_and_its_scope() -> None:
         1,
     )
     result = StepResult(
-        StepStatus.SUCCEEDED, {}, fake_run_context().changes, (), (), summaries=(made,)
+        StepStatus.SUCCEEDED, {}, fake_run_context().open_changes(), (), (), summaries=(made,)
     )
     step_id, project_id, summary_id = uuid4(), ProjectId(uuid4()), uuid4()
 
