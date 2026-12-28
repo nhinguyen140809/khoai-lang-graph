@@ -13,7 +13,6 @@ from khoailanggraph.modules.workflow.requirements_graph.research.corpus_search i
     SEARCH_TOOL,
     SearchSetup,
     SearchWeb,
-    note_of,
     run_search_loop,
     search_tool,
 )
@@ -29,6 +28,7 @@ from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
 if TYPE_CHECKING:
+    from khoailanggraph.shared.agents.middleware.narration import LoopNote
     from khoailanggraph.shared.search.contract import SearchHit
 
 PAGE: SearchHit = {
@@ -41,7 +41,7 @@ PAGE: SearchHit = {
 
 
 def _call(call_id: str, **args: Any) -> ToolCall:
-    return ToolCall(call_id, "SearchWeb", args)
+    return ToolCall(call_id, SEARCH_TOOL, args)
 
 
 def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
@@ -50,7 +50,6 @@ def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
     assert "Search for voices, not for rules" in schema["description"]
     assert set(schema["properties"]) == {
         "query",
-        "note",
         "source_type",
         "preferred_domains",
         "blocked_domains",
@@ -87,29 +86,18 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
         AssistantMessage(text="", tool_calls=(_call("1", query="students room complaints"),)),
         AssistantMessage(
             text="",
-            tool_calls=(
-                _call(
-                    "2",
-                    query="staff survey",
-                    source_type="survey",
-                    note="Checking what the librarians say about the load.",
-                ),
-            ),
+            tool_calls=(_call("2", query="staff survey", source_type="survey"),),
         ),
         AssistantMessage(text="Enough."),
     )
-    told: list[dict[str, str]] = []
+    told: list[LoopNote] = []
 
-    pages = run_search_loop(chat, SearchSetup(search, AGENT_LIMITS, on_search=told.append), [])
+    pages = run_search_loop(chat, SearchSetup(search, AGENT_LIMITS, notes=told.extend), [])
 
     assert [page["url"] for page in pages] == ["https://a.test/1"]
-    assert told == [
-        {"kind": "tool", "tool": "search", "text": "Searching: students room complaints"},
-        {
-            "kind": "tool",
-            "tool": "search",
-            "text": "Checking what the librarians say about the load.",
-        },
+    assert [note.as_json() for note in told] == [
+        {"kind": "tool", "tool": SEARCH_TOOL, "text": "students room complaints"},
+        {"kind": "tool", "tool": SEARCH_TOOL, "text": "staff survey"},
     ]
     assert searches[0] == (["students room complaints"],)
     assert searches[1] == (["staff survey"], {"route": "survey"})
@@ -188,11 +176,7 @@ def test_the_agent_gets_the_error_of_a_bad_call_and_the_loop_is_bounded() -> Non
     assert chat.replies == []
 
 
-def test_the_search_note_names_a_tool_that_the_definition_lists() -> None:
-    note = note_of("Checking how students talk about rooms.", "students rooms")
-
-    assert note["kind"] == "tool"
-    assert note["tool"] == SEARCH_TOOL
+def test_the_search_tool_is_one_that_the_definition_lists() -> None:
     assert SEARCH_TOOL in workflow_definition.latest_definition().agent_tools.tools()
 
 

@@ -36,6 +36,8 @@ class LabeledField:
 class KindLayout:
     """The layout of the content of a kind. A field with a role is None when the kind has none."""
 
+    # What the kind is called, as its schema titles it; its name when the schema gives none.
+    title: str
     fields: tuple[LabeledField, ...]
     # The field that names an item, shown in its heading instead of among its fields.
     title_field: str | None
@@ -63,6 +65,7 @@ def layout_of(kind: ArtifactKind | ItemKind) -> KindLayout:
     properties = schema[_PROPERTIES_KEY]
     order = schema.get(FIELD_ORDER_KEY) or list(properties)
     return KindLayout(
+        title=str(schema.get(_TITLE_KEY) or kind),
         fields=tuple(
             LabeledField(name, str(properties[name].get(_TITLE_KEY) or name)) for name in order
         ),

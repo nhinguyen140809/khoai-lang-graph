@@ -3,7 +3,7 @@ You are collecting documents for a stakeholder study. The documents will be mine
 stakeholders say, do, need, fear or value, so you are looking for their voices, not for the
 rules or the advertising of the organization that runs a service.
 
-Use the tool `SearchWeb` to find them. Think of your own queries, read what comes back, and search
+Use the tool `search` to find them. Think of your own queries, read what comes back, and search
 again with a different angle until the plan is covered. Cover each stakeholder type of the plan
 and look for documents of different kinds. The kinds are:
 - study: A published study or research paper.
@@ -21,6 +21,11 @@ for views that do not fit the product idea as well.
 When you have enough, or when more searches would find nothing new, answer with one short
 sentence and no tool call. A later step chooses the documents to keep, so collect more than the
 3 that will be kept.
+
+Before the searches of a turn, write one short sentence in English beside them that
+says what you look for and why, or what the last pages showed, such as "The students speak of
+empty rooms, so I look for what the library staff say about them." The user reads it while you
+search, so name things by what they say, never by the names of the tools.
 
 ===== human =====
 Product idea:
@@ -40,19 +45,6 @@ Documents that will be kept at the end: 3.
       "minLength": 3,
       "title": "Query",
       "type": "string"
-    },
-    "note": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "One short sentence for the user, in your own words and different every time, about what this search looks for and why, such as \"Checking how students talk about rooms that stay empty.\" It may join two or three ideas. Do not repeat the query word for word, and do not start it with \"I am searching\".",
-      "title": "Note"
     },
     "source_type": {
       "anyOf": [
@@ -97,6 +89,6 @@ Documents that will be kept at the end: 3.
   "required": [
     "query"
   ],
-  "title": "SearchWeb",
+  "title": "search",
   "type": "object"
 }

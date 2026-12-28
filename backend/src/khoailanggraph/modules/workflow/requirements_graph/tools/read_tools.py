@@ -13,10 +13,12 @@ from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, Field, create_model
 
+from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import layout_of
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     item_title,
     prompt_views,
     title_chunks,
+    titles_of_keys,
     transcript_lines,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
@@ -103,6 +105,16 @@ class ReadScope:
         """The current items of every artifact that the role may read."""
         return without_superseded([item for _, items in self.artifacts() for item in items])
 
+    def titles_of(self, keys: Sequence[str]) -> list[str]:
+        """What the current items of `keys` are called, in the order of the keys; a key that no
+        item has is left out."""
+        return titles_of_keys(self.current_items(), keys)
+
+    def persona_titles(self, keys: Sequence[str]) -> list[str]:
+        """What the personas of `keys` are called; a key that no persona has is left out."""
+        personas = self.personas()
+        return [item_title(personas[key]) for key in keys if key in personas]
+
     def personas(self) -> dict[str, ItemRecord]:
         """The personas of the project by key."""
         return {
@@ -156,7 +168,7 @@ def entries_list(scope: ReadScope, description: str, page_size: int) -> AgentToo
 
     args = create_model(ENTRIES_LIST, __base__=_ListArgs, __doc__=description)
 
-    @read_tool(args, recorded=True)
+    @read_tool(args, recorded=True, subjects=lambda call: [layout_of(call.kind).title])
     def run(call: _ListArgs) -> str:
         of_kind = sorted(
             (item for item in scope.current_items() if item["kind"] == call.kind),
@@ -196,7 +208,7 @@ def entries_read(scope: ReadScope, description: str, max_keys: int) -> AgentTool
     ]
     args = create_model(ENTRIES_READ, __base__=_KeysArgs, __doc__=description, keys=keys_field)
 
-    @read_tool(args, recorded=True)
+    @read_tool(args, recorded=True, subjects=lambda call: scope.titles_of(call.keys))
     def run(call: _KeysArgs) -> str:
         by_key = {item["key"]: item for _, items in scope.artifacts() for item in items}
         found = [by_key[key] for key in dict.fromkeys(call.keys) if key in by_key]
@@ -221,7 +233,7 @@ def entries_coverage(scope: ReadScope, description: str) -> AgentTool:
     links of an item point from the later item to the earlier one."""
     args = create_model(ENTRIES_COVERAGE, __base__=_CoverageArgs, __doc__=description)
 
-    @read_tool(args, recorded=True)
+    @read_tool(args, recorded=True, subjects=lambda call: [layout_of(call.from_kind).title])
     def run(call: _CoverageArgs) -> str:
         current = scope.current_items()
         targets = [item for item in current if item["kind"] == call.to_kind]
@@ -268,7 +280,7 @@ def entries_trace(scope: ReadScope, description: str) -> AgentTool:
 
     args = create_model(ENTRIES_TRACE, __base__=_TraceArgs, __doc__=description)
 
-    @read_tool(args, recorded=True)
+    @read_tool(args, recorded=True, subjects=lambda call: scope.titles_of([call.key]))
     def run(call: _TraceArgs) -> str:
         current = {str(item["key"]): item for item in scope.current_items()}
         item = current.get(call.key)
@@ -323,7 +335,9 @@ def transcript_read(scope: ReadScope, description: str) -> AgentTool:
     """The tool that reads the interview of one persona, or a part of it."""
 
     @read_tool(
-        create_model(TRANSCRIPT_READ, __base__=_InterviewArgs, __doc__=description), recorded=True
+        create_model(TRANSCRIPT_READ, __base__=_InterviewArgs, __doc__=description),
+        recorded=True,
+        subjects=lambda call: scope.persona_titles([call.persona]),
     )
     def run(call: _InterviewArgs) -> str:
         personas = scope.personas()
@@ -353,7 +367,9 @@ def transcript_search(scope: ReadScope, description: str, max_matches: int) -> A
     """The tool that finds the messages of the interviews that hold a phrase."""
 
     @read_tool(
-        create_model(TRANSCRIPT_SEARCH, __base__=_SearchArgs, __doc__=description), recorded=True
+        create_model(TRANSCRIPT_SEARCH, __base__=_SearchArgs, __doc__=description),
+        recorded=True,
+        subjects=lambda call: [call.query],
     )
     def run(call: _SearchArgs) -> str:
         personas = scope.personas()

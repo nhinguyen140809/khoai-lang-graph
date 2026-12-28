@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
 
 class Search(Protocol):
-    """Searches for some queries, with the options of `SearchWeb` when there are any."""
+    """Searches for some queries, with the options of the search tool when there are any."""
 
     def __call__(
         self, queries: Sequence[str], options: SearchOptions | None = None, /

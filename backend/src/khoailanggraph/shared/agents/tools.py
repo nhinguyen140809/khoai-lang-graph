@@ -16,7 +16,7 @@ which the model reads with the fields.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
@@ -28,8 +28,6 @@ from pydantic import BaseModel
 from khoailanggraph.shared.agents.library_messages import FAILED_STATUS
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from langchain_core.messages import InvalidToolCall
     from langchain_core.messages import ToolCall as LibraryToolCall
 
@@ -106,6 +104,16 @@ class ToolAccess(StrEnum):
 # arguments as the schema of the tool.
 type CallRunner = Callable[[Mapping[str, object]], tuple[str, BaseModel]]
 
+# What a call that worked was about, from its arguments as the schema of the tool, such as the
+# title of the document that it read: one line each, for the user. A tool without them says
+# nothing of its calls.
+type CallSubjects = Callable[[BaseModel], Sequence[str]]
+
+
+def _no_subjects(call: BaseModel) -> Sequence[str]:
+    del call
+    return ()
+
 
 @dataclass(frozen=True)
 class CallTraits:
@@ -135,6 +143,7 @@ class AgentTool(BaseTool):
     alone: bool = False
     arguments: type[BaseModel]
     runner: CallRunner
+    subjects: CallSubjects = _no_subjects
     response_format: Literal["content_and_artifact"] = CONTENT_AND_ARTIFACT
 
     def __init__(
@@ -144,6 +153,7 @@ class AgentTool(BaseTool):
         access: ToolAccess,
         runner: CallRunner,
         traits: CallTraits,
+        subjects: CallSubjects = _no_subjects,
     ) -> None:
         super().__init__(
             name=arguments.__name__,
@@ -156,6 +166,7 @@ class AgentTool(BaseTool):
             alone=traits.alone,
             arguments=arguments,
             runner=runner,
+            subjects=subjects,
         )
 
     def _run(self, *args: object, **kwargs: object) -> tuple[str, BaseModel]:
@@ -165,13 +176,19 @@ class AgentTool(BaseTool):
 
 
 def read_tool[ArgsT: BaseModel](
-    arguments: type[ArgsT], *, parallel: bool = False, recorded: bool = False
+    arguments: type[ArgsT],
+    *,
+    parallel: bool = False,
+    recorded: bool = False,
+    subjects: Callable[[ArgsT], Sequence[str]] | None = None,
 ) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
     """Declare `run` as a tool that changes nothing, with `arguments` as its schema. With
     `parallel`, its calls run beside those of the other parallel tools of their turn; leave it off
     when `run` reads through something that one thread at a time may use. With `recorded`, a loop
-    with a store of calls keeps its results, so that a rerun of the step reads them again."""
-    return _tool(arguments, ToolAccess.READ, CallTraits(parallel=parallel, recorded=recorded))
+    with a store of calls keeps its results, so that a rerun of the step reads them again.
+    `subjects` says what a call that worked was about, for the user."""
+    traits = CallTraits(parallel=parallel, recorded=recorded)
+    return _tool(arguments, ToolAccess.READ, traits, subjects)
 
 
 def write_tool[ArgsT: BaseModel](
@@ -193,18 +210,25 @@ def ask_tool[ArgsT: BaseModel](
 
 
 def _tool[ArgsT: BaseModel](
-    arguments: type[ArgsT], access: ToolAccess, traits: CallTraits
+    arguments: type[ArgsT],
+    access: ToolAccess,
+    traits: CallTraits,
+    subjects: Callable[[ArgsT], Sequence[str]] | None = None,
 ) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
     def declare(run: Callable[[ArgsT], str]) -> AgentTool:
         def runner(given: Mapping[str, object]) -> tuple[str, BaseModel]:
             call = arguments.model_validate(dict(given))
             return run(call), call
 
+        def subjects_of(call: BaseModel) -> Sequence[str]:
+            return subjects(call) if subjects is not None and isinstance(call, arguments) else ()
+
         return AgentTool(
             arguments=arguments,
             access=access,
             runner=runner,
             traits=traits,
+            subjects=subjects_of,
         )
 
     return declare
