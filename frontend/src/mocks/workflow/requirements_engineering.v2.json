@@ -26,7 +26,7 @@
         ],
         "max_turns_parameter": "planner_max_turns",
         "max_tool_calls_parameter": "planner_max_tool_calls",
-        "result_max_tokens": 2000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       }
     },
@@ -43,7 +43,7 @@
         "tools": [{ "name": "search" }, { "name": "sources_select" }, { "name": "step_submit" }],
         "max_turns_parameter": "corpus_builder_max_turns",
         "max_tool_calls_parameter": "corpus_builder_max_tool_calls",
-        "result_max_tokens": 3000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       }
     },
@@ -65,7 +65,7 @@
         ],
         "max_turns_parameter": "stakeholder_miner_max_turns",
         "max_tool_calls_parameter": "stakeholder_miner_max_tool_calls",
-        "result_max_tokens": 4000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       }
     },
@@ -92,7 +92,7 @@
         ],
         "max_turns_parameter": "persona_generator_max_turns",
         "max_tool_calls_parameter": "persona_generator_max_tool_calls",
-        "result_max_tokens": 2000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       }
     },
@@ -126,7 +126,7 @@
         ],
         "max_turns_parameter": "interviewer_max_turns",
         "max_tool_calls_parameter": "interviewer_max_tool_calls",
-        "result_max_tokens": 3000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       }
     },
@@ -186,7 +186,7 @@
         ],
         "max_turns_parameter": "analyst_max_turns",
         "max_tool_calls_parameter": "analyst_max_tool_calls",
-        "result_max_tokens": 2000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       },
       "material": {
@@ -234,7 +234,7 @@
         ],
         "max_turns_parameter": "requirement_engineer_max_turns",
         "max_tool_calls_parameter": "requirement_engineer_max_tool_calls",
-        "result_max_tokens": 2000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       },
       "material": {
@@ -273,7 +273,7 @@
         ],
         "max_turns_parameter": "backlog_manager_max_turns",
         "max_tool_calls_parameter": "backlog_manager_max_tool_calls",
-        "result_max_tokens": 2000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       },
       "material": {
@@ -317,7 +317,7 @@
         ],
         "max_turns_parameter": "validator_max_turns",
         "max_tool_calls_parameter": "validator_max_tool_calls",
-        "result_max_tokens": 2000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       }
     },
@@ -350,7 +350,7 @@
         ],
         "max_turns_parameter": "intent_router_max_turns",
         "max_tool_calls_parameter": "intent_router_max_tool_calls",
-        "result_max_tokens": 2000,
+        "result_max_tokens": 7000,
         "clear_above_tokens": 42000
       }
     }

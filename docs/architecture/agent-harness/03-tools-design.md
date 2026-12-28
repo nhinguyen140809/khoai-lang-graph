@@ -288,8 +288,8 @@ Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu
 | Tool | Tham số | Trả về | Cài đặt qua |
 |---|---|---|---|
 | `entries_overview` | không | số item theo kind của mỗi artifact, version, trạng thái review | Entry reader |
-| `entries_list` | `kind`, `after_key?`, `response_format` (`concise` hoặc `detailed`) | item hiện hành của kind theo thứ tự key, mỗi lần một trang; trang chưa hết kết thúc bằng dòng nói số item còn lại và key để đọc tiếp | Entry reader. Đã làm: số item mỗi trang lấy từ `agents.read_tools.max_keys` thay cho tham số `limit`, key của item cuối thay cho `cursor`; chưa có `status?` |
-| `entries_read` | `keys` (tối đa 20), `response_format` | item theo key | Entry reader |
+| `entries_list` | `kind`, `after_key?`, `response_format` (`concise` hoặc `detailed`) | item hiện hành của kind theo thứ tự key, mỗi lần một trang gồm các item trọn vẹn trong giới hạn `agents.read_tools.max_chars`; trang chưa hết kết thúc bằng dòng nói số item còn lại và key để đọc tiếp | Entry reader. Đã làm: số item mỗi trang lấy từ `agents.read_tools.max_keys` thay cho tham số `limit`, key của item cuối thay cho `cursor`; chưa có `status?` |
+| `entries_read` | `keys` (tối đa 20), `response_format` | item trọn vẹn theo key, trong giới hạn `agents.read_tools.max_chars`; các key bị để lại được nêu ở cuối để đọc ở lần gọi sau | Entry reader |
 | `entries_read_artifact` | `artifact_kind` | nội dung của artifact (cả phần không phải item, ví dụ plan và definitions), danh sách key của item | Entry reader; đóng #137 |
 | `entries_search` | `query`, `kinds?`, `limit` | item có chứa cụm từ, kèm đoạn trích | Entry reader |
 | `entries_trace` | `key`, `direction` (`backward`: về các item nguồn, hoặc `forward`: tới các item làm ra từ nó) | link và trích dẫn của item | Entry reader; Execution cài bằng `Traceability` của Trace links, vì Workflow không import Trace links |
@@ -384,7 +384,7 @@ Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của
     "tools": [ { "name": "transcript_search" }, ... ],
     "max_turns_parameter": "analyst_max_turns",
     "max_tool_calls_parameter": "analyst_max_tool_calls",
-    "result_max_tokens": 2000,
+    "result_max_tokens": 7000,
     "clear_above_tokens": 42000 } }
 ```
 

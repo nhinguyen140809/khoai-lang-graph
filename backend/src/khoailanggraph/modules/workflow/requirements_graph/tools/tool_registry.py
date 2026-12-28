@@ -14,6 +14,7 @@ from khoailanggraph.modules.workflow.requirements_graph.tools import (
     draft_kinds,
     read_tools,
     source_tools,
+    transcript_tools,
     write_tools,
 )
 from khoailanggraph.shared.files.prompt_files import fill, load_tool_description
@@ -110,10 +111,16 @@ BUILDERS: dict[str, ToolBuilder] = {
         step.read_scope(), words
     ),
     read_tools.ENTRIES_LIST: lambda step, words: read_tools.entries_list(
-        step.read_scope(), words, step.settings.read_tools_max_keys
+        step.read_scope(),
+        words,
+        step.settings.read_tools_max_keys,
+        step.settings.read_tools_max_chars,
     ),
     read_tools.ENTRIES_READ: lambda step, words: read_tools.entries_read(
-        step.read_scope(), words, step.settings.read_tools_max_keys
+        step.read_scope(),
+        words,
+        step.settings.read_tools_max_keys,
+        step.settings.read_tools_max_chars,
     ),
     read_tools.ENTRIES_TRACE: lambda step, words: read_tools.entries_trace(
         step.read_scope(), words
@@ -121,10 +128,10 @@ BUILDERS: dict[str, ToolBuilder] = {
     read_tools.ENTRIES_COVERAGE: lambda step, words: read_tools.entries_coverage(
         step.read_scope(), words
     ),
-    read_tools.TRANSCRIPT_READ: lambda step, words: read_tools.transcript_read(
+    transcript_tools.TRANSCRIPT_READ: lambda step, words: transcript_tools.transcript_read(
         step.read_scope(), words
     ),
-    read_tools.TRANSCRIPT_SEARCH: lambda step, words: read_tools.transcript_search(
+    transcript_tools.TRANSCRIPT_SEARCH: lambda step, words: transcript_tools.transcript_search(
         step.read_scope(), words, step.settings.read_tools_max_matches
     ),
     source_tools.SOURCES_READ: lambda step, words: source_tools.sources_read(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 import pytest
@@ -19,18 +20,20 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
 from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import (
     ENTRIES_OVERVIEW,
     ENTRIES_READ,
-    TRANSCRIPT_READ,
-    TRANSCRIPT_SEARCH,
     ReadScope,
     entries_overview,
     entries_read,
-    transcript_read,
-    transcript_search,
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import (
     StepTools,
     UnknownToolError,
     tools_of,
+)
+from khoailanggraph.modules.workflow.requirements_graph.tools.transcript_tools import (
+    TRANSCRIPT_READ,
+    TRANSCRIPT_SEARCH,
+    transcript_read,
+    transcript_search,
 )
 from khoailanggraph.shared.agents.tools import AgentTool, ToolError, ToolErrorCode
 
@@ -116,6 +119,10 @@ class FakeInterviewedProject(EntryReader):
         )
 
 
+# The characters of one read: room for every item of the tests.
+MAX_CHARS = 10_000
+
+
 def _scope() -> ReadScope:
     return ReadScope(FakeInterviewedProject(), "project-1", READABLE)
 
@@ -130,7 +137,7 @@ def test_the_overview_counts_the_items_of_each_artifact() -> None:
 
 
 def test_a_read_by_key_names_the_keys_that_name_no_item() -> None:
-    tool = entries_read(_scope(), "Read.", max_keys=2)
+    tool = entries_read(_scope(), "Read.", max_keys=2, max_chars=MAX_CHARS)
 
     text = tool.invoke({"keys": ["PER-001", "RR-404"]})
 
@@ -141,8 +148,22 @@ def test_a_read_by_key_names_the_keys_that_name_no_item() -> None:
     )
 
 
+def test_a_read_keeps_whole_items_within_its_size_and_names_the_keys_left_out() -> None:
+    tool = entries_read(_scope(), "Read.", max_keys=2, max_chars=1)
+
+    text = tool.invoke({"keys": ["PER-001", "PER-001#1"]})
+
+    assert json.loads(text.splitlines()[0])["key"] == "PER-001"
+    assert text.splitlines()[1:] == [
+        (
+            "The items PER-001#1 are not shown, to keep this result within its size. Call "
+            "`entries_read` again with these keys to read them."
+        )
+    ]
+
+
 def test_a_read_of_keys_that_name_no_item_fails_as_not_found() -> None:
-    tool = entries_read(_scope(), "Read.", max_keys=2)
+    tool = entries_read(_scope(), "Read.", max_keys=2, max_chars=MAX_CHARS)
 
     with pytest.raises(ToolError) as raised:
         tool.invoke({"keys": ["RR-404"]})
@@ -151,7 +172,7 @@ def test_a_read_of_keys_that_name_no_item_fails_as_not_found() -> None:
 
 
 def test_a_read_of_more_keys_than_the_limit_is_refused_by_the_schema() -> None:
-    tool = entries_read(_scope(), "Read.", max_keys=1)
+    tool = entries_read(_scope(), "Read.", max_keys=1, max_chars=MAX_CHARS)
 
     with pytest.raises(ValueError, match="at most 1 item"):
         tool.invoke({"keys": ["PER-001", "PER-002"]})
