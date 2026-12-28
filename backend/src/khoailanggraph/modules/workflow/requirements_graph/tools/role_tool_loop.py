@@ -18,6 +18,7 @@ from khoailanggraph.modules.workflow.application.step_agents import (
     ToolLoopSettings,
 )
 from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
+from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import access_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import live_items
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import known_of
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
         WorkflowDefinition,
     )
+    from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import Known
     from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
     from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DraftKind
     from khoailanggraph.shared.agents.context import SectionText
@@ -61,6 +63,10 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.node_id import NodeId
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
+
+
+# The documents that hold the interviews: the personas, and the transcript of each.
+_INTERVIEWS = frozenset({kinds.PERSONA_CATALOG, kinds.INTERVIEW_TRANSCRIPT})
 
 
 class LoopLimitMissingError(LookupError):
@@ -104,7 +110,11 @@ def hand_in_with_tools[Submission: BaseModel](
     the changes of the step."""
     execution = definition.roles.execution_of(role_loop.role)
     artifact_id = document_id(step, role_loop.document)
-    known = known_of(step)
+    readable = access_of(role_loop.node).reads
+    # The personas and the messages of their interviews are the evidence that a draft may cite,
+    # for a role that may read them.
+    cites_interviews = readable is None or readable >= _INTERVIEWS
+    known: Known = known_of(step) if cites_interviews else {}
     for linked_kind in role_loop.linked_documents:
         linked = step.entries.read_artifact(step.project_id, linked_kind)
         for item in live_items(step.entries, linked):
@@ -121,7 +131,6 @@ def hand_in_with_tools[Submission: BaseModel](
         known,
         definition.documents.link_types(),
     )
-    readable = access_of(role_loop.node).reads
     scope = ReadScope(
         step.entries,
         step.project_id,

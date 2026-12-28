@@ -2,12 +2,15 @@
 specification."""
 
 from khoailanggraph.modules.artifacts.domain.content.items import BacklogItemContent, DeliveryStatus
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition import (
+    workflow_definition as definition,
+)
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
     live_items,
@@ -20,6 +23,11 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import 
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     invoke,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.backlog_manager_loop import (
+    BACKLOG_TITLE,
+    backlog_frame,
+    manage_backlog_with_tools,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     BacklogOutput,
@@ -34,6 +42,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import works_with_tools
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.agents.context import EMPTY_INPUT
 
@@ -44,6 +53,9 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
+    run_definition = definition.definition_of_run(context.element(WorkflowVersion).number)
+    if works_with_tools(run_definition, roles.BACKLOG_MANAGER):
+        return manage_backlog_with_tools(context, step, run_definition)
     run_config = step.run_config
     entries = step.entries
     spec_record = entries.read_artifact(step.project_id, kinds.REQUIREMENT_SPECIFICATION)
@@ -79,13 +91,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
 
     if backlog_record is not None:
         ref = step.changes.update_artifact_content(
-            backlog_record["artifact_id"],
-            dict(backlog_record["content"])
-            | {
-                "product_goal": draft.product_goal,
-                "prioritization_notes": draft.prioritization_notes,
-                "definition_of_done": list(draft.definition_of_done),
-            },
+            backlog_record["artifact_id"], dict(backlog_record["content"]) | backlog_frame(draft)
         )
         artifact_id: str = str(ref["artifact_id"])
         set_summary(step, artifact_id, draft.summary)
@@ -93,12 +99,8 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         created = step.changes.create_artifact(
             step.project_id,
             kinds.PRODUCT_BACKLOG,
-            title="User stories",
-            content={
-                "product_goal": draft.product_goal,
-                "prioritization_notes": draft.prioritization_notes,
-                "definition_of_done": list(draft.definition_of_done),
-            },
+            title=BACKLOG_TITLE,
+            content=backlog_frame(draft),
             summary=draft.summary,
         )
         artifact_id = str(created["artifact_id"])

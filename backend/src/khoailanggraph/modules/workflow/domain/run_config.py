@@ -35,6 +35,8 @@ class RunParameters(BaseModel):
     analyst_max_tool_calls: int = Field(default=40, ge=1, le=100)
     requirement_engineer_max_turns: int = Field(default=12, ge=1, le=30)
     requirement_engineer_max_tool_calls: int = Field(default=40, ge=1, le=100)
+    backlog_manager_max_turns: int = Field(default=12, ge=1, le=30)
+    backlog_manager_max_tool_calls: int = Field(default=60, ge=1, le=150)
 
     @model_validator(mode="before")
     @classmethod

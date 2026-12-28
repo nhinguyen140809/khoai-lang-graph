@@ -88,6 +88,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
     GRAPH_PACKAGE,
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.analyst_loop import analysis_drafts
+from khoailanggraph.modules.workflow.requirements_graph.nodes.backlog_manager_loop import (
+    backlog_drafts,
+)
 from khoailanggraph.modules.workflow.requirements_graph.nodes.requirement_engineer_loop import (
     specification_drafts,
 )
@@ -1348,7 +1351,7 @@ def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:
         for tool in definition.roles.execution_of(role).tools
     }
 
-    add_tools = drafts_by_tool((*analysis_drafts(()), *specification_drafts()))
+    add_tools = drafts_by_tool((*analysis_drafts(()), *specification_drafts(), *backlog_drafts()))
     for name in named:
         assert name in BUILDERS or name in add_tools
         assert load_tool_description(GRAPH_PACKAGE, name)
