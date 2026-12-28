@@ -79,11 +79,15 @@ def configure_tracing(service_name: str, options: TracingOptions) -> Callable[[]
     the process calls before it stops, so that the last spans are sent."""
     if options.endpoint is None:
         return lambda: None
-    exporter = OTLPSpanExporter(
-        endpoint=options.endpoint.rstrip("/") + TRACES_PATH, headers=dict(options.headers)
+    return start_tracing(
+        service_name, [otlp_processor(options.endpoint, options.headers)], options.payloads
     )
-    processor = BatchSpanProcessor(exporter, max_export_batch_size=SPANS_PER_REQUEST)
-    return start_tracing(service_name, [processor], options.payloads)
+
+
+def otlp_processor(endpoint: str, headers: Mapping[str, str]) -> SpanProcessor:
+    """What sends the spans in batches to the viewer at the base address `endpoint`."""
+    exporter = OTLPSpanExporter(endpoint=endpoint.rstrip("/") + TRACES_PATH, headers=dict(headers))
+    return BatchSpanProcessor(exporter, max_export_batch_size=SPANS_PER_REQUEST)
 
 
 def start_tracing(

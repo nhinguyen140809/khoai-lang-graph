@@ -10,8 +10,21 @@ from khoailanggraph_evals.experiment import Experiment, load_experiment
 from khoailanggraph_evals.paths import CASES, EXPERIMENTS
 from khoailanggraph_evals.records import RunFolder
 from khoailanggraph_evals.report import summary_of
-from khoailanggraph_evals.runner import Spending, environment_of, pending, plan, run_jobs
+from khoailanggraph_evals.runner import (
+    SharedServices,
+    Spending,
+    environment_of,
+    pending,
+    plan,
+    run_jobs,
+)
 from khoailanggraph_evals.scores import score_experiment
+from khoailanggraph_evals.trace_viewer import (
+    ENDPOINT_VARIABLE,
+    EXPERIMENT_VARIABLE,
+    RESOURCE_VARIABLE,
+    TraceViewer,
+)
 
 
 def save(output, done):
@@ -74,9 +87,9 @@ def test_no_run_starts_that_could_pass_the_limit():
 def test_a_run_of_the_scripted_model_has_no_key_and_no_second_opinion(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "secret")
     of = {"variant": {"settings": {"DECISION_PROVIDER": "llm"}}}
-    fake = environment_of(job(uses_fake_models=True, **of), RunFolder(tmp_path), None)
+    fake = environment_of(job(uses_fake_models=True, **of), RunFolder(tmp_path))
     assert (fake["OPENAI_API_KEY"], fake["DECISION_PROVIDER"]) == ("", "off")
-    real = environment_of(job(**of), RunFolder(tmp_path), None)
+    real = environment_of(job(**of), RunFolder(tmp_path))
     assert (real["OPENAI_API_KEY"], real["DECISION_PROVIDER"]) == ("secret", "llm")
 
 
@@ -99,9 +112,9 @@ def test_the_smoke_cases_walk_the_whole_workflow_with_the_scripted_model(tmp_pat
 
 def test_a_run_writes_to_the_database_of_its_experiment_else_to_a_file_of_its_own(tmp_path):
     folder = RunFolder(tmp_path)
-    shared = environment_of(job(), folder, "postgresql://server/khoai_eval_x")
-    alone = environment_of(job(), folder, None)
-    assert shared["DATABASE_URL"] == "postgresql://server/khoai_eval_x"
+    shared = environment_of(job(), folder, SharedServices(database_url="postgresql://server/x"))
+    alone = environment_of(job(), folder)
+    assert shared["DATABASE_URL"] == "postgresql://server/x"
     assert alone["DATABASE_URL"] == f"sqlite+aiosqlite:///{folder.database_file}"
 
 
@@ -114,3 +127,13 @@ def test_the_database_of_an_experiment_is_named_after_its_folder_and_fits_postgr
         tmp_path / "experiments" / ("a-very-long-name-" * 7)
     )
     assert database_name(short / "fake") != database_name(short)
+
+
+def test_a_run_sends_its_spans_to_the_viewer_of_its_experiment_with_its_labels(tmp_path):
+    viewer = TraceViewer("http://viewer", "7")
+    services = SharedServices(experiment="experiments/x", trace_viewer=viewer)
+    run = environment_of(job(), RunFolder(tmp_path), services)
+    without = environment_of(job(), RunFolder(tmp_path))
+    assert (run[ENDPOINT_VARIABLE], run[EXPERIMENT_VARIABLE]) == ("http://viewer", "7")
+    assert not without.get(ENDPOINT_VARIABLE), "no viewer: the variable names none"
+    assert run[RESOURCE_VARIABLE].startswith("eval.experiment=experiments%2Fx,eval.variant=")

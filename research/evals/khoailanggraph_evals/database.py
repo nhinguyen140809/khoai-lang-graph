@@ -20,7 +20,7 @@ import sqlalchemy as sa
 
 from khoailanggraph.shared.database.db import POSTGRES_DRIVER
 from khoailanggraph.shared.settings.env import env_value
-from khoailanggraph_evals.paths import BACKEND
+from khoailanggraph_evals.paths import BACKEND, experiment_label
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -36,8 +36,7 @@ POSTGRES_BACKEND = "postgresql"
 
 def database_name(output: Path) -> str:
     """The name of the database of the results in `output`, made of the experiment folder."""
-    relative = output.relative_to(output.parents[1]) if len(output.parents) > 1 else output
-    words = re.sub(r"[^a-z0-9]+", "_", str(relative).lower()).strip("_")
+    words = re.sub(r"[^a-z0-9]+", "_", experiment_label(output).lower()).strip("_")
     name = NAME_PREFIX + words
     if len(name) <= MAX_NAME_LENGTH:
         return name
