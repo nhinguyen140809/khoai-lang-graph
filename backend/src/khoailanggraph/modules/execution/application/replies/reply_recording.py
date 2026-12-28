@@ -236,7 +236,7 @@ def _run_config(language: str) -> dict[str, object]:
         "models": {},
         "review_checkpoints": [],
         "output_language": language,
-        "max_steps": ASSISTANCE.max_reads + 1,
+        "max_steps": ASSISTANCE.answer_loop.max_reads + 1,
         "max_cost_usd": None,
-        "parameters": {"max_reads": ASSISTANCE.max_reads},
+        "parameters": {"max_reads": ASSISTANCE.answer_loop.max_reads},
     }

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.assistant.application.read_log import ReadLog
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,11 +55,3 @@ class Tool:
     # Whether `key` is words of the user to show in the note, such as a text to look for; any other
     # key names a record, which the note shows by its title.
     key_is_words: bool = False
-
-
-def catalog_of(tools: Sequence[Tool], limits: AssistantSettings) -> str:
-    """The list of tools as the model reads it: one line each, with what it may put in `key`."""
-    values = limits.model_dump()
-    return "\n".join(
-        f"- `{tool.name}` ({tool.arg}): {tool.description.format(**values)}" for tool in tools
-    )

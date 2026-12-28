@@ -1,34 +1,33 @@
 """The assistant: classify one message, and answer the ones about the application.
 
-The model sees the head of the project (what it is called and where its work stands), the last
-messages and the reads it may make, and either answers at once or reads what it is missing: an item,
-a document, the last run, the open findings, a trace, a step of the workflow, the month's budget. It
-reads at most as many times as the assistance workflow allows, and then it answers.
+The model sees the head of the project (what it is called and where its work stands) and the last
+messages, and works in a loop of tool calls: it hands in its decision at once, or first reads what
+it is missing: an item, a document, the last run, the open findings, a trace, a step of the
+workflow, the month's budget. It reads at most as many times as the assistance workflow allows,
+and then it hands in.
 
 The commands of an answer are transient: the client runs them once, from the response.
 """
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.modules.assistant.application.answers import AssistantDecision, AssistantStep
+from khoailanggraph.modules.assistant.application.answers import AssistantDecision
 from khoailanggraph.modules.assistant.application.command_checks import kept_commands
-from khoailanggraph.modules.assistant.application.model_calls import (
-    answered,
-    with_words,
-)
 from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
+from khoailanggraph.modules.assistant.application.reply_tools import ReplyReads, answer_tool
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
 from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.model_access import SummingCallHooks
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, assemble_prompt, command_catalog
-from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.context import EMPTY_INPUT, ContextBuilder, Stability
+from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits
 from khoailanggraph.shared.time.clock import MILLISECONDS_PER_SECOND
 
 if TYPE_CHECKING:
@@ -39,6 +38,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.threads import ThreadMessage
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
+    from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.time.clock import MonotonicClock
 
 logger = structlog.get_logger(__name__)
@@ -84,78 +84,38 @@ async def _finish(
     return decision.model_copy(update={"text": words, "commands": commands})
 
 
-async def _take_arrivals(
-    watcher: Watcher | None, messages: list[ChatMessage], arrivals: list[ThreadMessage]
-) -> None:
-    """Add the messages that came since the last step to what the model reads next."""
-    if watcher is None:
-        return
-    for message in await watcher.arrived():
-        arrivals.append(message)
-        messages.append(UserMessage(f"<new_message>\n{message.content}\n</new_message>"))
-
-
-async def decide(  # noqa: PLR0914 - older than the rule
+async def decide(
     request: ReplyRequest, context: ReplyContext, watcher: Watcher | None = None
 ) -> AssistantOutcome:
     """Which kind the message is, and for a question about the application, its answer.
 
-    The model may call the tools of the assistance definition, as many times as `max_reads` of it
-    allows; after that it answers from what it has. A message that comes into the run meanwhile is
-    read in the next step, through `watcher`. Anything a provider does with the
-    tools that this code does not expect ends the same way as a failure: the message enters the
-    workflow, where it is never lost.
+    The model reads with the tools of the assistance definition, as many times as `max_reads` of
+    it allows, and hands in its decision with a tool; a message that comes into the run meanwhile
+    is read with the result of the next read, through `watcher`. Anything a provider does that this
+    code does not expect ends the same way as a failure: the message enters the workflow, where it
+    is never lost.
     """
-    project = request.project
-    prompt = ASSISTANCE.agent_prompt()
+    answer_loop = ASSISTANCE.answer_loop
     call_hooks = SummingCallHooks()
     model = request.clients.of_role(ASSISTANCE.agent_role, context.role_models(), call_hooks)
-    recipe = ASSISTANCE.context_recipe
-    history = await context.history()
-    sections = recipe.sections_of(
-        {
-            "output_language": project.output_language.english_name,
-            "project": await context.project_head(),
-            "history_summary": history.summary or EMPTY_INPUT,
-            "history": history.recent or EMPTY_INPUT,
-            "tools": context.tool_catalog(),
-            "commands": command_lines(),
-            "max_reads": str(ASSISTANCE.max_reads),
-            "message": request.content,
-        }
+    messages = await _prompt_messages(request, context, model)
+    work = _Work(model.model_id, call_hooks, request.clock, request.clock(), context.reads)
+    reads = ReplyReads(
+        context, watcher, asyncio.get_running_loop(), lambda: _tell_usage(watcher, work)
     )
-    built = ContextBuilder(model.token_estimator).build(sections, recipe.name)
-    built.check_order(prompt.system + prompt.user)
-    messages = assemble_prompt(prompt, built.texts, built.last_section_of(Stability.SLOW))
-    reads_allowed = ASSISTANCE.max_reads
-    reads = context.reads
-    work = _Work(model.model_id, call_hooks, request.clock, request.clock(), reads)
-    arrivals = work.arrivals
+    work.arrivals = reads.arrivals
+    offered: list[AssistantDecision] = []
+    tools = [
+        *(reads.tool_of(spec) for spec in context.read_tools()),
+        answer_tool(answer_loop, offered),
+    ]
+    # The answer takes one turn more than the reads, which may all come in one turn.
+    limits = LoopLimits(answer_loop.max_reads + 1, answer_loop.max_reads)
     try:
-        while len(reads.calls) < reads_allowed:
-            await _take_arrivals(watcher, messages, arrivals)
-            step = await answered(AssistantStep, model, messages)
-            await _tell_usage(watcher, work)
-            if not step.tool_calls:
-                answer = await with_words(step.answer, model, messages)
-                await _tell_usage(watcher, work)
-                return _outcome(await _finish(context, project, answer), work)
-            # The calls of a step are independent, so one call of the model asked for all of them;
-            # they run one after another on the session, and only the ones the limit still allows.
-            room = reads_allowed - len(reads.calls)
-            results: list[str] = []
-            for call in step.tool_calls[:room]:
-                reads.calls.append((call.tool, call.key))
-                reads.subject = None
-                result = await context.run_tool(call)
-                if watcher is not None:
-                    await watcher.called(call.tool, context.subject_of(call))
-                results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
-            messages.append(UserMessage("\n".join(results)))
-        await _take_arrivals(watcher, messages, arrivals)
-        last = await answered(AssistantDecision, model, messages)
-        await _tell_usage(watcher, work)
-        final = await with_words(last, model, messages)
+        await reads.take_arrivals(messages)
+        outcome = await asyncio.to_thread(
+            AgentLoop(model, tools, limits, answer_loop.words).run, messages
+        )
         await _tell_usage(watcher, work)
     except Exception as exc:  # a provider that fails must not lose the message  # noqa: BLE001 - older than the rule
         logger.warning(
@@ -163,7 +123,35 @@ async def decide(  # noqa: PLR0914 - older than the rule
             error=f"{type(exc).__name__}: {str(exc)[:200]}",
         )
         return _outcome(_workflow(), work)
-    return _outcome(await _finish(context, project, final), work)
+    handed_in = outcome.handed_in
+    decision = handed_in if isinstance(handed_in, AssistantDecision) else None
+    if decision is None and offered:
+        decision = offered[-1]
+    return _outcome(await _finish(context, request.project, decision), work)
+
+
+async def _prompt_messages(
+    request: ReplyRequest, context: ReplyContext, model: ModelClient
+) -> list[ChatMessage]:
+    """The prompt of the assistant for the message: the head of the project, the thread before it,
+    the commands and the message."""
+    prompt = ASSISTANCE.agent_prompt()
+    recipe = ASSISTANCE.context_recipe
+    history = await context.history()
+    sections = recipe.sections_of(
+        {
+            "output_language": request.project.output_language.english_name,
+            "project": await context.project_head(),
+            "history_summary": history.summary or EMPTY_INPUT,
+            "history": history.recent or EMPTY_INPUT,
+            "commands": command_lines(),
+            "max_reads": str(ASSISTANCE.answer_loop.max_reads),
+            "message": request.content,
+        }
+    )
+    built = ContextBuilder(model.token_estimator).build(sections, recipe.name)
+    built.check_order(prompt.system + prompt.user)
+    return assemble_prompt(prompt, built.texts, built.last_section_of(Stability.SLOW))
 
 
 @dataclass

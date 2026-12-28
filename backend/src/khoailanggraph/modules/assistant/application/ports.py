@@ -7,17 +7,27 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.assistant.application.answers import (
         ToolCall,
     )
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
-    from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
+    from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, ThreadId
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.user_id import UserId
+
+
+@dataclass(frozen=True)
+class ReadToolSpec:
+    """One read that the model may make: its name, what it gives, and what the model puts in its
+    `key`."""
+
+    name: ToolName
+    description: str
+    key_meaning: str
 
 
 @dataclass(frozen=True)
@@ -51,8 +61,8 @@ class ReplyContext(Protocol):
         """The messages of the thread before the one that the assistant answers."""
         ...
 
-    def tool_catalog(self) -> str:
-        """The reads that the model may ask for, one line each, as the model reads them."""
+    def read_tools(self) -> Sequence[ReadToolSpec]:
+        """The reads that the model may make, each as the model reads it."""
         ...
 
     async def run_tool(self, call: ToolCall) -> str:
