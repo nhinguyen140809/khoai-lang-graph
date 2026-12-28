@@ -20,6 +20,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "alembic>=1.13",
     "langgraph-checkpoint-sqlite>=2.0",
+    "langgraph-checkpoint-postgres>=3.0",
     # Imported directly by the code, so declared even though other packages pull them in.
     "anyio>=4.0",
     "python-dotenv>=1.0",
@@ -743,6 +744,8 @@ forbidden_modules = ["langgraph"]
 allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph -> langgraph",
+    "khoailanggraph.modules.execution.infrastructure.walk.checkpoint_savers -> langgraph",
+    "khoailanggraph.modules.execution.infrastructure.walk.workflow_graphs -> langgraph",
     # The agent loop, which runs on the agent of LangChain, a graph of LangGraph.
     "khoailanggraph.shared.agents.** -> langgraph",
 ]

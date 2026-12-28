@@ -154,6 +154,8 @@ Nothing is lost: every version stays in the revisions, so the original run can s
 
 This section is about `RUN_EXECUTION=background`, the default: runs execute as tasks inside the API process, see [the deployment constraints](README.md#production). With separate workers, [the next section](#when-a-worker-stops) applies instead. A stop, a crash or a deploy ends the tasks of the runs in progress. Everything already stored remains: the run rows, the event log, the items already written, the pending messages, and the workflow checkpoint saved after every completed step.
 
+The workflow keeps the state of a run after each step next to the database of the application: in tables of its own in Postgres, in a file beside a SQLite database (`<name>.checkpoints.db`), and in memory for an in-memory database. The setting `CHECKPOINT_BACKEND` overrides that choice.
+
 What the API does when it starts again:
 
 ![When the API starts again](diagrams/runtime-restart.drawio.svg)
@@ -172,7 +174,7 @@ With `RUN_EXECUTION=worker`, which the Compose stack sets, the runs execute in w
 
 1. **Planned stop.** The worker takes no new job, waits up to a configured time limit for the jobs in progress, and gives the others back to the queue.
 2. **Sudden stop.** The worker no longer renews its claim on the run. The claim runs out, and another worker takes the run over.
-3. **Going on.** The worker that takes over closes the step in progress, which had saved none of its writes, and runs that step again from the state saved after the step before it. So nothing is written twice.
+3. **Going on.** The worker that takes over goes on in the thread of the run, from the state that the workflow kept after the last step that ended. A step is saved before that state is kept, so a step that ended is not run again even when its worker stopped between the two: the next worker takes back what the step returned. The step in progress, which had saved none of its writes, is closed and runs again. So nothing is written twice.
 
 The calls to the model that the lost step had made are made again, and the cost of the run counts both. A worker that was only paused cannot write once another one owns the run. A run whose workers stopped a configured number of times fails with `server_restarted`.
 

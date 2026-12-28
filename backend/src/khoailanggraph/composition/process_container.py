@@ -1,5 +1,6 @@
 """What every process builds from its settings: the models it serves, the engine its jobs write
-with, and the dependencies of a run job and of a reply job.
+with, the saver of the states that the walks of runs keep, and the dependencies of a run job and of
+a reply job.
 
 The container of the API and the container of the worker extend this one; nothing else reads it.
 """
@@ -18,6 +19,8 @@ from khoailanggraph.modules.execution.adapters import (
     ResearchSourcesFactory,
     RunJobDependencies,
     ThreadMessagesFactory,
+    WorkflowGraphs,
+    open_checkpoint_saver,
 )
 from khoailanggraph.modules.model_access.adapters import load_registry
 from khoailanggraph.shared.database.db import open_sync_engine
@@ -29,6 +32,10 @@ class ProcessContainer(containers.DeclarativeContainer):
     settings = providers.Dependency(instance_of=Settings)
     model_registry = providers.Singleton(load_registry, settings.provided.llm)
     sync_engine = providers.Resource(open_sync_engine, settings.provided.database)
+    checkpoint_saver = providers.Resource(
+        open_checkpoint_saver, settings.provided.checkpoints, settings.provided.database
+    )
+    workflow_graphs = providers.Singleton(WorkflowGraphs, checkpoint_saver)
     run_job_dependencies = providers.Singleton(
         RunJobDependencies,
         runs=settings.provided.runs,
@@ -52,6 +59,7 @@ class ProcessContainer(containers.DeclarativeContainer):
         ),
         llm=settings.provided.llm,
         registry=model_registry,
+        graphs=workflow_graphs,
     )
     reply_job_dependencies = providers.Singleton(
         ReplyJobDependencies,

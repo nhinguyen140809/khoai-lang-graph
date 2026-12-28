@@ -4,6 +4,9 @@ one for every element that the nodes read."""
 from __future__ import annotations
 
 from khoailanggraph.composition.process_container import ProcessContainer
+from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings import (
+    CheckpointBackend,
+)
 from khoailanggraph.modules.workflow import (
     AgentSettings,
     DecisionSettings,
@@ -22,7 +25,9 @@ ELEMENTS_THE_NODES_READ = {
 
 
 def _element_kinds() -> list[type[object]]:
-    dependencies = ProcessContainer(settings=make_settings()).run_job_dependencies()
+    # The states stay in memory, so that the container opens no database.
+    settings = make_settings(checkpoint_backend=CheckpointBackend.MEMORY)
+    dependencies = ProcessContainer(settings=settings).run_job_dependencies()
     return [factory.kind() for factory in dependencies.element_factories]
 
 

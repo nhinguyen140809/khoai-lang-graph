@@ -128,9 +128,18 @@ def undo_lost_step(
     )
     if lost_step is None:
         return None
-    _undo(dependencies, run, lost_step, messages.STEP_LOST)
+    undo_step_in_progress(dependencies, run, lost_step)
     # The state after it counts no more; a step begins with the state of the last step that has one.
     steps.keep_state(lost_step.id, None)
+    return lost_step
+
+
+def undo_step_in_progress(
+    dependencies: StoppedRunDependencies, run: Run, lost_step: RunStep
+) -> None:
+    """Undo a step that a stopped process began and did not save, so that the walk can begin it
+    again: the project as it was before it, and the messages it read waiting again."""
+    _undo(dependencies, run, lost_step, messages.STEP_LOST)
     dependencies.thread_messages.deliveries.take_back_from_step(lost_step.id)
     usage = dependencies.costs.usage_of_sources([lost_step.id]).get(lost_step.id, UsageTotals())
     dependencies.events.append(
@@ -144,7 +153,6 @@ def undo_lost_step(
         },
         step_id=lost_step.id,
     )
-    return lost_step
 
 
 def _undo(dependencies: StoppedRunDependencies, run: Run, step: RunStep, reason: str) -> None:

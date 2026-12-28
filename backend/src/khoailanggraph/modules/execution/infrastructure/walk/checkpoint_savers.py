@@ -1,0 +1,89 @@
+"""The saver of the states that the walks keep, opened once per process for the backend that the
+settings name, and closed with the process."""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+from psycopg import Connection
+from psycopg.rows import dict_row
+from sqlalchemy import make_url
+
+from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings import (
+    CheckpointBackend,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from langgraph.checkpoint.base import BaseCheckpointSaver
+    from sqlalchemy import URL
+
+    from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings import (
+        CheckpointSettings,
+    )
+    from khoailanggraph.shared.settings.database import DatabaseSettings
+
+# The tables that the saver keeps in the Postgres database of the application, which the
+# migrations of the application leave alone.
+CHECKPOINT_TABLES = frozenset(
+    {"checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
+)
+# What the name of the SQLite file of the states adds to the name of the file of the application.
+SQLITE_FILE_SUFFIX = ".checkpoints"
+# The backend of a database URL of Postgres, whatever its driver.
+POSTGRES_BACKEND_NAME = "postgresql"
+_IN_MEMORY_DATABASES = frozenset({None, "", ":memory:"})
+
+
+def backend_for(settings: CheckpointSettings, database_url: URL) -> CheckpointBackend:
+    """The backend that the settings name, else the one that goes with the database."""
+    if settings.checkpoint_backend is not None:
+        return settings.checkpoint_backend
+    if database_url.get_backend_name() == POSTGRES_BACKEND_NAME:
+        return CheckpointBackend.POSTGRES
+    if database_url.database in _IN_MEMORY_DATABASES:
+        return CheckpointBackend.MEMORY
+    return CheckpointBackend.SQLITE
+
+
+def sqlite_file_beside(database_url: URL) -> Path:
+    """The SQLite file of the states, beside the SQLite file of the application."""
+    application_file = Path(str(database_url.database))
+    return application_file.with_name(
+        f"{application_file.stem}{SQLITE_FILE_SUFFIX}{application_file.suffix}"
+    )
+
+
+def open_checkpoint_saver(
+    settings: CheckpointSettings, database: DatabaseSettings
+) -> Generator[BaseCheckpointSaver[str]]:
+    """The saver of the process, with its tables made; closed when the process lets it go."""
+    url = make_url(database.database_url)
+    backend = backend_for(settings, url)
+    if backend is CheckpointBackend.MEMORY:
+        yield InMemorySaver()
+        return
+    if backend is CheckpointBackend.SQLITE:
+        file = sqlite_file_beside(url)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        # The walks of runs run on threads of their own; the saver locks the connection.
+        with closing(sqlite3.connect(file, check_same_thread=False)) as connection:
+            saver = SqliteSaver(connection)
+            saver.setup()
+            yield saver
+        return
+    conninfo = url.set(drivername=POSTGRES_BACKEND_NAME).render_as_string(hide_password=False)
+    # One connection, which the saver locks for each read and write of the walks of the process.
+    with Connection.connect(
+        conninfo, autocommit=True, prepare_threshold=0, row_factory=dict_row
+    ) as postgres_connection:
+        postgres_saver = PostgresSaver(postgres_connection)
+        postgres_saver.setup()
+        yield postgres_saver

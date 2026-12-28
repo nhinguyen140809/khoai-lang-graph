@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from khoailanggraph.modules.assistant.adapters import AssistantSettings
+    from khoailanggraph.modules.execution.application.walk.checkpoints import WalkGraphs
     from khoailanggraph.modules.execution.infrastructure.run_context.run_elements import (
         RunElementFactory,
     )
@@ -25,7 +26,8 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class RunJobDependencies:
     """What a run job reads: the limits of the run, the default budget, the settings of its agents,
-    the factories of the elements of its context, and the models of the process."""
+    the factories of the elements of its context, the models of the process, and the graphs that
+    its walks run."""
 
     runs: RunSettings
     usage: UsageSettings
@@ -34,6 +36,8 @@ class RunJobDependencies:
     element_factories: Sequence[RunElementFactory[object]]
     llm: LlmSettings
     registry: ModelRegistry
+    # The graphs of the workflows, compiled with the saver of the states that the walks keep.
+    graphs: WalkGraphs
 
     def model_clients(self) -> ModelClients:
         """The clients of the models for one run, which builds each of its models once."""
