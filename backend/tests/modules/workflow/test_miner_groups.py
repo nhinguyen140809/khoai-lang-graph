@@ -1,4 +1,4 @@
-from khoailanggraph.modules.workflow.requirements_graph.nodes.stakeholder_miner import (
+from khoailanggraph.modules.workflow.requirements_graph.research.stakeholder_groups import (
     group_name,
 )
 

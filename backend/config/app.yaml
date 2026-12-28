@@ -177,13 +177,17 @@ agents:
     max_knowledge_chars: 4000  # PERSONA_MAX_KNOWLEDGE_CHARS
     # A longer answer of an interview is cut at the end of a sentence.
     max_answer_chars: 600  # PERSONA_MAX_ANSWER_CHARS
-  # The tools with which an agent reads the entries and the interviews of the project.
+  # The tools with which an agent reads the entries, the interviews and the research documents of
+  # the project.
   read_tools:
-    # The items that one call reads by key.
+    # The items that one call reads by key, or lists on one page.
     max_keys: 20  # READ_TOOLS_MAX_KEYS
     # The messages that one search of the interviews returns; the agent is told how many more
     # there are.
     max_matches: 20  # READ_TOOLS_MAX_MATCHES
+    # The characters of a research document that one read returns, about 3,000 tokens, so that a
+    # long document is read a page at a time.
+    max_chars: 12000  # READ_TOOLS_MAX_CHARS
   # The tools with which an agent writes the items of its document.
   write_tools:
     # The items that one call writes, so that a step writes many items in few calls.

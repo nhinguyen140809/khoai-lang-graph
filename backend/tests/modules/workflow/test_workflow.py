@@ -98,6 +98,10 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes.persona_generator_
 from khoailanggraph.modules.workflow.requirements_graph.nodes.requirement_engineer_loop import (
     specification_drafts,
 )
+from khoailanggraph.modules.workflow.requirements_graph.nodes.stakeholder_miner_loop import (
+    observation_drafts,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.validator_loop import issue_drafts
 from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs import (
     InterviewerTurnOutput,
 )
@@ -405,10 +409,16 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
             sources.append(fake)
             return answer
 
+    class SilentDocumentsData(DemoData):
+        @staticmethod
+        def MinerOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            return {"observations": []}
+
     cases = [
-        # A drifted quote is salvaged from the document and an empty selection falls back to the
-        # top search hits, so neither fails a run any more.
+        # An empty selection falls back to the top search hits, so it does not fail a run.
         (InventedUrlsData, "corpus_builder_node: ", "selected invented documents"),
+        # No interviewee can rest on documents in which nobody speaks.
+        (SilentDocumentsData, "stakeholder_miner_node: ", "holds a statement of the people"),
     ]
     for dataset_class, node_prefix, needle in cases:
         with patch.object(llm_factory, "make_demo_data", lambda _name, cls=dataset_class: cls()):
@@ -1283,8 +1293,17 @@ def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:
     }
 
     personas = persona_drafts(PersonaGrounds({}, [], [], []), [])
+    document: Any = {"key": "SRC-001", "item_id": "source-1", "content": {}}
+    observations = observation_drafts(cast("Any", None), document, [])
     add_tools = drafts_by_tool(
-        (*analysis_drafts(()), *specification_drafts(), *backlog_drafts(), *personas)
+        (
+            *analysis_drafts(()),
+            *specification_drafts(),
+            *backlog_drafts(),
+            *personas,
+            *observations,
+            *issue_drafts(),
+        )
     )
     for name in named:
         assert name in BUILDERS or name in add_tools

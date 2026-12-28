@@ -43,9 +43,23 @@
       "key": "stakeholder_miner",
       "label": "Stakeholder miner",
       "description": "Finds what each kind of stakeholder cares about in those documents.",
-      "prompt_version": 4,
+      "prompt_version": 5,
       "reads": ["research_corpus"],
-      "writes": ["research_corpus"]
+      "writes": ["research_corpus"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "sources_read" },
+          { "name": "sources_find_quote" },
+          { "name": "change_add_stakeholder_observation" },
+          { "name": "change_review" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "stakeholder_miner_max_turns",
+        "max_tool_calls_parameter": "stakeholder_miner_max_tool_calls",
+        "result_max_tokens": 4000,
+        "clear_above_tokens": 42000
+      }
     },
     {
       "key": "persona_generator",
@@ -58,6 +72,7 @@
       "execution": {
         "mode": "tool_loop",
         "tools": [
+          { "name": "entries_list" },
           { "name": "entries_read" },
           { "name": "change_add_persona" },
           { "name": "change_supersede" },
@@ -204,9 +219,26 @@
       "memory": { "recap_scope": "upstream", "recap_summary": { "tail_tokens": 2000, "summarize_after_tokens": 1500, "summary_prompt_version": 1 } },
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
-      "prompt_version": 4,
+      "prompt_version": 5,
       "reads": ["requirements_analysis", "requirement_specification", "product_backlog", "validation_report"],
-      "writes": ["validation_report"]
+      "writes": ["validation_report"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "entries_overview" },
+          { "name": "entries_list" },
+          { "name": "entries_read" },
+          { "name": "entries_trace" },
+          { "name": "entries_coverage" },
+          { "name": "change_add_validation_issue" },
+          { "name": "change_review" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "validator_max_turns",
+        "max_tool_calls_parameter": "validator_max_tool_calls",
+        "result_max_tokens": 2000,
+        "clear_above_tokens": 42000
+      }
     },
     {
       "key": "intent_router",
@@ -1369,8 +1401,8 @@
         "x-ui-audience": "developer",
         "minimum": 1,
         "maximum": 12,
-        "default": 6,
-        "description": "The most times the interviewee builder may be asked for its next tool calls in one step: to read what the user decided, to ask, to write the interviewees, to correct a call that was refused and to hand in. The step fails when it hands in nothing by then."
+        "default": 8,
+        "description": "The most times the interviewee builder may be asked for its next tool calls in one step: to read what the user decided and the findings of the documents, to ask, to write the interviewees, to correct a call that was refused and to hand in. The step fails when it hands in nothing by then."
       },
       "persona_generator_max_tool_calls": {
         "type": "integer",
@@ -1378,8 +1410,44 @@
         "x-ui-audience": "developer",
         "minimum": 1,
         "maximum": 40,
-        "default": 16,
+        "default": 20,
         "description": "The most tool calls that the interviewee builder may make in one step, counted call by call, one for each interviewee it writes; handing in is not counted."
+      },
+      "stakeholder_miner_max_turns": {
+        "type": "integer",
+        "title": "Maximum stakeholder miner turns",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 30,
+        "default": 10,
+        "description": "The most times the stakeholder miner may be asked for its next tool calls while it reads one document: to read its pages, to check its quotes, to write what it found and to hand in. The step fails when it hands in nothing by then."
+      },
+      "stakeholder_miner_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum stakeholder miner tool calls",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 40,
+        "description": "The most tool calls that the stakeholder miner may make while it reads one document, counted call by call; handing in is not counted."
+      },
+      "validator_max_turns": {
+        "type": "integer",
+        "title": "Maximum validator turns",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 30,
+        "default": 12,
+        "description": "The most times the validator may be asked for its next tool calls in one step: to read the documents, to write the problems it found and to hand in its verdict. The step fails when it hands in nothing by then."
+      },
+      "validator_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum validator tool calls",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 40,
+        "description": "The most tool calls that the validator may make in one step, counted call by call; handing in is not counted."
       },
       "target_sources_num": {
         "type": "integer",

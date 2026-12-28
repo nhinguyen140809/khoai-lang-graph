@@ -254,6 +254,8 @@ def test_the_roles_that_work_with_tools_are_those_that_the_definition_names() ->
     modes = {role: roles.execution_of(role).mode for role in roles.role_names()}
 
     assert modes.pop(agent_roles.PLANNER) is ExecutionMode.TOOL_LOOP
+    assert modes.pop(agent_roles.STAKEHOLDER_MINER) is ExecutionMode.TOOL_LOOP
+    assert modes.pop(agent_roles.VALIDATOR) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.INTENT_ROUTER) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.PERSONA_GENERATOR) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.ANALYST) is ExecutionMode.TOOL_LOOP

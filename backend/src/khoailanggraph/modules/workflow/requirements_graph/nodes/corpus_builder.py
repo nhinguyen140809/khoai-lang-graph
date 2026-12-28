@@ -80,6 +80,9 @@ SEARCH_OPTIONS = "options"
 HITS_FIELD = "hits"
 FAILED_FIELD = "failed"
 
+# The title of the research corpus that the step creates when the project has none.
+CORPUS_TITLE = "Research corpus"
+
 
 def _search_for_corpus(
     state: REState,
@@ -221,7 +224,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         step,
         step.project_id,
         kinds.RESEARCH_CORPUS,
-        title="Research corpus",
+        title=CORPUS_TITLE,
         content={"selection_rationale": draft.selection_rationale},
         summary=f"{len(held) + len(draft.sources)} documents",
     )

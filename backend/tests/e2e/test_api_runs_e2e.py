@@ -151,9 +151,9 @@ async def test_items_written_by_the_workflow_are_searchable(
     assert counts["raw_requirement"] == 9
     assert counts["spec_requirement"] == 6  # 5 + the reworked one superseding REQ-004
     assert counts["backlog_item"] == 5
-    # The failing iteration keeps the issue of the model and the one the code adds by itself: a
-    # requirement with no acceptance criterion cannot be tested, whatever the model looked past.
-    assert counts["validation_issue"] == 2
+    # The failing iteration keeps the one issue of the model, which flags the requirement that
+    # cannot be tested: the validator cannot hand in while such a requirement has no issue.
+    assert counts["validation_issue"] == 1
 
 
 async def test_a_retry_keeps_what_the_sender_chose_for_the_run(client: AsyncClient) -> None:

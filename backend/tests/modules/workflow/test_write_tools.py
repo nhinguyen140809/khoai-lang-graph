@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
@@ -27,6 +28,7 @@ from support.in_memory_sinks import InMemoryStepResults
 from support.named_ids import RUN_PROJECT_ID
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import ItemDraft
     from khoailanggraph.shared.agents.tools import AgentTool
 
 # The most items of one call in these tests.
@@ -126,6 +128,38 @@ def test_an_item_that_is_refused_is_named_and_the_others_of_its_call_are_written
     assert "Item 2 (ref a2) was not written" in raised.value.message
     assert {"a1", "a3"} <= set(writes.known)
     assert "a2" not in writes.known
+
+
+def _morning_only(draft: ItemDraft) -> ItemDraft:
+    """A preparation that refuses the drafts of ref `a2` and writes the others with a new title."""
+    if draft.ref == "a2":
+        raise ToolError(ToolErrorCode.INVALID_ARGUMENT, "Not a morning room.")
+    return draft.model_copy(update={"title": "Rooms are free before nine"})
+
+
+def test_a_draft_that_its_preparation_refuses_is_named_and_the_others_are_written_prepared() -> (
+    None
+):
+    writes = _writes()
+    prepared_kind = replace(ADD_ASSUMPTION, preparation=_morning_only)
+    raw_key = _raw_key(writes)
+
+    with pytest.raises(ToolError) as raised:
+        _call(
+            change_add(prepared_kind, writes, "Write.", MAX_ITEMS),
+            _items(_assumption("a1", [raw_key]), _assumption("a2", [raw_key])),
+        )
+
+    assert "Item 2 (ref a2) was not written. Not a morning room." in raised.value.message
+    (written,) = [
+        item
+        for item in writes.step.entries.read_items(writes.artifact_id)
+        if item["key"] == writes.known["a1"]["key"]
+    ]
+    assert (written["content"]["title"], "a2" in writes.known) == (
+        "Rooms are free before nine",
+        False,
+    )
 
 
 def test_a_call_holds_at_most_the_items_of_its_limit() -> None:

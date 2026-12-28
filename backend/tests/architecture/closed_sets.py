@@ -33,7 +33,10 @@ NOT_CLOSED_SETS: dict[str, str] = {
     "modules.workflow.requirements_graph.outputs.version_1_outputs.NewPersona.stakeholder_type": (
         "one of the stakeholder types that the elicitation plan of the project lists"
     ),
-    "modules.workflow.requirements_graph.outputs.persona_outputs.NewPersonaV2.stakeholder_type": (
+    "modules.workflow.requirements_graph.nodes.stakeholder_miner_loop.Mining.intent": (
+        "the words that the user wrote to start the run"
+    ),
+    "modules.workflow.requirements_graph.outputs.persona_outputs.PersonaProfile.stakeholder_type": (
         "one of the stakeholder types that the elicitation plan of the project lists"
     ),
     "modules.artifacts.domain.content.items.persona.PersonaContent.stakeholder_type": (

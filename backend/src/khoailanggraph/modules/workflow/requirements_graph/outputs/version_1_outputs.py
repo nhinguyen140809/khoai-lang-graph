@@ -136,21 +136,44 @@ class CorpusBuilderOutput(NarratedOutput):
     agent_notes: AgentNotes
 
 
-class NewObservation(OutputModel):
-    """One mined stakeholder perspective; the system assigns the key."""
+class ObservationFinding(OutputModel):
+    """One mined stakeholder perspective with the words of the document that prove it; the
+    system assigns the key."""
 
     ref: str
     stakeholder_name: str
     description: str
     dimension: str
     evidence: str
+
+
+class NewObservation(ObservationFinding):
+    """A mined perspective that names the document it was found in."""
+
     source: str
 
 
-class MinerOutput(NarratedOutput):
-    """The stakeholder observations mined from one source document."""
+class ObservationDraft(ObservationFinding, ItemDraft):
+    """A perspective as a loop writes it, one of the items of a call; the step names the document
+    that it is mining."""
+
+    supersedes: list[str] = Field(
+        default_factory=list,
+        max_length=0,
+        description="Leave it empty: an observation takes the place of nothing.",
+    )
+
+
+class MinerSubmission(NarratedOutput):
+    """What the miner hands in after it wrote the observations of one document with its tools:
+    the report to the user about the document."""
 
     report: Report
+
+
+class MinerOutput(MinerSubmission):
+    """The stakeholder observations mined from one source document."""
+
     observations: list[NewObservation]
 
 

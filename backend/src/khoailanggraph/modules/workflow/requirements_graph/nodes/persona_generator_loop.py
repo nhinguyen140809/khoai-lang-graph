@@ -1,10 +1,10 @@
 """The persona generator when it works with tools: it reads what the user decided and asks when it
-must, writes each persona with its links to the observations it is built on, one call each, and
-hands in what is said about the set to end its step.
+must, writes the personas with their links to the observations they are built on, several in one
+call, and hands in what is said about the set to end its step.
 
-A persona is written only when it cites the mined record word for word, and the hand-in is refused
-while the step would leave no persona, so that the model corrects the call instead of failing the
-step."""
+A persona names the observations it is built on by key, and the step quotes them from the mined
+record. The hand-in is refused while the step would leave no persona, so that the model writes one
+instead of failing the step."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs 
     persona_submission_for,
 )
 from khoailanggraph.modules.workflow.requirements_graph.personas.persona_checks import (
-    check_persona_grounding,
     persona_content,
+    quoted_evidence,
 )
 from khoailanggraph.modules.workflow.requirements_graph.personas.persona_set import (
     CATALOG_TITLE,
@@ -35,7 +35,6 @@ from khoailanggraph.modules.workflow.requirements_graph.personas.persona_set imp
     interviews_to_hold,
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import (
-    DraftCheck,
     DraftKind,
     ItemContentOf,
     drafts_with_fields,
@@ -46,7 +45,6 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop imp
     document_id,
     hand_in_with_tools,
 )
-from khoailanggraph.shared.agents.tools import ToolError, ToolErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -128,9 +126,9 @@ def generate_personas_with_tools(
 
 def persona_drafts(grounds: PersonaGrounds, current_keys: Sequence[str]) -> tuple[DraftKind, ...]:
     """The kind of item that the generator writes: a persona whose keys are those of the grounds,
-    with the types of the plan as its closed field. A persona is written only when its evidence
-    is the mined record word for word, and its item holds its face as far as the catalog of the
-    faces holds it and its scores with the titles of the aspects."""
+    with the types of the plan as its closed field. Its item quotes the observations it is built
+    on as the mined record holds them, and holds its face as far as the catalog of the faces holds
+    it and its scores with the titles of the aspects."""
     persona = DraftKind(
         kinds.PERSONA,
         persona_draft_for(
@@ -139,8 +137,7 @@ def persona_drafts(grounds: PersonaGrounds, current_keys: Sequence[str]) -> tupl
             current_keys,
         ),
         {"grounded_in": kinds.GROUNDED_IN},
-        check=_grounded(grounds.observations),
-        item_content=_persona_item(grounds.aspects),
+        item_content=_persona_item(grounds.aspects, grounds.observations),
     )
     return drafts_with_fields({_PERSONAS_LIST: persona}, persona_fields(grounds.stakeholder_types))
 
@@ -152,22 +149,18 @@ def personas_left(step: StepContext, current_keys: Sequence[str]) -> set[str]:
     return {*summary.added, *summary.changed} | {key for key in current_keys if key not in gone}
 
 
-def _grounded(observations: dict[str, ItemRecord]) -> DraftCheck:
-    """The check that a persona cites the mined observations word for word. A persona that does
-    not is refused with what differs, so that the model writes it again."""
+def _persona_item(
+    aspects: Sequence[Mapping[str, str]], observations: Mapping[str, ItemRecord]
+) -> ItemContentOf:
+    """The content of the item of a persona draft, with the quotes of its observations."""
 
-    def check(draft: ItemDraft) -> None:
-        try:
-            check_persona_grounding(_persona(draft), observations)
-        except ValueError as error:
-            raise ToolError(ToolErrorCode.INVALID_ARGUMENT, str(error)) from error
+    def content_of_draft(draft: ItemDraft) -> dict[str, object]:
+        persona = _persona(draft)
+        return persona_content(persona, aspects) | {
+            "evidence": quoted_evidence(persona, observations)
+        }
 
-    return check
-
-
-def _persona_item(aspects: Sequence[Mapping[str, str]]) -> ItemContentOf:
-    """The content of the item of a persona draft."""
-    return lambda draft: persona_content(_persona(draft), aspects)
+    return content_of_draft
 
 
 def _persona(draft: ItemDraft) -> PersonaDraft:

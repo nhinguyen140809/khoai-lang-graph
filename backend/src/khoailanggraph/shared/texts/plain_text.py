@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 
 ELLIPSIS = "..."
 
@@ -62,3 +63,30 @@ def shorten_to_sentence(text: str, max_chars: int) -> str:
     if end > max_chars // 2:
         return head[: end + 1]
     return head[: head.rfind(" ")].rstrip(",;:") + ELLIPSIS
+
+
+# Where a sentence ends: after a full stop, a question or an exclamation mark, or at an empty
+# line. A single line break does not end one, since a document may wrap a sentence over lines.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n\s*\n")
+
+
+def nearest_sentence(text: str, words: str) -> str | None:
+    """The sentence of the text, on one line, that is most like the words; None for a text
+    without one."""
+    sentences = [collapse_whitespace(part) for part in _SENTENCE_END.split(text)]
+    wanted = comparable_text(words)
+    return max(
+        (sentence for sentence in sentences if sentence),
+        key=lambda sentence: SequenceMatcher(None, wanted, sentence.casefold()).ratio(),
+        default=None,
+    )
+
+
+def page_of(text: str, start: int, max_chars: int) -> str:
+    """The part of the text from `start` of at most `max_chars` characters, cut after a whole word
+    unless the text ends sooner or the last word takes more than half of the space."""
+    part = text[start : start + max_chars]
+    if start + max_chars >= len(text):
+        return part
+    space = max(part.rfind(" "), part.rfind("\n"))
+    return part[: space + 1] if space > max_chars // 2 else part

@@ -240,7 +240,9 @@ async def test_a_document_added_later_is_the_only_one_read_and_its_findings_join
         "source_document": 1,
         "stakeholder_observation": 1,
     }
-    given = model.prompts[-1].split("<observations>")[1].split("</observations>")[0]
+    # The generator lists the observations with its tools: what the listing returned is the end
+    # of what the dataset was given.
+    given = model.prompts[-1].split("## Task")[-1]
     assert "Parking staff repeat the same answers daily." in given
     assert '"key": "OBS-001"' in given
 

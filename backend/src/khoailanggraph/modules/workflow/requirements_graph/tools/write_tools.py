@@ -53,7 +53,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
     from khoailanggraph.modules.workflow.requirements_graph.step.state import ItemRef
     from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
-    from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import DraftKind
+    from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import (
+        DraftKind,
+        LinkReference,
+    )
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 
 # The names of the tools that are not one per kind of item, as the definition names them.
@@ -69,9 +72,6 @@ ITEMS_SUPERSEDED = load_text(GRAPH_PACKAGE, "_items_superseded", 1)
 KEYS_NOT_IN_DOCUMENT = load_text(GRAPH_PACKAGE, "_keys_not_in_document", 1)
 KINDS_MISSING = load_text(GRAPH_PACKAGE, "_kinds_missing", 1)
 HANDED_IN = load_text(GRAPH_PACKAGE, "_handed_in", 1)
-
-
-type LinkReference = str | ItemLink | MessageLink
 
 
 def references_of(value: object) -> list[LinkReference]:
@@ -122,10 +122,9 @@ class DocumentWrites:
         for position, draft in enumerate(drafts, start=1):
             known_before = dict(self.known)
             try:
-                if spec.check is not None:
-                    spec.check(draft)
                 with self.step.changes.all_or_nothing():
-                    written.append((draft, self._write(spec, draft)))
+                    prepared = spec.prepared(draft)
+                    written.append((prepared, self._write(spec, prepared)))
             except ToolError as error:
                 self.known.clear()
                 self.known.update(known_before)
@@ -144,6 +143,8 @@ class DocumentWrites:
             for link_field, link_type in spec.links.items():
                 for reference in references_of(getattr(draft, link_field)):
                     self._link(item["item_id"], link_type, reference)
+            for link_type, reference in () if spec.step_links is None else spec.step_links(draft):
+                self._link(item["item_id"], link_type, reference)
         except IntegrityError as error:
             problems = "; ".join(violation.message for violation in error.violations)
             raise ToolError(

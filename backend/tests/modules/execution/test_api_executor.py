@@ -547,7 +547,8 @@ async def test_the_router_asks_about_an_unclear_message_and_routes_on_the_answer
     assert [question["key"] for question in ask["questions"]] == ["limit"]
     assert routed_before_the_answer == [], "the message is routed after the answer"
     assert accepted.status_code == 202
-    assert (await client.get(f"/runs/{run['id']}")).json()["status"] == "succeeded"
+    ended = (await client.get(f"/runs/{run['id']}")).json()
+    assert ended["status"] == "succeeded", ended["error"]
     (routed,) = routed_from
     assert "Which limit do you mean? How far ahead a room is booked" in routed
 
