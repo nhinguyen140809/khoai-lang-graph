@@ -58,8 +58,9 @@ class PersonaScoreOutput(OutputModel):
     )
 
 
-class NewPersonaV2(OutputModel):
-    """A persona draft grounded in mined observations; the system assigns the key."""
+class PersonaProfile(OutputModel):
+    """What a persona is, built on the mined observations that `grounded_in` names by key; the
+    system assigns the key."""
 
     ref: str
     name: str
@@ -78,7 +79,9 @@ class NewPersonaV2(OutputModel):
         ),
     )
     evaluative_dimension: str
-    grounded_in: list[str] = Field(min_length=1)
+    grounded_in: list[str] = Field(
+        min_length=1, description="The keys of the observations that the persona is built on."
+    )
     background: str
     typical_day: str = Field(
         description=(
@@ -102,19 +105,25 @@ class NewPersonaV2(OutputModel):
     scores: list[PersonaScoreOutput] = Field(
         description="One score for each aspect that is listed for you, the system's and the plan's."
     )
+
+
+class NewPersonaV2(PersonaProfile):
+    """A persona draft that quotes the observations it is built on."""
+
     evidence: list[PersonaEvidence] = Field(min_length=1)
+
+
+# What `supersedes` of a persona holds, as the model is told.
+_SUPERSEDES_DESCRIPTION = (
+    "The keys of the current personas whose place this one takes. Empty for a persona that is "
+    "added."
+)
 
 
 class RevisedPersona(NewPersonaV2):
     """A persona that a revision adds, or writes again in the place of others."""
 
-    supersedes: list[str] = Field(
-        default_factory=list,
-        description=(
-            "The keys of the current personas whose place this one takes. Empty for a persona "
-            "that is added."
-        ),
-    )
+    supersedes: list[str] = Field(default_factory=list, description=_SUPERSEDES_DESCRIPTION)
 
 
 class StakeholderGroup(OutputModel):
@@ -235,9 +244,11 @@ def generator_output_for(
     )
 
 
-class PersonaDraft(RevisedPersona, ItemDraft):
-    """A persona as a loop writes it, one call each: a new one, or one that takes the place of
-    current personas."""
+class PersonaDraft(PersonaProfile, ItemDraft):
+    """A persona as a loop writes it, one of the items of a call: a new one, or one that takes the
+    place of current personas. It names its observations by key, and the step quotes them."""
+
+    supersedes: list[str] = Field(default_factory=list, description=_SUPERSEDES_DESCRIPTION)
 
 
 class PersonaSubmission(PersonaSetOutput):
@@ -272,7 +283,7 @@ def persona_draft_for(
         PersonaDraft.__name__,
         __base__=PersonaDraft,
         __validators__=validators,
-        **_persona_fields(observation_keys, aspect_keys, current_keys),
+        **_persona_fields(observation_keys, aspect_keys, current_keys, quotes_evidence=False),
     )
 
 
@@ -290,7 +301,7 @@ def persona_submission_for(
     return create_model(PersonaSubmission.__name__, __base__=PersonaSubmission, **fields)
 
 
-def _check_scores(persona: NewPersonaV2, aspect_keys: Sequence[str]) -> None:
+def _check_scores(persona: PersonaProfile, aspect_keys: Sequence[str]) -> None:
     """Raise `ValueError` unless the persona has one score for each aspect."""
     given = [entry.aspect for entry in persona.scores]
     if sorted(given) != sorted(aspect_keys):
@@ -311,18 +322,23 @@ def _group_fields(observation_keys: Sequence[str]) -> ModelFields:
 
 
 def _persona_fields(
-    observation_keys: Sequence[str], aspect_keys: Sequence[str], current_keys: Sequence[str]
+    observation_keys: Sequence[str],
+    aspect_keys: Sequence[str],
+    current_keys: Sequence[str],
+    *,
+    quotes_evidence: bool = True,
 ) -> ModelFields:
     """The fields of one persona that cite observations, aspects and current personas, each
-    taking only the keys given."""
+    taking only the keys given. A persona that does not quote its evidence has no `evidence`."""
     fields: ModelFields = {}
     if observation_keys:
+        fields["grounded_in"] = (_some_of(observation_keys), Field(min_length=1))
+    if observation_keys and quotes_evidence:
         evidence = create_model(
             "PersonaEvidence",
             __base__=PersonaEvidence,
             observation=(_one_of(observation_keys), ...),
         )
-        fields["grounded_in"] = (_some_of(observation_keys), Field(min_length=1))
         fields["evidence"] = (list[evidence], Field(min_length=1))
     if aspect_keys:
         score = create_model(

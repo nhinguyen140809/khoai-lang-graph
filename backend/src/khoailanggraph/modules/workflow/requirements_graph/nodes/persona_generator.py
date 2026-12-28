@@ -117,15 +117,14 @@ def persona_generator_node(
             if plan_record is not None
             else "(no plan; cover the intent's obvious stakeholder types)"
         ),
-        "observations": (
-            prompt_views(observation_records) or "(none mined; fall back to the intent)"
-        ),
         "aspects": aspect_lines(grounds.aspects),
         "faces": "\n".join(catalog_view_lines()),
         "target_personas_num": str(step.run_config.parameters.target_personas_num),
     }
     run_definition = definition_of_run(context.element(WorkflowVersion).number)
     if works_with_tools(run_definition, roles.PERSONA_GENERATOR):
+        # The observations are read with the tools, a page at a time, so that the prompt does not
+        # grow with the research of the project.
         sections: dict[str, SectionText] = {
             **inputs,
             "current_personas": title_chunks(grounds.current) or EMPTY_INPUT,
@@ -162,6 +161,10 @@ def _generate_personas(
         ),
         {
             **inputs,
+            "observations": (
+                prompt_views(list(known_observations.values()))
+                or "(none mined; fall back to the intent)"
+            ),
             "current_personas": prompt_views(grounds.current) or "(none yet)",
             "decisions": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_PERSONAS))
             or EMPTY_INPUT,

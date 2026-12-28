@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import TYPE_CHECKING, Annotated
 
 from pydantic import BaseModel, Field, create_model
 
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
+    item_title,
     prompt_views,
     title_chunks,
     transcript_lines,
@@ -48,7 +50,9 @@ if TYPE_CHECKING:
 
 # The names of the tools, as the definition names them and the model calls them.
 ENTRIES_OVERVIEW = "entries_overview"
+ENTRIES_LIST = "entries_list"
 ENTRIES_READ = "entries_read"
+ENTRIES_TRACE = "entries_trace"
 ENTRIES_COVERAGE = "entries_coverage"
 TRANSCRIPT_READ = "transcript_read"
 TRANSCRIPT_SEARCH = "transcript_search"
@@ -59,6 +63,9 @@ NO_MATCHES = load_text(GRAPH_PACKAGE, "_no_matches", 1)
 MORE_MATCHES = load_text(GRAPH_PACKAGE, "_more_matches", 1)
 KIND_HAS_NO_ITEMS = load_text(GRAPH_PACKAGE, "_kind_has_no_items", 1)
 ALL_LINKED = load_text(GRAPH_PACKAGE, "_all_linked", 1)
+MORE_ITEMS = load_text(GRAPH_PACKAGE, "_more_items", 1)
+NO_ITEMS_AFTER = load_text(GRAPH_PACKAGE, "_no_items_after", 1)
+NO_LINKS = load_text(GRAPH_PACKAGE, "_no_links", 1)
 
 
 @dataclass(frozen=True)
@@ -92,6 +99,10 @@ class ReadScope:
         messages = [item for item in self.entries.read_items(record["artifact_id"]) if keeps(item)]
         return transcript_lines(persona["key"], messages, participants_of(record))
 
+    def current_items(self) -> list[ItemRecord]:
+        """The current items of every artifact that the role may read."""
+        return without_superseded([item for _, items in self.artifacts() for item in items])
+
     def personas(self) -> dict[str, ItemRecord]:
         """The personas of the project by key."""
         return {
@@ -111,6 +122,64 @@ def entries_overview(scope: ReadScope, description: str) -> AgentTool:
             counted = ", ".join(f"{kind}: {count}" for kind, count in sorted(counts.items()))
             lines.append(f"{ref['kind']} {ref['title']!r} v{ref['version']} ({counted})")
         return "\n".join(lines)
+
+    return run
+
+
+class ResponseFormat(StrEnum):
+    """How much of each item a read returns."""
+
+    CONCISE = "concise"
+    DETAILED = "detailed"
+
+
+class _ListArgs(BaseModel):
+    kind: ItemKind = Field(description="The kind of the items to list.")
+    after_key: str | None = Field(
+        default=None,
+        description=(
+            "The key of the last item that the previous call listed. Leave it out to start."
+        ),
+    )
+    response_format: ResponseFormat = Field(
+        default=ResponseFormat.CONCISE,
+        description=(
+            "`concise` for one line per item with its key, its kind and its title, `detailed` for "
+            "the whole of each item."
+        ),
+    )
+
+
+def entries_list(scope: ReadScope, description: str, page_size: int) -> AgentTool:
+    """The tool that lists the current items of one kind in the order of their keys, a page at a
+    time; the model reads the next page from the key of the last item it got."""
+
+    args = create_model(ENTRIES_LIST, __base__=_ListArgs, __doc__=description)
+
+    @read_tool(args, recorded=True)
+    def run(call: _ListArgs) -> str:
+        of_kind = sorted(
+            (item for item in scope.current_items() if item["kind"] == call.kind),
+            key=lambda item: str(item["key"]),
+        )
+        if not of_kind:
+            raise ToolError(ToolErrorCode.NOT_FOUND, fill(KIND_HAS_NO_ITEMS, {"kind": call.kind}))
+        after = call.after_key
+        left = [item for item in of_kind if after is None or str(item["key"]) > after]
+        if not left:
+            words = {"kind": call.kind, "key": str(after)}
+            raise ToolError(ToolErrorCode.NOT_FOUND, fill(NO_ITEMS_AFTER, words))
+        page = left[:page_size]
+        lines = (
+            prompt_views(page)
+            if call.response_format is ResponseFormat.DETAILED
+            else "\n".join(chunk.text for chunk in title_chunks(page))
+        )
+        more = len(left) - len(page)
+        if more <= 0:
+            return lines
+        words = {"count": str(more), "key": str(page[-1]["key"])}
+        return "\n".join([lines, fill(MORE_ITEMS, words)])
 
     return run
 
@@ -154,7 +223,7 @@ def entries_coverage(scope: ReadScope, description: str) -> AgentTool:
 
     @read_tool(args, recorded=True)
     def run(call: _CoverageArgs) -> str:
-        current = without_superseded([item for _, items in scope.artifacts() for item in items])
+        current = scope.current_items()
         targets = [item for item in current if item["kind"] == call.to_kind]
         if not targets:
             words = {"kind": call.to_kind}
@@ -173,6 +242,71 @@ def entries_coverage(scope: ReadScope, description: str) -> AgentTool:
         return "\n".join(chunk.text for chunk in title_chunks(unlinked))
 
     return run
+
+
+class TraceDirection(StrEnum):
+    """Which links of an item a trace follows: those it holds, to the items it was made from, or
+    those of the items that were made from it."""
+
+    BACKWARD = "backward"
+    FORWARD = "forward"
+
+
+class _TraceArgs(BaseModel):
+    key: str = Field(description="The key of the item to trace, such as SR-003.")
+    direction: TraceDirection = Field(
+        description=(
+            "`backward` for the items that this item was made from, `forward` for the items that "
+            "were made from it."
+        )
+    )
+
+
+def entries_trace(scope: ReadScope, description: str) -> AgentTool:
+    """The tool that lists the links of one item, one line each with the type of the link, the
+    linked item and the words that the link quotes."""
+
+    args = create_model(ENTRIES_TRACE, __base__=_TraceArgs, __doc__=description)
+
+    @read_tool(args, recorded=True)
+    def run(call: _TraceArgs) -> str:
+        current = {str(item["key"]): item for item in scope.current_items()}
+        item = current.get(call.key)
+        if item is None:
+            raise ToolError(ToolErrorCode.NOT_FOUND, fill(KEYS_NOT_FOUND, {"keys": call.key}))
+        lines = (
+            _backward_lines(item, current)
+            if call.direction is TraceDirection.BACKWARD
+            else _forward_lines(call.key, current)
+        )
+        return "\n".join(lines) or fill(NO_LINKS, call.model_dump(mode="json"))
+
+    return run
+
+
+def _backward_lines(item: ItemRecord, current: dict[str, ItemRecord]) -> list[str]:
+    """One line for each item that the item links to."""
+    return [
+        _link_line(link["link_type"], current.get(target), target, link["quotes"].get(target))
+        for link in item["links"]
+        for target in link["targets"]
+    ]
+
+
+def _forward_lines(key: str, current: dict[str, ItemRecord]) -> list[str]:
+    """One line for each current item that links to the item of `key`."""
+    return [
+        _link_line(link["link_type"], other, str(other["key"]), link["quotes"].get(key))
+        for other in current.values()
+        for link in other["links"]
+        if key in link["targets"]
+    ]
+
+
+def _link_line(link_type: LinkType, linked: ItemRecord | None, key: str, quote: str | None) -> str:
+    """A link as one line: its type, the key, kind and title of the linked item, and its quote."""
+    named = key if linked is None else f"{key} {linked['kind']}: {item_title(linked)}"
+    return f"{link_type} {named}" + ("" if quote is None else f' (quotes "{quote}")')
 
 
 class _InterviewArgs(BaseModel):

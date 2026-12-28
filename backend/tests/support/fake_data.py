@@ -367,6 +367,15 @@ def _first_recorded_sentence(document: str) -> str:
     return document.strip()[:200]
 
 
+def _document_text(user: str) -> str:
+    """The text of the document that the miner reads: the whole text when the prompt holds it,
+    else the excerpt of `<source>`, which a miner with tools reads from the start of the text."""
+    if "<document>" in user:
+        return user.split("<document>", 1)[-1].split("</document>", 1)[0].strip()
+    source = user.split("<source>", 1)[-1].split("</source>", 1)[0].strip()
+    return str(json.loads(source).get("excerpt", ""))
+
+
 def _mined(system: str, user: str, call_number: int) -> dict[str, Any]:
     """The observations of one source document (MinerOutput).
 
@@ -374,7 +383,7 @@ def _mined(system: str, user: str, call_number: int) -> dict[str, Any]:
     (`upload://` in its `<source>`) is mined from its own document text."""
     match = re.search(r"SRC-\d{3}", user)
     key = match.group(0) if match is not None else ""
-    document = user.split("<document>", 1)[-1].split("</document>", 1)[0].strip()
+    document = _document_text(user)
     if "upload://" in user:
         return {
             "observations": [
@@ -1758,6 +1767,10 @@ def _validation(system: str, user: str, call_number: int) -> dict[str, Any]:
     """The validator: one backlog-category failure, then a pass."""
     if "uploaded record" in user:
         return {"status": "pass", "checks": _CHECKS_PASSED, "issues": []}
+    # The requirement that cannot be tested, or the one that took its place once the run wrote
+    # the specification again.
+    keys = re.findall(r'"key": "(REQ-\d{3})"', user)
+    flagged = "REQ-004" if "REQ-004" in keys or not keys else keys[-1]
     if call_number <= 1:
         return {
             "status": "fail",
@@ -1774,7 +1787,7 @@ def _validation(system: str, user: str, call_number: int) -> dict[str, Any]:
                     "shall be simple and fast to use').",
                     "suggestion": "Add a user story that derives measurable "
                     "acceptance criteria from REQ-004.",
-                    "flags": ["REQ-004"],
+                    "flags": [flagged],
                 }
             ],
         }
@@ -1857,6 +1870,8 @@ class DemoData:
 class AlwaysFailValidatorData(DemoData):
     """A dataset whose validator never passes, for the iteration-guard tests."""
 
+    # The first pass also flags the requirement that cannot be tested yet, which the rework
+    # replaces.
     ValidatorOutput = staticmethod(
         lambda system, user, call_number: {
             "status": "fail",
@@ -1868,7 +1883,7 @@ class AlwaysFailValidatorData(DemoData):
                     "severity": "medium",
                     "description": "Persistent unresolved analysis-level issue (dataset variant).",
                     "suggestion": "Return to the requirements analysis.",
-                    "flags": [],
+                    "flags": ["REQ-001", "REQ-004"] if call_number == 1 else ["REQ-001"],
                 }
             ],
         }

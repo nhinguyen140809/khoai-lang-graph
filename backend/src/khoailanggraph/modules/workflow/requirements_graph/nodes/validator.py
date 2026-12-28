@@ -11,9 +11,6 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report
 )
 from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity
 from khoailanggraph.modules.artifacts.domain.content.items import SpecRequirementContent
-from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
-    RequirementType,
-)
 from khoailanggraph.modules.artifacts.domain.content.items.validation_issue import (
     ValidationIssueStatus,
 )
@@ -31,29 +28,13 @@ from khoailanggraph.modules.workflow.requirements_graph.context.open_issues impo
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
 )
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_policy import (
-    AppliedDecision,
-    apply_confidence_policy,
-    confidence_policy,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_providers import (
-    DecisionProviders,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
-    DecisionSettings,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_spec import (
-    DecisionSpec,
-)
-from khoailanggraph.modules.workflow.requirements_graph.decisions.gate_decisions import (
-    run_decision,
-)
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     kinds,
     node_ids,
-    stage_names,
 )
-from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import writers_of
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    definition_of_run,
+)
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
     live_items,
@@ -64,10 +45,21 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import 
     link_each,
 )
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
-    directive_sink,
     invoke,
-    log_decision,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.validation_pass import (
+    FoundIssue,
+    ValidationPass,
+    analysis_items,
+    issues_summary,
+    report_title,
+    reviewed_verdict,
+    untestable_requirements,
+    verdict_updates,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.validator_loop import (
+    validate_with_tools,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.closed_fields import (
     validation_fields,
@@ -77,7 +69,6 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.validation_outpu
     ValidationIssueDraft,
     ValidatorOutput,
 )
-from khoailanggraph.modules.workflow.requirements_graph.routing.next_node import next_node
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
     REStateUpdate,
@@ -86,10 +77,10 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
+    works_with_tools,
+)
 from khoailanggraph.shared.agents.context import EMPTY_INPUT
-from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
-from khoailanggraph.shared.kernel.directive_source import DirectiveSource
-from khoailanggraph.shared.kernel.run_status import RunStatus
 
 logger = structlog.get_logger(__name__)
 
@@ -104,33 +95,24 @@ def _fail_on_untestable(draft: ValidatorOutput, spec_items: Sequence[ItemRecord]
 
 
 def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueDraft]:
-    """The requirements that cannot be tested, read off the items instead of trusted to an eye.
-
-    A requirement without an acceptance criterion, and a quality requirement without a number to
-    check it against, always fail a test; the validator's model usually says so, but a model that
-    misses one lets an untestable requirement into the law. These are appended to the issues of the
-    report, so the rework loop of the run handles them every time and no run fails over a sentence.
-    """
+    """The issues of the requirements that cannot be tested. They are appended to the issues of
+    the report, so the rework loop of the run handles them every time and no run fails over a
+    sentence."""
     issues: list[ValidationIssueDraft] = []
+    untestable = untestable_requirements(spec_items)
     for index, item in enumerate(spec_items, start=1):
-        requirement = content_of(item, SpecRequirementContent)
-        criteria = [line.strip() for line in requirement.acceptance_criteria if line.strip()]
-        fit = (requirement.fit_criterion or "").strip()
-        missing: list[str] = []
-        if not criteria:
-            missing.append("no acceptance criterion")
-        if requirement.type is RequirementType.NON_FUNCTIONAL and not fit:
-            missing.append("no fit criterion with a number to check it against")
-        if not missing:
-            continue
         key = str(item["key"])
+        missing = untestable.get(key)
+        if missing is None:
+            continue
+        requirement = content_of(item, SpecRequirementContent)
         issues.append(
             ValidationIssueDraft(
                 ref=f"check{index:03d}",
                 title=f"{key} cannot be tested",
                 category="specification",
                 severity=IssueSeverity.HIGH,
-                description=f"{key} '{requirement.title}' has {' and '.join(missing)}.",
+                description=f"{key} '{requirement.title}' has {missing}.",
                 suggestion=(
                     "Write the criterion a tester can run, with the number the sources gave; "
                     "when no number was given, say at the review what has to be decided."
@@ -142,13 +124,15 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
 
 
 @safe_node(node_ids.VALIDATOR)
-def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
+def validator_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
-    decision_settings = context.element(DecisionSettings)
-    decision_providers = context.element(DecisionProviders)
+    """The validation step: the verdict on the documents, and the issues that it sends back."""
+    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    if works_with_tools(run_definition, roles.VALIDATOR):
+        return validate_with_tools(state, context, step, run_definition)
     run_config = step.run_config
     entries = step.entries
 
@@ -158,11 +142,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     backlog_items = live_items(
         entries, entries.read_artifact(step.project_id, kinds.PRODUCT_BACKLOG)
     )
-    analysis_items: list[ItemRecord] = []
-    analysis_record = entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
-    if analysis_record is not None:
-        analysis_items = live_items(entries, analysis_record)
-    open_issues = [entry for entry in analysis_items if is_open_question(entry)]
+    open_issues = [entry for entry in analysis_items(step) if is_open_question(entry)]
 
     iteration = int(state["iteration_count"]) + 1
     draft: ValidatorOutput = invoke(
@@ -184,71 +164,14 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     # The shapes that always fail a test are checked here, so a model that looked past one cannot
     # pass it: the issues join the report and the run takes the rework path it already has.
     _fail_on_untestable(draft, spec_items)
-
-    # Gate point 3/3 (validation_status_review): the decision layer of the run, when on,
-    # reviews the validator's verdict; a high-confidence override can pass or fail the run, a
-    # low-confidence one keeps the LLM's, a very low one flags human review.
-    status_spec = DecisionSpec(
-        name="validation_passes",
-        kind="noul",
-        criteria=(
-            "taken together, the artifacts satisfy all nine validation dimensions "
-            "(completeness, consistency, ambiguity, correctness, feasibility, "
-            "testability, traceability, stakeholder coverage, conflicts) — true passes"
-        ),
-        default=(draft.status is ValidationVerdict.PASS),
+    found = [
+        FoundIssue(issue.title, issue.category, issue.severity, issue.description)
+        for issue in draft.issues
+    ]
+    final_status = reviewed_verdict(
+        context,
+        ValidationPass(iteration, draft.status, found, len(spec_items), len(backlog_items)),
     )
-    human_spec = DecisionSpec(
-        name="needs_human_attention",
-        kind="noul",
-        criteria=(
-            "the validation verdict is close, contested or consequential enough "
-            "that a human reviewer should look at it before it is accepted"
-        ),
-        default=False,
-    )
-    decision_result = run_decision(
-        decision_settings,
-        context.model_clients,
-        "validation_status_review",
-        {
-            "llm_verdict": draft.status,
-            "llm_issues": [
-                {
-                    "category": issue.category,
-                    "severity": issue.severity,
-                    "description": issue.description,
-                }
-                for issue in draft.issues
-            ],
-            "requirement_count": len(spec_items),
-            "backlog_count": len(backlog_items),
-            "iteration_count": iteration,
-        },
-        [status_spec, human_spec],
-        providers=decision_providers,
-    )
-    final_status = draft.status
-    status_applied: AppliedDecision | None = None
-    human_applied: AppliedDecision | None = None
-    if decision_result is not None:
-        policy = confidence_policy(decision_settings)
-        status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
-        human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)  # noqa: FBT003 - older than the rule
-        verdict = decision_result.value("validation_passes")
-        if status_applied.is_applied and verdict is not None:
-            final_status = ValidationVerdict.PASS if verdict else ValidationVerdict.FAIL
-        applied_items = [status_applied, human_applied]
-        bits = [f"llm={draft.status}", f"final={final_status}"]
-        if human_applied.needs_human:
-            bits.append("flagged for human attention")
-        log_decision(
-            node_ids.VALIDATOR,
-            "validation_status_review",
-            decision_result,
-            applied_items,
-            f"{decision_result.provider} reviewed the validation verdict ({' · '.join(bits)})",
-        )
 
     known: Known = {
         entry["key"]: {
@@ -262,13 +185,13 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     report = step.changes.create_artifact(
         step.project_id,
         kinds.VALIDATION_REPORT,
-        title=f"Verification report, iteration {iteration}",
+        title=report_title(iteration),
         content={
             "iteration": iteration,
             "status": final_status,
             "checks": [check.model_dump(mode="json") for check in draft.checks],
         },
-        summary=f"{len(draft.issues)} issue(s)",
+        summary=issues_summary(len(draft.issues)),
     )
     for issue in draft.issues:
         content = issue.model_dump(mode="json", exclude={"ref", "flags"})
@@ -291,49 +214,5 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 dropped=dropped_flags,
             )
         link_each(step, str(item["item_id"]), kinds.FLAGS, known, valid_flags)
-
-    updates: REStateUpdate = {
-        "validation_report": report,
-        "iteration_count": iteration,
-        "response_validator_status": final_status,
-    }
-    if final_status is ValidationVerdict.PASS:
-        updates["status"] = RunStatus.SUCCEEDED
-        updates["current_stage"] = stage_names.DONE
-    elif _goes_back_to_the_writer(state, updates, context.element(WorkflowVersion).number):
-        updates["rework_directives"] = _validation_directives(context, iteration, draft)
     tell_user(context, step, draft)
-    return updates
-
-
-def _goes_back_to_the_writer(state: REState, updates: REStateUpdate, workflow_version: int) -> bool:
-    """The edges of the definition send the run back to the requirement engineer after this
-    check; a check that the limit of that edge stops leaves no directive that nobody would read."""
-    after: REState = {**state, **updates, "trail": [*state.get("trail", []), node_ids.VALIDATOR]}
-    return next_node(node_ids.VALIDATOR, after, workflow_version) == node_ids.REQUIREMENT_ENGINEER
-
-
-# The documents that a failed validation sends back to be written again.
-REWRITTEN_AFTER_VALIDATION = (kinds.REQUIREMENT_SPECIFICATION, kinds.PRODUCT_BACKLOG)
-
-
-def _validation_directives(
-    context: RunContext, iteration: int, draft: ValidatorOutput
-) -> list[str]:
-    """What a failed validation found, for each step that writes again what it checked: without
-    it the step is asked to write its document again with no word about what failed."""
-    found = "\n".join(
-        f"- [{issue.category}] {issue.title}: {issue.description}" for issue in draft.issues
-    )
-    return [
-        directive_sink(context).create_directive(
-            context.run_id,
-            DirectiveKind.REWORK,
-            target_node=node,
-            source=DirectiveSource.VALIDATION,
-            iteration=iteration,
-            instruction=found,
-            items=[],
-        )
-        for node in writers_of(REWRITTEN_AFTER_VALIDATION)
-    ]
+    return verdict_updates(state, context, (report, iteration, final_status), found)

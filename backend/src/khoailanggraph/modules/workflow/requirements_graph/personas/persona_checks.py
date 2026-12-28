@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
     from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs import (
         NewPersonaV2,
+        PersonaProfile,
         PersonaSetOutput,
     )
 
@@ -111,8 +112,22 @@ def keep_grounded(persona: NewPersonaV2, known_observations: dict[str, ItemRecor
     return True
 
 
+def quoted_evidence(
+    persona: PersonaProfile, known_observations: Mapping[str, ItemRecord]
+) -> list[dict[str, str]]:
+    """The evidence of a persona that names its observations by key: the quote and the document
+    of each, as the mined record holds them, so that no quote is copied by hand."""
+    evidence = []
+    for key in persona.grounded_in:
+        observation = content_of(known_observations[key], StakeholderObservationContent)
+        evidence.append(
+            {"observation": key, "source": observation.source, "quote": observation.evidence}
+        )
+    return evidence
+
+
 def persona_content(
-    persona: NewPersonaV2, aspects: Sequence[Mapping[str, str]]
+    persona: PersonaProfile, aspects: Sequence[Mapping[str, str]]
 ) -> dict[str, object]:
     """The content of the item of a drafted persona: its face as far as the catalog holds it, and
     its scores with the titles of the aspects."""

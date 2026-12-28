@@ -8,6 +8,8 @@ from khoailanggraph.shared.texts.plain_text import (
     collapse_whitespace,
     comparable_text,
     find_words,
+    nearest_sentence,
+    page_of,
     shorten,
     shorten_to_sentence,
     tidy_lines,
@@ -71,3 +73,20 @@ def test_comparable_text_leaves_out_case_and_spacing() -> None:
     assert comparable_text("  Small   Business\nOwners ") == comparable_text(
         "small business owners"
     )
+
+
+def test_the_nearest_sentence_is_the_one_most_like_the_words_on_one_line() -> None:
+    text = "Rooms are free at noon.\nStudents wait for a\nroom every morning! Staff do not."
+
+    assert nearest_sentence(text, "students wait for rooms each morning") == (
+        "Students wait for a room every morning!"
+    )
+    assert nearest_sentence("  ", "anything") is None
+
+
+def test_a_page_ends_after_a_whole_word_unless_the_text_ends_first() -> None:
+    text = "one two three four"
+
+    assert page_of(text, 0, 10) == "one two "
+    assert page_of(text, 8, 10) == "three four"
+    assert page_of("abcdefghijkl", 0, 5) == "abcde"

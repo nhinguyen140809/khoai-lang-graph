@@ -16,7 +16,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.kinds import 
 from khoailanggraph.modules.workflow.requirements_graph.elicitation import rework_elicitation
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import writers_of
 from khoailanggraph.modules.workflow.requirements_graph.nodes import intent_router
-from khoailanggraph.modules.workflow.requirements_graph.nodes.validator import (
+from khoailanggraph.modules.workflow.requirements_graph.nodes.validation_pass import (
     REWRITTEN_AFTER_VALIDATION,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import (
