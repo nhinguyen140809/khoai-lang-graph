@@ -113,6 +113,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes impor
     question_answers_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
+    STATE_ENUMS,
     ItemRef,
     REState,
     REStateUpdate,
@@ -148,6 +149,7 @@ __all__ = [
     "ASSISTANT_ROLE",
     "MAIN_WORKFLOW",
     "OTHER_OPTION",
+    "STATE_ENUMS",
     "AgentSettings",
     "ArtifactDirectiveRecord",
     "ArtifactRef",

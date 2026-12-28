@@ -10,11 +10,13 @@ from typing import TYPE_CHECKING
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite import SqliteSaver
 from psycopg import Connection
 from psycopg.rows import dict_row
 from sqlalchemy import make_url
 
+from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings import (
     CheckpointBackend,
 )
@@ -53,6 +55,15 @@ def backend_for(settings: CheckpointSettings, database_url: URL) -> CheckpointBa
     return CheckpointBackend.SQLITE
 
 
+def state_serializer() -> JsonPlusSerializer:
+    """The serializer of the states: it reads back the enum classes of the state, and no other
+    class of the application."""
+    kept = sorted(workflow.STATE_ENUMS, key=lambda kind: kind.__qualname__)
+    return JsonPlusSerializer(
+        allowed_msgpack_modules=[(kind.__module__, kind.__name__) for kind in kept]
+    )
+
+
 def sqlite_file_beside(database_url: URL, suffix: str = SQLITE_FILE_SUFFIX) -> Path:
     """A SQLite file beside the SQLite file of the application, its name with `suffix` added: by
     default the file of the states."""
@@ -67,14 +78,14 @@ def open_checkpoint_saver(
     url = make_url(database.database_url)
     backend = backend_for(settings, url)
     if backend is CheckpointBackend.MEMORY:
-        yield InMemorySaver()
+        yield InMemorySaver(serde=state_serializer())
         return
     if backend is CheckpointBackend.SQLITE:
         file = sqlite_file_beside(url)
         file.parent.mkdir(parents=True, exist_ok=True)
         # The walks of runs run on threads of their own; the saver locks the connection.
         with closing(sqlite3.connect(file, check_same_thread=False)) as connection:
-            saver = SqliteSaver(connection)
+            saver = SqliteSaver(connection, serde=state_serializer())
             saver.setup()
             yield saver
         return
@@ -83,6 +94,6 @@ def open_checkpoint_saver(
     with Connection.connect(
         conninfo, autocommit=True, prepare_threshold=0, row_factory=dict_row
     ) as postgres_connection:
-        postgres_saver = PostgresSaver(postgres_connection)
+        postgres_saver = PostgresSaver(postgres_connection, serde=state_serializer())
         postgres_saver.setup()
         yield postgres_saver

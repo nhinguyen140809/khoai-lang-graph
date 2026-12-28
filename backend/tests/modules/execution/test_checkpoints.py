@@ -17,6 +17,7 @@ from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_savers impo
     backend_for,
     open_checkpoint_saver,
     sqlite_file_beside,
+    state_serializer,
 )
 from khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph import compile_blueprint
 from khoailanggraph.modules.workflow import (
@@ -26,10 +27,12 @@ from khoailanggraph.modules.workflow import (
     make_initial_state,
     node_ids,
 )
+from khoailanggraph.modules.workflow.requirements_graph.step.state import AnalystVerdict
 from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.settings.database import DatabaseSettings
+from khoailanggraph.shared.types.errors import ErrorCode
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
@@ -114,6 +117,27 @@ def _walked_store() -> tuple[ThreadCheckpointStore, RunId]:
     state["step_seq"] = 0
     graph.invoke(state, {"configurable": {"thread_id": str(run_id)}}, context=fake_run_context())
     return ThreadCheckpointStore(graph, saver.delete_thread), run_id
+
+
+def test_the_enum_values_of_a_state_come_back_as_their_enums() -> None:
+    """A value of a class that the serializer was not told of came back as its plain value."""
+    state = make_initial_state("project-1", "An idea", {"parameters": {}}, first_run=True)
+    state["status"] = RunStatus.FAILED
+    state["response_analyst_status"] = AnalystVerdict.NEEDS_INTERVIEWS
+    state["error"] = {
+        "code": ErrorCode.VALIDATION_FAILED,
+        "message": "The run stopped.",
+        "stage": state["current_stage"],
+    }
+    serializer = state_serializer()
+
+    kept = serializer.loads_typed(serializer.dumps_typed(state))
+
+    error = kept["error"]
+    assert error is not None
+    assert type(kept["status"]) is RunStatus
+    assert type(kept["response_analyst_status"]) is AnalystVerdict
+    assert type(error["code"]) is ErrorCode
 
 
 def test_the_store_finds_the_state_before_and_after_a_step_by_its_key() -> None:
