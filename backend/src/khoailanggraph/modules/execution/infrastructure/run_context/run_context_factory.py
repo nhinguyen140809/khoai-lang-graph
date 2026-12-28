@@ -24,6 +24,7 @@ from khoailanggraph.modules.execution.application.model_calls.model_clients impo
 from khoailanggraph.modules.execution.infrastructure.run_context.run_elements import RunScope
 from khoailanggraph.modules.execution.infrastructure.run_context.tool_calls import call_tool
 from khoailanggraph.modules.runs.adapters import (
+    run_decision_ledger,
     run_directive_sink,
     run_memory_summaries,
     run_step_recaps,
@@ -71,6 +72,7 @@ class RunContextFactory:
                 lambda: self.steps.step.id if self.steps.step is not None else None,
             ),
             step_recaps=run_step_recaps(self.session),
+            decision_ledger=run_decision_ledger(self.session),
             memory_summaries=run_memory_summaries(self.session),
             model_clients=HookedModelClients(
                 dependencies.model_clients(),

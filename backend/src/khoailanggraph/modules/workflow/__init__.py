@@ -9,6 +9,8 @@ from khoailanggraph.modules.workflow.application.notes import IncrementalNotePar
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactDirectiveRecord,
     ArtifactRef,
+    DecisionLedger,
+    DecisionLedgerEntry,
     DirectiveSink,
     EntryReader,
     ItemRecord,
@@ -155,6 +157,8 @@ __all__ = [
     "ConversationSummary",
     "DecisionAnswer",
     "DecisionFallback",
+    "DecisionLedger",
+    "DecisionLedgerEntry",
     "DecisionModel",
     "DecisionProvider",
     "DecisionProviderError",

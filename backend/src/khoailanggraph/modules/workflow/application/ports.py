@@ -18,7 +18,8 @@ from khoailanggraph.shared.kernel.workflow_kinds import (  # noqa: TC001 - the s
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
+    from datetime import datetime
 
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
     from khoailanggraph.shared.agents.memory import MemorySummaryRecord
@@ -179,6 +180,33 @@ class StepRecaps(Protocol):
     def recaps_of_earlier_runs(self, run_id: str, role: AgentRole, runs: int) -> list[RecapRecord]:
         """The recaps of the steps of `role` in the last `runs` runs of the project before this
         one, the oldest run first."""
+        ...
+
+
+class DecisionLedgerEntry(TypedDict):
+    """One answer of the user to a question that an agent asked, as the steps read it.
+
+    `question` is the question as it was asked, with its choices; `answer` is what the user
+    answered, None when they left the question and so took its default."""
+
+    question_key: str
+    question: Mapping[str, object]
+    answer: Mapping[str, object] | None
+    # The node of the review that put the question to the user.
+    asked_at: NodeId
+    run_id: str
+    decided_at: datetime
+    # True when a later answer of the project has the same question key.
+    superseded: bool
+
+
+class DecisionLedger(Protocol):
+    """The answers of the user to the questions of the agents, read in the transaction of the
+    walk, so that no agent asks again what the user already decided."""
+
+    def entries_of_project(self, run_id: str) -> list[DecisionLedgerEntry]:
+        """The answers to the questions of the agents in every run of the project of the run, the
+        newest first."""
         ...
 
 

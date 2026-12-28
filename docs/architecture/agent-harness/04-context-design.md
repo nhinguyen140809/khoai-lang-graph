@@ -117,7 +117,7 @@ Mọi nơi tạo chỉ thị (router khi định tuyến message, executor khi n
 |---|---|---|
 | Việc của bước | role và lý do bước chạy (`start`, `rework`, `message`, `review`) | luôn có |
 | Chỉ thị | các `Directive` có `target_node` là node này và `consumed_by_step_id` null | sắp mới nhất trước; mỗi dòng ghi nguồn và thời điểm |
-| Quyết định đã có của người dùng | sổ quyết định của project ([19 run state](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)); `_decisions_of` hiện tại chỉ đọc trong một run | để agent không hỏi lại; không phải chỉ thị |
+| Quyết định đã có của người dùng | sổ quyết định của project ([19 run state](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)) | để agent không hỏi lại; không phải chỉ thị |
 | Giới hạn | số lượt còn lại, vòng thứ mấy | từ run config và state |
 
 Khi bước lưu thành công, step execution gán `consumed_by_step_id` cho các chỉ thị đã đưa vào brief, trong cùng transaction. Bước chạy lại sau đó không nhận lại chỉ thị cũ. Nếu một chỉ thị cần áp dụng tiếp, nơi tạo chỉ thị phải tạo một chỉ thị mới.
@@ -126,7 +126,7 @@ Khi bước lưu thành công, step execution gán `consumed_by_step_id` cho cá
 
 - Việc các bước trước đã làm được đưa vào một phần riêng sau các chỉ thị mới, dựng từ recap của bước ([agent memory](13-agent-memory.md) mục 4), để bước giữ những gì đã đổi và không làm lại. Một run mà các bước của nó không có recap thì nhận danh sách chỉ thị đã nhận trước đó, ghi là đã làm.
 - Danh sách chỉ thị của run là các id trong `rework_directives` của state, không phải mọi bản ghi của bảng `directives`. Vì vậy chỉ thị của message đầu tiên (chính là ý tưởng) không đến planner như một chỉ thị, và lần retry từ một state đã lưu thấy đúng các chỉ thị của run lúc đó.
-- Quyết định của người dùng vẫn đọc từ `checkpoint_outcomes` của state như `_decisions_of` trước đây, vì sổ quyết định của project chưa có. Phần này gồm cả feedback khi người dùng duyệt, vì feedback đó không tạo chỉ thị.
+- Quyết định của người dùng đọc từ sổ quyết định của project ([19 run state](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)): lời người dùng viết ở review mới nhất, rồi các câu trả lời còn hiệu lực của mọi run. Run không có sổ vẫn đọc từ `checkpoint_outcomes` của state. Phần này gồm cả feedback khi người dùng duyệt, vì feedback đó không tạo chỉ thị.
 
 `source` hiện có bốn giá trị: `message`, `review_feedback`, `rework`, `validation`. Validator thất bại tạo hai chỉ thị, cho `requirement_engineer` và `backlog_manager`, thay cho `validation_directive` đọc report trong state. `comment` được thêm cùng PR CM.4.
 

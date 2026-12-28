@@ -179,7 +179,7 @@
       "key": "intent_router",
       "label": "Request coordinator",
       "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.",
-      "prompt_version": 5,
+      "prompt_version": 6,
       "reads": [
         "elicitation_plan",
         "research_corpus",

@@ -112,7 +112,16 @@ Quyết định của người dùng không nằm trong state nên không cần 
 
 ## 6. Thiết kế: sổ quyết định của người dùng
 
-Ba đề xuất đã được duyệt về hướng; mục này ghi thiết kế để implement sau.
+Ba đề xuất đã được duyệt về hướng; mục này ghi thiết kế, và đoạn "Đã làm" dưới đây ghi phần đã implement cùng các điểm khác thiết kế.
+
+**Đã làm.** Đề xuất 1 và 2 đã có, đề xuất 3 chưa làm:
+
+- Port `DecisionLedger` (`entries_of_project(run_id)`) và kiểu `DecisionLedgerEntry` nằm trong `workflow/application/ports.py`. Adapter `SqlDecisionLedger` trong `runs/infrastructure/stores/decision_ledger_reader.py` đọc `interrupts` nối `human_decisions` của mọi run trong project, chỉ lấy quyết định do người dùng đưa ra (`decided_by` khác null) và chỉ lấy câu hỏi có `source` là `agent`. Walk nhận adapter qua `RunContext.decision_ledger`.
+- Mục của sổ giữ cả câu hỏi (cùng các lựa chọn) và câu trả lời gốc; `step/decision_ledger.py` viết các câu trả lời còn hiệu lực thành dòng `- <key>: <câu hỏi> <câu trả lời>`, câu để trống lấy giá trị mặc định. `asked_by` chỉ giữ node của interrupt, vì role của agent suy ra được từ node.
+- `TaskBrief.decisions` đọc sổ khi run có sổ: lời người dùng viết ở review mới nhất (trường `user_words` mới của `CheckpointOutcome`, để câu trả lời không xuất hiện hai lần), rồi các dòng của sổ. Run không có sổ, như test gọi node trực tiếp, vẫn đọc từ `checkpoint_outcomes`. Planner chuyển từ `feedback` sang `decisions`; persona generator, analyst, requirement engineer, interviewer và backlog manager đã đọc `decisions` từ trước. Intent router đọc sổ qua input mới `decisions` của prompt 6.
+- Khoá của sổ là `key` mà agent đã đặt cho câu hỏi (dạng `snake_case`), không thêm trường `topic`. Output có câu hỏi dạng structure giữ nguyên tới khi role chuyển sang tool `ask_user`; khi đó `topic` (hoặc `key`) là tham số của tool.
+- Luật "không hỏi lại" không nằm trong `_asking.v2.md`, vì đổi topic common buộc phải tăng version của năm prompt mà eval đã chạy. Luật nằm trong đoạn mở đầu của sổ (`_decision_ledger.v1.md`), là phần của chỉ thị chỉ xuất hiện khi sổ có câu trả lời; với intent router, luật nằm trong mục Rules của prompt 6, vì router coi nội dung trong thẻ dữ liệu là dữ liệu. Luật yêu cầu dùng lại `key` cũ khi phải hỏi lại và nêu điều đã đổi.
+- `_may_ask` giữ điều kiện theo run. Agent ở run sau vẫn được hỏi, nhưng vòng hỏi đọc sổ trong chỉ thị nên không hỏi lại câu đã có; chặn hẳn vòng hỏi khi sổ có câu trả lời sẽ chặn cả câu hỏi mới của run sau.
 
 ### 6.1 Đề xuất 1: sổ quyết định ở cấp project
 

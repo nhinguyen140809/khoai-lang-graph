@@ -97,12 +97,12 @@ PLANNER_ASKS = AskFirst(
 
 def _planner_context(state: REState, step: StepContext) -> dict[str, str]:
     """What the planner reads in every round: the idea, what the user asked to change when the
-    plan is made again, and the plan that exists."""
+    plan is made again and what they already decided, and the plan that exists."""
     record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
     return {
         "output_language": step.run_config.output_language.english_name,
         "intent": state["initial_intent"],
-        "directive": step.brief.instruction(step.brief.feedback(node_ids.CHECKPOINT_PLAN)),
+        "directive": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_PLAN)),
         "current_plan": "(none yet)"
         if record is None
         else json.dumps(record["content"], ensure_ascii=False),
