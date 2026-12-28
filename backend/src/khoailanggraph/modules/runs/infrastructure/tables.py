@@ -86,8 +86,22 @@ class RunRow(Base):  # noqa: D101 - older than the rule
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 
+# A step that succeeded: its key is held by one step of the run.
+_SUCCEEDED_SQL = "status = 'succeeded'"
+
+
 class RunStepRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "run_steps"
+    __table_args__ = (
+        Index(
+            "uq_run_steps_succeeded_step_seq",
+            "run_id",
+            "step_seq",
+            unique=True,
+            sqlite_where=text(_SUCCEEDED_SQL),
+            postgresql_where=text(_SUCCEEDED_SQL),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
@@ -106,6 +120,10 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     # What a step that succeeded did, for the steps after it.
     recap_json: Mapped[bytes | None] = mapped_column(nullable=True)
     state_json: Mapped[bytes | None] = mapped_column(nullable=True)
+    # How many steps the state before the step had gone through, and what the step returned when
+    # it succeeded: a walk that runs the step again from that state takes the update back.
+    step_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    state_update_json: Mapped[bytes | None] = mapped_column(nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

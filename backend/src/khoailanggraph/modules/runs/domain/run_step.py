@@ -49,6 +49,9 @@ class RunStep:
     started_at: datetime
     finished_at: datetime | None
     recap: StepRecap | None = None
+    # How many steps the state before the step had gone through: with the run, the key that finds
+    # the step again when the walk runs it once more from that state. None in a step kept before.
+    step_seq: int | None = None
 
     @classmethod
     def begin(  # noqa: PLR0913 - the fields that a step begins with
@@ -63,6 +66,7 @@ class RunStep:
         iteration: int,
         subject_item_id: ItemId | None,
         now: datetime,
+        step_seq: int | None = None,
     ) -> RunStep:
         """A step that begins now, with no call, note or output yet."""
         return cls(
@@ -82,6 +86,7 @@ class RunStep:
             error=None,
             started_at=now,
             finished_at=None,
+            step_seq=step_seq,
         )
 
     @property
