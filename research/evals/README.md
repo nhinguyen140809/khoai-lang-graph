@@ -1,9 +1,10 @@
 # Evaluation of the workflow
 
-Runs the workflow on a set of written cases, measures the results and says whether a change made them better. Each run goes through the API of the product, in a process with a database of its own, and no person has to answer: the case says what the user sends and decides.
+Runs the workflow on a set of written cases, measures the results and says whether a change made them better. Each run goes through the API of the product, in a process of its own, and no person has to answer: the case says what the user sends and decides.
 
 - [What lies where](#what-lies-where)
 - [Commands](#commands)
+  - [Database and trace viewer](#database-and-trace-viewer)
 - [Add or change a case](#add-or-change-a-case)
 - [Try a change](#try-a-change)
 - [Metrics and thresholds](#metrics-and-thresholds)
@@ -55,6 +56,19 @@ A real run needs `OPENAI_API_KEY`, and `TAVILY_API_KEY` for the web search, in `
 A run that stopped goes on with the same command. A run without a result is done again. An experiment never mixes runs of different code, cases or configurations: after such a change, make a new folder, or delete the `results/` of the old one.
 
 `results/` exists only on the machine that ran the experiment. It is apart from the database of the app, so a reset of that database does not touch it, but `git clean -x` deletes it. Publish a run and copy `runs/` out of the repository before you clean.
+
+### Database and trace viewer
+
+When `DATABASE_URL` in `backend/.env` names a PostgreSQL server, the runs of an experiment write to one database of that server, named `khoai_eval_` and the experiment folder, made and migrated before the first run. Each run signs up a user of its own, so the runs that go at the same time share no rows, and the database stays after the runs for a look at what they wrote. Otherwise each run keeps a SQLite file in its folder of `results/`.
+
+Each run writes its spans to `trace.jsonl` in its folder. To read them in a trace viewer as well, start MLflow and name it in `EVAL_TRACE_ENDPOINT`, in the environment or in `backend/.env`:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d --wait mlflow
+EVAL_TRACE_ENDPOINT=http://localhost:5001 just eval run <name>
+```
+
+The runner makes an MLflow experiment named after the experiment folder, and every trace of a run carries the tags `eval.experiment`, `eval.variant`, `eval.case` and `eval.repeat`, by which the viewer at http://localhost:5001 filters the runs.
 
 ## Add or change a case
 
