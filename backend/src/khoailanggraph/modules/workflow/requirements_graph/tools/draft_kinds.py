@@ -65,6 +65,10 @@ class DraftKind:
     # The name of the tool that adds the items, for a kind whose tool does not follow the name of
     # the kind, such as the tool that keeps pages of a search as documents of the corpus.
     named_tool: str | None = None
+    # Whether a call of its tool counts toward the calls of the loop. The pages that the searches
+    # found are kept outside that budget, so that a step whose searches are spent can still keep
+    # them and hand in.
+    counted: bool = True
 
     def revised(self, drafts: Sequence[ItemDraft]) -> Sequence[ItemDraft]:
         """The drafts as the step writes them, after the revision of their kind, if it has one."""

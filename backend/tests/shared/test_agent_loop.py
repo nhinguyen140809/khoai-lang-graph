@@ -418,6 +418,22 @@ def test_the_work_can_still_be_handed_in_when_no_calls_are_left() -> None:
     assert (outcome.reason, outcome.turns) == (StopReason.FINISHED, 3)
 
 
+def test_a_tool_that_is_not_counted_still_runs_and_is_offered_when_no_calls_are_left() -> None:
+    desk = FakeDesk()
+    keep = write_tool(Write, counted=False)(desk.write)
+    chat = FakeModelClient(
+        _calls(_look("ab")),
+        _calls(ToolCall("2", "Write", {"word": "cd"}), ToolCall("3", "Write", {"word": "ef"})),
+        _calls(_submit("draft")),
+    )
+
+    outcome = AgentLoop(chat, [*desk.tools(), keep], LoopLimits(5, 1), WORDS).run(_start())
+
+    assert desk.calls == ["look ab", "write cd", "write ef", "submit draft"]
+    assert chat.tools_read[1:] == [["Submit", "Write"], ["Submit", "Write"]]
+    assert (outcome.reason, outcome.tool_calls) == (StopReason.FINISHED, 1)
+
+
 def test_two_tools_cannot_share_a_name() -> None:
     with pytest.raises(ValueError, match="the same name"):
         AgentLoop(

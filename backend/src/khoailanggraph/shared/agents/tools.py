@@ -124,6 +124,7 @@ class CallTraits:
     parallel: bool = False
     recorded: bool = False
     alone: bool = False
+    counted: bool = True
 
 
 class AgentTool(BaseTool):
@@ -141,6 +142,10 @@ class AgentTool(BaseTool):
     # A call runs only when it is the one call of its turn: it stops the run until the user
     # answers, and a rerun of the step would run the other calls of the turn again.
     alone: bool = False
+    # Its calls count toward the calls of the loop. A tool that keeps what the step hands in, such
+    # as the pages that the searches found, does not: the loop can still keep them, and the tool
+    # stays offered beside the hand-in once no calls are left.
+    counted: bool = True
     arguments: type[BaseModel]
     runner: CallRunner
     subjects: CallSubjects = _no_subjects
@@ -164,6 +169,7 @@ class AgentTool(BaseTool):
             parallel=traits.parallel,
             recorded=traits.recorded,
             alone=traits.alone,
+            counted=traits.counted,
             arguments=arguments,
             runner=runner,
             subjects=subjects,
@@ -192,12 +198,13 @@ def read_tool[ArgsT: BaseModel](
 
 
 def write_tool[ArgsT: BaseModel](
-    arguments: type[ArgsT], *, ends_loop: bool = False
+    arguments: type[ArgsT], *, ends_loop: bool = False, counted: bool = True
 ) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
     """Declare `run` as a tool that changes the work, with `arguments` as its schema. With
     `ends_loop`, a call that the tool accepts hands in the work: it runs after the other calls of
-    its turn, and the loop goes on when it raises a `ToolError`."""
-    return _tool(arguments, ToolAccess.WRITE, CallTraits(ends_loop=ends_loop))
+    its turn, and the loop goes on when it raises a `ToolError`. Without `counted`, its calls do not
+    count toward the calls of the loop."""
+    return _tool(arguments, ToolAccess.WRITE, CallTraits(ends_loop=ends_loop, counted=counted))
 
 
 def ask_tool[ArgsT: BaseModel](

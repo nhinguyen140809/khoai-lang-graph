@@ -252,7 +252,7 @@ def change_add(
     )
     schema = _drafts_args(spec.tool_name, spec.draft, items_field, description)
 
-    @write_tool(schema)
+    @write_tool(schema, counted=spec.counted)
     def run(call: _DraftsArgs) -> str:
         # A value that differs from its list only in its form is written as the list writes it.
         not_allowed = [
