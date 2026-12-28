@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from uuid import NAMESPACE_URL, uuid5
 
-from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId
+from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
 
 
 def project_id_of(name: str) -> ProjectId:
@@ -17,6 +17,11 @@ def project_id_of(name: str) -> ProjectId:
 def artifact_id_of(name: str) -> ArtifactId:
     """The id of the artifact that the test calls `name`."""
     return ArtifactId(uuid5(NAMESPACE_URL, f"artifact/{name}"))
+
+
+def run_id_of(name: str) -> RunId:
+    """The id of the run that the test calls `name`."""
+    return RunId(uuid5(NAMESPACE_URL, f"run/{name}"))
 
 
 def item_id_of(key: str) -> ItemId:

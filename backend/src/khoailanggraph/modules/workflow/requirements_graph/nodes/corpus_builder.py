@@ -5,7 +5,6 @@ import json
 from collections.abc import Mapping, Sequence
 
 import structlog
-from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.application.ports import (
     Search,
@@ -61,12 +60,25 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
-from khoailanggraph.shared.agents.chat_messages import ChatMessage
+from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
 from khoailanggraph.shared.agents.context import EMPTY_INPUT
-from khoailanggraph.shared.agents.model_client import Chat, ReasoningMode
-from khoailanggraph.shared.search.contract import SearchHit
+from khoailanggraph.shared.agents.middleware.replay import (
+    decode_assistant_message,
+    encode_assistant_message,
+    replayed_call,
+)
+from khoailanggraph.shared.agents.model_client import ReasoningMode
+from khoailanggraph.shared.search.contract import SearchHit, SearchOptions, SearchResult
 
 logger = structlog.get_logger(__name__)
+
+# What tells the kept calls of the corpus builder apart, besides the loop of its search.
+GRADING_CALL = "page_grading"
+WEB_SEARCH_CALL = "web_search"
+SEARCH_OPTIONS = "options"
+# The fields of a kept search result.
+HITS_FIELD = "hits"
+FAILED_FIELD = "failed"
 
 
 def _search_for_corpus(
@@ -80,22 +92,48 @@ def _search_for_corpus(
     limits = context.element(AgentSettings)
     idea = str(state["initial_intent"])
     client = context.client_of(roles.CORPUS_BUILDER)
+    calls = context.kept_calls
 
-    def chat_with(tool: type[BaseModel], reasoning: ReasoningMode = ReasoningMode.DEFAULT) -> Chat:
-        return lambda messages: client.turn(messages, [tool], reasoning)
+    def grade_with(messages: list[ChatMessage]) -> AssistantMessage:
+        def asked() -> AssistantMessage:
+            return client.turn(messages, [page_grading.PageLabels], ReasoningMode.OFF)
 
-    grade_with = chat_with(page_grading.PageLabels, ReasoningMode.OFF)
+        parts = {GRADING_CALL: [message.text for message in messages]}
+        return replayed_call(
+            calls, parts, asked, encode_assistant_message, decode_assistant_message
+        )
+
+    def kept_search(
+        queries: Sequence[str], options: SearchOptions | None = None, /
+    ) -> SearchResult:
+        def searched() -> SearchResult:
+            return search(queries, options)
+
+        parts = {WEB_SEARCH_CALL: list(queries), SEARCH_OPTIONS: options}
+        return replayed_call(calls, parts, searched, _encode_search, _decode_search)
 
     def grade(query: str, pages: Sequence[Mapping[str, object]]) -> list[page_grading.Voice]:
         return page_grading.voices_of(grade_with, idea, query, pages, limits)
 
     setup = corpus_search.SearchSetup(
-        search,
+        kept_search,
         limits,
         on_search=lambda note: step.add_notes([note]),
         grade=grade,
+        kept_calls=calls,
     )
     return corpus_search.run_search_loop(client, setup, brief)
+
+
+def _encode_search(result: SearchResult) -> str:
+    return json.dumps(
+        {HITS_FIELD: result.hits, FAILED_FIELD: list(result.failed)}, ensure_ascii=False
+    )
+
+
+def _decode_search(text: str) -> SearchResult:
+    fields = json.loads(text)
+    return SearchResult(hits=list(fields[HITS_FIELD]), failed=tuple(fields[FAILED_FIELD]))
 
 
 @safe_node(node_ids.CORPUS_BUILDER)

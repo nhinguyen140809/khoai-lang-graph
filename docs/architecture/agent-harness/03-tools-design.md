@@ -89,7 +89,7 @@ class AgentLoop:
 Phần này đã có code; vòng tìm của corpus builder là nơi đầu tiên dùng. Bốn điểm khác với bản thiết kế trước:
 
 - Không có `CtxT` và `ToolRegistry`. Tool nhận dữ liệu của bước khi được tạo (closure hoặc `partial`), nên loop không cần biết kiểu của context; danh sách tool của role được truyền thẳng vào `AgentLoop`.
-- Chưa có loại của tool (`read`, `write`, `external`). Các call của một lượt chạy tuần tự theo thứ tự model viết, và tool có `ends_loop` chạy sau cùng. Loại của tool được thêm khi tool đọc cần chạy đồng thời hoặc cần bọc bằng `@task` ([agent loop](20-agent-loop.md) mục 4.2).
+- Tool có cờ `recorded` khi kết quả của call có thể khác nếu gọi lại (tool đọc entry và transcript). Middleware `Replay` giữ kết quả của call đó cho bước, nên lần chạy lại của bước trả đúng kết quả cũ ([agent loop](20-agent-loop.md) mục 4.2). Chưa có loại `read`, `write`, `external` riêng: các call của một lượt chạy tuần tự theo thứ tự model viết, và tool có `ends_loop` chạy sau cùng.
 - Chưa có giới hạn riêng cho từng tool; `LoopLimits.max_tool_calls` là giới hạn chung.
 - Câu chữ của loop do bên gọi truyền vào, vì phần dùng chung không chứa câu chữ mà model đọc.
 

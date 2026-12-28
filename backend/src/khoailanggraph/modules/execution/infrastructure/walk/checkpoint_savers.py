@@ -53,12 +53,11 @@ def backend_for(settings: CheckpointSettings, database_url: URL) -> CheckpointBa
     return CheckpointBackend.SQLITE
 
 
-def sqlite_file_beside(database_url: URL) -> Path:
-    """The SQLite file of the states, beside the SQLite file of the application."""
+def sqlite_file_beside(database_url: URL, suffix: str = SQLITE_FILE_SUFFIX) -> Path:
+    """A SQLite file beside the SQLite file of the application, its name with `suffix` added: by
+    default the file of the states."""
     application_file = Path(str(database_url.database))
-    return application_file.with_name(
-        f"{application_file.stem}{SQLITE_FILE_SUFFIX}{application_file.suffix}"
-    )
+    return application_file.with_name(f"{application_file.stem}{suffix}{application_file.suffix}")
 
 
 def open_checkpoint_saver(

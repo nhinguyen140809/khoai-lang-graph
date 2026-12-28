@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers tables
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.execution.adapters import CHECKPOINT_TABLES
+from khoailanggraph.modules.execution.adapters import CALL_STORE_TABLES, CHECKPOINT_TABLES
 from khoailanggraph.shared.database.db import Base
 
 config = context.config
@@ -27,9 +27,9 @@ TABLE = "table"
 
 
 def _ours(name: str | None, type_: str, _parents: object) -> bool:
-    """The tables of the application, without those that the saver of the walks keeps in the same
-    Postgres database and makes itself."""
-    return not (type_ == TABLE and name in CHECKPOINT_TABLES)
+    """The tables of the application, without those that the saver of the walks and the store of
+    the calls of their steps keep in the same Postgres database and make themselves."""
+    return not (type_ == TABLE and name in CHECKPOINT_TABLES | CALL_STORE_TABLES)
 
 
 def _database_url() -> str:

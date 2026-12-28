@@ -150,6 +150,7 @@ def hand_in_with_tools[Submission: BaseModel](
         loop_limits(execution, step.run_config.parameters),
         STEP_LOOP_WORDS,
         loop_context(execution, client.token_estimator),
+        context.kept_calls,
     )
     messages = prompt_messages(role_loop.role, client, sections, definition)
     return ToolLoopAgent(client, settings, role_loop.submission).hand_in(messages)
