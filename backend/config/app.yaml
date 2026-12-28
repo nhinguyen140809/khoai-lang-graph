@@ -185,9 +185,10 @@ agents:
     # The messages that one search of the interviews returns; the agent is told how many more
     # there are.
     max_matches: 20  # READ_TOOLS_MAX_MATCHES
-    # The characters of a research document that one read returns, about 3,000 tokens, so that a
-    # long document is read a page at a time.
-    max_chars: 12000  # READ_TOOLS_MAX_CHARS
+    # The characters that one read returns, about 6,000 tokens: a page of a research document,
+    # or the whole items of a read by key or of a page of a list, which hold about `max_keys`
+    # items, so that a long document or many items are read in few calls.
+    max_chars: 24000  # READ_TOOLS_MAX_CHARS
   # The tools with which an agent writes the items of its document.
   write_tools:
     # The items that one call writes, so that a step writes many items in few calls.

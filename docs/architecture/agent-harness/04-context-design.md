@@ -209,7 +209,7 @@ Role giữ kiểu một lần gọi (planner, router) và role chưa chuyển sa
 | Kỹ thuật | Áp dụng | Khi nào |
 |---|---|---|
 | Append-only | mọi loop | luôn |
-| Giới hạn kích thước tool result | mỗi tool có giới hạn mặc định (ví dụ 2.000 token), trả thông báo khi cắt | luôn |
+| Giới hạn kích thước tool result | mỗi role có giới hạn `result_max_tokens` (mặc định 7.000 token, lớn hơn một lần đọc của tool đọc khoảng 6.000 token), trả thông báo khi cắt; tool đọc item tự dừng giữa hai item, nên giới hạn này chỉ là lớp an toàn | luôn |
 | Clear tool results cũ | khi tổng context vượt ngưỡng (ví dụ 70% ngân sách của role), thay nội dung các tool result cũ nhất bằng một dòng `[đã đọc PER-001#1..#12, gọi lại transcript_read nếu cần]` | theo ngưỡng |
 | Change set summary | sau mỗi lần ghi, tool result ghi số thay đổi hiện có; model gọi `change_review` khi cần danh sách | luôn |
 | Recitation | không thêm ở đợt đầu; task brief nằm ngay trước dữ liệu làm việc | xem lại khi trace cho thấy model quên mục tiêu |
