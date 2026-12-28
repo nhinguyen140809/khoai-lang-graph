@@ -1,0 +1,177 @@
+"""A step whose role works with tools: it reads what it needs with its read tools, writes the items
+of its document with their links, several of a kind in one call, and hands in the rest to end its
+step once its document holds the kinds of item that the role must write.
+
+`ToolLoopAgent` runs the loop; this module puts it together for one step: the document that the
+tools write into, what they may read, and the tools and limits that the definition names for the
+role. What differs from one role to another is given as a `RoleLoop`."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from pydantic import BaseModel
+
+from khoailanggraph.modules.workflow.application.step_agents import (
+    ToolLoopAgent,
+    ToolLoopSettings,
+)
+from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
+from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import access_of
+from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import live_items
+from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import known_of
+from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
+    prompt_messages,
+)
+from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
+    AgentSettings,
+)
+from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_graph.step.state import ItemRef
+from khoailanggraph.modules.workflow.requirements_graph.tools.loop_words import (
+    STEP_CONTEXT_WORDS,
+    STEP_LOOP_WORDS,
+)
+from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import ReadScope
+from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import (
+    StepTools,
+    tools_of,
+)
+from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DocumentWrites
+from khoailanggraph.shared.agents.loop import LoopLimits
+from khoailanggraph.shared.agents.middleware.loop_context import (
+    LoopContext,
+    LoopContextLimits,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.domain.role_execution import RoleExecution
+    from khoailanggraph.modules.workflow.domain.run_config import RunParameters
+    from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+        WorkflowDefinition,
+    )
+    from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
+    from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DraftKind
+    from khoailanggraph.shared.agents.context import SectionText
+    from khoailanggraph.shared.agents.tokens import TokenEstimator
+    from khoailanggraph.shared.kernel.agent_role import AgentRole
+    from khoailanggraph.shared.kernel.node_id import NodeId
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
+
+
+class LoopLimitMissingError(LookupError):
+    """A role that works with tools does not name the run parameter of one of its limits."""
+
+
+@dataclass(frozen=True)
+class LoopDocument:
+    """The document that a role writes its items into, and what the step creates when the project
+    has none yet: its title and its content before any item."""
+
+    kind: ArtifactKind
+    title: str
+    empty_content: Mapping[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RoleLoop[Submission: BaseModel]:
+    """What one role brings to the loop: its role and its node, the document it writes, the kinds
+    of item it writes, what it hands in to end its step, the kinds of item that its document must
+    hold before it may hand in, and the other documents whose items its drafts link to by key."""
+
+    role: AgentRole
+    node: NodeId
+    document: LoopDocument
+    drafts: tuple[DraftKind, ...]
+    submission: type[Submission]
+    required_kinds: tuple[ItemKind, ...] = ()
+    linked_documents: tuple[ArtifactKind, ...] = ()
+
+
+def hand_in_with_tools[Submission: BaseModel](
+    context: RunContext,
+    step: StepContext,
+    definition: WorkflowDefinition,
+    role_loop: RoleLoop[Submission],
+    sections: Mapping[str, SectionText],
+) -> Submission:
+    """Run the loop of the role on the prompt that `sections` fill, with the tools and the limits
+    of its execution in the definition, and return what it handed in. The items it wrote are among
+    the changes of the step."""
+    execution = definition.roles.execution_of(role_loop.role)
+    artifact_id = document_id(step, role_loop.document)
+    known = known_of(step)
+    for linked_kind in role_loop.linked_documents:
+        linked = step.entries.read_artifact(step.project_id, linked_kind)
+        for item in live_items(step.entries, linked):
+            known[item["key"]] = ItemRef(
+                item_id=item["item_id"], kind=item["kind"], key=item["key"], version=item["version"]
+            )
+    current = live_items(
+        step.entries, step.entries.read_artifact(step.project_id, role_loop.document.kind)
+    )
+    writes = DocumentWrites(
+        step,
+        artifact_id,
+        DraftWriter(step.changes, artifact_id, current, known),
+        known,
+        definition.documents.link_types(),
+    )
+    readable = access_of(role_loop.node).reads
+    scope = ReadScope(
+        step.entries,
+        step.project_id,
+        tuple(definition.documents.artifact_kinds() if readable is None else sorted(readable)),
+    )
+    step_tools = StepTools(
+        scope,
+        context.element(AgentSettings),
+        writes,
+        role_loop.drafts,
+        role_loop.submission,
+        role_loop.required_kinds,
+    )
+    client = context.client_of(role_loop.role)
+    settings = ToolLoopSettings(
+        tools_of(execution.tools, step_tools),
+        loop_limits(execution, step.run_config.parameters),
+        STEP_LOOP_WORDS,
+        loop_context(execution, client.token_estimator),
+    )
+    messages = prompt_messages(role_loop.role, client, sections, definition)
+    return ToolLoopAgent(client, settings, role_loop.submission).hand_in(messages)
+
+
+def works_with_tools(definition: WorkflowDefinition, role: AgentRole) -> bool:
+    """Whether the definition runs the role as a loop of tool calls rather than one call."""
+    return definition.roles.execution_of(role).mode is ExecutionMode.TOOL_LOOP
+
+
+def document_id(step: StepContext, document: LoopDocument) -> str:
+    """The id of the document of the project, which the step creates when there is none yet, so
+    that the tools write their items into it."""
+    record = step.entries.read_artifact(step.project_id, document.kind)
+    if record is not None:
+        return record["artifact_id"]
+    created = step.changes.create_artifact(
+        step.project_id, document.kind, title=document.title, content=dict(document.empty_content)
+    )
+    return created["artifact_id"]
+
+
+def loop_limits(execution: RoleExecution, parameters: RunParameters) -> LoopLimits:
+    """The limits of the loop, read from the run parameters that the role names."""
+    names = (execution.max_turns_parameter, execution.max_tool_calls_parameter)
+    if names[0] is None or names[1] is None:
+        raise LoopLimitMissingError(execution)
+    return LoopLimits(int(getattr(parameters, names[0])), int(getattr(parameters, names[1])))
+
+
+def loop_context(execution: RoleExecution, estimator: TokenEstimator) -> LoopContext:
+    """The size of the conversation of the loop, as the definition gives it."""
+    limits = LoopContextLimits(execution.result_max_tokens, execution.clear_above_tokens)
+    return LoopContext(limits, STEP_CONTEXT_WORDS, estimator)

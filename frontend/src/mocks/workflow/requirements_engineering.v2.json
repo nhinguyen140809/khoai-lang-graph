@@ -144,7 +144,7 @@
       },
       "label": "Requirement engineer",
       "description": "Writes the requirement specification.",
-      "prompt_version": 3,
+      "prompt_version": 4,
       "reads": [
         "persona_catalog",
         "interview_transcript",
@@ -152,7 +152,28 @@
         "requirement_specification",
         "validation_report"
       ],
-      "writes": ["requirements_analysis", "requirement_specification"]
+      "writes": ["requirements_analysis", "requirement_specification"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "entries_overview" },
+          { "name": "entries_read" },
+          { "name": "change_add_spec_requirement" },
+          { "name": "change_supersede" },
+          { "name": "change_review" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "requirement_engineer_max_turns",
+        "max_tool_calls_parameter": "requirement_engineer_max_tool_calls",
+        "result_max_tokens": 2000,
+        "clear_above_tokens": 42000
+      },
+      "material": {
+        "sections": [
+          { "section": "analysis", "budget_tokens": 6000, "overflow": "index" },
+          { "section": "current_specification", "budget_tokens": 6000, "overflow": "index" }
+        ]
+      }
     },
     {
       "key": "backlog_manager",
@@ -1787,6 +1808,24 @@
         "maximum": 100,
         "default": 40,
         "description": "The most tool calls that the analyst may make in one step, counted call by call, when it works with tools; handing in its work is not counted."
+      },
+      "requirement_engineer_max_turns": {
+        "type": "integer",
+        "title": "Maximum requirement engineer turns",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 30,
+        "default": 12,
+        "description": "The most times the requirement engineer may be asked for its next tool calls in one step, when it works with tools; the step fails when it hands in nothing by then."
+      },
+      "requirement_engineer_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum requirement engineer tool calls",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 40,
+        "description": "The most tool calls that the requirement engineer may make in one step, counted call by call, when it works with tools; handing in its work is not counted."
       },
       "target_sources_num": {
         "type": "integer",

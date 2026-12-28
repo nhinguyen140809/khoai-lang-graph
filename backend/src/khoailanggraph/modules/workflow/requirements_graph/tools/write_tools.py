@@ -44,7 +44,7 @@ from khoailanggraph.shared.agents.tools import (
 from khoailanggraph.shared.files.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from pydantic.fields import FieldInfo
 
@@ -68,9 +68,14 @@ LINK_REFUSED = load_text(GRAPH_PACKAGE, "_link_refused", 1)
 ITEMS_WRITTEN = load_text(GRAPH_PACKAGE, "_items_written", 1)
 ITEM_NOT_WRITTEN = load_text(GRAPH_PACKAGE, "_item_not_written", 1)
 ITEMS_SUPERSEDED = load_text(GRAPH_PACKAGE, "_items_superseded", 1)
-KEYS_NOT_IN_ANALYSIS = load_text(GRAPH_PACKAGE, "_keys_not_in_analysis", 1)
+KEYS_NOT_IN_DOCUMENT = load_text(GRAPH_PACKAGE, "_keys_not_in_document", 1)
 KINDS_MISSING = load_text(GRAPH_PACKAGE, "_kinds_missing", 1)
 HANDED_IN = load_text(GRAPH_PACKAGE, "_handed_in", 1)
+
+
+# A change that a step makes to the drafts of one call before it writes them, such as a second
+# opinion on the values of some of their fields, asked for all of them at once.
+type DraftRevision = Callable[[Sequence[ItemDraft]], Sequence[ItemDraft]]
 
 
 @dataclass(frozen=True)
@@ -83,6 +88,11 @@ class DraftKind:
     draft: type[ItemDraft]
     links: Mapping[str, LinkType]
     closed_fields: Sequence[ClosedField] = ()
+    revision: DraftRevision | None = None
+
+    def revised(self, drafts: Sequence[ItemDraft]) -> Sequence[ItemDraft]:
+        """The drafts as the step writes them, after the revision of their kind, if it has one."""
+        return drafts if self.revision is None else self.revision(drafts)
 
     @property
     def tool_name(self) -> str:
@@ -92,6 +102,26 @@ class DraftKind:
     def content_of(self, draft: ItemDraft) -> dict[str, object]:
         """The content of the item, without the fields that are links or say what it replaces."""
         return draft.model_dump(mode="json", exclude={"ref", "supersedes", *self.links})
+
+
+def drafts_with_fields(
+    drafts_by_list: Mapping[str, DraftKind], fields: Sequence[ClosedField]
+) -> tuple[DraftKind, ...]:
+    """Each kind of draft with the closed fields of the whole output of its role that lie under
+    the list of the output that holds its drafts, with their paths inside one draft. The closed
+    fields of a role are written for the output that holds every item at once; a loop checks
+    each draft of a call on its own."""
+    return tuple(
+        replace(
+            spec,
+            closed_fields=tuple(
+                replace(field, path=field.path.removeprefix(f"{output_list}."))
+                for field in fields
+                if field.path.startswith(f"{output_list}.")
+            ),
+        )
+        for output_list, spec in drafts_by_list.items()
+    )
 
 
 type LinkReference = str | ItemLink | MessageLink
@@ -139,6 +169,7 @@ class DocumentWrites:
     ) -> tuple[list[tuple[ItemDraft, ItemRef]], list[ToolError]]:
         """The items of the drafts with their links, in order, each written whole or not at all:
         those written, and the error of each that was not, which names its position."""
+        drafts = spec.revised(drafts)
         written: list[tuple[ItemDraft, ItemRef]] = []
         refused: list[ToolError] = []
         for position, draft in enumerate(drafts, start=1):
@@ -284,7 +315,7 @@ def change_supersede(writes: DocumentWrites, description: str) -> AgentTool:
         missing = [key for key in call.keys if key not in items]
         if missing:
             words = {"keys": ", ".join(missing)}
-            raise ToolError(ToolErrorCode.NOT_FOUND, fill(KEYS_NOT_IN_ANALYSIS, words))
+            raise ToolError(ToolErrorCode.NOT_FOUND, fill(KEYS_NOT_IN_DOCUMENT, words))
         with writes.step.changes.all_or_nothing():
             for key in dict.fromkeys(call.keys):
                 writes.step.changes.mark_item_superseded(items[key])
