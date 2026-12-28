@@ -13,6 +13,7 @@ from threading import Lock
 from typing import TYPE_CHECKING
 
 from khoailanggraph_evals.cases import select_cases
+from khoailanggraph_evals.database import database_name, prepare_database
 from khoailanggraph_evals.paths import BACKEND, EVALS, REPOSITORY
 from khoailanggraph_evals.records import CodeVersion, Job, RunFolder, recorded_runs
 
@@ -108,23 +109,27 @@ def pending(output: Path, jobs: list[Job]) -> list[Job]:
     return left
 
 
-def environment_of(job: Job, folder: RunFolder) -> dict[str, str]:
+def environment_of(job: Job, folder: RunFolder, database_url: str | None) -> dict[str, str]:
     """The environment of the process: the settings of the variant over those of this machine, and
-    what keeps the run apart from the data and the trace viewer of the developer."""
+    what keeps the run apart from the data and the trace viewer of the developer. The run writes to
+    `database_url`, else to a SQLite file of its own."""
     return {
         **os.environ,  # noqa: TID251 - handed on to the process
         **{name: str(value) for name, value in job.variant.settings.items()},
         **(WITHOUT_SERVICES if job.uses_fake_models else {}),
         "PYTHONPATH": str(EVALS),
         "APP_ENV": "test",
-        "DATABASE_URL": f"sqlite+aiosqlite:///{folder.database_file}",
+        "DATABASE_URL": database_url or f"sqlite+aiosqlite:///{folder.database_file}",
         "RUN_EXECUTION": "inline",
         "OTEL_EXPORTER_OTLP_ENDPOINT": "",
     }
 
 
-def run_job(output: Path, job: Job, timeout_minutes: int) -> Record | None:
-    """Do one job in a process; None when the process gave no record."""
+def run_job(
+    output: Path, job: Job, timeout_minutes: int, database_url: str | None = None
+) -> Record | None:
+    """Do one job in a process, writing to `database_url` or else to a SQLite file of its own;
+    None when the process gave no record."""
     folder = RunFolder.of(output, job)
     folder.path.mkdir(parents=True, exist_ok=True)
     folder.database_file.unlink(missing_ok=True)  # of a process that was stopped
@@ -134,7 +139,7 @@ def run_job(output: Path, job: Job, timeout_minutes: int) -> Record | None:
             subprocess.run(  # noqa: S603 - the Python that runs this
                 [sys.executable, "-m", "khoailanggraph_evals.process", str(folder.path)],
                 cwd=BACKEND,
-                env=environment_of(job, folder),
+                env=environment_of(job, folder, database_url),
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 timeout=timeout_minutes * SECONDS_PER_MINUTE,
@@ -173,13 +178,16 @@ def run_jobs(output: Path, jobs: list[Job], experiment: Experiment) -> int:
     """Do the jobs and print each outcome; returns how many gave no record."""
     spent = sum(record.cost_usd for _folder, record in recorded_runs(output))
     spending = Spending(limit=experiment.max_total_cost_usd, spent=spent)
+    database_url = prepare_database(output) if jobs else None
+    if database_url is not None:
+        print(f"the runs write to the PostgreSQL database {database_name(output)}", flush=True)
 
     def one(job: Job) -> bool:
         most = job.max_run_cost_usd * (1 + len(job.case.messages))
         if not spending.reserve(most):
             print(f"{job.label}: not started, it could pass the cost limit", flush=True)
             return False
-        record = run_job(output, job, experiment.run_timeout_minutes)
+        record = run_job(output, job, experiment.run_timeout_minutes, database_url)
         if record is None:
             # What it spent is unknown, so the most it may have spent stays reserved.
             print(f"{job.label}: no result, see {RunFolder.of(output, job).log_file}", flush=True)

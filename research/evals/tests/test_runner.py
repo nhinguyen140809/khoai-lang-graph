@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from builders import CODE, case, job, record
 from khoailanggraph_evals.cases import load_cases
+from khoailanggraph_evals.database import MAX_NAME_LENGTH, database_name
 from khoailanggraph_evals.experiment import Experiment, load_experiment
 from khoailanggraph_evals.paths import CASES, EXPERIMENTS
 from khoailanggraph_evals.records import RunFolder
@@ -73,9 +74,9 @@ def test_no_run_starts_that_could_pass_the_limit():
 def test_a_run_of_the_scripted_model_has_no_key_and_no_second_opinion(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "secret")
     of = {"variant": {"settings": {"DECISION_PROVIDER": "llm"}}}
-    fake = environment_of(job(uses_fake_models=True, **of), RunFolder(tmp_path))
+    fake = environment_of(job(uses_fake_models=True, **of), RunFolder(tmp_path), None)
     assert (fake["OPENAI_API_KEY"], fake["DECISION_PROVIDER"]) == ("", "off")
-    real = environment_of(job(**of), RunFolder(tmp_path))
+    real = environment_of(job(**of), RunFolder(tmp_path), None)
     assert (real["OPENAI_API_KEY"], real["DECISION_PROVIDER"]) == ("secret", "llm")
 
 
@@ -94,3 +95,22 @@ def test_the_smoke_cases_walk_the_whole_workflow_with_the_scripted_model(tmp_pat
         assert run.metrics["model_calls"]
         assert run.metrics["personas_grounded"] == 1
     assert "the numbers say nothing about quality" in summary_of("smoke", scores)
+
+
+def test_a_run_writes_to_the_database_of_its_experiment_else_to_a_file_of_its_own(tmp_path):
+    folder = RunFolder(tmp_path)
+    shared = environment_of(job(), folder, "postgresql://server/khoai_eval_x")
+    alone = environment_of(job(), folder, None)
+    assert shared["DATABASE_URL"] == "postgresql://server/khoai_eval_x"
+    assert alone["DATABASE_URL"] == f"sqlite+aiosqlite:///{folder.database_file}"
+
+
+def test_the_database_of_an_experiment_is_named_after_its_folder_and_fits_postgresql(tmp_path):
+    short = tmp_path / "experiments" / "2026-12-28-loops"
+    long = tmp_path / "experiments" / ("a-very-long-name-" * 6)
+    assert database_name(short) == "khoai_eval_experiments_2026_12_28_loops"
+    assert len(database_name(long)) == MAX_NAME_LENGTH
+    assert database_name(long) != database_name(
+        tmp_path / "experiments" / ("a-very-long-name-" * 7)
+    )
+    assert database_name(short / "fake") != database_name(short)
