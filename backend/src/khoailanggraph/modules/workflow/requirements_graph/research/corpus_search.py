@@ -9,6 +9,7 @@ description of any other kind. The tool hands back a compact list of what was fo
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
@@ -206,10 +207,16 @@ class FoundPages:
 
     pages: dict[str, FoundPage] = field(default_factory=dict)
     voices: dict[str, Voice] = field(default_factory=dict)
+    # The searches of one turn run at the same time and each adds its pages.
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def add(self, hit: SearchHit, route: str | None = None) -> FoundPage | None:
         """Keep a page found for the first time under the next id, with the route of its search,
         and return it; None for a page found before."""
+        with self._lock:
+            return self._add(hit, route)
+
+    def _add(self, hit: SearchHit, route: str | None) -> FoundPage | None:
         if hit["url"] in self.pages:
             return None
         page = FoundPage(
