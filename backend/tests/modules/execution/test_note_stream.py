@@ -10,11 +10,13 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from khoailanggraph.modules.execution.application.model_calls.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
 from khoailanggraph.modules.workflow import IncrementalNoteParser, fit_note
 from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
+    from collections.abc import Mapping, Sequence
+
     from khoailanggraph.modules.execution.application.walk.step_execution import StepExecution
 
 # Long enough that no step of the test runs out of time.
@@ -142,3 +144,37 @@ def test_a_note_that_is_too_long_is_cut_at_a_word_and_ends_with_dots() -> None:
     assert cut.endswith("...")
     assert not cut[:-3].endswith(" "), "the cut falls after a whole word"
     assert long.startswith(cut[:-3])
+
+
+@dataclass
+class _Journal:
+    """Tells, for each note it is given, whether another thread could take the session then."""
+
+    lock: threading.RLock
+    session_free: list[bool] = field(default_factory=list)
+
+    def add_notes(self, notes: Sequence[Mapping[str, str]]) -> None:
+        taken: list[bool] = []
+        other = threading.Thread(target=lambda: taken.append(self.lock.acquire(blocking=False)))
+        other.start()
+        other.join()
+        self.session_free.extend(taken * len(notes))
+
+
+@dataclass
+class _NotingWalk:
+    session_lock: threading.RLock = field(default_factory=threading.RLock)
+    journal: _Journal = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.journal = _Journal(self.session_lock)
+
+
+def test_the_notes_that_a_tool_sends_from_its_thread_go_through_the_session_one_at_a_time() -> None:
+    walk = _NotingWalk()
+
+    RunWalk.add_notes(
+        cast("RunWalk", walk), [{"kind": "tool", "text": "a"}, {"kind": "tool", "text": "b"}]
+    )
+
+    assert walk.journal.session_free == [False, False]

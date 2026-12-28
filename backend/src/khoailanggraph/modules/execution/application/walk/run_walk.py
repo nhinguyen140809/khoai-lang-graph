@@ -12,7 +12,7 @@ from khoailanggraph.modules.runs import takes_waiting_message
 from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
 
     from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.execution.application.walk.ports import (
@@ -126,6 +126,11 @@ class RunWalk:
                 None if message.run_id is None else self.run_store.status_now(message.run_id),
             )
         ]
+
+    def add_notes(self, notes: Sequence[Mapping[str, str]]) -> None:
+        """The notes of the running step, which a tool that ran in a thread of its own may send."""
+        with self.session_lock:
+            self.journal.add_notes(notes)
 
     def commit(self) -> None:
         """Commit what the walk wrote, with the run and its last event."""
