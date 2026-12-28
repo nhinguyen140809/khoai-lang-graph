@@ -92,7 +92,7 @@ Bảng này giải thích các thuật ngữ mà bộ tài liệu dùng với m�
 | Role | Phần việc của một agent, ví dụ planner, analyst, requirement engineer. Role gồm prompt, tool và output; node của role chạy role đó |
 | Definition | File JSON có version (`definition.v<n>.json`) khai báo node, edge và tham số của workflow |
 | Review point | Node dừng run để người dùng duyệt kết quả của bước trước và chọn một option, ví dụ duyệt hoặc từ chối kèm feedback. Code và tài liệu tiếng Anh vẫn gọi review point là checkpoint (`checkpoint_analysis`, `CHECKPOINT_ROUTES`, `checkpoint_outcomes`, [runtime](../runtime.md)); bộ tài liệu này giữ nguyên các tên đó khi trích code |
-| Bước hỏi | Node `ask_*` dừng run để hỏi người dùng trước khi agent viết kết quả |
+| Bước hỏi | Agent gọi tool `ask_user` trong loop; run dừng ở node của agent để hỏi người dùng, rồi agent làm tiếp với câu trả lời |
 | Safe point | Điểm giữa hai node, khi kết quả và checkpoint của node trước đã được lưu. Message, comment và lệnh hủy có hiệu lực tại safe point |
 | Chỉ thị (directive) | Yêu cầu gửi tới một bước, ví dụ feedback của review point, comment hoặc message của người dùng. Bước đọc chỉ thị qua task brief ([context design](04-context-design.md) mục 3) |
 

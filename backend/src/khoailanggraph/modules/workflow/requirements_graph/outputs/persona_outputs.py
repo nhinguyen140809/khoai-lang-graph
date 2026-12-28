@@ -11,6 +11,7 @@ from pydantic import Field, create_model, model_validator
 from khoailanggraph.modules.workflow.requirements_graph.outputs.face_output import FaceOutput  # noqa: TC001 - pydantic resolves the field annotations at run time
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     AgentNotes,
+    ItemDraft,
     NarratedOutput,
     OutputModel,
     Rationale,
@@ -196,30 +197,138 @@ def generator_output_for(
     persona_base = RevisedPersona if current_keys else NewPersonaV2
     if not observation_keys and not aspect_keys and not current_keys:
         return GeneratorOutputV2
-    persona_fields: ModelFields = {}
-    output_fields: ModelFields = {}
+    output_fields = _group_fields(observation_keys)
+    validators: ModelFields = {}
+    if aspect_keys:
+
+        def _one_score_for_each_aspect(
+            self: GeneratorOutputV2 | PersonaRevisionOutput,
+        ) -> GeneratorOutputV2 | PersonaRevisionOutput:
+            for persona in self.personas:
+                _check_scores(persona, aspect_keys)
+            return self
+
+        validators["_one_score_for_each_aspect"] = model_validator(mode="after")(
+            _one_score_for_each_aspect
+        )
+    if current_keys:
+        current = _some_of(current_keys)
+        output_fields["removes"] = (current, _described(PersonaRevisionOutput, "removes"))
+
+        def _someone_is_left(self: PersonaRevisionOutput) -> PersonaRevisionOutput:
+            if not self.personas and set(self.removes) == set(current_keys):
+                raise ValueError(SOMEONE_IS_LEFT)
+            return self
+
+        validators["_someone_is_left"] = model_validator(mode="after")(_someone_is_left)
+    persona = create_model(
+        persona_base.__name__,
+        __base__=persona_base,
+        **_persona_fields(observation_keys, aspect_keys, current_keys),
+    )
+    output_fields["personas"] = (list[persona], _described(base, "personas"))
+    return create_model(
+        base.__name__,
+        __base__=base,
+        __validators__=validators,
+        **output_fields,
+    )
+
+
+class PersonaDraft(RevisedPersona, ItemDraft):
+    """A persona as a loop writes it, one call each: a new one, or one that takes the place of
+    current personas."""
+
+
+class PersonaSubmission(PersonaSetOutput):
+    """What the persona generator hands in after it wrote its personas with its tools: what is said
+    about the set as a whole."""
+
+    agent_notes: AgentNotes
+
+
+# Why a set of personas may not be left empty, as the model is told when it would be.
+SOMEONE_IS_LEFT = "keep at least one persona: the interviews need somebody to talk to"
+
+
+def persona_draft_for(
+    observation_keys: Sequence[str],
+    aspect_keys: Sequence[str] = (),
+    current_keys: Sequence[str] = (),
+) -> type[PersonaDraft]:
+    """The draft of one persona whose keys can only be the ones given, as `generator_output_for`
+    gives them for the whole set, with exactly one score for each aspect."""
+    validators: ModelFields = {}
+    if aspect_keys:
+
+        def _one_score_for_each_aspect(self: PersonaDraft) -> PersonaDraft:
+            _check_scores(self, aspect_keys)
+            return self
+
+        validators["_one_score_for_each_aspect"] = model_validator(mode="after")(
+            _one_score_for_each_aspect
+        )
+    return create_model(
+        PersonaDraft.__name__,
+        __base__=PersonaDraft,
+        __validators__=validators,
+        **_persona_fields(observation_keys, aspect_keys, current_keys),
+    )
+
+
+def persona_submission_for(
+    observation_keys: Sequence[str], stakeholder_types: Sequence[str]
+) -> type[PersonaSubmission]:
+    """What the persona generator hands in, whose groups cite only the given observations and
+    whose uncovered types are types of the plan."""
+    fields = _group_fields(observation_keys)
+    if stakeholder_types:
+        fields["uncovered_stakeholder_types"] = (
+            _some_of(stakeholder_types),
+            _described(PersonaSetOutput, "uncovered_stakeholder_types"),
+        )
+    return create_model(PersonaSubmission.__name__, __base__=PersonaSubmission, **fields)
+
+
+def _check_scores(persona: NewPersonaV2, aspect_keys: Sequence[str]) -> None:
+    """Raise `ValueError` unless the persona has one score for each aspect."""
+    given = [entry.aspect for entry in persona.scores]
+    if sorted(given) != sorted(aspect_keys):
+        msg = f"score {persona.name} once on each aspect: {', '.join(aspect_keys)}"
+        raise ValueError(msg)
+
+
+def _group_fields(observation_keys: Sequence[str]) -> ModelFields:
+    """The stakeholder groups of a set of personas, whose observations are the ones given."""
+    if not observation_keys:
+        return {}
+    group = create_model(
+        "StakeholderGroup",
+        __base__=StakeholderGroup,
+        observations=(_some_of(observation_keys), Field(min_length=1)),
+    )
+    return {"stakeholder_groups": (list[group], ...)}
+
+
+def _persona_fields(
+    observation_keys: Sequence[str], aspect_keys: Sequence[str], current_keys: Sequence[str]
+) -> ModelFields:
+    """The fields of one persona that cite observations, aspects and current personas, each
+    taking only the keys given."""
+    fields: ModelFields = {}
     if observation_keys:
-        keys = _some_of(observation_keys)
         evidence = create_model(
             "PersonaEvidence",
             __base__=PersonaEvidence,
             observation=(_one_of(observation_keys), ...),
         )
-        group = create_model(
-            "StakeholderGroup",
-            __base__=StakeholderGroup,
-            observations=(keys, Field(min_length=1)),
-        )
-        persona_fields["grounded_in"] = (keys, Field(min_length=1))
-        persona_fields["evidence"] = (list[evidence], Field(min_length=1))
-        output_fields["stakeholder_groups"] = (list[group], ...)
-    validators: ModelFields = {}
+        fields["grounded_in"] = (_some_of(observation_keys), Field(min_length=1))
+        fields["evidence"] = (list[evidence], Field(min_length=1))
     if aspect_keys:
-        aspect = _one_of(aspect_keys)
         score = create_model(
-            "PersonaScoreOutput", __base__=PersonaScoreOutput, aspect=(aspect, ...)
+            "PersonaScoreOutput", __base__=PersonaScoreOutput, aspect=(_one_of(aspect_keys), ...)
         )
-        persona_fields["scores"] = (
+        fields["scores"] = (
             list[score],
             Field(
                 min_length=len(aspect_keys),
@@ -229,37 +338,6 @@ def generator_output_for(
                 ),
             ),
         )
-
-        def _one_score_for_each_aspect(
-            self: GeneratorOutputV2 | PersonaRevisionOutput,
-        ) -> GeneratorOutputV2 | PersonaRevisionOutput:
-            for persona in self.personas:
-                given = [entry.aspect for entry in persona.scores]
-                if sorted(given) != sorted(aspect_keys):
-                    msg = f"score {persona.name} once on each aspect: {', '.join(aspect_keys)}"
-                    raise ValueError(msg)
-            return self
-
-        validators["_one_score_for_each_aspect"] = model_validator(mode="after")(
-            _one_score_for_each_aspect
-        )
     if current_keys:
-        current = _some_of(current_keys)
-        persona_fields["supersedes"] = (current, _described(RevisedPersona, "supersedes"))
-        output_fields["removes"] = (current, _described(PersonaRevisionOutput, "removes"))
-
-        def _someone_is_left(self: PersonaRevisionOutput) -> PersonaRevisionOutput:
-            if not self.personas and set(self.removes) == set(current_keys):
-                msg = "keep at least one persona: the interviews need somebody to talk to"
-                raise ValueError(msg)
-            return self
-
-        validators["_someone_is_left"] = model_validator(mode="after")(_someone_is_left)
-    persona = create_model(persona_base.__name__, __base__=persona_base, **persona_fields)
-    output_fields["personas"] = (list[persona], _described(base, "personas"))
-    return create_model(
-        base.__name__,
-        __base__=base,
-        __validators__=validators,
-        **output_fields,
-    )
+        fields["supersedes"] = (_some_of(current_keys), _described(RevisedPersona, "supersedes"))
+    return fields

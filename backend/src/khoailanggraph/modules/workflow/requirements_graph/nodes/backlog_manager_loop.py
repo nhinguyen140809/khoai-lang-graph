@@ -20,13 +20,13 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
     BacklogSubmission,
     NewBacklogItem,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import DraftKind
 from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
     LoopDocument,
     RoleLoop,
     document_id,
     hand_in_with_tools,
 )
-from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DraftKind
 from khoailanggraph.shared.files.prompt_files import load_text
 
 if TYPE_CHECKING:

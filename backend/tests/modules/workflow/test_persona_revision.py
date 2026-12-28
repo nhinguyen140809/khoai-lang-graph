@@ -122,8 +122,8 @@ async def test_the_persona_generator_reads_the_current_personas_and_the_request(
 
     (prompt,) = model.prompts
     given = prompt.split("<current_personas>")[1].split("</current_personas>")[0]
-    assert all(f'"key": "{key}"' in given for key in CURRENT)
-    assert REQUEST in prompt.split("<decisions>")[1]
+    assert all(f"{key} persona: " in given for key in CURRENT)
+    assert REQUEST in prompt.split("<directive>")[1]
 
 
 async def test_leaving_a_persona_out_goes_on_to_the_analysis_without_another_interview(
@@ -152,8 +152,8 @@ async def test_a_persona_that_was_replaced_is_not_interviewed_in_a_later_run(
     await send_task(client, thread_id, [], content="Nothing else about them.")
 
     given = model.prompts[-1].split("<current_personas>")[1].split("</current_personas>")[0]
-    assert '"key": "PER-001"' not in given
-    assert '"key": "PER-004"' in given
+    assert "PER-001 persona" not in given
+    assert "PER-004 persona" in given
 
 
 async def test_another_answer_at_the_review_of_the_personas_changes_only_what_it_says(

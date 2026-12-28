@@ -172,7 +172,8 @@ def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None
 
 def test_the_check_and_the_output_models_use_the_limits_of_the_definition() -> None:
     rules = wf.latest_definition().graph.question_rules()
-    asked = review_outputs.PersonaQuestionsOutput.model_fields["questions"].description
+    asked = review_outputs.ReviewOutput.model_fields["questions"].description
+    choices = review_outputs.ReviewQuestionOutput.model_fields["choices"].description
 
     assert (
         rules["max_questions"],
@@ -180,7 +181,7 @@ def test_the_check_and_the_output_models_use_the_limits_of_the_definition() -> N
         rules["max_choices"],
     ) == (review.MAX_QUESTIONS, review.MIN_CHOICES, review.MAX_CHOICES)
     assert f"At most {rules['max_questions']} questions" in str(asked)
-    assert f"{rules['min_choices']} to {rules['max_choices']} choices" in str(asked)
+    assert f"{rules['min_choices']} to {rules['max_choices']} choices" in str(choices)
 
 
 @pytest.mark.parametrize(

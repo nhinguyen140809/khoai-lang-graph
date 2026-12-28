@@ -239,20 +239,6 @@ def answered_outcome(
     }
 
 
-def unasked_outcome(node: NodeId) -> CheckpointOutcome:
-    """The outcome of a checkpoint that had nothing to ask: its default option, or none for a
-    checkpoint that only asks, taken at once."""
-    options = workflow_definition.latest_definition().graph.nodes()[node].get("options", [])
-    default = next((option for option in options if option["is_default"]), None)
-    return {
-        "node": node,
-        "option": "" if default is None else default["key"],
-        "feedback": "",
-        "automatic": True,
-        "silent": True,
-    }
-
-
 def answer_words(question: CheckpointQuestion, answer: QuestionAnswer | None) -> str:
     """The answer to a question in words: the labels of the chosen choices, then the text."""
     if answer is None:

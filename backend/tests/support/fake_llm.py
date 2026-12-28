@@ -34,11 +34,16 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs
 from khoailanggraph.modules.workflow.requirements_graph.outputs.intent_router_output import (
     IntentDirectiveOutput,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs import (
+    GeneratorOutputV2,
+    PersonaRevisionOutput,
+)
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     BacklogOutput,
     EngineerOutput,
     PlannerOutput,
 )
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -71,7 +76,18 @@ _LOOP_ANSWERS: dict[str, type[BaseModel]] = {
     "BacklogSubmission": BacklogOutput,
     "PlannerOutput": PlannerOutput,
     "IntentDirectiveOutput": IntentDirectiveOutput,
+    "PersonaSubmission": GeneratorOutputV2,
 }
+
+# The whole answer of a loop that changes the items that the project has, by the schema of what
+# the loop hands in, with the section of the prompt that lists those items: the dataset answers it
+# when the section is not empty.
+_LOOP_REVISIONS: dict[str, tuple[type[BaseModel], str]] = {
+    "PersonaSubmission": (PersonaRevisionOutput, "current_personas"),
+}
+
+# The tool with which a loop drops items that nothing replaces.
+_DROP_TOOL = "change_supersede"
 
 # The schema under which a demo dataset gives the questions that the agent of a loop asks first,
 # by the schema of what the loop hands in; a dataset without it asks nothing.
@@ -79,6 +95,7 @@ _LOOP_QUESTIONS: dict[str, str] = {
     "SpecificationSubmission": "EngineerQuestions",
     "PlannerOutput": "PlannerQuestions",
     "IntentDirectiveOutput": "RouterQuestions",
+    "PersonaSubmission": "PersonaQuestions",
 }
 
 
@@ -250,6 +267,8 @@ class FakeChatModel(BaseChatModel):
 
 # A line of a refused call that names a field: its number and its path, such as `items[0].topic`.
 _ISSUE_LINE = re.compile(r"^(\d+)\. `([^`]+)`", re.MULTILINE)
+# The start of a path inside the items of a call that writes several, with the position.
+_ITEM_PATH = re.compile(r"^items\[(\d+)\]")
 # One step of such a path: a name, or the position in a list.
 _PATH_STEP = re.compile(r"(\w+)|\[(\d+)\]")
 
@@ -264,7 +283,8 @@ def _usage(messages: Sequence[BaseMessage], turn: list[ToolCall]) -> UsageMetada
 
 def _corrected_calls(demo: Any, messages: Sequence[BaseMessage]) -> list[ToolCall]:
     """The calls of the last turn that were refused, sent again with the values the dataset
-    chooses for the fields they name; a call with a field it chooses nothing for is left out."""
+    chooses for the fields they name; a call with a field it chooses nothing for, or none for a
+    field that may not be null, is left out."""
     if not hasattr(demo, "Choices"):
         return []
     last_turn = next(
@@ -284,12 +304,48 @@ def _corrected_calls(demo: Any, messages: Sequence[BaseMessage]) -> list[ToolCal
             continue
         chosen = invoke_demo(demo, "Choices", "", refusal) or {"choices": []}
         values = {str(choice["number"]): choice["value"] for choice in chosen["choices"]}
-        if set(fields) <= set(values):
-            args = json.loads(json.dumps(call["args"]))
-            for number, path in fields.items():
-                _set_at(args, path, values[number])
-            corrected.append({**call, "args": args, "id": f"{call['id']}_again"})
+        args = _args_again(call["args"], fields, values, may_be_null="null" in refusal)
+        if args is None:
+            continue
+        corrected.append({**call, "args": args, "id": f"{call['id']}_again"})
     return corrected
+
+
+def _args_again(
+    sent: dict[str, Any],
+    fields: dict[str, str],
+    values: dict[str, object],
+    *,
+    may_be_null: bool,
+) -> dict[str, Any] | None:
+    """The arguments of a refused call with the values chosen for the fields that its refusal
+    names. A field that may not be null and fits no value leaves out the item that holds it;
+    None when nothing is left to send."""
+    if not set(fields) <= set(values):
+        return None
+    args: dict[str, Any] = json.loads(json.dumps(sent))
+    left_out = {
+        _item_of(path)
+        for number, path in fields.items()
+        if values[number] is None and not may_be_null
+    }
+    for number, path in fields.items():
+        if _item_of(path) not in left_out:
+            _set_at(args, path, values[number])
+    if None in left_out:
+        return None
+    if left_out:
+        args["items"] = [
+            item for position, item in enumerate(args["items"]) if position not in left_out
+        ]
+    return args if args.get("items", True) else None
+
+
+def _item_of(path: str) -> int | None:
+    """The position of the item of a call that writes several, which a path such as
+    `items[0].topic` names; None for a path outside the items."""
+    match = _ITEM_PATH.match(path)
+    return int(match.group(1)) if match else None
 
 
 def _set_at(args: dict[str, Any], path: str, value: object) -> None:
@@ -311,7 +367,9 @@ def _asked_first(
     if ask is None or not hasattr(demo, hook):
         return []
     questions = invoke_demo(demo, hook, system, task)
-    return [] if not questions else [_tool_call(ask, questions, "ask_0")]
+    if not questions or not questions.get("questions"):
+        return []
+    return [_tool_call(ask, questions, "ask_0")]
 
 
 def _decisions_read_first(demo: Any, tools: Sequence[type[BaseModel]]) -> list[ToolCall]:
@@ -342,7 +400,7 @@ def _turns_of_loop(
     """The demo answer of the loop as its turns: the items of one kind per turn, in the order of
     the add tools, then the call that hands in the fields of the submission."""
     submit = _submit_tool(tools)
-    whole = _LOOP_ANSWERS[_base_name(submit)]
+    whole = _whole_answer(_base_name(submit), task)
     answer = invoke_demo(demo, whole.__name__, system, task)
     if answer is None:
         return []
@@ -356,14 +414,28 @@ def _turns_of_loop(
     }
     turns: list[list[ToolCall]] = []
     for tool in tools:
-        section = sections.get(_draft_of(tool))
+        section = _section_of(_draft_of(tool), sections)
         drafts = getattr(output, section) if section is not None else []
         if drafts:
             items = [draft.model_dump(mode="json") for draft in drafts]
             turns.append([_tool_call(tool, {"items": items}, f"{len(turns)}_0")])
+    drop = next((tool for tool in tools if tool.__name__ == _DROP_TOOL), None)
+    removes = getattr(output, "removes", [])
+    if drop is not None and removes:
+        turns.append([_tool_call(drop, {"keys": removes}, f"{len(turns)}_0")])
     handed_in = output.model_dump(mode="json", include=set(submit.model_fields))
     turns.append([_tool_call(submit, handed_in, f"{len(turns)}_0")])
     return turns
+
+
+def _section_of(draft: type[BaseModel] | None, sections: dict[type[BaseModel], str]) -> str | None:
+    """The field of the whole answer whose items a draft writes: the one of its own type, else one
+    of a type that the draft extends, as a persona draft extends the persona of the answer."""
+    if draft is None:
+        return None
+    if draft in sections:
+        return sections[draft]
+    return next((name for base, name in sections.items() if issubclass(draft, base)), None)
 
 
 def _draft_of(tool: type[BaseModel]) -> type[BaseModel] | None:
@@ -373,6 +445,15 @@ def _draft_of(tool: type[BaseModel]) -> type[BaseModel] | None:
         return None
     (draft,) = typing.get_args(field.annotation) or (None,)
     return draft if isinstance(draft, type) and issubclass(draft, BaseModel) else None
+
+
+def _whole_answer(submission: str, task: str) -> type[BaseModel]:
+    """The schema of the whole demo answer of a loop: its revision when the prompt lists items of
+    the project that the loop changes."""
+    revision = _LOOP_REVISIONS.get(submission)
+    if revision is not None and f"<{revision[1]}>\n{EMPTY_INPUT}\n" not in task:
+        return revision[0]
+    return _LOOP_ANSWERS[submission]
 
 
 def _submit_tool(tools: Sequence[type[BaseModel]]) -> type[BaseModel]:
@@ -417,7 +498,6 @@ def invoke_demo(
 # persona (`PersonaAnswerOutput`) have no report: they are the transcript, and the interviewer
 # reports once, when it stops.
 _REPORTS = {
-    "PersonaQuestionsOutput": "I have one question about whom to interview before I write them.",
     "PlannerOutput": "I read your idea and planned the interviews around who will use it.",
     "CorpusBuilderOutput": "I gathered the documents the interviewees will be based on.",
     "MinerOutput": "I read a document and noted what its stakeholders care about.",

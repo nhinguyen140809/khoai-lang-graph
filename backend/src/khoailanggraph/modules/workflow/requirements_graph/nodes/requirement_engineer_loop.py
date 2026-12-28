@@ -42,16 +42,16 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
     NewSpecRequirement,
     SpecificationSubmission,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import (
+    DraftKind,
+    DraftRevision,
+    drafts_with_fields,
+)
 from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
     LoopDocument,
     RoleLoop,
     document_id,
     hand_in_with_tools,
-)
-from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import (
-    DraftKind,
-    DraftRevision,
-    drafts_with_fields,
 )
 from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.files.prompt_files import load_text

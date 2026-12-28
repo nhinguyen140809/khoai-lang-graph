@@ -18,6 +18,9 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs import (
 from khoailanggraph.modules.workflow.requirements_graph.outputs import (
     version_1_outputs as outputs,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs import (
+    persona_draft_for,
+)
 
 PROMPTS = Path(outputs.__file__).parent.parent / "prompts"
 FENCE = re.compile(r"```json\n(.*?)```", re.DOTALL)
@@ -36,6 +39,7 @@ def _examples(name: str) -> list[Any]:
         ("persona_generator.v3.md", review_outputs.PersonasReview),
         ("persona_generator.v5.md", review_outputs.PersonasReview),
         ("persona_generator.v6.md", review_outputs.PersonasReview),
+        ("persona_generator.v7.md", review_outputs.PersonasReview),
         ("analyst.v5.md", review_outputs.AnalysisReview),
         ("requirement_engineer.v2.md", review_outputs.SpecificationReview),
         ("requirement_engineer.v3.md", review_outputs.SpecificationReview),
@@ -61,6 +65,13 @@ def test_an_agent_that_asks_before_it_writes_shows_valid_questions_and_none_in_i
     for question in asked:
         review_outputs.ReviewQuestionOutput.model_validate(question)
     assert all("questions" not in example.get("review", {}) for example in examples)
+
+
+def test_the_personas_that_the_loop_example_writes_are_accepted_by_their_tool() -> None:
+    (call, *_) = _examples("persona_generator.v7.md")
+    for persona in call["items"]:
+        aspects = [score["aspect"] for score in persona["scores"]]
+        persona_draft_for(persona["grounded_in"], aspects, []).model_validate(persona)
 
 
 def test_the_interviewer_examples_are_valid_turns() -> None:

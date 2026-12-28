@@ -166,8 +166,6 @@ class NodeDefinition(TypedDict):
     options: NotRequired[list[CheckpointOption]]
     questions: NotRequired[list[CheckpointQuestion]]
     agent_questions: NotRequired[bool]
-    purpose: NotRequired[str]
-    asks_before: NotRequired[NodeId]
 
 
 class EdgeLimit(TypedDict):

@@ -1824,7 +1824,7 @@ class DemoData:
     CorpusBuilderOutput = staticmethod(corpus_answer)
     MinerOutput = staticmethod(_mined)
     # The generator asks whom to focus on before it writes; the analysis settles the specification.
-    PersonaQuestionsOutput = staticmethod(_persona_questions)
+    PersonaQuestions = staticmethod(_persona_questions)
     GeneratorOutputV2 = staticmethod(personas_answer)
     PersonaRevisionOutput = staticmethod(_unchanged_personas)
     InterviewerTurnOutput = staticmethod(interviewer_turn_answer)

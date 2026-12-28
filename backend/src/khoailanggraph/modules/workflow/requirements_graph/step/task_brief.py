@@ -107,24 +107,11 @@ class TaskBrief:
         a rework, or in a later run, reads what the user already said, so that it does not ask
         it again.
 
-        Without a ledger, the answers are those of the run: what the user answered at the latest
-        review of `checkpoint`, and to the questions that were asked before it (the node with
-        `asks_before` of `checkpoint`), in every round of the run, each line once."""
+        Without a ledger, the answers are what the user answered at the latest review of
+        `checkpoint`."""
         if self.ledger is not None:
             return instruction_of(self.user_words(checkpoint), ledger_text(self.ledger))
-        asks = {
-            node_id
-            for node_id, spec in latest_definition().graph.nodes().items()
-            if spec.get("asks_before") == checkpoint
-        }
-        lines: list[str] = []
-        for outcome in self.outcomes:
-            if outcome["node"] not in asks or outcome.get("automatic"):
-                continue
-            for line in outcome["feedback"].splitlines():
-                if line and line not in lines:
-                    lines.append(line)
-        return instruction_of(self.feedback(checkpoint), "\n".join(lines))
+        return self.feedback(checkpoint)
 
     def user_words(self, checkpoint: NodeId) -> str:
         """What the user wrote at the latest review of `checkpoint`, without the answers to its

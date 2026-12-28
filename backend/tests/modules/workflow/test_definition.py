@@ -43,22 +43,14 @@ def test_the_schema_and_the_rules_know_the_same_numbers_of_artifacts(
     assert per_project["enum"] == list(PerProject)
 
 
-def test_the_schema_and_the_workflow_know_the_same_purposes_of_a_checkpoint(
-    definition_schema: dict[str, Any],
-) -> None:
-    purpose = definition_schema["$defs"]["checkpointNode"]["properties"]["purpose"]
-    assert purpose["enum"] == list(CheckpointPurpose)
-
-
-def test_a_checkpoint_that_states_no_purpose_is_a_review() -> None:
+def test_the_user_reviews_at_a_checkpoint() -> None:
     review: NodeDefinition = {
         "id": NodeId("checkpoint_spec"),
         "kind": "checkpoint",
         "label": "Spec",
     }
-    ask: NodeDefinition = {**review, "purpose": "ask"}
     assert checkpoint_purpose(review) is CheckpointPurpose.REVIEW
-    assert checkpoint_purpose(ask) is CheckpointPurpose.ASK
+    assert checkpoint_purpose(None) is CheckpointPurpose.REVIEW
 
 
 def test_the_run_stops_at_an_agent_node_only_for_the_questions_of_its_agent() -> None:
@@ -134,15 +126,6 @@ def test_checkpoint_options_route_and_default_exactly_once() -> None:
             per_node_targets.setdefault(str(edge["source"]), set()).add(str(edge["option"]))
 
     for node_id, node in wf.latest_definition().graph.checkpoint_nodes().items():
-        if node.get("purpose") == "ask":
-            # A checkpoint that only asks has no option: the run goes on to the next node.
-            assert node["options"] == [], node_id
-            leaving = [
-                edge for edge in wf.latest_definition().graph.edges() if edge["source"] == node_id
-            ]
-            assert len(leaving) == 1, node_id
-            assert leaving[0]["option"] is None, node_id
-            continue
         options = {str(option["key"]) for option in node.get("options", [])}
         is_defaults = [option for option in node.get("options", []) if option.get("is_default")]
         assert len(is_defaults) == 1, f"{node_id} needs exactly one default option"
@@ -272,6 +255,7 @@ def test_the_roles_that_work_with_tools_are_those_that_the_definition_names() ->
 
     assert modes.pop(agent_roles.PLANNER) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.INTENT_ROUTER) is ExecutionMode.TOOL_LOOP
+    assert modes.pop(agent_roles.PERSONA_GENERATOR) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.ANALYST) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.REQUIREMENT_ENGINEER) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.BACKLOG_MANAGER) is ExecutionMode.TOOL_LOOP

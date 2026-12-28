@@ -13,12 +13,12 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.analyst_loop import analysis_drafts
 from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import drafts_by_tool
 from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import (
     DocumentWrites,
     change_add,
     change_review,
     change_supersede,
-    drafts_by_tool,
     step_submit,
 )
 from khoailanggraph.shared.agents.tools import ToolError, ToolErrorCode

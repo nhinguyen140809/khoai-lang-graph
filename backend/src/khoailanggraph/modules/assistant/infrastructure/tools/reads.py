@@ -17,9 +17,7 @@ from khoailanggraph.modules.artifacts import ASSUMPTION_STATUS_FIELD, Assumption
 from khoailanggraph.modules.artifacts.adapters import item_directory, project_artifact_reads
 from khoailanggraph.modules.trace_links.adapters import build_traceability, coverage_view
 from khoailanggraph.modules.workflow import (
-    CheckpointPurpose,
     NodeId,
-    checkpoint_purpose,
     kinds,
     latest_definition,
     latest_link_types,
@@ -166,8 +164,6 @@ async def step_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 -
         return f"There is no step called {name}. The steps are: " + ", ".join(sorted(nodes)) + "."
     ctx.reads.subject = str(node.get("label") or name)
     parts = [f"{name}: {node.get('label') or name}"]
-    if node.get("purpose"):
-        parts.append(str(node["purpose"]))
     if node.get("stage"):
         parts.append(f"stage: {node['stage']}")
     if node.get("agent_role"):
@@ -182,8 +178,7 @@ async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG00
     reviews = [
         str(node["title"])
         for name, node in latest_definition().graph.checkpoint_nodes().items()
-        if checkpoint_purpose(node) is CheckpointPurpose.REVIEW
-        and name in config.review_checkpoints
+        if name in config.review_checkpoints
     ]
     lines = [
         f"- max steps in one run: {config.max_steps}",
