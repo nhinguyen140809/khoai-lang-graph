@@ -10,7 +10,13 @@ from unittest.mock import patch
 import pytest
 
 from khoailanggraph.shared.database.db import SQLITE, make_sync_session_factory
-from khoailanggraph.shared.jobs import JobKind, LeaseLostError, SqlJobQueue, enqueue
+from khoailanggraph.shared.jobs import (
+    JobKind,
+    LeaseLostError,
+    SqlJobQueue,
+    enqueue,
+    enqueue_claimed,
+)
 from khoailanggraph.shared.jobs.models import JobStatus
 from khoailanggraph.shared.time.system_clock import utcnow
 from support.jobs import KIND, add_job, jobs_engine, rows
@@ -186,3 +192,31 @@ def test_a_job_is_due_at_once_whatever_the_clock_of_its_writer_says(
         add_job(engine)
 
     assert queue.claim([KIND], "a worker", timedelta(minutes=1)) is not None
+
+
+def _owned(engine: Engine, lease: timedelta) -> Claim:
+    with make_sync_session_factory(engine).begin() as session:
+        return enqueue_claimed(session, KIND, {"subject": "owned"}, "owner", lease)
+
+
+def test_a_job_that_its_writer_owns_is_claimed_by_no_other_worker_while_its_lease_lasts(
+    engine: Engine, queue: SqlJobQueue
+) -> None:
+    owned = _owned(engine, LEASE)
+
+    assert queue.claim([KIND], "two", LEASE) is None
+    assert queue.renew(owned, LEASE)
+    assert queue.complete(owned)
+    assert rows(engine) == []
+
+
+def test_a_job_whose_owner_went_silent_is_claimed_by_another_worker_as_a_failed_attempt(
+    engine: Engine, queue: SqlJobQueue
+) -> None:
+    owned = _owned(engine, NO_LEASE)
+
+    taken = _claim(queue, owner="two")
+
+    assert (taken.job_id, taken.payload) == (owned.job_id, {"subject": "owned"})
+    assert (taken.attempt, taken.failures) == (2, 1)
+    assert not queue.complete(owned), "the silent owner changes nothing any more"

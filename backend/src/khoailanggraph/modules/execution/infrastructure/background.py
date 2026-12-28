@@ -19,11 +19,11 @@ from khoailanggraph.modules.execution.infrastructure.replies.thread_summaries im
     enqueue_thread_summary,
     summarize_thread_in,
 )
-from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import enqueue_run, run_job
+from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import enqueue_run
 from khoailanggraph.modules.runs.adapters import RunDispatcher, RunExecutionMode
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Coroutine
     from uuid import UUID
 
     from sqlalchemy import Engine
@@ -34,11 +34,13 @@ if TYPE_CHECKING:
         ThreadSummaryJob,
     )
     from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
+    from khoailanggraph.modules.execution.infrastructure.in_process_jobs import InProcessJobs
     from khoailanggraph.modules.execution.infrastructure.run_context.job_dependencies import (
         ReplyJobDependencies,
         RunJobDependencies,
     )
     from khoailanggraph.modules.model_access import ModelClients
+    from khoailanggraph.shared.jobs import Claim
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
 
 logger = structlog.get_logger(__name__)
@@ -53,6 +55,8 @@ class BackgroundRunDispatcher(RunDispatcher):
     engine: Engine
     open_session: Callable[[], AsyncSession]
     executor: RunExecutor
+    # The runs and the replies that this process does itself, in every mode but `worker`.
+    in_process: InProcessJobs
     # The replies that are being written: the event loop keeps no task alive by itself.
     reply_tasks: set[asyncio.Task[None]]
 
@@ -65,12 +69,9 @@ class BackgroundRunDispatcher(RunDispatcher):
             enqueue_run(session, run_id, resume_interrupt)
             await session.commit()
             return
+        claim = self.in_process.own_run(session, run_id, resume_interrupt)
         await session.commit()
-        await self.executor.submit(
-            lambda: run_job(
-                self.engine, run_id, self.run_job_dependencies, resume_interrupt=resume_interrupt
-            )
-        )
+        await self.executor.submit(lambda: self.in_process.walk(claim))
 
     async def commit_and_summarize(self, session: AsyncSession, job: ThreadSummaryJob) -> None:
         """Commit what the reply wrote and bring the summary of its thread up to date, which reads
@@ -90,6 +91,7 @@ class BackgroundRunDispatcher(RunDispatcher):
             enqueue_reply(session, job)
             await session.commit()
             return
+        claim = self.in_process.own_reply(session, job)
         await session.commit()
         process = ReplyProcess(
             self.reply_job_dependencies.runs,
@@ -101,13 +103,23 @@ class BackgroundRunDispatcher(RunDispatcher):
             self.commit_and_reply,
             self.commit_and_summarize,
         )
-        reply = message_replies(process).reply_to_message(job)
+        reply = _reply_while_owned(
+            self.in_process, claim, message_replies(process).reply_to_message(job)
+        )
         if self.executor.inline:
             await reply
             return
         task = asyncio.create_task(reply)
         self.reply_tasks.add(task)
         task.add_done_callback(self.reply_tasks.discard)
+
+
+async def _reply_while_owned(
+    in_process: InProcessJobs, claim: Claim, reply: Coroutine[object, object, None]
+) -> None:
+    """Write the reply while this process renews the lease of its job."""
+    with in_process.replying(claim):
+        await reply
 
 
 def _summarize_or_log(engine: Engine, job: ThreadSummaryJob, clients: ModelClients) -> None:

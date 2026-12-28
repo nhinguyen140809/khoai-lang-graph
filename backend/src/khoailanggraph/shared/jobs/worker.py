@@ -7,21 +7,26 @@ import socket
 import threading
 import time
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 import structlog
 
 from khoailanggraph.shared.ids.random_ids import new_id
-from khoailanggraph.shared.jobs.queue import LeaseLostError
+from khoailanggraph.shared.jobs.queue import LeaseLostError, enqueue_claimed
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Iterator, Mapping
     from datetime import timedelta
     from uuid import UUID
 
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
+
     from khoailanggraph.shared.jobs.models import JobKind
     from khoailanggraph.shared.jobs.queue import Claim, JobQueue
+    from khoailanggraph.shared.settings.worker import WorkerSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -60,6 +65,18 @@ class WorkerLimits:
     # How long a planned stop waits for the jobs that are being done.
     shutdown_timeout: timedelta
 
+    @classmethod
+    def of(cls, settings: WorkerSettings, concurrency: Mapping[JobKind, int]) -> WorkerLimits:
+        """The limits of the settings, with the jobs of each kind that may run at once."""
+        return cls(
+            concurrency=concurrency,
+            lease=settings.worker_lease,
+            poll_interval=settings.worker_poll_interval,
+            max_failures=settings.worker_max_failures,
+            retry_delay=settings.worker_retry_delay,
+            shutdown_timeout=settings.worker_shutdown_timeout,
+        )
+
 
 class Worker:
     """Claims the jobs of the kinds it has a handler for, until it is told to stop."""
@@ -81,17 +98,54 @@ class Worker:
         self._lock = threading.Lock()
         # By job and attempt: a lost job may come back to this worker while its first thread runs.
         self._active: dict[tuple[UUID, int], tuple[Claim, threading.Thread]] = {}
+        self._renewal: threading.Thread | None = None
 
     def stop(self) -> None:
         """Claim no more jobs and let `run` return; safe to call from a signal handler."""
         self._stopping.set()
         self._wake.set()
 
+    def enqueue_owned(
+        self, session: Session | AsyncSession, kind: JobKind, payload: Mapping[str, object]
+    ) -> Claim:
+        """Write a job in the transaction of the session that this worker owns from the start, to
+        do it with `do_owned` once the session has committed."""
+        return enqueue_claimed(session, kind, payload, self.name, self._limits.lease)
+
+    def do_owned(self, claim: Claim) -> None:
+        """Do a job that this worker owns, on the thread that calls, and renew its lease meanwhile.
+        A process that only does its own jobs calls this without `run`, and `close` at its end."""
+        with self._lock:
+            self._active[claim.job_id, claim.attempt] = (claim, threading.current_thread())
+        self._keep_renewing()
+        self._run_job(claim)
+
+    @contextmanager
+    def holding(self, claim: Claim) -> Iterator[None]:
+        """Renew the lease of a job that this worker owns while the caller does it elsewhere, such
+        as in a task of an event loop, and record it done at the end."""
+        with self._lock:
+            self._active[claim.job_id, claim.attempt] = (claim, threading.current_thread())
+        self._keep_renewing()
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._active.pop((claim.job_id, claim.attempt), None)
+            if not self._queue.complete(claim):
+                logger.warning("job done after another worker took it over")
+
+    def close(self) -> None:
+        """Stop renewing the leases, for a process that did its own jobs without `run`."""
+        self._ended.set()
+        renewal = self._renewal
+        if renewal is not None:
+            renewal.join()
+
     def run(self) -> None:
         """Work until `stop`; then wait for the jobs being done and give the others back."""
         logger.info("worker started", worker=self.name, kinds=sorted(self._handlers))
-        renewal = threading.Thread(target=self._renew_leases, daemon=True, name="job-leases")
-        renewal.start()
+        self._keep_renewing()
         try:
             while not self._stopping.is_set():
                 self._wake.clear()
@@ -101,8 +155,7 @@ class Worker:
                     self._wake.wait(self._limits.poll_interval.total_seconds())
         finally:
             self._finish_active()
-            self._ended.set()
-            renewal.join()
+            self.close()
             logger.info("worker stopped", worker=self.name)
 
     def _start_next(self) -> bool:
@@ -179,6 +232,16 @@ class Worker:
         except Exception:
             logger.exception("the handler did not record that its job was given up")
         self._queue.give_up(claim, error)
+
+    def _keep_renewing(self) -> None:
+        """Start the thread that renews the leases of the jobs being done, once."""
+        with self._lock:
+            if self._renewal is not None:
+                return
+            self._renewal = threading.Thread(
+                target=self._renew_leases, daemon=True, name="job-leases"
+            )
+        self._renewal.start()
 
     def _renew_leases(self) -> None:
         pause = self._limits.lease.total_seconds() / RENEWALS_PER_LEASE

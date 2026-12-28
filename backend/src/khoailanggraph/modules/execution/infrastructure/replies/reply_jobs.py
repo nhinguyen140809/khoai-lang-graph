@@ -12,7 +12,7 @@ import structlog
 
 from khoailanggraph.modules.execution.application.replies.reply_job import ReplyJob
 from khoailanggraph.modules.execution.domain import messages
-from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB
+from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_ID_FIELD
 from khoailanggraph.modules.execution.infrastructure.replies.replying import (
     ReplyProcess,
     message_replies,
@@ -46,12 +46,17 @@ if TYPE_CHECKING:
 
 def enqueue_reply(session: AsyncSession, job: ReplyJob) -> None:
     """Have the assistant take a message in a worker."""
+    enqueue(session, REPLY_JOB, reply_payload(job))
+
+
+def reply_payload(job: ReplyJob) -> dict[str, object]:
+    """The payload of the job of a reply; its run is under the field that every run job has."""
     ids = {
         "user_id": str(job.user_id),
         "message_id": str(job.message_id),
-        "run_id": str(job.run_id),
+        RUN_ID_FIELD: str(job.run_id),
     }
-    enqueue(session, REPLY_JOB, {**ids, "input": choices_input(job.choices)})
+    return {**ids, "input": choices_input(job.choices)}
 
 
 class ReplyJobHandler(JobHandler):
@@ -121,6 +126,6 @@ def _reply_job_of(claim: Claim) -> ReplyJob:
     return ReplyJob(
         user_id=parse_user_id(str(payload["user_id"])),
         message_id=MessageId(UUID(str(payload["message_id"]))),
-        run_id=RunId(UUID(str(payload["run_id"]))),
+        run_id=RunId(UUID(str(payload[RUN_ID_FIELD]))),
         choices=choices_of(json_bytes(payload["input"])),
     )

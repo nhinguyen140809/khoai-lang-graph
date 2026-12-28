@@ -8,6 +8,7 @@ from khoailanggraph.modules.execution.application.model_calls.model_clients impo
 )
 from khoailanggraph.modules.execution.infrastructure.factories import (
     RUN_DISPATCHER,
+    in_process_jobs,
     job_handlers,
     latest_workflow_documents,
     recover_runs,
@@ -71,6 +72,7 @@ __all__ = [
     "StoreKeptRunCalls",
     "ThreadMessagesFactory",
     "WorkflowGraphs",
+    "in_process_jobs",
     "job_handlers",
     "latest_workflow_documents",
     "open_call_results",

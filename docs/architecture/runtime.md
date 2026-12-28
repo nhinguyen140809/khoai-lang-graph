@@ -152,7 +152,7 @@ Nothing is lost: every version stays in the revisions, so the original run can s
 
 ### When the API process stops or restarts
 
-This section is about `RUN_EXECUTION=background`, the default: runs execute as tasks inside the API process, see [the deployment constraints](README.md#production). With separate workers, [the next section](#when-a-worker-stops) applies instead. A stop, a crash or a deploy ends the tasks of the runs in progress. Everything already stored remains: the run rows, the event log, the items already written, the pending messages, and the workflow checkpoint saved after every completed step.
+This section is about `RUN_EXECUTION=background`, the default: runs execute as tasks inside the API process that took their request, see [the deployment constraints](README.md#production). With separate workers, [the next section](#when-a-worker-stops) applies instead. The process writes the job of each run, and of each reply of the assistant, in the table `jobs`, owned by itself from the start, and keeps renewing its claim while it does the job, as a worker does; so several API processes may share one database. A stop, a crash or a deploy ends the tasks of the runs in progress. Everything already stored remains: the run rows, the event log, the items already written, the pending messages, and the workflow checkpoint saved after every completed step.
 
 The workflow keeps the state of a run after each step next to the database of the application: in tables of its own in Postgres, in a file beside a SQLite database (`<name>.checkpoints.db`), and in memory for an in-memory database. The setting `CHECKPOINT_BACKEND` overrides that choice.
 
@@ -166,7 +166,7 @@ For a run that was `running`, the step in progress is lost, including the cost o
 
 A planned deploy first stops starting new runs and waits, up to a configured time limit, for the steps in progress to finish; only steps still running after the limit are lost as above. The event stream of an open page drops with the process, and the browser reconnects by itself and replays what it missed from the event log.
 
-In this mode the backend does not resume a `running` run by itself after a restart: the user retries it.
+A run whose process stopped keeps its job until the claim of that process runs out. Then an API process in `background` mode takes the job over and goes on with the run as [a worker does](#when-a-worker-stops); the picture above applies only to the runs that have no job, such as those of an older version: on startup a `running` one fails with `server_restarted`, which the user retries, and a `queued` one starts.
 
 ### When a worker stops
 
