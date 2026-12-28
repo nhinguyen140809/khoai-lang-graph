@@ -13,7 +13,7 @@
 - [4. Change set: ghi từng phần thay cho viết lại toàn bộ](#4-change-set-ghi-từng-phần-thay-cho-viết-lại-toàn-bộ)
 - [5. Danh mục tool](#5-danh-mục-tool)
 - [6. Tool của từng role](#6-tool-của-từng-role)
-- [7. Mô tả tool là dữ liệu có version](#7-mô-tả-tool-là-dữ-liệu-có-version)
+- [7. Mô tả tool là dữ liệu, không có version](#7-mô-tả-tool-là-dữ-liệu-không-có-version)
 - [8. Dùng lại read tool của assistant](#8-dùng-lại-read-tool-của-assistant)
 - [9. Kiểm thử và đo](#9-kiểm-thử-và-đo)
 - [10. Điểm cần quyết định](#10-điểm-cần-quyết-định)
@@ -40,7 +40,7 @@ Tài liệu này không xét role mới, thay đổi khung workflow, và tool c�
 | Trả ngữ cảnh có nghĩa | Tham chiếu bằng key của item (`RR-003`, `PER-001#4`), không bằng UUID; tiêu đề đi kèm key |
 | Tiết kiệm token | Mặc định `concise`; danh sách có `limit` và báo số còn lại; nội dung dài cắt theo ký tự với thông báo |
 | Lỗi có hướng dẫn | Lỗi nêu trường sai, giá trị nhận được, giá trị hợp lệ gần nhất |
-| Mô tả như viết cho người mới | Mỗi tool một file `.md` có version, cùng quy ước với prompt (mục 7) |
+| Mô tả như viết cho người mới | Mỗi tool một file `.md`, không có version, mọi role dùng chung (mục 7) |
 | Cải thiện bằng eval | Trace ghi mọi tool call; eval đo lỗi tham số và lần gọi thừa (mục 9) |
 
 Ràng buộc riêng của hệ thống:
@@ -54,43 +54,44 @@ Ràng buộc riêng của hệ thống:
 Phần này không biết domain, nên thuộc shared code (`shared/agents/`, xem `07-target-architecture.md` mục 3). Nó không import module nào.
 
 ```python
-# shared/agents/loop.py
-@dataclass(frozen=True)
-class Tool[ArgsT: BaseModel]:
-    args: type[ArgsT]              # pydantic model; its name is the name of the tool
-    run: Callable[[ArgsT], str]    # returns what the model reads
-    ends_loop: bool = False        # how the model hands in its work
+# shared/agents/tools.py
+class AgentTool(BaseTool):         # a tool of LangChain; its arguments model names it
+    access: ToolAccess             # read or write
+    ends_loop: bool = False        # a call that is taken hands in the work
+    parallel: bool = False         # runs beside the other parallel reads of its turn
+    recorded: bool = False         # its results are kept for a rerun of the step
+    alone: bool = False            # must be the only call of its turn (ask_user)
+    subjects: CallSubjects         # what a call that worked was about, for the notes
 
-class ToolErrorCode(StrEnum):      # invalid_argument, not_found, not_allowed, conflict,
-                                   # rule_violation, limit_reached, unavailable
+@read_tool(Args, parallel=..., recorded=..., subjects=lambda call: [...])
+@write_tool(Args, ends_loop=...)
+@ask_tool(Args)
+def run(call: Args) -> str: ...    # returns what the model reads
 
 class ToolError(Exception):        # raised by a tool; goes back to the model with its code
     def __init__(self, code: ToolErrorCode, message: str, hint: str | None = None) -> None: ...
 
-@dataclass(frozen=True)
-class LoopLimits:
-    max_turns: int
-    max_tool_calls: int
+# shared/agents/loop.py
+class AgentLoop:                   # create_agent of LangChain with the middleware of the loop
+    def __init__(self, client: ModelClient, tools: Sequence[AgentTool],
+                 limits: LoopLimits, words: LoopWords, *,
+                 keeping: LoopKeeping | None = None) -> None: ...
+    def run(self, messages: Sequence[ChatMessage]) -> LoopOutcome: ...
 
 @dataclass(frozen=True)
-class LoopWords:                   # every word that the model reads from the loop
-    refused: Callable[[Sequence[ValidationIssue]], str]
-    unknown_tool: Callable[[Sequence[str]], str]
-    no_calls_left: str
-    last_turn: str | None = None
-    hand_in: HandInWords | None = None   # required when a tool ends the loop
-
-class AgentLoop:
-    def __init__(self, chat: Chat, tools: Sequence[LoopTool],
-                 limits: LoopLimits, words: LoopWords) -> None: ...
-    def run(self, messages: list[ChatMessage]) -> LoopOutcome: ...
+class LoopKeeping:                 # context size, the store of calls, where notes go
+    context: LoopContext | None = None
+    calls: CallStore | None = None
+    notes: NoteSink | None = None
 ```
 
-Phần này đã có code; vòng tìm của corpus builder là nơi đầu tiên dùng. Bốn điểm khác với bản thiết kế trước:
+Phần này đã có code; mọi role chạy thành loop đều dùng nó, kể cả vòng tìm của corpus builder. `AgentLoop` bọc `create_agent` của LangChain; lý do chọn và thứ tự middleware ở [target architecture](07-target-architecture.md) mục 7. Các điểm chính:
 
-- Không có `CtxT` và `ToolRegistry`. Tool nhận dữ liệu của bước khi được tạo (closure hoặc `partial`), nên loop không cần biết kiểu của context; danh sách tool của role được truyền thẳng vào `AgentLoop`.
-- Tool có cờ `recorded` khi kết quả của call có thể khác nếu gọi lại (tool đọc entry và transcript). Middleware `Replay` giữ kết quả của call đó cho bước, nên lần chạy lại của bước trả đúng kết quả cũ ([agent loop](20-agent-loop.md) mục 4.2). Chưa có loại `read`, `write`, `external` riêng: các call của một lượt chạy tuần tự theo thứ tự model viết, và tool có `ends_loop` chạy sau cùng.
-- Chưa có giới hạn riêng cho từng tool; `LoopLimits.max_tool_calls` là giới hạn chung.
+- Tool được khai báo bằng decorator trên một hàm nhận tham số đã kiểm tra. Tool nhận dữ liệu của bước khi được tạo (closure), nên loop không cần biết kiểu của context.
+- Tool ghi chạy theo thứ tự model viết và chờ các call viết trước nó; tool đọc có `parallel` chạy cùng lúc với các tool đọc song song khác của lượt. Tool có `ends_loop` chạy sau cùng.
+- Tool có cờ `recorded` khi kết quả của call có thể khác nếu gọi lại (tool đọc entry, transcript và nguồn, tool tìm web). Middleware `Replay` giữ kết quả của call đó cho bước, nên lần chạy lại của bước trả đúng kết quả cũ ([agent loop](20-agent-loop.md) mục 4.2).
+- Mỗi call thành công tạo một note `tool` cho mỗi subject của nó: tiêu đề của loại item, item hoặc tài liệu mà call đọc, hoặc câu tìm. Tool ghi tự tạo note cho từng item đã ghi hay đã bỏ, vì một call có thể ghi một phần danh sách. Câu model viết cạnh các call của một lượt thành note `doing`. Client hiện các note `tool` bằng tiêu đề và câu chữ của tool trong mục `tools` của definition.
+- `LoopLimits.max_tool_calls` là giới hạn chung, chỉ đếm các call thành công của tool không kết thúc loop. Ở lượt cuối, hoặc khi hết call, model chỉ nhận các tool hand-in.
 - Câu chữ của loop do bên gọi truyền vào, vì phần dùng chung không chứa câu chữ mà model đọc.
 
 Tool kết thúc loop chỉ được nhận một lần trong một response, và chỉ khi mọi call khác của response đó không có lỗi mà model sửa được (tham số sai, tên tool không có, `ToolError`). Khi có lỗi như vậy, bài nộp bị từ chối, nên model đọc lỗi rồi nộp lại ở lượt sau. Call bị từ chối chỉ vì hết `max_tool_calls` không chặn việc nộp. Mỗi call được ghi một span `execute_tool` có tham số và nội dung model đọc; lý do dừng của loop được ghi vào log. Khi model trả lời mà không gọi tool, `LoopOutcome.answer` giữ câu trả lời đó.
@@ -163,6 +164,7 @@ So với thiết kế ban đầu, phần đã làm khác ở ba điểm:
 - Mỗi loại item có tool riêng, với schema là draft của loại đó trong output của role. Schema riêng cho model biết đúng field của từng loại, và link nằm trong draft nên item và link được ghi cùng nhau; vì vậy không cần `change_add_link` riêng.
 - Không có `change_set_status`. Model đổi trường lifecycle bằng cách ghi lại item với key làm `ref`; `rewrite_item` đổi tại chỗ khi chỉ trường lifecycle khác.
 - Mỗi call của `change_add_<kind>` ghi một danh sách item cùng loại (`items`, tối đa `agents.write_tools.max_items`). Eval ngày 2026-12-28 cho thấy khi mỗi call chỉ ghi một item, analyst dùng hết giới hạn tool call cho raw requirement trong cả 12/12 run và không còn call nào cho analyzed requirement.
+- Mỗi loại item có hai bước chuẩn bị tùy chọn trước khi ghi: `revision` nhận cả danh sách draft của call (ví dụ requirement engineer xét lại loại và độ ưu tiên của các requirement trong call), còn `preparation` nhận từng draft và có thể ném `ToolError` để từ chối riêng draft đó (ví dụ stakeholder miner trích bằng chứng đúng như tài liệu viết). Draft bị từ chối ở bước này được báo như các draft bị từ chối khác, và các draft còn lại vẫn được ghi.
 - `check_complete` chỉ có ở dạng tối thiểu: `step_submit` từ chối khi document thiếu loại item bắt buộc của bước. Luật của từng call (schema, value list, link, trích dẫn, closed field như topic của plan) kiểm tra phần còn lại.
 
 ### 4.4 So sánh với cách hiện tại
@@ -301,7 +303,7 @@ Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu
 | `transcript_search` | `query`, `personas?`, `limit` | message chứa cụm từ, kèm key | Entry reader |
 | `sources_read` | `key`, `first_char?` | một trang của văn bản tài liệu dưới dạng JSON: `content`, `length` và `next_char` (null ở trang cuối) | Entry reader. Đã làm: độ dài trang lấy từ `agents.read_tools.max_chars` thay cho tham số `length`, trang được cắt sau một từ trọn vẹn |
 | `sources_find_quote` | `key`, `quote` | JSON: `verbatim` true kèm cụm từ đúng như tài liệu viết, hoặc `verbatim` false kèm câu gần nhất của tài liệu | Entry reader. Đã làm bằng `find_words` (không phân biệt hoa thường và khoảng trắng) và `nearest_sentence` của `shared/texts` |
-| `web_search` | `query`, `source_type?`, `preferred_domains?`, `blocked_domains?` | hit có `hit_id`, tiêu đề, URL, đoạn trích | Document search (giữ `SearchWeb` hiện tại, đổi tên) |
+| `search` | `query`, `source_type?`, `preferred_domains?`, `blocked_domains?` | tiêu đề, URL, nhà xuất bản và đoạn đầu của mỗi trang, kèm nhãn ai lên tiếng | Document search. Đã làm: tên trùng key của tool trong mục `tools` của definition; bỏ tham số `note`, vì câu model viết cạnh các lượt tìm là note `doing` và câu tìm là note `tool` |
 
 ### 5.3 Ghi và kết thúc
 
@@ -416,4 +418,4 @@ Hai phiên bản sync và async của cùng truy vấn là chi phí của việc
 - **D-T2. Giới hạn loop mặc định** (`max_turns`, `max_tool_calls`) và có cho người dùng chỉnh không. Đề xuất: tham số của run như `max_steps`, không hiện trên trang ở đợt đầu.
 - **D-T3. Có cấp `notes_*` không.** Chỉ thêm khi trace cho thấy model quên việc trong loop dài.
 - **D-T4. Model của loop.** Loop nhiều lượt nhạy với khả năng gọi tool của model. Đã thử model hiện dùng trong demo (`deepseek-v4.1-flash` qua gateway OpenAI-compatible) với hai tool đọc: cả ba lần gọi, model trả bốn tool call song song trong một response, đúng tham số. Model này vì vậy được dùng cho pilot.
-- **D-T5. `ask_user` thay cho câu hỏi trong output.** Đã chọn: sau A3, khi lời gọi trong loop là `@task` ([agent loop](20-agent-loop.md) mục 9); trước đó giữ task hỏi riêng. Lý do phải chờ A3 là loop cần lưu lịch sử khi dừng, và việc này phụ thuộc checkpointer của A3.
+- **D-T5. `ask_user` thay cho câu hỏi trong output.** Đã chọn: sau A3, khi lời gọi trong loop được replay qua `CallStore` ([agent loop](20-agent-loop.md) mục 9); trước đó giữ task hỏi riêng. Lý do phải chờ A3 là loop cần lưu lịch sử khi dừng, và việc này phụ thuộc checkpointer của A3.
