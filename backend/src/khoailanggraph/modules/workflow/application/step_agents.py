@@ -6,6 +6,7 @@ how the agent gets there is the strategy that the workflow definition names for 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel
@@ -19,6 +20,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField
+    from khoailanggraph.shared.agents.middleware.loop_context import LoopContext
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tools import AgentTool
 
@@ -47,28 +49,36 @@ class StructuredOutputAgent[T: BaseModel](StepAgent[T]):
         return self._client.structured(messages, self._schema, self._closed_fields)
 
 
+@dataclass(frozen=True)
+class ToolLoopSettings:
+    """What the loop of a role is built from besides its model: the tools in the order the model
+    reads them, the limits, the words of the loop, and what keeps its conversation within its size
+    (None to keep all of it)."""
+
+    tools: Sequence[AgentTool]
+    limits: LoopLimits
+    words: LoopWords
+    context: LoopContext | None = None
+
+
 class ToolLoopAgent[T: BaseModel](StepAgent[T]):
     """An agent that calls the tools of its role over several turns, which read and write the
     entries of the step, and hands in its work with the tool that ends the loop."""
 
     def __init__(
-        self,
-        client: ModelClient,
-        tools: Sequence[AgentTool],
-        limits: LoopLimits,
-        words: LoopWords,
-        submission: type[T],
+        self, client: ModelClient, settings: ToolLoopSettings, submission: type[T]
     ) -> None:
         self._client = client
-        self._tools = tools
-        self._limits = limits
-        self._words = words
+        self._settings = settings
         self._submission = submission
 
     def hand_in(self, messages: Sequence[ChatMessage]) -> T:
         """The work that the model handed in. Raises `RunLimitError` with `output_invalid` when
         the loop ended without it."""
-        loop = AgentLoop(self._client, self._tools, self._limits, self._words)
+        settings = self._settings
+        loop = AgentLoop(
+            self._client, settings.tools, settings.limits, settings.words, context=settings.context
+        )
         outcome = loop.run(list(messages))
         if isinstance(outcome.handed_in, self._submission):
             return outcome.handed_in

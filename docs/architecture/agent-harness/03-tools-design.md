@@ -381,7 +381,9 @@ Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của
     "mode": "tool_loop",
     "tools": [ { "name": "transcript_search" }, ... ],
     "max_turns_parameter": "analyst_max_turns",
-    "max_tool_calls_parameter": "analyst_max_tool_calls" } }
+    "max_tool_calls_parameter": "analyst_max_tool_calls",
+    "result_max_tokens": 2000,
+    "clear_above_tokens": 42000 } }
 ```
 
 - Mô tả tool không có version. Lý do: nếu có version, mỗi lần sửa mô tả một tool phải nâng version của mọi definition dùng tool đó, trong khi mô tả tool chỉ nói tool làm gì và schema của tool đã cố định phần hợp đồng. Một thay đổi về hành vi của role nằm ở prompt của role, vốn có version. Hệ quả: run cũ đọc mô tả mới nhất của tool khi chạy lại.

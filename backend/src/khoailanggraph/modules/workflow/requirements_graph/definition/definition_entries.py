@@ -43,6 +43,8 @@ class RoleExecutionDefinition(TypedDict):
     tools: NotRequired[list[RoleToolDefinition]]
     max_turns_parameter: NotRequired[str]
     max_tool_calls_parameter: NotRequired[str]
+    result_max_tokens: NotRequired[int]
+    clear_above_tokens: NotRequired[int]
 
 
 class AgentRoleDefinition(TypedDict):

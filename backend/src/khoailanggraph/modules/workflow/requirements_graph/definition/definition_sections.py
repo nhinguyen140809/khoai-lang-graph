@@ -217,6 +217,8 @@ class AgentRoles:
             tools=tuple(RoleTool(tool["name"]) for tool in entry.get("tools", [])),
             max_turns_parameter=entry.get("max_turns_parameter"),
             max_tool_calls_parameter=entry.get("max_tool_calls_parameter"),
+            result_max_tokens=entry.get("result_max_tokens"),
+            clear_above_tokens=entry.get("clear_above_tokens"),
         )
 
     def role_names(self) -> list[AgentRole]:

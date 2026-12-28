@@ -33,13 +33,13 @@ from khoailanggraph.shared.agents.middleware.call_order import TurnCalls, Writte
 from khoailanggraph.shared.agents.middleware.hand_in import HandIn
 from khoailanggraph.shared.agents.middleware.limits import AgentLimits
 from khoailanggraph.shared.agents.middleware.tool_checks import ToolCallChecks
-from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.agents.tools import tools_by_name
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
+    from khoailanggraph.shared.agents.middleware.loop_context import LoopContext
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tools import AgentTool
     from khoailanggraph.shared.types.validation_issue import ValidationIssue
@@ -111,14 +111,18 @@ class AgentLoop:
         tools: Sequence[AgentTool],
         limits: LoopLimits,
         words: LoopWords,
-        reasoning: ReasoningMode = ReasoningMode.DEFAULT,
+        *,
+        context: LoopContext | None = None,
     ) -> None:
+        """`context` keeps the conversation within its size; without it, the loop keeps all of
+        it."""
         self._tools = tools_by_name(tools)
         if any(tool.ends_loop for tool in tools) and words.hand_in is None:
             raise ValueError(NO_HAND_IN_WORDS)
-        self._model = ClientChatModel(client, reasoning)
+        self._model = ClientChatModel(client)
         self._limits = limits
         self._words = words
+        self._context = context
 
     def run(self, messages: Sequence[ChatMessage]) -> LoopOutcome:
         """Go on from `messages` until the model is done or a limit is reached."""
@@ -144,10 +148,11 @@ class AgentLoop:
         return outcome
 
     def _middleware(self) -> list[LoopMiddleware]:
-        """The middleware of one run, outermost first: the order of the calls of a turn, the
-        hand-in, the checks of each call, then the limits."""
+        """The middleware of one run, outermost first: the size of the conversation, the order of
+        the calls of a turn, the hand-in, the checks of each call, then the limits."""
         words, limits, calls = self._words, self._limits, TurnCalls()
-        middleware: list[LoopMiddleware] = [WrittenOrder(self._tools, calls)]
+        middleware: list[LoopMiddleware] = [] if self._context is None else [self._context]
+        middleware.append(WrittenOrder(self._tools, calls))
         if words.hand_in is not None:
             hand_in = words.hand_in
             middleware.append(HandIn(self._tools, calls, hand_in.after_errors, hand_in.again))

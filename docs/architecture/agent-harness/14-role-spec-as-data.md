@@ -87,7 +87,9 @@ Mỗi phần tử của `agent_roles` mở rộng như sau. Tên field là đề
       { "name": "step_submit" }
     ],
     "max_turns_parameter": "analyst_max_turns",
-    "max_tool_calls_parameter": "analyst_max_tool_calls"
+    "max_tool_calls_parameter": "analyst_max_tool_calls",
+    "result_max_tokens": 2000,
+    "clear_above_tokens": 42000
   },
   "material": {
     "sections": [
