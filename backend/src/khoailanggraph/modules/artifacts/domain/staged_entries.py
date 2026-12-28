@@ -108,6 +108,11 @@ class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a wa
         self._items[item.id] = item
         return item
 
+    def forget_item(self, item_id: ItemId) -> None:
+        """Forget a new item and the links from it."""
+        del self._items[item_id]
+        self._links = [link for link in self._links if link.source_id != item_id]
+
     def item(self, item_id: ItemId) -> ItemEntry:
         """An item by its id; `KeyError` when there is none."""
         found = self.find_item(item_id)

@@ -26,6 +26,10 @@ from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     LinkAdded,
     Placement,
 )
+from khoailanggraph.modules.artifacts.domain.change_sets.withdrawal import (
+    may_withdraw,
+    without_item,
+)
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
 from khoailanggraph.modules.artifacts.domain.errors import (
     IntegrityError,
@@ -279,6 +283,17 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
             _refuse([Violation(RuleName.HOLDS_ITEMS, f"{item.key} still holds items")])
         return self._supersede(item, expected_version)
 
+    def withdraw_item(self, item_id: ItemId) -> bool:
+        """Take back an item that these changes added, with its changes and the links from it, as
+        if it had never been added. False, and nothing changes, when the item was saved before,
+        holds items, is the target of a link or took the place of other items."""
+        item = self.entries.item(item_id)
+        if self._current_children(item) or not may_withdraw(self._changes, item_id):
+            return False
+        self._changes = without_item(self._changes, item_id)
+        self.entries.forget_item(item_id)
+        return True
+
     # - links -
     def add_link(self, link: LinkEntry) -> None:
         """Add a link, in place of the one that it repeats, if any.
@@ -303,11 +318,11 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
     def all_or_nothing(self) -> Iterator[None]:
         """Several changes that make sense only together: when one is refused, or the work that
         makes them fails, none stays."""
-        made, entries = len(self._changes), self.entries.snapshot()
+        made, entries = list(self._changes), self.entries.snapshot()
         try:
             yield
         except Exception:
-            del self._changes[made:]
+            self._changes = made
             self.entries.go_back_to(entries)
             raise
 

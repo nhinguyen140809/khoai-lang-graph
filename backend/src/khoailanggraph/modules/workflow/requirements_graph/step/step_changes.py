@@ -147,10 +147,15 @@ class StepChanges:
             )
         )
 
-    def mark_item_superseded(self, item_id: str) -> ItemRef:
-        """Drop an item that nothing takes the place of. A `supersedes` link does it by itself."""
+    def drop_item(self, item_id: str) -> None:
+        """Drop an item that nothing takes the place of. An item that this step added is taken
+        back, as if it had never been written, so that the history does not keep a mistake of
+        the step; it is marked superseded instead when something else of the step rests on it,
+        as any item of an earlier step is. A `supersedes` link drops its target by itself."""
         self._may_write_item(item_id)
-        return _item_ref(self._changes.supersede_item(parse_item_id(item_id)))
+        parsed = parse_item_id(item_id)
+        if not self._changes.withdraw_item(parsed):
+            self._changes.supersede_item(parsed)
 
     def add_link(  # noqa: PLR0913 - the fields of a link
         self,
