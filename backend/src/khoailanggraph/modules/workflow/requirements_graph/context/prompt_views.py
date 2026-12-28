@@ -72,6 +72,13 @@ def item_title(item: ItemRecord) -> str:
     return value if isinstance(value, str) and value.strip() else item["key"]
 
 
+def titles_of_keys(items: Sequence[ItemRecord], keys: Sequence[str]) -> list[str]:
+    """What the items of `keys` are called, in the order of the keys; a key that no item of
+    `items` has is left out."""
+    by_key = {item["key"]: item for item in items}
+    return [item_title(by_key[key]) for key in dict.fromkeys(keys) if key in by_key]
+
+
 def summary_lines(items: list[ItemRecord], fields: tuple[str, ...]) -> str:
     """One key-stamped line per item, in the order of the keys."""
     lines: list[str] = []

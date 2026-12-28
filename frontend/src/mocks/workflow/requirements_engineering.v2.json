@@ -1264,6 +1264,178 @@
       "uses": { "one": "Searched once", "other": "Searched {count} times" },
       "icon": "search",
       "acts": ["search", "read"]
+    },
+    {
+      "key": "entries_list",
+      "title": "List the items",
+      "description": "Lists the current items of one kind in the documents of the project, by key and title.",
+      "uses": { "one": "Listed items", "other": "Listed items {count} times" },
+      "icon": "list",
+      "acts": ["read"]
+    },
+    {
+      "key": "entries_read",
+      "title": "Read items",
+      "description": "Reads the whole content of some items of the project.",
+      "uses": { "one": "Read an item", "other": "Read {count} items" },
+      "icon": "read",
+      "acts": ["read"]
+    },
+    {
+      "key": "entries_coverage",
+      "title": "Check the coverage",
+      "description": "Finds the items of one kind that no item of another kind links to yet.",
+      "uses": { "one": "Checked the coverage", "other": "Checked the coverage {count} times" },
+      "icon": "check",
+      "acts": ["compare"]
+    },
+    {
+      "key": "entries_trace",
+      "title": "Trace an item",
+      "description": "Follows the links of one item to the items that it comes from and those that come from it.",
+      "uses": { "one": "Traced an item", "other": "Traced {count} items" },
+      "icon": "trace",
+      "acts": ["link"]
+    },
+    {
+      "key": "transcript_read",
+      "title": "Read an interview",
+      "description": "Reads the interview of one persona, or a part of it.",
+      "uses": { "one": "Read an interview", "other": "Read {count} interviews" },
+      "icon": "read",
+      "acts": ["read"]
+    },
+    {
+      "key": "transcript_search",
+      "title": "Search the interviews",
+      "description": "Finds the messages of the interviews that hold a phrase.",
+      "uses": {
+        "one": "Searched the interviews",
+        "other": "Searched the interviews {count} times"
+      },
+      "icon": "search",
+      "acts": ["search"]
+    },
+    {
+      "key": "sources_read",
+      "title": "Read a source",
+      "description": "Reads one document of the research corpus.",
+      "uses": { "one": "Read a source", "other": "Read {count} sources" },
+      "icon": "read",
+      "acts": ["read"]
+    },
+    {
+      "key": "sources_find_quote",
+      "title": "Find a quote",
+      "description": "Finds where a quote stands in the documents of the research corpus.",
+      "uses": { "one": "Found a quote", "other": "Found {count} quotes" },
+      "icon": "lookup",
+      "acts": ["search"]
+    },
+    {
+      "key": "change_add_ambiguity_issue",
+      "title": "Write ambiguities",
+      "description": "Adds ambiguities to the document of the step.",
+      "uses": { "one": "Wrote an ambiguity", "other": "Wrote {count} ambiguities" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_analyzed_requirement",
+      "title": "Write analyzed requirements",
+      "description": "Adds analyzed requirements to the document of the step.",
+      "uses": {
+        "one": "Wrote an analyzed requirement",
+        "other": "Wrote {count} analyzed requirements"
+      },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_assumption",
+      "title": "Write assumptions",
+      "description": "Adds assumptions to the document of the step.",
+      "uses": { "one": "Wrote an assumption", "other": "Wrote {count} assumptions" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_backlog_item",
+      "title": "Write backlog items",
+      "description": "Adds backlog items to the document of the step.",
+      "uses": { "one": "Wrote a backlog item", "other": "Wrote {count} backlog items" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_conflict",
+      "title": "Write conflicts",
+      "description": "Adds conflicts to the document of the step.",
+      "uses": { "one": "Wrote a conflict", "other": "Wrote {count} conflicts" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_latent_need",
+      "title": "Write latent needs",
+      "description": "Adds latent needs to the document of the step.",
+      "uses": { "one": "Wrote a latent need", "other": "Wrote {count} latent needs" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_persona",
+      "title": "Write personas",
+      "description": "Adds personas to the document of the step.",
+      "uses": { "one": "Wrote a persona", "other": "Wrote {count} personas" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_raw_requirement",
+      "title": "Write raw requirements",
+      "description": "Adds raw requirements to the document of the step.",
+      "uses": { "one": "Wrote a raw requirement", "other": "Wrote {count} raw requirements" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_spec_requirement",
+      "title": "Write specification requirements",
+      "description": "Adds specification requirements to the document of the step.",
+      "uses": {
+        "one": "Wrote a specification requirement",
+        "other": "Wrote {count} specification requirements"
+      },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_stakeholder_observation",
+      "title": "Write stakeholder observations",
+      "description": "Adds stakeholder observations to the document of the step.",
+      "uses": {
+        "one": "Wrote a stakeholder observation",
+        "other": "Wrote {count} stakeholder observations"
+      },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_add_validation_issue",
+      "title": "Write validation issues",
+      "description": "Adds validation issues to the document of the step.",
+      "uses": { "one": "Wrote a validation issue", "other": "Wrote {count} validation issues" },
+      "icon": "tool",
+      "acts": ["write"]
+    },
+    {
+      "key": "change_supersede",
+      "title": "Drop items",
+      "description": "Drops items of the document that nothing takes the place of.",
+      "uses": { "one": "Dropped an item", "other": "Dropped {count} items" },
+      "icon": "tool",
+      "acts": ["review"]
     }
   ],
   "value_lists": [

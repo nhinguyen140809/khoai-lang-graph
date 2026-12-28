@@ -196,6 +196,32 @@ def test_a_link_that_breaks_a_rule_writes_nothing_and_says_which_rule() -> None:
     assert writes.step.changes.summary() == before
 
 
+def test_each_item_that_a_call_writes_is_a_note_with_its_title_and_a_refused_one_is_not() -> None:
+    writes = _writes()
+    first, refused, last = (
+        _assumption("a1", [_raw_key(writes)]),
+        _assumption("a2", ["RR-404"]),
+        {**_assumption("a3", [_raw_key(writes)]), "title": "Rooms close at night"},
+    )
+
+    with pytest.raises(ToolError):
+        _call(_add(writes), _items(first, refused, last))
+
+    tool = "change_add_assumption"
+    assert writes.step.notes == [
+        {"kind": "tool", "text": "Rooms are free in the morning", "tool": tool},
+        {"kind": "tool", "text": "Rooms close at night", "tool": tool},
+    ]
+
+
+def test_the_items_that_a_call_drops_are_notes_with_their_titles() -> None:
+    writes = _writes()
+
+    _call(change_supersede(writes, "Drop."), {"keys": [_raw_key(writes)]})
+
+    assert writes.step.notes == [{"kind": "tool", "text": "booking", "tool": "change_supersede"}]
+
+
 def test_items_are_dropped_together_or_not_at_all() -> None:
     writes = _writes()
     tool = change_supersede(writes, "Drop.")

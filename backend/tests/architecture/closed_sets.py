@@ -27,7 +27,7 @@ NOT_CLOSED_SETS: dict[str, str] = {
     "modules.workflow.requirements_graph.step.state.make_initial_state.initial_intent": (
         "the words that the user wrote to start the run"
     ),
-    "modules.workflow.requirements_graph.research.corpus_search.task_messages.intent": (
+    "modules.workflow.requirements_graph.research.corpus_search.SearchBrief.intent": (
         "the words that the user wrote to start the run"
     ),
     "modules.workflow.requirements_graph.outputs.version_1_outputs.NewPersona.stakeholder_type": (

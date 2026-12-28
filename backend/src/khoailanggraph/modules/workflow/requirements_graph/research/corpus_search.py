@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, Field, create_model
 
 from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
-from khoailanggraph.modules.workflow.application.notes import fit_note
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     value_lists,
     workflow_definition,
@@ -34,7 +33,6 @@ from khoailanggraph.shared.agents.tools import read_tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.files.prompt_files import fill, load_text, load_tool_description
 from khoailanggraph.shared.search.contract import SearchHit
-from khoailanggraph.shared.texts.plain_text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -44,6 +42,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
         AgentSettings,
     )
+    from khoailanggraph.shared.agents.middleware.narration import NoteSink
     from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.search.contract import SearchOptions
@@ -84,16 +83,6 @@ class SearchWebArguments(BaseModel):
             "the situation, without the answer that you expect."
         ),
     )
-    note: str | None = Field(
-        default=None,
-        description=(
-            "One short sentence for the user, in your own words and different every "
-            'time, about what this search looks for and why, such as "Checking how '
-            'students talk about rooms that stay empty." It may join two or three '
-            "ideas. Do not repeat the query word for word, and do not start it with "
-            '"I am searching".'
-        ),
-    )
     source_type: ListedKey | None = Field(
         default=None,
         description=(
@@ -115,20 +104,22 @@ class SearchWebArguments(BaseModel):
     )
 
 
+# The name of the tool, which the model calls and under which the `tools` of the definition give
+# its title, its words and its mark.
+SEARCH_TOOL = "search"
+
+
 def _search_web_schema() -> type[SearchWebArguments]:
     """The arguments of the tool, with the kinds of document of the value list."""
     keys = tuple(str(entry["key"]) for entry in _source_types()) or (value_lists.OTHER_SOURCE_TYPE,)
     kind: RuntimeType = Literal[keys]
     source_type = SearchWebArguments.model_fields["source_type"]
     return create_model(
-        "SearchWeb",
+        SEARCH_TOOL,
         __base__=SearchWebArguments,
         source_type=(kind | None, Field(default=None, description=source_type.description)),
     )
 
-
-# The key of the tool in the `tools` of the definition: its title, its words and its mark.
-SEARCH_TOOL = "search"
 
 SEARCH_TOOL_DESCRIPTION = load_tool_description(workflow_definition.GRAPH_PACKAGE, "search_web")
 
@@ -137,10 +128,10 @@ SearchWeb = _search_web_schema()
 
 
 def search_tool(limits: AgentSettings) -> type[SearchWebArguments]:
-    """`SearchWeb` with its description, as the model gets it."""
+    """The search tool with its description, as the model gets it."""
     rounds = {"max_rounds": str(limits.corpus_search_max_rounds)}
     description = fill(SEARCH_TOOL_DESCRIPTION, rounds)
-    return create_model("SearchWeb", __base__=SearchWeb, __doc__=description)
+    return create_model(SEARCH_TOOL, __base__=SearchWeb, __doc__=description)
 
 
 def kind_lines() -> str:
@@ -152,12 +143,31 @@ def kind_lines() -> str:
     )
 
 
+@dataclass(frozen=True)
+class SearchBrief:
+    """What the search is for: the product idea, the elicitation plan as JSON, the documents that
+    will be kept, and the language in which the agent tells the user what it does."""
+
+    intent: str
+    plan: str
+    target: int
+    output_language: str
+
+
 def task_messages(
-    intent: str, plan: str, target: int, *, held: str = "", request: str = ""
+    search_brief: SearchBrief, *, held: str = "", request: str = ""
 ) -> list[ChatMessage]:
     """The first messages of the search conversation. `held` lists the documents that the project
     has, when there are any, and `request` is what the user asked since they were found."""
-    task = fill(SEARCH_TASK, {"kinds": kind_lines(), "target": str(target)})
+    intent, plan, target = search_brief.intent, search_brief.plan, search_brief.target
+    task = fill(
+        SEARCH_TASK,
+        {
+            "kinds": kind_lines(),
+            "target": str(target),
+            "output_language": search_brief.output_language,
+        },
+    )
     brief = fill(BRIEF, {"intent": intent, "plan": plan, "target": str(target)})
     if held:
         follow_up = fill(FOLLOW_UP, {"held": held, "request": request or "(nothing)"})
@@ -175,14 +185,6 @@ def _options_of(call: SearchWebArguments) -> SearchOptions:
     if call.blocked_domains:
         options["blocked_domains"] = call.blocked_domains
     return options
-
-
-def note_of(note: str | None, query: str) -> dict[str, str]:
-    """The note that tells the user what is being searched: the sentence of the agent, or, when
-    it wrote none, the query on its own after a short fixed word. It is a note of the tool, so
-    that the searches of a step can be shown together."""
-    text = collapse_whitespace(note or "") or f"Searching: {query}"
-    return {"kind": "tool", "tool": SEARCH_TOOL, "text": fit_note(text)}
 
 
 class FoundPage(SearchHit, total=False):
@@ -210,8 +212,8 @@ class SearchSetup:
     # Runs one search.
     search: Search
     limits: AgentSettings
-    # Gets the note of each search.
-    on_search: Callable[[dict[str, str]], None] | None = None
+    # Gets what the agent says while it searches, and the query of each search.
+    notes: NoteSink | None = None
     # Says who speaks in the new pages.
     grade: Grade | None = None
     # Where the step keeps the answers of the model for a rerun; None to call again.
@@ -225,14 +227,14 @@ def run_search_loop(
     the people of the study speak first."""
     found = _Found()
 
-    @read_tool(search_tool(setup.limits), parallel=True)
+    @read_tool(search_tool(setup.limits), parallel=True, subjects=lambda call: [call.query])
     def search(call: SearchWebArguments) -> str:
         return _run_search(setup, found, call)
 
     limits = LoopLimits(
         setup.limits.corpus_search_max_rounds, setup.limits.corpus_search_max_searches
     )
-    keeping = LoopKeeping(calls=setup.kept_calls)
+    keeping = LoopKeeping(calls=setup.kept_calls, notes=setup.notes)
     AgentLoop(client, [search], limits, LOOP_WORDS, keeping=keeping).run(messages)
     return found.best_first()
 
@@ -240,8 +242,6 @@ def run_search_loop(
 def _run_search(setup: SearchSetup, found: _Found, call: SearchWebArguments) -> str:
     """Run one call of the tool; the text for the agent."""
     query = call.query
-    if setup.on_search is not None:
-        setup.on_search(note_of(call.note, query))
     options = _options_of(call)
     result = setup.search([query], options) if options else setup.search([query])
     route = options.get("route")

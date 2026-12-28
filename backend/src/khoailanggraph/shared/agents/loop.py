@@ -210,7 +210,7 @@ class AgentLoop:
             words.no_calls_left,
             words.last_turn,
         )
-        narration = [] if notes is None else [Narration(notes)]
+        narration = [] if notes is None else [Narration(self._tools, notes)]
         replay = [] if kept_calls is None else [Replay(self._tools, kept_calls)]
         return [*middleware, checks, *narration, bounds, *replay]
 
