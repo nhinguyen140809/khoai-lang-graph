@@ -20,7 +20,10 @@ from khoailanggraph.modules.artifacts.domain.content.items.validation_issue impo
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import (
+    RunContext,
+    WorkflowVersion,
+)
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.open_issues import (
     is_open_question,
@@ -295,17 +298,17 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     if final_status is ValidationVerdict.PASS:
         updates["status"] = RunStatus.SUCCEEDED
         updates["current_stage"] = stage_names.DONE
-    elif _goes_back_to_the_writer(state, updates):
+    elif _goes_back_to_the_writer(state, updates, context.element(WorkflowVersion).number):
         updates["rework_directives"] = _validation_directives(context, iteration, draft)
     tell_user(context, step, draft)
     return updates
 
 
-def _goes_back_to_the_writer(state: REState, updates: REStateUpdate) -> bool:
+def _goes_back_to_the_writer(state: REState, updates: REStateUpdate, workflow_version: int) -> bool:
     """The edges of the definition send the run back to the requirement engineer after this
     check; a check that the limit of that edge stops leaves no directive that nobody would read."""
     after: REState = {**state, **updates, "trail": [*state.get("trail", []), node_ids.VALIDATOR]}
-    return next_node(node_ids.VALIDATOR, after) == node_ids.REQUIREMENT_ENGINEER
+    return next_node(node_ids.VALIDATOR, after, workflow_version) == node_ids.REQUIREMENT_ENGINEER
 
 
 # The documents that a failed validation sends back to be written again.

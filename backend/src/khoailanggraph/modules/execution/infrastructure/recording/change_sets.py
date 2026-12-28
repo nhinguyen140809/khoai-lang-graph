@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.artifacts import WorkflowDocuments
 from khoailanggraph.modules.artifacts.adapters import ArtifactUnitOfWork
 from khoailanggraph.modules.trace_links.adapters import trace_link_store
-from khoailanggraph.modules.workflow import latest_definition
+from khoailanggraph.modules.workflow import definition_of_run, latest_definition
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -37,6 +37,33 @@ class LatestWorkflowDocuments(WorkflowDocuments):
         return latest_definition().documents.item_kinds()
 
 
-def run_unit_of_work(session: Session) -> ArtifactUnitOfWork:
-    """The changes of the artifacts over the session of the run."""
-    return ArtifactUnitOfWork(session, trace_link_store(session), LatestWorkflowDocuments())
+class RunWorkflowDocuments(WorkflowDocuments):
+    """What the version of the definition that a run froze says of its documents."""
+
+    def __init__(self, workflow_version: int) -> None:
+        self._definition = definition_of_run(workflow_version)
+
+    @property
+    def version(self) -> int:
+        """The number of the version."""
+        return self._definition.version
+
+    def rules(self) -> DefinitionRules:
+        """The artifact kinds, the link types and the value lists, as the rules of a change read
+        them."""
+        return self._definition.documents.rules()
+
+    def item_kinds(self) -> Mapping[ItemKind, Mapping[str, object]]:
+        """The item kinds, keyed by kind."""
+        return self._definition.documents.item_kinds()
+
+
+def run_unit_of_work(session: Session, workflow_version: int | None = None) -> ArtifactUnitOfWork:
+    """The changes of the artifacts over the session of the run. Without a version, the rules are
+    those of the version that a new run uses."""
+    documents = (
+        LatestWorkflowDocuments()
+        if workflow_version is None
+        else RunWorkflowDocuments(workflow_version)
+    )
+    return ArtifactUnitOfWork(session, trace_link_store(session), documents)

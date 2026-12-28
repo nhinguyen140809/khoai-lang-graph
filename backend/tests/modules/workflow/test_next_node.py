@@ -39,6 +39,9 @@ PARAMETERS = DEFINITION.run_defaults_rules.run_parameter_defaults()
 ENDS = {node_ids.START, node_ids.END}
 
 
+LATEST_VERSION = DEFINITION.version
+
+
 def _state(**fields: object) -> REState:
     state = make_initial_state("p", "intent", {"parameters": {}}, first_run=True)
     state.update(fields)  # type: ignore[typeddict-item]
@@ -141,20 +144,29 @@ def test_every_node_is_reached_from_the_start_and_reaches_the_end() -> None:
 
 def test_a_failed_run_or_one_that_waits_for_the_user_goes_to_the_end() -> None:
     for status in (RunStatus.FAILED, RunStatus.INTERRUPTED):
-        assert next_node(node_ids.ANALYST, _state(status=status)) == node_ids.END
+        assert next_node(node_ids.ANALYST, _state(status=status), LATEST_VERSION) == node_ids.END
 
 
 def test_a_walk_starts_at_the_node_it_names_or_at_the_intent_router() -> None:
-    assert next_node(node_ids.START, _state()) == node_ids.INTENT_ROUTER
-    assert next_node(node_ids.START, _state(start_at=node_ids.ANALYST)) == node_ids.ANALYST
+    assert next_node(node_ids.START, _state(), LATEST_VERSION) == node_ids.INTENT_ROUTER
+    assert (
+        next_node(node_ids.START, _state(start_at=node_ids.ANALYST), DEFINITION.version)
+        == node_ids.ANALYST
+    )
 
 
 def test_a_checkpoint_without_an_answer_takes_its_default_option() -> None:
-    assert next_node(node_ids.CHECKPOINT_SPEC, _state()) == node_ids.BACKLOG_MANAGER
+    assert (
+        next_node(node_ids.CHECKPOINT_SPEC, _state(), DEFINITION.version)
+        == node_ids.BACKLOG_MANAGER
+    )
 
 
 def test_the_intent_router_falls_back_to_the_analyst_for_a_step_it_does_not_know() -> None:
-    assert next_node(node_ids.INTENT_ROUTER, _state(routed_target="nowhere")) == node_ids.ANALYST
+    assert (
+        next_node(node_ids.INTENT_ROUTER, _state(routed_target="nowhere"), DEFINITION.version)
+        == node_ids.ANALYST
+    )
 
 
 def test_the_validator_goes_back_until_it_ran_as_often_as_max_iterations() -> None:
@@ -163,7 +175,7 @@ def test_the_validator_goes_back_until_it_ran_as_often_as_max_iterations() -> No
     for runs in range(1, max_iterations + 2):
         state = _state(**failed, trail=[node_ids.VALIDATOR] * runs)
         expected = node_ids.REQUIREMENT_ENGINEER if runs < max_iterations else node_ids.END
-        assert next_node(node_ids.VALIDATOR, state) == expected, runs
+        assert next_node(node_ids.VALIDATOR, state, LATEST_VERSION) == expected, runs
 
 
 def test_the_analyst_sends_the_run_back_to_the_interviews_only_max_reinterviews_times() -> None:
@@ -175,16 +187,37 @@ def test_the_analyst_sends_the_run_back_to_the_interviews_only_max_reinterviews_
         expected = (
             node_ids.REWORK_ELICITATION if round_ < max_reinterviews else node_ids.ASK_ANALYSIS
         )
-        assert next_node(node_ids.ANALYST, state) == expected, round_
+        assert next_node(node_ids.ANALYST, state, LATEST_VERSION) == expected, round_
         trail += [node_ids.ANALYST, node_ids.REWORK_ELICITATION, node_ids.INTERVIEWER]
 
 
 def test_a_limit_counts_in_the_run_it_is_in() -> None:
     needs = {"response_analyst_status": AnalystVerdict.NEEDS_INTERVIEWS}
     state = _state(**needs, trail=[])
-    assert next_node(node_ids.ANALYST, state) == node_ids.REWORK_ELICITATION
+    assert next_node(node_ids.ANALYST, state, LATEST_VERSION) == node_ids.REWORK_ELICITATION
 
 
 def test_every_node_of_the_blueprint_adds_itself_to_the_trail() -> None:
-    node = next(n for n in requirements_blueprint().nodes if n.id == node_ids.CHECKPOINT_PLAN)
+    node = next(
+        n
+        for n in requirements_blueprint(latest_definition()).nodes
+        if n.id == node_ids.CHECKPOINT_PLAN
+    )
     assert node.function.__name__ == "run"
+
+
+def test_a_run_of_an_earlier_version_goes_on_by_the_edges_of_that_version() -> None:
+    first = 1
+    assert first < LATEST_VERSION
+    update: dict[str, object] = {"status": RunStatus.RUNNING}
+
+    # The first version has no research: the planner goes straight to the personas.
+    assert next_node(node_ids.PLANNER, _state(**update), first) == node_ids.PERSONA_GENERATOR
+    assert next_node(node_ids.PLANNER, _state(**update), LATEST_VERSION) == node_ids.CORPUS_BUILDER
+
+
+def test_the_loops_of_the_first_version_are_bounded_like_those_of_the_latest() -> None:
+    first = 1
+    failed = _state(response_validator_status="fail", trail=[node_ids.VALIDATOR] * 2)
+
+    assert next_node(node_ids.VALIDATOR, failed, first) == node_ids.END

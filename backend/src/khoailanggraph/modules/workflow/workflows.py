@@ -84,12 +84,14 @@ class RequirementsEngineeringWorkflow(GraphWorkflow):
         return requirements_definition.definition_bytes_for(version)
 
     def blueprint_for(self, version: int) -> GraphBlueprint:
-        """The graph of a version. Every published version walks the graph built in code, which
-        keeps each node of an earlier version, so a run paused at a review resumes."""
-        if requirements_definition.definition_at(version) is None:
+        """The graph of a version, built from the edges of that version, so a run paused at a
+        review resumes on the graph it began with. The functions of the nodes are those of the code,
+        which keeps every node of an earlier version."""
+        definition = requirements_definition.definition_at(version)
+        if definition is None:
             msg = VERSION_NOT_PUBLISHED.format(name=self.name, version=version)
             raise ValueError(msg)
-        return requirements_blueprint()
+        return requirements_blueprint(definition)
 
 
 class AssistanceWorkflow(Workflow):

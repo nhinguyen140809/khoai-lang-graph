@@ -51,7 +51,7 @@ class StepExecution:
         """The node is about to run: its step begins."""
         walk = self.walk
         run = walk.run
-        spec = workflow.latest_definition().graph.nodes().get(node)
+        spec = workflow.definition_of_run(run.workflow_version).graph.nodes().get(node)
         node_stage = None if spec is None else spec.get("stage")
         state = walk.state
         subject = None
@@ -171,7 +171,7 @@ class StepExecution:
         """A checkpoint step: store the interrupt it holds, or the one it resolved at once."""
         walk = self.walk
         payload = self.returned.get("interrupt_payload")
-        spec = workflow.latest_definition().graph.nodes().get(step.node)
+        spec = workflow.definition_of_run(walk.run.workflow_version).graph.nodes().get(step.node)
         if payload:
             review = self._review_request(
                 step,

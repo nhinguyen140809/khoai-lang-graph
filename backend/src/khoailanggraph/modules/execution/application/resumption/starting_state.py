@@ -152,8 +152,9 @@ class StartingState:
             for artifact_id in sorted(interrupt.reviewed_artifact_ids):
                 self.walk.changes.approve_artifact(ArtifactId(artifact_id))
             self.change_store.save(self.walk.changes)
-        target = workflow.next_node(NodeId(interrupt.node), state)
-        settle_asked_idea(NodeId(interrupt.node), target, state, clarifications)
+        version = self.walk.run.workflow_version
+        target = workflow.next_node(NodeId(interrupt.node), state, version)
+        settle_asked_idea(NodeId(interrupt.node), target, state, clarifications, version)
         if option == workflow.OTHER_OPTION:
             # Something else: the words of the user are a message of the thread, which goes to the
             # intent router, and the router writes the directive for the step that does the work.
@@ -246,7 +247,11 @@ class StartingState:
 
 
 def settle_asked_idea(
-    node: NodeId, target: NodeId, state: REState, clarifications: list[str]
+    node: NodeId,
+    target: NodeId,
+    state: REState,
+    clarifications: list[str],
+    workflow_version: int,
 ) -> None:
     """What the user answered to questions that no review follows.
 
@@ -254,7 +259,7 @@ def settle_asked_idea(
     research and the interviews read. Questions asked about a message go back to the router with
     the message, so that it reads the message together with the answers, even when the user left
     them blank."""
-    spec = workflow.latest_definition().graph.nodes().get(node)
+    spec = workflow.definition_of_run(workflow_version).graph.nodes().get(node)
     if workflow.checkpoint_purpose(spec) is not CheckpointPurpose.ASK or (
         spec is not None and spec.get("asks_before") is not None
     ):

@@ -15,6 +15,7 @@ from khoailanggraph.modules.workflow import (
     ResearchSources,
     RunContext,
     ThreadMessages,
+    WorkflowVersion,
     latest_definition,
 )
 from khoailanggraph.shared.kernel.agent_role import AgentRole
@@ -57,6 +58,7 @@ def fake_run_context(
             model_clients(load_registry(get_settings().llm), get_settings().llm), models, None
         ),
     ).with_elements(
+        WorkflowVersion(latest_definition().version),
         ResearchSources(demo_research_search, lambda _project_id: []),
         ThreadMessages(pending=[{"id": "m0", "content": DEMO_INTENT}]),
         InterviewWindow(INTERVIEW_MESSAGES_READ),

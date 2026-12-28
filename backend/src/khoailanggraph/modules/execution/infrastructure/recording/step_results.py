@@ -26,8 +26,11 @@ if TYPE_CHECKING:
 class SqlStepResultStore(StepResultStore):
     """The results of a step, saved in the transaction of the walk and told in its journal."""
 
-    def __init__(self, session: Session, journal: SqlRunJournal, trace: SpanWalkTrace) -> None:
+    def __init__(
+        self, session: Session, journal: SqlRunJournal, trace: SpanWalkTrace, workflow_version: int
+    ) -> None:
         self._session = session
+        self._workflow_version = workflow_version
         self._journal = journal
         self._trace = trace
 
@@ -36,7 +39,9 @@ class SqlStepResultStore(StepResultStore):
         directives."""
         for result in results:
             self._trace.save(result.changes.changes)
-            run_unit_of_work(self._session).save(result.changes, self._journal)
+            run_unit_of_work(self._session, self._workflow_version).save(
+                result.changes, self._journal
+            )
             for report in result.reports:
                 self._journal.add_report(report)
             run_directive_sink(self._session).mark_received(
@@ -58,10 +63,11 @@ class SessionWalkTransaction(WalkTransaction):
 class SqlChangeSetStore(ChangeSetStore):
     """The changes of a walk, saved in its session and credited by its journal."""
 
-    def __init__(self, session: Session, journal: SqlRunJournal) -> None:
+    def __init__(self, session: Session, journal: SqlRunJournal, workflow_version: int) -> None:
         self._session = session
         self._journal = journal
+        self._workflow_version = workflow_version
 
     def save(self, changes: ChangeSet) -> None:
         """Save the changes, credited as the journal of the walk says."""
-        run_unit_of_work(self._session).save(changes, self._journal)
+        run_unit_of_work(self._session, self._workflow_version).save(changes, self._journal)
