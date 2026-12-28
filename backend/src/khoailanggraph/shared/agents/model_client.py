@@ -6,6 +6,7 @@ model access implements it, and checks every answer before a caller reads it.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 
@@ -18,6 +19,10 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.closed_fields import ClosedField
     from khoailanggraph.shared.agents.tokens import TokenEstimator
     from khoailanggraph.shared.types.model_id import ModelId
+
+
+# Asks the model, which may call the tools it is bound to, for the next message of a conversation.
+type Chat = Callable[[list[ChatMessage]], AssistantMessage]
 
 
 class ReasoningMode(StrEnum):

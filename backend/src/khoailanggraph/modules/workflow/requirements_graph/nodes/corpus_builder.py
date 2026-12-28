@@ -62,8 +62,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     safe_node,
 )
 from khoailanggraph.shared.agents.chat_messages import ChatMessage
-from khoailanggraph.shared.agents.loop import Chat
-from khoailanggraph.shared.agents.model_client import ReasoningMode
+from khoailanggraph.shared.agents.model_client import Chat, ReasoningMode
 from khoailanggraph.shared.search.contract import SearchHit
 
 logger = structlog.get_logger(__name__)
@@ -95,8 +94,7 @@ def _search_for_corpus(
         on_search=lambda note: step.add_notes([note]),
         grade=grade,
     )
-    search_with = chat_with(corpus_search.search_tool(limits))
-    return corpus_search.run_search_loop(search_with, setup, brief)
+    return corpus_search.run_search_loop(client, setup, brief)
 
 
 @safe_node(node_ids.CORPUS_BUILDER)

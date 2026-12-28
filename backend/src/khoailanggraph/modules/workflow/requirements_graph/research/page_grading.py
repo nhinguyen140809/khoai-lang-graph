@@ -28,7 +28,7 @@ if TYPE_CHECKING:
         AgentSettings,
     )
     from khoailanggraph.shared.agents.chat_messages import AssistantMessage
-    from khoailanggraph.shared.agents.loop import Chat
+    from khoailanggraph.shared.agents.model_client import Chat
 
 logger = structlog.get_logger(__name__)
 
