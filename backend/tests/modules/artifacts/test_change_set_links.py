@@ -365,3 +365,55 @@ def test_a_refused_rewrite_leaves_nothing_behind(changes: ChangeSet) -> None:
     assert changes.changes == ()
     assert _status(changes, "EP-001") == ReviewStatus.DRAFT
     assert places(changes, BACKLOG) == ["EP-001", "US-003", "US-004", "US-005"]
+
+
+# - taking back an item -
+
+
+def test_an_item_that_the_changes_added_is_taken_back_with_its_links(changes: ChangeSet) -> None:
+    before = changes.changes
+    story = changes.add_item(artifact_id_of(BACKLOG), STORY, backlog_content("Booking"))
+    changes.add_link(LinkEntry(DEPENDS_ON, story.id, item_id_of("US-003")))
+
+    assert changes.withdraw_item(story.id)
+
+    assert changes.changes == before
+    assert changes.entries.find_item(story.id) is None
+    assert changes.entries.links_from(story.id) == []
+
+
+def test_an_item_that_another_item_links_to_stays(changes: ChangeSet) -> None:
+    story = changes.add_item(artifact_id_of(BACKLOG), STORY, backlog_content("Booking"))
+    changes.add_link(LinkEntry(DEPENDS_ON, item_id_of("US-003"), story.id))
+    before = changes.changes
+
+    assert not changes.withdraw_item(story.id)
+
+    assert changes.changes == before
+
+
+def test_an_item_that_took_the_place_of_another_stays(changes: ChangeSet) -> None:
+    story = changes.add_item(artifact_id_of(BACKLOG), STORY, backlog_content("Booking"))
+    changes.add_link(LinkEntry(SUPERSEDES, story.id, item_id_of("US-003")))
+
+    assert not changes.withdraw_item(story.id)
+
+
+def test_a_saved_item_is_not_taken_back(changes: ChangeSet) -> None:
+    assert not changes.withdraw_item(item_id_of("US-003"))
+
+
+def test_a_refused_change_after_a_take_back_leaves_the_take_back(changes: ChangeSet) -> None:
+    story = changes.add_item(artifact_id_of(BACKLOG), STORY, backlog_content("Booking"))
+    after_add = changes.changes
+
+    def take_back_then_break_a_rule() -> None:
+        with changes.all_or_nothing():
+            changes.withdraw_item(story.id)
+            changes.add_link(LinkEntry(DEPENDS_ON, item_id_of("US-003"), item_id_of("US-003")))
+
+    with pytest.raises(IntegrityError):
+        take_back_then_break_a_rule()
+
+    assert changes.changes == after_add
+    assert changes.entries.find_item(story.id) is not None

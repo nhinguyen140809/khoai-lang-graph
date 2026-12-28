@@ -336,7 +336,7 @@ def change_supersede(writes: DocumentWrites, description: str) -> AgentTool:
             raise ToolError(ToolErrorCode.NOT_FOUND, fill(KEYS_NOT_IN_DOCUMENT, words))
         with writes.step.changes.all_or_nothing():
             for key in dict.fromkeys(call.keys):
-                writes.step.changes.mark_item_superseded(items[key])
+                writes.step.changes.drop_item(items[key])
         return fill(ITEMS_SUPERSEDED, {"keys": ", ".join(call.keys)})
 
     return run

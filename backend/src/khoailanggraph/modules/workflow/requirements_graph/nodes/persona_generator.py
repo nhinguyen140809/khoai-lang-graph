@@ -174,7 +174,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
             )
     for entry in current:
         if entry["key"] in removes:
-            step.changes.mark_item_superseded(entry["item_id"])
+            step.changes.drop_item(entry["item_id"])
     tell_user(context, step, draft)
     kept = [entry for entry in current if entry["key"] not in gone]
     if not kept and not personas:

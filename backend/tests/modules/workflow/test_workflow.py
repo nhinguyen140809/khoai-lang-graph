@@ -1128,7 +1128,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     held = finished_run()
     for item in held.items:
         if item["kind"] == ANALYZED_REQUIREMENT:
-            held.step().changes.mark_item_superseded(str(item["item_id"]))
+            held.step().changes.drop_item(str(item["item_id"]))
     update, _ = routed(run_state(), asks_on=False, steps=held)
     assert update["routed_target"] == "analyst"
 

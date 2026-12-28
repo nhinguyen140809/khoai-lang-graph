@@ -4,6 +4,7 @@ reads, and the part of its brief that tells them."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
+from uuid import UUID
 
 from khoailanggraph.modules.workflow import DirectiveSource, RecapRecord
 from khoailanggraph.modules.workflow.domain.role_memory import (
@@ -22,6 +23,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import 
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import brief_of
 from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.aggregate_ids import ItemId
 from khoailanggraph.shared.kernel.step_recap import (
     AgentNote,
     AgentNoteKind,
@@ -75,7 +77,7 @@ def _two_raw_requirements_one_superseded() -> tuple[ChangeSet, str, str]:
     second = step.changes.add_item(
         analysis["artifact_id"], kinds.RAW_REQUIREMENT, raw_content("offline")
     )
-    step.changes.mark_item_superseded(first["item_id"])
+    results.changes.supersede_item(ItemId(UUID(first["item_id"])))
     return results.changes, first["key"], second["key"]
 
 
