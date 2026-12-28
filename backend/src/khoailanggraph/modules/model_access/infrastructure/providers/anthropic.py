@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from pydantic import SecretStr
+
 from khoailanggraph.modules.model_access.domain.call_failures import EarlyFinish
 from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelProvider
 
@@ -35,13 +37,21 @@ class AnthropicModelProvider(ModelProvider):
         return CACHE_MARK
 
     def chat_model(self, spec: ModelSpec) -> BaseChatModel:  # noqa: PLR6301 - the provider protocol calls it on an instance
-        """The model; the library reads the key from the environment itself."""
+        """The model, with the key of the settings. The answer streams,
+        because the library refuses a call without streaming whose token cap could make it run
+        for longer than ten minutes. A temperature is sent only when the model takes one."""
         from langchain_anthropic import ChatAnthropic  # noqa: PLC0415 - loaded only when used
 
+        settings = spec.settings
         return ChatAnthropic(
             model=spec.name,
+            api_key=SecretStr(settings.anthropic_api_key or ""),
+            max_retries=spec.max_retries,
+            max_tokens=settings.llm_max_output_tokens,
+            streaming=True,
+            timeout=settings.llm_call_timeout.total_seconds(),
+            # None leaves the field out of the request.
             temperature=spec.temperature,
-            timeout=spec.settings.llm_call_timeout.total_seconds(),
         )
 
     def early_finish_in(self, metadata: Mapping[str, object]) -> EarlyFinish | None:  # noqa: PLR6301 - the provider protocol calls it on an instance

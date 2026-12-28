@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, SecretStr
@@ -114,6 +115,43 @@ def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_pa
         ).model_id
         == "openai:chosen"
     )
+
+
+def test_the_default_model_of_the_settings_wins_over_the_one_of_the_models_file(
+    tmp_path: Path,
+) -> None:
+    file = tmp_path / "models.yaml"
+    file.write_text("defaults:\n  model: openai:from-this-file\n", encoding="utf-8")
+
+    chosen = load_registry(
+        LlmSettings(models_config_file=file, default_model=ModelId("anthropic:from-settings"))
+    )
+    kept = load_registry(LlmSettings(models_config_file=file, default_model=ModelId("")))
+
+    assert (chosen.default_model, kept.default_model) == (
+        "anthropic:from-settings",
+        "openai:from-this-file",
+    )
+
+
+def test_a_model_that_takes_no_temperature_is_built_without_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key")
+    plain = ModelProfile(id=ModelId("anthropic:plain"), label="plain", context_window=1000)
+    fixed = ModelProfile(
+        id=ModelId("anthropic:fixed"), label="fixed", context_window=1000, accepts_temperature=False
+    )
+    registry = ModelRegistry(default_model=plain.id, allowlist=(plain, fixed))
+    factory = ModelFactory(registry, LlmSettings(llm_max_output_tokens=123))
+
+    plain_model = factory.of_model(plain.id, 0.2).chat
+    fixed_model = factory.of_model(fixed.id, 0.2).chat
+
+    assert isinstance(plain_model, ChatAnthropic)
+    assert isinstance(fixed_model, ChatAnthropic)
+    assert (plain_model.temperature, fixed_model.temperature) == (0.2, None)
+    assert (fixed_model.max_tokens, fixed_model.streaming) == (123, True)
 
 
 def test_a_model_is_built_with_the_settings_of_its_factory() -> None:
