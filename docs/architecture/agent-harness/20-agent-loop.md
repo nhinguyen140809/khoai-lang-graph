@@ -1,7 +1,7 @@
 # 20. Agent loop của một bước
 
 - **Nội dung:** cách một role chạy thành agent loop bên trong graph của LangGraph, sao cho loop dừng được giữa chừng để hỏi người dùng, không mất state khi dừng hay khi process chết, và dùng ít lần gọi model nhất.
-- **Trạng thái:** đã chọn ngày 2026-12-16 (DR1 của [design review](21-design-review.md)): loop trong node, mỗi lần gọi model và mỗi lô tool đọc là một `@task` của LangGraph. Bản trước chọn bảng `step_turns` tự viết; lý do đổi ở mục 3.
+- **Trạng thái:** đã chọn ngày 2026-12-16 (DR1 của [design review](21-design-review.md)): loop trong node, mỗi lần gọi model và mỗi lô tool đọc là một `@task` của LangGraph. Bản trước chọn bảng `step_turns` tự viết; lý do đổi ở mục 3. Phần đã làm khác ở hai điểm (mục 9, bước 4 và 6): loop là `create_agent` của LangChain, và lời gọi được giữ bằng middleware `Replay` thay cho `@task`.
 - **Ngày:** 2026-12-16.
 
 ## Mục lục
@@ -182,14 +182,15 @@ Hai script thử ở [design review](21-design-review.md) mục 3.1 là mẫu ch
 | 3 | Các role còn lại theo thứ tự của [03](03-tools-design.md#6-tool-của-từng-role) mục 6. Đã làm cho requirement engineer, backlog manager, planner, intent router, persona generator, validator và stakeholder miner. Interviewer và persona agent giữ một lần gọi mỗi lượt phỏng vấn theo thiết kế ([03](03-tools-design.md#6-tool-của-từng-role) mục 6), vì graph đã lặp theo lượt; việc còn lại của hai role này là đọc transcript bằng tool thay cho phần đuôi 8 message cố định | Kết quả eval của bước 2 |
 | 4 | Giữ kết quả của lời gọi model và của call đọc cho lần chạy lại của bước. Đã làm, khác với thiết kế: thay cho `@task` với durability `sync`, middleware `Replay` giữ kết quả trong store của LangGraph (bộ nhớ, file SQLite riêng hoặc bảng riêng trong Postgres), và graph của agent không lưu state vào checkpointer của graph cha (`checkpointer=False`). Thử với model giả cho thấy agent lồng trong node mà lưu state với durability `sync` thì tạo 215 KB checkpoint cho 6 lượt, còn với `exit` thì process bị dừng đột ngột phải gọi lại mọi lượt. Ngoài ra, serializer của checkpointer chỉ dựng lại các class đã đăng ký, nên bài đã nộp và artifact của tool trở lại dưới dạng dict. Store của `Replay` bao cả lỗi bằng exception lẫn process bị dừng, và `interrupt()` trong tool của agent vẫn dừng run và nhận câu trả lời khi resume. Corpus builder giữ lời gọi model, lượt chấm trang và lượt tìm web; tool tìm của nó không có cờ `recorded` vì nó gom trang trong lúc chạy, nên khi chạy lại nó gom lại từ kết quả tìm đã giữ | A3 |
 | 5 | `ask_user` qua `interrupt()` cho planner, rồi persona generator, requirement engineer, intent router; bỏ task hỏi riêng và node `ask_*` tương ứng. Đã làm cho cả bốn role | Bước 4; sổ quyết định ([19](19-run-state.md#8-kế-hoạch) bước 2) |
+| 6 | Chuyển `AgentLoop` sang `create_agent` của LangChain với middleware riêng (`LoopContext`, `WrittenOrder`, `HandIn`, `AskAlone`, `ToolCallChecks`, `Narration`, `AgentLimits`, `Replay`), sau ba spike với model giả ([target architecture](07-target-architecture.md) mục 7). Agent chạy với `checkpointer=False` và durability `exit`. Đã làm | Bước 4 |
 
 ## 10. Checklist
 
-- [ ] Mỗi lần gọi model và mỗi lô tool đọc là một `@task`
-- [ ] Code giữa các task không đọc thời gian, số ngẫu nhiên hay database
-- [ ] Chạy tiếp sau khi dừng hay chết không gọi lại model cho lượt đã xong
+- [x] Lần chạy lại của bước lấy lại câu trả lời của model và kết quả của tool có `recorded` từ `CallStore`
+- [x] Key của request không chứa id ngẫu nhiên của message, nên lần chạy lại gửi đúng request cũ
+- [x] Chạy tiếp sau khi dừng hay chết không gọi lại model cho lượt đã xong
 - [ ] `ChangeSet` dựng lại bằng cách áp lại call ghi cho cùng kết quả
 - [ ] Không entry nào được ghi trước transaction cuối của bước
-- [ ] Tool ghi chạy tuần tự theo thứ tự model viết
-- [ ] Channel của state không chứa message của loop
+- [x] Tool ghi chạy tuần tự theo thứ tự model viết
+- [x] Channel của state không chứa message của loop (agent chạy với `checkpointer=False`)
 - [ ] Số lượt và token của mỗi role được đo so với baseline trước khi chuyển role đó
