@@ -1983,7 +1983,7 @@
         "minimum": 1,
         "maximum": 60,
         "default": 16,
-        "description": "The most tool calls that the corpus builder may make in one step, counted call by call: each search and each call that keeps pages; handing in is not counted."
+        "description": "The most searches that the corpus builder may make in one step, counted call by call; the calls that keep pages and the hand-in are not counted, so that it can keep the pages it found once its searches are spent."
       },
       "planner_max_turns": {
         "type": "integer",

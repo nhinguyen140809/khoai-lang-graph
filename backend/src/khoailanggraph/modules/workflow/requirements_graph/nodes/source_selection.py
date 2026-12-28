@@ -77,6 +77,7 @@ def source_selection_kind(found: FoundPages, held_urls: AbstractSet[str]) -> Dra
         preparation=prepared,
         item_content=content,
         named_tool=SOURCES_SELECT,
+        counted=False,
     )
 
 
