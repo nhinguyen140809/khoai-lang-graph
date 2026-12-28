@@ -13,7 +13,6 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_graph.checkpoints import (
-    ask_message,
     ask_personas,
     checkpoint_analysis,
     checkpoint_personas,
@@ -142,7 +141,6 @@ NODE_FUNCTIONS: dict[NodeId, NodeFunction] = {
     node_ids.BACKLOG_MANAGER: backlog_manager_node,
     node_ids.VALIDATOR: validator_node,
     node_ids.INTENT_ROUTER: intent_router_node,
-    node_ids.ASK_MESSAGE: ask_message,
 }
 
 

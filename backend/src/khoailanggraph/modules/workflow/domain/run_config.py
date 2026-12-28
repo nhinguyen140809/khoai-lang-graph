@@ -33,6 +33,8 @@ class RunParameters(BaseModel):
     max_reinterviews: int = Field(default=2, ge=0, le=5)
     planner_max_turns: int = Field(default=3, ge=1, le=10)
     planner_max_tool_calls: int = Field(default=6, ge=1, le=20)
+    intent_router_max_turns: int = Field(default=3, ge=1, le=10)
+    intent_router_max_tool_calls: int = Field(default=6, ge=1, le=20)
     analyst_max_turns: int = Field(default=12, ge=1, le=30)
     analyst_max_tool_calls: int = Field(default=40, ge=1, le=100)
     requirement_engineer_max_turns: int = Field(default=12, ge=1, le=30)

@@ -68,9 +68,6 @@ class ReviewBrief(TypedDict, total=False):
     options: list[dict[str, object]]
     # The questions that the checkpoint puts to the user, as the agent wrote them.
     questions: list[dict[str, object]]
-    # The message that the intent router asks about, and the same message with the answers.
-    message: str
-    answered_message: str
 
 
 class CheckpointOutcome(TypedDict):

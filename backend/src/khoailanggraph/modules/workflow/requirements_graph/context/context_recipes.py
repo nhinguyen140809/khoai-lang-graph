@@ -156,6 +156,13 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
         # The planner reads the same small prompt in both modes: its tools read only what the user
         # decided.
         agent_roles.PLANNER: RECIPES[agent_roles.PLANNER],
+        # The router reads what the user decided with its tools, and may ask.
+        agent_roles.INTENT_ROUTER: _recipe(
+            agent_roles.INTENT_ROUTER,
+            _QUESTIONS,
+            ("project", "history_summary"),
+            ("specification", "backlog", "history", "messages", "missing_keys", "task"),
+        ),
         agent_roles.ANALYST: _recipe(
             agent_roles.ANALYST,
             _LANGUAGE,

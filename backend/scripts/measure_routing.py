@@ -5,8 +5,9 @@ routes right, so that a change of its prompt or of what it reads can be compared
     uv run python scripts/measure_routing.py               # each request once
     uv run python scripts/measure_routing.py --trials 3    # each request three times
 
-It calls the model of the intent router once for each request and trial, and runs no workflow. An
-answer is right when both hold:
+It runs the short tool loop of the intent router for each request and trial, as a run does, and
+runs no workflow. The user decided nothing yet in the project of a request, and a call of
+`ask_user` ends the loop: the router asked. An answer is right when both hold:
 
 - the step is one of `expected`; `ask` means that the router is to ask the user first;
 - the items it names are all of `about`, and no others than those of `may_name`. A request without
@@ -24,16 +25,34 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
-from khoailanggraph.modules.workflow import ThreadMessages
+from khoailanggraph.modules.workflow import RunParameters, ThreadMessages, UserDecisions
+from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles
 from khoailanggraph.modules.workflow.requirements_graph.context.project_holdings import (
     ProjectHoldings,
 )
-from khoailanggraph.modules.workflow.requirements_graph.nodes.intent_router import ask_router
-from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    latest_definition,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.intent_router import (
+    ROUTE_WITH_TOOLS_TASK,
+    ROUTER_LOOP,
+    router_sections,
+)
+from khoailanggraph.modules.workflow.requirements_graph.tools.decision_tools import UserAsks
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
+    LoopRun,
+    run_role_loop,
+)
+from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import StepTools
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from khoailanggraph.modules.workflow import DecisionRequest, UserDecision
+    from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
+        AgentSettings,
+    )
     from khoailanggraph.shared.agents.model_client import ModelClient
 
 REQUESTS = Path(__file__).parent.parent / "evals" / "routing_requests.json"
@@ -82,27 +101,53 @@ def items_are_right(request: Request, choice: Choice) -> bool:
     return needed <= named <= needed | set(request.may_name)
 
 
-def choose(router: ModelClient, request: Request, project: ProjectHoldings) -> Choice:
+class RouterAskedError(Exception):
+    """The router asked the user, which ends the measured loop."""
+
+
+class _AskEndsTheLoop(UserDecisions):
+    """The user of a measured request, who never answers: the question is what was measured."""
+
+    def decision_on(self, request: DecisionRequest) -> UserDecision:  # noqa: PLR6301 - the shape of the port
+        raise RouterAskedError(request)
+
+
+@dataclass(frozen=True)
+class Router:
+    """The model of the router, and the limits of its agents in the settings of the app."""
+
+    client: ModelClient
+    settings: AgentSettings
+
+
+def choose(router: Router, request: Request, project: ProjectHoldings) -> Choice:
     """The choice of the router. A call that fails counts as a wrong answer, so that the answers
     of the other calls are not lost."""
+    messages = "\n".join(
+        f"{index}. {message}" for index, message in enumerate(request.messages, start=1)
+    )
+    sections = router_sections(
+        project, messages, ThreadMessages(history=request.history), OUTPUT_LANGUAGE
+    )
+    # A request is measured on its own, before the user decided anything in its project.
+    asks = UserAsks(request.key, node_ids.INTENT_ROUTER, True, None, _AskEndsTheLoop())  # noqa: FBT003 - the run stops for the user
+    step_tools = StepTools(None, router.settings, submission=ROUTER_LOOP.submission, asks=asks)
+    loop_run = LoopRun(router.client, step_tools, ROUTER_LOOP.submission, RunParameters())
     try:
-        answer = ask_router(
-            router,
-            project,
-            messages="\n".join(
-                f"{index}. {message}" for index, message in enumerate(request.messages, start=1)
-            ),
-            thread=ThreadMessages(history=request.history),
-            output_language=OUTPUT_LANGUAGE,
-            # A request is measured on its own, before the user decided anything in its project.
-            decisions="",
+        answer = run_role_loop(
+            agent_roles.INTENT_ROUTER,
+            latest_definition(),
+            loop_run,
+            {**sections, "task": ROUTE_WITH_TOOLS_TASK},
         )
+    except RouterAskedError:
+        return Choice(ASK)
     except Exception as error:  # noqa: BLE001 - the report shows it
         return Choice(f"{FAILED} ({type(error).__name__})")
-    return Choice(ASK if answer.questions else answer.target_node, tuple(answer.about))
+    return Choice(answer.target_node, tuple(answer.about))
 
 
-def measure(router: ModelClient, trials: int) -> list[tuple[Request, list[Choice]]]:
+def measure(router: Router, trials: int) -> list[tuple[Request, list[Choice]]]:
     projects, requests = read_requests()
     asked = [request for request in requests for _ in range(trials)]
     with ThreadPoolExecutor(MODEL_WORKERS) as pool:
@@ -141,9 +186,10 @@ def main() -> None:
     )
     parser.add_argument("--trials", type=int, default=1, help="how often each request is sent")
     trials = parser.parse_args().trials
-    settings = get_settings().llm
-    clients = model_clients(load_registry(settings), settings)
-    report(measure(clients.of_role(AgentRole("intent_router")), trials))
+    settings = get_settings()
+    clients = model_clients(load_registry(settings.llm), settings.llm)
+    router = Router(clients.of_role(agent_roles.INTENT_ROUTER), settings.agents)
+    report(measure(router, trials))
 
 
 if __name__ == "__main__":

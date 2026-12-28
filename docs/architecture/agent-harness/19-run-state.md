@@ -39,7 +39,7 @@ Mọi khẳng định ở mục 2 và 3 lấy từ việc đọc code tại comm
 
 Câu trả lời của người dùng cho câu hỏi của agent đi theo hai đường:
 
-- Câu hỏi của planner và requirement engineer: hai role này hỏi bằng tool `ask_user` trong loop của mình; câu trả lời là kết quả của lần gọi tool và được ghi vào sổ quyết định (mục 6). Node `checkpoint_plan` và cách ghép câu trả lời vào `initial_intent` đã bỏ.
+- Câu hỏi của planner, intent router và requirement engineer: ba role này hỏi bằng tool `ask_user` trong loop của mình; câu trả lời là kết quả của lần gọi tool và được ghi vào sổ quyết định (mục 6). Node `checkpoint_plan`, `ask_message` và cách ghép câu trả lời vào `initial_intent` hoặc vào message đã bỏ.
 - Câu hỏi trước một review (`ask_personas`; `ask_analysis` và `ask_spec` đã bỏ, xem mục 6): câu trả lời thành các dòng `- <câu hỏi>: <câu trả lời>` trong `feedback` của `CheckpointOutcome`. `_decisions_of` gom các dòng này, bỏ dòng trùng bằng so sánh chuỗi, và đưa vào chỉ thị của interviewer, requirement engineer và backlog manager.
 
 Câu hỏi và câu trả lời cũng được lưu bền trong database: `interrupts.questions_json` và `human_decisions.answers_json`. Không node nào đọc lại hai bảng này.
@@ -53,7 +53,7 @@ Câu hỏi và câu trả lời cũng được lưu bền trong database: `inter
 | S3 | Câu trả lời là văn bản tự do | Dòng `- <câu hỏi>: <câu trả lời>` không có key câu hỏi, role hỏi, run và thời điểm; trùng lặp xét bằng chuỗi | Code không kiểm tra được "đã hỏi chưa"; việc không hỏi lại dựa hoàn toàn vào model |
 | S4 | Retry và run mới bắt đầu từ hai state khác nhau cho cùng một điểm | Retry bước đầu của một run sau dùng state cuối của run trước, gồm `checkpoint_outcomes` và `human_feedback` của run đó; run mới thì bắt đầu rỗng | Cùng một message cho kết quả khác nhau tùy cách bắt đầu run |
 | S5 | `human_feedback` trái với state schema | Schema của definition ghi `human_feedback` là danh sách uuid của quyết định; executor ghi văn bản feedback vào đó; API trả các giá trị này ở `GET /runs/{id}/steps/{step_id}/state` | Client đọc theo schema nhận dữ liệu sai kiểu. Không node nào đọc trường này |
-| S6 | `initial_intent` bị viết lại | Comment của `REState` ghi nhóm "run inputs, set before the graph runs and never rewritten"; `_settle_asked_idea` ghép thêm câu trả lời vào trường này | Idea gốc và câu trả lời trộn vào một chuỗi; không tách được để hiển thị hay để agent biết đâu là câu trả lời |
+| S6 | `initial_intent` bị viết lại | Comment của `REState` ghi nhóm "run inputs, set before the graph runs and never rewritten"; `_settle_asked_idea` ghép thêm câu trả lời vào trường này. **Đã sửa** bằng hỏi trong loop: planner và intent router hỏi bằng `ask_user` và nhận câu trả lời là kết quả của tool, không ghép vào state; cột bằng chứng mô tả code trước khi sửa | Idea gốc và câu trả lời trộn vào một chuỗi; không tách được để hiển thị hay để agent biết đâu là câu trả lời |
 | S7 | Transcript đã xóa vẫn vào state | Truy vấn transcript trong `_project_refs` không lọc `deleted_at`; `read_artifact` của sink thì có lọc | Run sau có thể tham chiếu đến transcript đã xóa |
 | S8 | Kiểu của state chỉ được ép, không được kiểm tra | State đã lưu được đọc bằng `cast("REState", _loads(...))`; không có `state_schema_version` | Một state lưu từ phiên bản code trước thiếu trường sẽ gây `KeyError` giữa run thay vì lỗi rõ khi nạp |
 | S9 | Hai nguồn cho danh sách trường của state | `REState` viết tay; `state_schema` trong definition là JSON riêng. Test chỉ kiểm tra giá trị trả qua API là tập con của schema | Thêm trường ở một nơi mà quên nơi kia không bị phát hiện |

@@ -10,6 +10,7 @@ from khoailanggraph.modules.workflow.application.run_context import (
     ResearchSources,
     RunContext,
     ThreadMessages,
+    WorkflowVersion,
 )
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.project_holdings import (
@@ -18,6 +19,10 @@ from khoailanggraph.modules.workflow.requirements_graph.context.project_holdings
     read_project,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    GRAPH_PACKAGE,
+    definition_of_run,
+)
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
     live_items,
     of_kind,
@@ -43,15 +48,20 @@ from khoailanggraph.modules.workflow.requirements_graph.step.decision_ledger imp
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
     REStateUpdate,
-    ReviewBrief,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import (
     ReadingStep,
     safe_reading_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
+    AskingLoop,
+    hand_in_after_asking,
+    works_with_tools,
+)
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.agents.context import EMPTY_INPUT
+from khoailanggraph.shared.agents.context import EMPTY_INPUT, SectionText
 from khoailanggraph.shared.agents.model_client import ModelClient
+from khoailanggraph.shared.files.prompt_files import load_text
 from khoailanggraph.shared.kernel.directive_item_role import DirectiveItemRole
 from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
 from khoailanggraph.shared.kernel.directive_source import DirectiveSource
@@ -59,6 +69,9 @@ from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 logger = structlog.get_logger(__name__)
+
+# The task of the router when it works with tools: it may read the decisions of the user and ask.
+ROUTE_WITH_TOOLS_TASK = load_text(GRAPH_PACKAGE, "_intent_route_with_tools", 1)
 
 
 # The steps that can start a walk, in the order of the work, each with the artifact it reads and the
@@ -96,31 +109,38 @@ def _holds(
     return bool(project_items(entries, project_id, artifact, kind))
 
 
-def ask_router(  # noqa: PLR0913 - the inputs of the prompt of the router
-    client: ModelClient,
-    holdings: ProjectHoldings,
-    *,
-    messages: str,
-    thread: ThreadMessages,
-    output_language: str,
-    decisions: str,
+def router_sections(
+    holdings: ProjectHoldings, messages: str, thread: ThreadMessages, output_language: str
+) -> dict[str, SectionText]:
+    """What the prompt of the router reads in either way it runs: the messages, what came before
+    them in `thread`, and what the project holds."""
+    return {
+        "output_language": output_language,
+        "messages": messages,
+        "history_summary": thread.history_summary or EMPTY_INPUT,
+        "history": "\n".join(thread.history) or EMPTY_INPUT,
+        **holdings.prompt_inputs(messages),
+    }
+
+
+def ask_router(
+    client: ModelClient, sections: dict[str, SectionText], decisions: str
 ) -> IntentDirectiveOutput:
-    """The step that the router chooses for the messages, from what the project holds, what came
-    before them in `thread` and what the user already decided (`decisions`, lines of the ledger)."""
+    """The step that the router chooses in one call, from its sections and what the user already
+    decided (`decisions`, lines of the ledger)."""
     return ask_model(
         roles.INTENT_ROUTER,
         client,
         intent_directive_output_for(router_targets()),
-        {
-            "output_language": output_language,
-            "messages": messages,
-            "history_summary": thread.history_summary or EMPTY_INPUT,
-            "history": "\n".join(thread.history) or EMPTY_INPUT,
-            "decisions": decisions or EMPTY_INPUT,
-            **holdings.prompt_inputs(messages),
-        },
+        {**sections, "decisions": decisions or EMPTY_INPUT},
         SCHEMA_SAYS_ALL,
     )
+
+
+# The short loop of the router: it reads what the user decided, may ask, and hands in its choice.
+ROUTER_LOOP = AskingLoop(
+    roles.INTENT_ROUTER, node_ids.INTENT_ROUTER, intent_directive_output_for(router_targets())
+)
 
 
 def _unread_uploads(step: ReadingStep, context: RunContext) -> list[str]:
@@ -144,18 +164,13 @@ def intent_router_node(  # noqa: D103 - older than the rule
     entries = step.entries
     thread = context.element(ThreadMessages)
     pending = [dict(entry) for entry in thread.pending]
-    # What the user answered when the router asked about a message: the message with the answers,
-    # which stands in for the pending ones this once.
-    clarified = (
-        state.get("review_briefs", {}).get(node_ids.ASK_MESSAGE, {}).get("answered_message", "")
-    )
-    if not pending and not clarified:
+    if not pending:
         msg = (
             "intent_router reached with no pending message; the executor "
             "must start a run with the message that begins it"
         )
         raise ValueError(msg)
-    messages = clarified or "\n".join(
+    messages = "\n".join(
         f"{index}. {entry['content']}" for index, entry in enumerate(pending, start=1)
     )
     project = read_project(
@@ -164,35 +179,27 @@ def intent_router_node(  # noqa: D103 - older than the rule
         stage=StageKey(state.get("current_stage") or ""),
         unread_uploads=_unread_uploads(step, context),
     )
-    directive = ask_router(
-        context.client_of(roles.INTENT_ROUTER),
-        project.holdings,
-        messages=messages,
-        thread=thread,
-        output_language=run_config.output_language.english_name,
-        decisions=ledger_lines(ledger_of(context) or []),
+    sections = router_sections(
+        project.holdings, messages, thread, run_config.output_language.english_name
     )
+    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    if works_with_tools(run_definition, roles.INTENT_ROUTER):
+        directive = hand_in_after_asking(
+            context,
+            step,
+            run_definition,
+            ROUTER_LOOP,
+            {**sections, "task": ROUTE_WITH_TOOLS_TASK},
+        )
+    else:
+        directive = ask_router(
+            context.client_of(roles.INTENT_ROUTER),
+            sections,
+            ledger_lines(ledger_of(context) or []),
+        )
     target = NodeId(_reachable_target(directive.target_node, entries, step.project_id))
     if target != directive.target_node:
         logger.warning("router target moved back", wanted=directive.target_node, to=target)
-    # The planner asks its own questions about the idea: the router asks for the other steps.
-    if (
-        directive.questions
-        and not clarified
-        and target != node_ids.PLANNER
-        and node_ids.ASK_MESSAGE in run_config.review_checkpoints
-    ):
-        # The message is too unclear to act on: the checkpoint asks, and the router comes back.
-        tell_user(context, step, directive)
-        asked: ReviewBrief = {
-            "questions": [q.model_dump(mode="json") for q in directive.questions],
-            "message": messages,
-        }
-        briefs = {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: asked}
-        return {
-            "review_briefs": briefs,
-            "routed_target": node_ids.ASK_MESSAGE,
-        }
     directive_id = directive_sink(context).create_directive(
         context.run_id,
         DirectiveKind.INTENT,
@@ -207,11 +214,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         ],
     )
     tell_user(context, step, directive)
-    update: REStateUpdate = {
-        # What was asked about this message is settled: the next message starts clean.
-        "review_briefs": {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: ReviewBrief()},
-        "routed_target": target,
-    }
+    update: REStateUpdate = {"routed_target": target}
     # The first message is the idea itself. Its directive is kept with the run, but it is not an
     # instruction to rework a document: the steps after the plan would read it as one. A message
     # sent later in the same run is such an instruction.

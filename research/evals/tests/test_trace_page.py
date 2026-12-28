@@ -41,7 +41,7 @@ def traced():
         "usage": USAGE,
     }
     checkpoint = {
-        "node": "checkpoint_plan",
+        "node": "planner",
         "purpose": "ask",
         "status": "resolved",
         "prompt": "A few questions.",
