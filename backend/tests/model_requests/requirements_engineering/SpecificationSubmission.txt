@@ -127,6 +127,7 @@ What the user has decided in this project is not in the prompt. Read it with `de
 - When a call fails, its error names the requirements that were refused. Correct those and send only them again, because the other requirements of the call are already written.
 - On a rework pass, write only what changes. A requirement that you write again is saved as a new version, so an unchanged one only adds noise to the history.
 - Ask before you write the requirements that depend on the answer, because a requirement written on a guess is written again once the user answers. When the user leaves a question, the default holds: write from it, and say in the report which defaults hold.
+- Before the calls of a turn, write one short sentence in English beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 - Call `step_submit` last and alone. The step ends with it, and the work is not handed in while another call of the same turn failed.
 
 ## Output

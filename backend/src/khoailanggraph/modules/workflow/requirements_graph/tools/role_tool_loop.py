@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import DraftKind
     from khoailanggraph.shared.agents.context import SectionText
+    from khoailanggraph.shared.agents.middleware.narration import NoteSink
     from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tokens import TokenEstimator
@@ -181,14 +182,16 @@ def hand_in_after_asking[Submission: BaseModel](
 @dataclass(frozen=True)
 class LoopRun[Submission: BaseModel]:
     """One run of the loop of a role: its model, its tools, what it hands in, the run parameters
-    that hold its limits, and the store in which a rerun of the step finds the calls that the loop
-    made before (None to call again)."""
+    that hold its limits, the store in which a rerun of the step finds the calls that the loop
+    made before (None to call again), and where what the model says while it works goes (None to
+    leave it in the conversation)."""
 
     client: ModelClient
     step_tools: StepTools
     submission: type[Submission]
     parameters: RunParameters
     kept_calls: CallStore | None = None
+    notes: NoteSink | None = None
 
 
 def run_role_loop[Submission: BaseModel](
@@ -207,6 +210,7 @@ def run_role_loop[Submission: BaseModel](
         STEP_LOOP_WORDS,
         loop_context(execution, client.token_estimator),
         loop_run.kept_calls,
+        loop_run.notes,
     )
     messages = prompt_messages(role, client, sections, definition)
     return ToolLoopAgent(client, settings, loop_run.submission).hand_in(messages)
@@ -231,7 +235,7 @@ def _hand_in[Submission: BaseModel](
     sections: Mapping[str, SectionText],
 ) -> Submission:
     """Run the loop of the role in the step, with the model of the run and the calls that its
-    step kept."""
+    step kept; what the model says while it works becomes notes of the step."""
     role, step_tools, submission = role_loop
     loop_run = LoopRun(
         context.client_of(role),
@@ -239,8 +243,14 @@ def _hand_in[Submission: BaseModel](
         submission,
         step.run_config.parameters,
         context.kept_calls,
+        notes=step_notes(step),
     )
     return run_role_loop(role, definition, loop_run, sections)
+
+
+def step_notes(step: ReadingStep) -> NoteSink:
+    """The sink that gives the notes of a loop to the step, which sends them at once."""
+    return lambda notes: step.add_notes([note.as_json() for note in notes])
 
 
 def _user_asks(context: RunContext, step: ReadingStep, node: NodeId) -> UserAsks:

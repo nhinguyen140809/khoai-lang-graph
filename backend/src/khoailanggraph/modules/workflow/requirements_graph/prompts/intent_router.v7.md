@@ -100,6 +100,7 @@ What the user has decided in this project is not in the prompt. Read it with `de
 - Do not ask about the idea of a new product, and do not ask when the planner acts: the planner asks what the idea leaves open, and the user would answer the same thing twice.
 - Route to a node only from the permitted targets; never to a persona agent. A persona agent is a simulated stakeholder, and a message sent to it changes no document.
 - A message that just restates a wish that is already covered by the artifacts routes to the node that would be next. The user asks for what already exists, so nothing needs to be done again, and running an earlier step would waste their work.
+- Before the calls of a turn, write one short sentence in {{ output_language }} beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 
 ## Output
 

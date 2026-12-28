@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.closed_fields import ClosedField
     from khoailanggraph.shared.agents.middleware.loop_context import LoopContext
+    from khoailanggraph.shared.agents.middleware.narration import NoteSink
     from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tools import AgentTool
@@ -54,14 +55,16 @@ class StructuredOutputAgent[T: BaseModel](StepAgent[T]):
 class ToolLoopSettings:
     """What the loop of a role is built from besides its model: the tools in the order the model
     reads them, the limits, the words of the loop, what keeps its conversation within its size
-    (None to keep all of it), and the store in which a rerun of the step finds the calls that the
-    loop made before (None to call again)."""
+    (None to keep all of it), the store in which a rerun of the step finds the calls that the
+    loop made before (None to call again), and where what the model says while it works goes
+    (None to leave it in the conversation)."""
 
     tools: Sequence[AgentTool]
     limits: LoopLimits
     words: LoopWords
     context: LoopContext | None = None
     calls: CallStore | None = None
+    notes: NoteSink | None = None
 
 
 class ToolLoopAgent[T: BaseModel](StepAgent[T]):
@@ -79,7 +82,7 @@ class ToolLoopAgent[T: BaseModel](StepAgent[T]):
         """The work that the model handed in. Raises `RunLimitError` with `output_invalid` when
         the loop ended without it."""
         settings = self._settings
-        keeping = LoopKeeping(settings.context, settings.calls)
+        keeping = LoopKeeping(settings.context, settings.calls, settings.notes)
         loop = AgentLoop(
             self._client, settings.tools, settings.limits, settings.words, keeping=keeping
         )
