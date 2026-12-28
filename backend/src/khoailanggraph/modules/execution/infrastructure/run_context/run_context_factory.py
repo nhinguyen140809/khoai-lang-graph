@@ -22,6 +22,7 @@ from khoailanggraph.modules.execution.application.model_calls.model_clients impo
     HookedModelClients,
 )
 from khoailanggraph.modules.execution.application.walk.step_boundary import StepBoundary
+from khoailanggraph.modules.execution.application.walk.step_calls import StepCallStore
 from khoailanggraph.modules.execution.infrastructure.run_context.run_elements import RunScope
 from khoailanggraph.modules.execution.infrastructure.run_context.tool_calls import call_tool
 from khoailanggraph.modules.runs.adapters import (
@@ -68,6 +69,7 @@ class RunContextFactory:
             open_changes=self.walk.open_changes,
             keep_result=self.walk.results.append,
             note_stream=self.walk.journal.add_notes,
+            kept_calls=StepCallStore(dependencies.call_results, self.steps),
             directive_sink=run_directive_sink(
                 self.session,
                 lambda: self.steps.step.id if self.steps.step is not None else None,

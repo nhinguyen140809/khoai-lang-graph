@@ -14,7 +14,7 @@ from khoailanggraph.shared.agents.chat_messages import (
     ToolResult,
     UserMessage,
 )
-from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords
+from khoailanggraph.shared.agents.loop import AgentLoop, LoopKeeping, LoopLimits, LoopWords
 from khoailanggraph.shared.agents.middleware.loop_context import (
     LoopContext,
     LoopContextLimits,
@@ -54,7 +54,7 @@ def _texts(messages: list[ChatMessage]) -> list[str]:
 def _run(model: FakeModelClient, pages: dict[str, str], **limits: int) -> None:
     tool = read_tool(Read)(lambda args: pages[args.page])
     context = LoopContext(LoopContextLimits(**limits), WORDS, CHARACTERS)
-    loop = AgentLoop(model, [tool], LoopLimits(5, 5), LOOP_WORDS, context=context)
+    loop = AgentLoop(model, [tool], LoopLimits(5, 5), LOOP_WORDS, keeping=LoopKeeping(context))
     loop.run([UserMessage("go")])
 
 

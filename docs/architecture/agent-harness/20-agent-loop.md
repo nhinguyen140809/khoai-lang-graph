@@ -80,13 +80,13 @@ L6 ở bản trước yêu cầu checkpoint không chứa message nào. Bản tr
 |---|---|---|
 | `AgentLoop` | Chạy các lượt của một role: gọi model, chạy tool, dừng theo điều kiện; nhận hàm gọi model và các tool qua tham số, nên không import LangGraph. Đã có code | `shared/agents/loop.py` (phần trừu tượng, A5) |
 | `ToolBatchRunner` | Chạy các tool call của một response: tool đọc đồng thời, tool ghi tuần tự theo thứ tự model viết, `step_submit` và `ask_user` sau cùng. Hiện là phần nội bộ của `loop.py`: mọi call chạy tuần tự, tool kết thúc chạy sau cùng | `shared/agents` |
-| Task của bước | `call_model(turn)` và `run_reads(turn)`, bọc bằng `@task`; truyền vào `AgentLoop` | `infrastructure` của Execution, cạnh `GraphWalker` (chỉ nơi này import LangGraph, luật 3 của 07 mục 14) |
+| Kết quả đã giữ của bước | Middleware `Replay` giữ câu trả lời của model và kết quả của tool có cờ `recorded` theo khóa của lời gọi, qua port `CallStore`. Execution cài port này bằng `StepCallStore`, giữ kết quả theo run và bước trong store của LangGraph, và xóa kết quả của run khi lượt walk kết thúc | `shared/agents/middleware/replay.py`; store ở `infrastructure` của Execution (chỉ nơi này import LangGraph) |
 | `ChangeSet` | Đã có code, đọc thẳng từ database thay vì snapshot. Thay đổi chưa lưu của bước ([03](03-tools-design.md#4-change-set-ghi-từng-phần-thay-cho-viết-lại-toàn-bộ) mục 4) | `domain` của Artifacts |
 | `StepExecution` | Dựng context, chạy `AgentLoop`, commit change set cùng `run_steps` trong một transaction (A3 mục 6.1) | `application` của Execution |
 
 ### 4.2 Việc nào là task, việc nào chạy lại
 
-| Việc | Là task | Lý do |
+| Việc | Được giữ cho lần chạy lại | Lý do |
 |---|---|---|
 | Gọi model | Có | Tốn tiền, kết quả không lặp lại được |
 | Lô tool đọc (`entries_*`, `transcript_*`, `sources_*`) | Có | Dữ liệu có thể đổi trong lúc dừng; model đã thấy kết quả cũ, nên chạy lại phải trả đúng kết quả cũ |
@@ -180,7 +180,7 @@ Hai script thử ở [design review](21-design-review.md) mục 3.1 là mẫu ch
 | 1 | `AgentLoop`, `ToolBatchRunner`; chuyển `run_search_loop` của corpus builder sang `AgentLoop` (hàm gọi model là hàm thường). Đã làm | Không |
 | 2 | `ChangeSet` (đã làm) và tool ghi (chưa làm); pilot analyst theo D-T1 của [03](03-tools-design.md#10-điểm-cần-quyết-định) | Bước 1 |
 | 3 | Các role còn lại theo thứ tự của [03](03-tools-design.md#6-tool-của-từng-role) mục 6 | Kết quả eval của bước 2 |
-| 4 | Bọc `call_model` và `run_reads` bằng `@task`; durability `sync` | A3 |
+| 4 | Giữ kết quả của lời gọi model và của call đọc cho lần chạy lại của bước. Đã làm, khác với thiết kế: thay cho `@task` với durability `sync`, middleware `Replay` giữ kết quả trong store của LangGraph (bộ nhớ, file SQLite riêng hoặc bảng riêng trong Postgres), và graph của agent không lưu state vào checkpointer của graph cha (`checkpointer=False`). Thử với model giả cho thấy agent lồng trong node mà lưu state với durability `sync` thì tạo 215 KB checkpoint cho 6 lượt, còn với `exit` thì process bị dừng đột ngột phải gọi lại mọi lượt. Ngoài ra, serializer của checkpointer chỉ dựng lại các class đã đăng ký, nên bài đã nộp và artifact của tool trở lại dưới dạng dict. Store của `Replay` bao cả lỗi bằng exception lẫn process bị dừng, và `interrupt()` trong tool của agent vẫn dừng run và nhận câu trả lời khi resume. Corpus builder giữ lời gọi model, lượt chấm trang và lượt tìm web; tool tìm của nó không có cờ `recorded` vì nó gom trang trong lúc chạy, nên khi chạy lại nó gom lại từ kết quả tìm đã giữ | A3 |
 | 5 | `ask_user` qua `interrupt()` cho planner, rồi persona generator, requirement engineer, intent router; bỏ task hỏi riêng và node `ask_*` tương ứng | Bước 4; sổ quyết định ([19](19-run-state.md#8-kế-hoạch) bước 2) |
 
 ## 10. Checklist

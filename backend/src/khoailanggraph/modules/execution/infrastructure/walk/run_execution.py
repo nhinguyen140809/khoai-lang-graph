@@ -171,6 +171,11 @@ class RunExecution:
                     session.rollback()
                     execution.fail_unexpected(exc)
                     trace.fail(exc)
+                # A walk that waits for the user keeps the calls of the step that asked, which the
+                # answer resumes; a walk that ended without its process stopping has no step to
+                # run again, and a retry calls again.
+                if not self.walk.paused:
+                    self.dependencies.call_results.forget(run.id)
             return execution.finish()
 
     def _walk_execution(self, session: Session) -> WalkExecution:

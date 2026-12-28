@@ -29,7 +29,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.search_report i
     report_of,
 )
 from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
-from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords
+from khoailanggraph.shared.agents.loop import AgentLoop, LoopKeeping, LoopLimits, LoopWords
 from khoailanggraph.shared.agents.tools import read_tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.files.prompt_files import fill, load_text, load_tool_description
@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
         AgentSettings,
     )
+    from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.search.contract import SearchOptions
     from khoailanggraph.shared.types.open_types import RuntimeType
@@ -213,6 +214,8 @@ class SearchSetup:
     on_search: Callable[[dict[str, str]], None] | None = None
     # Says who speaks in the new pages.
     grade: Grade | None = None
+    # Where the step keeps the answers of the model for a rerun; None to call again.
+    kept_calls: CallStore | None = None
 
 
 def run_search_loop(
@@ -229,7 +232,8 @@ def run_search_loop(
     limits = LoopLimits(
         setup.limits.corpus_search_max_rounds, setup.limits.corpus_search_max_searches
     )
-    AgentLoop(client, [search], limits, LOOP_WORDS).run(messages)
+    keeping = LoopKeeping(calls=setup.kept_calls)
+    AgentLoop(client, [search], limits, LOOP_WORDS, keeping=keeping).run(messages)
     return found.best_first()
 
 

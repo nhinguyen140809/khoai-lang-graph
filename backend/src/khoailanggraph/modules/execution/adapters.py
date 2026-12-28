@@ -32,6 +32,10 @@ from khoailanggraph.modules.execution.infrastructure.run_context.run_elements im
     RunElementFactory,
     ThreadMessagesFactory,
 )
+from khoailanggraph.modules.execution.infrastructure.walk.call_results import (
+    CALL_STORE_TABLES,
+    open_call_results,
+)
 from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_savers import (
     CHECKPOINT_TABLES,
     open_checkpoint_saver,
@@ -43,6 +47,7 @@ from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings im
 from khoailanggraph.modules.execution.infrastructure.walk.workflow_graphs import WorkflowGraphs
 
 __all__ = [
+    "CALL_STORE_TABLES",
     "CHECKPOINT_TABLES",
     "REPLY_JOB",
     "RUN_DISPATCHER",
@@ -61,6 +66,7 @@ __all__ = [
     "WorkflowGraphs",
     "job_handlers",
     "latest_workflow_documents",
+    "open_call_results",
     "open_checkpoint_saver",
     "recover_runs",
     "run_dispatcher",

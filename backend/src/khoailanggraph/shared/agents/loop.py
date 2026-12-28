@@ -10,6 +10,7 @@ the loop keeps to its limits. Any other error ends the loop and reaches the call
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -32,14 +33,18 @@ from khoailanggraph.shared.agents.loop_state import (
 from khoailanggraph.shared.agents.middleware.call_order import TurnCalls, WrittenOrder
 from khoailanggraph.shared.agents.middleware.hand_in import HandIn
 from khoailanggraph.shared.agents.middleware.limits import AgentLimits
+from khoailanggraph.shared.agents.middleware.replay import Replay
 from khoailanggraph.shared.agents.middleware.tool_checks import ToolCallChecks
 from khoailanggraph.shared.agents.tools import tools_by_name
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from langgraph.types import Durability
+
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.middleware.loop_context import LoopContext
+    from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tools import AgentTool
     from khoailanggraph.shared.types.validation_issue import ValidationIssue
@@ -49,6 +54,10 @@ logger = structlog.get_logger(__name__)
 NO_HAND_IN_WORDS = "a loop with a tool that ends it needs the words of a refused hand-in"
 # The name of the graph of the agent, in the traces.
 AGENT_NAME = "agent_loop"
+# The durability of the agent, which keeps no state: see `AgentLoop.run`.
+AGENT_DURABILITY: Durability = "exit"
+# The warning of LangGraph on a durability given to a graph without a saver.
+NO_SAVER_DURABILITY_WARNING = "`durability` has no effect when no checkpointer is present"
 # The nodes of a turn besides those of the middleware: the model and the tools.
 NODES_PER_TURN = 2
 
@@ -89,6 +98,16 @@ class LoopWords:
 
 
 @dataclass(frozen=True)
+class LoopKeeping:
+    """What a loop keeps besides its turns: `context` keeps its conversation within its size, and
+    `calls` keeps the answers of the model and the results of the recorded tools for a rerun of
+    its step. Left out, the loop keeps all of its conversation, and a rerun calls again."""
+
+    context: LoopContext | None = None
+    calls: CallStore | None = None
+
+
+@dataclass(frozen=True)
 class LoopOutcome:
     """How a loop ended, and what the model handed in when it finished. `answer` is the text of
     the last message when the model answered without calling a tool; `messages` is the whole
@@ -112,17 +131,16 @@ class AgentLoop:
         limits: LoopLimits,
         words: LoopWords,
         *,
-        context: LoopContext | None = None,
+        keeping: LoopKeeping | None = None,
     ) -> None:
-        """`context` keeps the conversation within its size; without it, the loop keeps all of
-        it."""
+        """`keeping` says what the loop keeps besides its turns."""
         self._tools = tools_by_name(tools)
         if any(tool.ends_loop for tool in tools) and words.hand_in is None:
             raise ValueError(NO_HAND_IN_WORDS)
         self._model = ClientChatModel(client)
         self._limits = limits
         self._words = words
-        self._context = context
+        self._keeping = keeping or LoopKeeping()
 
     def run(self, messages: Sequence[ChatMessage]) -> LoopOutcome:
         """Go on from `messages` until the model is done or a limit is reached."""
@@ -133,11 +151,23 @@ class AgentLoop:
             middleware=middleware,
             state_schema=LoopState,
             name=AGENT_NAME,
+            # The agent keeps no state in the checkpointer of the graph that runs it: the store of
+            # calls gives a rerun of the step the turns it made, and a kept state would grow with
+            # the square of the turns and bring back only the classes that the saver knows.
+            checkpointer=False,
         )
-        state = agent.invoke(
-            InputAgentState(messages=[*library_messages(messages)]),
-            RunnableConfig(recursion_limit=_recursion_limit(self._limits.max_turns, middleware)),
-        )
+        # Without a durability of its own, the agent takes that of the graph that runs it; with
+        # "sync" and no saver, LangGraph waits for a save that it never starts. Any other value
+        # changes nothing without a saver, which LangGraph warns of.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message=NO_SAVER_DURABILITY_WARNING)
+            state = agent.invoke(
+                InputAgentState(messages=[*library_messages(messages)]),
+                RunnableConfig(
+                    recursion_limit=_recursion_limit(self._limits.max_turns, middleware)
+                ),
+                durability=AGENT_DURABILITY,
+            )
         outcome = self._outcome_of(state)
         logger.info(
             "agent loop ended",
@@ -149,9 +179,11 @@ class AgentLoop:
 
     def _middleware(self) -> list[LoopMiddleware]:
         """The middleware of one run, outermost first: the size of the conversation, the order of
-        the calls of a turn, the hand-in, the checks of each call, then the limits."""
+        the calls of a turn, the hand-in, the checks of each call, the limits, then the replay of
+        the calls that the step kept."""
         words, limits, calls = self._words, self._limits, TurnCalls()
-        middleware: list[LoopMiddleware] = [] if self._context is None else [self._context]
+        context, kept_calls = self._keeping.context, self._keeping.calls
+        middleware: list[LoopMiddleware] = [] if context is None else [context]
         middleware.append(WrittenOrder(self._tools, calls))
         if words.hand_in is not None:
             hand_in = words.hand_in
@@ -164,7 +196,8 @@ class AgentLoop:
             words.no_calls_left,
             words.last_turn,
         )
-        return [*middleware, checks, bounds]
+        replay = [] if kept_calls is None else [Replay(self._tools, kept_calls)]
+        return [*middleware, checks, bounds, *replay]
 
     def _outcome_of(self, state: dict[str, object]) -> LoopOutcome:
         messages = state.get("messages")
