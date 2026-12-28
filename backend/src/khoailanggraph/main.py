@@ -27,7 +27,6 @@ from khoailanggraph.api.router import unmatched_router, v1_router
 from khoailanggraph.composition.container import AppContainer, container_of, keep_container
 from khoailanggraph.composition.settings import Settings, get_settings
 from khoailanggraph.modules.execution.adapters import recover_runs
-from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import run_job
 from khoailanggraph.modules.model_access.adapters import turn_off_langsmith
 from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.shared.database.db import (
@@ -102,17 +101,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             yield
         finally:
             container_of(app).executor().wait()
+            container_of(app).in_process_jobs().close()
             stop_tracing()
             logger.info("khoailanggraph backend stopped")
 
 
 async def start_pending_runs(app: FastAPI) -> None:
-    """Close the runs a stop of the process left in a step and start the queued ones. When that
-    fails, the app still serves and the runs stay as they were until the next start."""
+    """Close the runs without a job that a stop of the process left in a step and start the queued
+    ones; in `background` mode, also take over the jobs whose process stopped renewing their lease.
+    When the recovery fails, the app still serves and the runs stay as they were until the next
+    start."""
     container = container_of(app)
     engine, run_job_dependencies = container.sync_engine(), container.run_job_dependencies()
-    if run_job_dependencies.runs.run_execution == RunExecutionMode.WORKER:
+    mode = run_job_dependencies.runs.run_execution
+    if mode == RunExecutionMode.WORKER:
         return  # this process walks no run
+    in_process = container.in_process_jobs()
+    if mode == RunExecutionMode.BACKGROUND:
+        in_process.take_over_stopped_jobs()
     try:
         queued = recover_runs(engine)
     except Exception:
@@ -120,7 +126,7 @@ async def start_pending_runs(app: FastAPI) -> None:
         return
     executor = container.executor()
     for run_id in queued:
-        await executor.submit(partial(run_job, engine, run_id, run_job_dependencies))
+        await executor.submit(partial(in_process.walk, in_process.own_run_now(run_id)))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

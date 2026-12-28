@@ -12,6 +12,8 @@ from khoailanggraph.shared.jobs.queue import (
     LeaseLostError,
     SqlJobQueue,
     enqueue,
+    enqueue_claimed,
+    payloads_of,
 )
 from khoailanggraph.shared.jobs.worker import JobHandler, Worker, WorkerLimits
 
@@ -25,4 +27,6 @@ __all__ = [
     "Worker",
     "WorkerLimits",
     "enqueue",
+    "enqueue_claimed",
+    "payloads_of",
 ]

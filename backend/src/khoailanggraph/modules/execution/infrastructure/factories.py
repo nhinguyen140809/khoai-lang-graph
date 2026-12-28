@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         BackgroundRunDispatcher,
     )
     from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
+    from khoailanggraph.modules.execution.infrastructure.in_process_jobs import InProcessJobs
     from khoailanggraph.modules.execution.infrastructure.recording.change_sets import (
         LatestWorkflowDocuments,
     )
@@ -35,6 +36,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.jobs import JobHandler, JobKind
     from khoailanggraph.shared.kernel.aggregate_ids import RunId
     from khoailanggraph.shared.settings import DatabaseSettings
+    from khoailanggraph.shared.settings.worker import WorkerSettings
 
 # What starts the runs and the replies of an API process, with what the process opened.
 RUN_DISPATCHER: AppKey[BackgroundRunDispatcher] = AppKey("run_dispatcher")
@@ -77,6 +79,32 @@ def run_executor(run_execution: RunExecutionMode) -> RunExecutor:
     return RunExecutor(run_execution)
 
 
+def in_process_jobs(
+    engine: Engine,
+    run_job_dependencies: RunJobDependencies,
+    reply_job_dependencies: ReplyJobDependencies,
+    database: DatabaseSettings,
+    settings: WorkerSettings,
+) -> InProcessJobs:
+    """The runs and the replies that an API process does itself, as jobs that it owns, within the
+    limits of a worker."""
+    from khoailanggraph.modules.execution.infrastructure.in_process_jobs import InProcessJobs  # noqa: PLC0415
+    from khoailanggraph.shared.jobs import SqlJobQueue, WorkerLimits  # noqa: PLC0415
+
+    concurrency = {
+        RUN_JOB: settings.worker_max_runs,
+        REPLY_JOB: settings.worker_max_assistant_turns,
+    }
+    return InProcessJobs(
+        queue=SqlJobQueue(engine),
+        engine=engine,
+        run_dependencies=run_job_dependencies,
+        reply_dependencies=reply_job_dependencies,
+        database=database,
+        limits=WorkerLimits.of(settings, concurrency),
+    )
+
+
 def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispatcher
     *,
     run_job_dependencies: RunJobDependencies,
@@ -84,6 +112,7 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
     engine: Engine,
     open_session: Callable[[], AsyncSession],
     executor: RunExecutor,
+    in_process: InProcessJobs,
     reply_tasks: set[asyncio.Task[None]],
 ) -> BackgroundRunDispatcher:
     """What starts the runs and the replies of an API process."""
@@ -92,7 +121,13 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
     )
 
     return BackgroundRunDispatcher(
-        run_job_dependencies, reply_job_dependencies, engine, open_session, executor, reply_tasks
+        run_job_dependencies,
+        reply_job_dependencies,
+        engine,
+        open_session,
+        executor,
+        in_process,
+        reply_tasks,
     )
 
 
