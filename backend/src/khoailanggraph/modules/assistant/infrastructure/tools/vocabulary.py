@@ -83,12 +83,12 @@ def _concepts() -> Iterator[Word]:
 def _fields(fields: Mapping[str, _Field], owner: str) -> Iterator[Word]:
     """The given fields with their fixed values, those of the entries of a list included."""
     for key, field in fields.items():
-        listed = latest_definition().documents.value_lists().get(field.get("x-value-list", ""), [])
         values = {
-            str(value["key"]): _Value(title=value["title"], description=value["description"])
-            for value in listed
+            value_key: _Value(title=title, description=description)
+            for value_key, (title, description) in latest_definition()
+            .documents.field_values(field)
+            .items()
         }
-        values |= field.get("x-ui-values", {})
         title = field.get("title", key)
         labels = "; ".join(
             f"{value['title']} - {value['description']}" for value in values.values()

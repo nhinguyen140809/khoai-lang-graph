@@ -223,3 +223,4 @@ class ExportTemplateDefinition(TypedDict):
     title: str
     artifact_kinds: list[ArtifactKind]
     formats: list[str]
+    shows_traceability_matrix: NotRequired[bool]

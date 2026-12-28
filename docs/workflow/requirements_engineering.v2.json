@@ -1150,6 +1150,7 @@
     },
     {
       "key": "traceability_matrix",
+      "shows_traceability_matrix": true,
       "title": "Requirement-to-source table",
       "artifact_kinds": [
         "requirements_analysis",

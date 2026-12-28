@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Final
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LIST_KEY, VALUES_KEY
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.definition import definition_schema
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
@@ -54,8 +55,8 @@ _PURPOSE: Final = "purpose"
 _DEFAULT_PURPOSE = CheckpointPurpose(
     definition_schema()["$defs"]["checkpointNode"]["properties"][_PURPOSE][_DEFAULT]
 )
-# The export templates whose file is the traceability matrix; a published definition does not
-# say it of its templates.
+# The export templates whose file is the traceability matrix in a version whose templates do not
+# say it.
 _MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
 
 
@@ -138,6 +139,18 @@ class DocumentCatalog:
         """Every named value list: name -> its values."""
         return {entry["key"]: list(entry["values"]) for entry in self._document["value_lists"]}
 
+    def field_values(self, field: Mapping[str, object]) -> dict[str, tuple[str, str]]:
+        """The fixed values that a field of a content schema may take, each with its title and what
+        it means: those of its value list, then those the schema lists itself."""
+        listed = self.value_lists().get(str(field.get(VALUE_LIST_KEY, "")), [])
+        values = {str(value["key"]): (value["title"], value["description"]) for value in listed}
+        own = field.get(VALUES_KEY)
+        if isinstance(own, dict):
+            values |= {
+                str(key): (value["title"], value["description"]) for key, value in own.items()
+            }
+        return values
+
     def artifact_kinds(self) -> dict[ArtifactKind, ArtifactKindDefinition]:
         """The artifact kinds, keyed by kind, in the order of the file."""
         return {ArtifactKind(entry["kind"]): entry for entry in self._document["artifact_kinds"]}
@@ -163,9 +176,12 @@ class DocumentCatalog:
         """The export templates, keyed by template."""
         return {entry["key"]: entry for entry in self._document.get("export_templates", [])}
 
-    def shows_traceability_matrix(self, template_key: str) -> bool:  # noqa: PLR6301 - a question of the catalog
-        """Whether the file of the export template is the traceability matrix."""
-        return template_key in _MATRIX_TEMPLATE_KEYS
+    def shows_traceability_matrix(self, template_key: str) -> bool:
+        """Whether the file of the export template is the traceability matrix: what the template
+        says, and for a version whose templates say nothing, the template that has always been."""
+        template = self.export_templates().get(template_key)
+        fallback = template_key in _MATRIX_TEMPLATE_KEYS
+        return fallback if template is None else template.get("shows_traceability_matrix", fallback)
 
     def rules(self) -> DefinitionRules:
         """What the rules of a change need to know of this version."""
