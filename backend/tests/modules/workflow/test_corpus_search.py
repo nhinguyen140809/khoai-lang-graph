@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
@@ -28,6 +29,8 @@ from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from khoailanggraph.shared.agents.middleware.narration import LoopNote
     from khoailanggraph.shared.search.contract import SearchHit
 
@@ -103,6 +106,27 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
     assert searches[1] == (["staff survey"], {"route": "survey"})
     assert pages[0].get("searched_as") is None
     assert [len(read) for read in chat.read] == [0, 2, 4]
+
+
+def test_the_searches_of_one_turn_run_at_once_and_each_page_gets_its_own_id() -> None:
+    started = threading.Barrier(3, timeout=5)
+
+    def search(queries: Sequence[str], _options: object = None, /) -> SearchResult:
+        # Each search waits until the three of its turn have started: they run at the same time.
+        started.wait()
+        return SearchResult([{**PAGE, "url": f"https://a.test/{queries[0]}"}, PAGE])
+
+    chat = FakeModelClient(
+        AssistantMessage(
+            text="", tool_calls=tuple(_call(str(n), query=f"query {n}") for n in range(1, 4))
+        ),
+        AssistantMessage(text="Enough."),
+    )
+
+    pages = run_search_loop(chat, SearchSetup(search, AGENT_LIMITS), [])
+
+    assert len(pages) == len({page["url"] for page in pages}) == 4
+    assert sorted(str(page.get("hit_id")) for page in pages) == ["H1", "H2", "H3", "H4"]
 
 
 def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:

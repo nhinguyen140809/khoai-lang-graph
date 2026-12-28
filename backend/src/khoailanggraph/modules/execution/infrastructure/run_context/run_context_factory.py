@@ -122,11 +122,17 @@ class WalkRunScope(RunScope):
             described = describe(*args, **kwargs)
             step = self.steps.step
             if step is not None:
-                self.walk.journal.tell(
-                    RunEventType.TOOL_CALL,
-                    {"node": step.node, "step_id": str(step.id), "tool": name, "args": described},
-                )
-                self.walk.commit()
+                with self.walk.session_lock:
+                    self.walk.journal.tell(
+                        RunEventType.TOOL_CALL,
+                        {
+                            "node": step.node,
+                            "step_id": str(step.id),
+                            "tool": name,
+                            "args": described,
+                        },
+                    )
+                    self.walk.commit()
             return call_tool(name, described, self.tool_timeout, partial(call, *args, **kwargs))
 
         return run

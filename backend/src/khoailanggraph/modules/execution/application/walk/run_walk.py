@@ -4,6 +4,7 @@ change it."""
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -85,6 +86,10 @@ class RunWalk:
     # The messages that the intent router of the walk reads. The list is changed in place: the
     # context of the run holds it.
     pending_for_router: list[dict[str, str]] = field(default_factory=list)
+    # Held by each write through the transaction of the walk from a call of a tool or a model: the
+    # calls of one turn run in threads of their own, and the session lets one thread at a time use
+    # it, while their searches and model calls still run at the same time.
+    session_lock: threading.RLock = field(default_factory=threading.RLock)
 
     def reload_run(self) -> Run | None:
         """Keep what the walk changed of its run, then read the run as it is stored now, with what
@@ -124,6 +129,7 @@ class RunWalk:
 
     def commit(self) -> None:
         """Commit what the walk wrote, with the run and its last event."""
-        self.run.note_last_event(self.events.last_sequence(self.run.id), self.clock())
-        self.run_store.save(self.run)
-        self.transaction.commit()
+        with self.session_lock:
+            self.run.note_last_event(self.events.last_sequence(self.run.id), self.clock())
+            self.run_store.save(self.run)
+            self.transaction.commit()

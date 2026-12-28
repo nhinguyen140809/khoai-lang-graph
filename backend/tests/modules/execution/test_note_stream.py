@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -104,10 +106,17 @@ class _Step:
         self.notes.append(dict(note))
 
 
+@dataclass
+class _Walk:
+    """The one part of a walk that the hooks read while the model writes."""
+
+    session_lock: threading.RLock = field(default_factory=threading.RLock)
+
+
 def test_the_gate_sends_each_note_while_the_output_is_still_coming() -> None:
     step = _Step()
     gate = RunCallHooks(
-        cast("RunWalk", None),
+        cast("RunWalk", _Walk()),
         cast("StepExecution", step),
         AGENT_LIMITS.max_notes_per_answer,
         [],
