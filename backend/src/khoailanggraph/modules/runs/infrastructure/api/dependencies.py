@@ -47,7 +47,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
-    from khoailanggraph.modules.runs.application.ports import KeptRunStates
+    from khoailanggraph.modules.runs.application.ports import KeptRunCalls, KeptRunStates
     from khoailanggraph.shared.database.session_types import AsyncSession
 
 
@@ -106,6 +106,7 @@ class RunPorts:
 
     run_dispatcher: RunDispatcher
     kept_states: KeptRunStates
+    kept_calls: KeptRunCalls
 
 
 RUN_PORTS: AppKey[RunPorts] = AppKey("run_ports")
@@ -119,6 +120,11 @@ def run_dispatcher_of(app: FastAPI) -> RunDispatcher:
 def kept_states_of(app: FastAPI) -> KeptRunStates:
     """The states that the walks of the runs of the app kept."""
     return state_of(app, RUN_PORTS).kept_states
+
+
+def kept_calls_of(app: FastAPI) -> KeptRunCalls:
+    """The calls that the steps of the runs of the app kept."""
+    return state_of(app, RUN_PORTS).kept_calls
 
 
 def run_access(db: deps.DbSession) -> RunAccess:
@@ -145,7 +151,7 @@ OwnedRunRow = Annotated[RunRow, Depends(owned_run_row)]
 OwnsRun = Depends(owned_run)
 
 
-def run_cancellation(db: deps.DbSession) -> RunCancellation:
+def run_cancellation(request: Request, db: deps.DbSession) -> RunCancellation:
     """Stopping the runs, with the session of the request."""
     return RunCancellation(
         SqlRunRepository(db),
@@ -153,6 +159,7 @@ def run_cancellation(db: deps.DbSession) -> RunCancellation:
         SqlWaitingStepRepository(db),
         thread=SqlThreadOfRun(db),
         events=SqlRunEventsBesideWalk(db),
+        kept_calls=kept_calls_of(request.app),
         clock=utcnow,
     )
 
