@@ -1,5 +1,7 @@
 """The graph of a workflow as LangGraph runs it: the nodes and the edges of the blueprint that the
-workflow gives, put in a `StateGraph` and compiled. This is the one place that imports LangGraph."""
+workflow gives, put in a `StateGraph` and compiled, with the saver that keeps the state of each run
+in the thread of the run. With the saver and the store of the states, this is one of the places
+that import LangGraph."""
 
 from __future__ import annotations
 
@@ -8,7 +10,7 @@ from typing import TYPE_CHECKING, Protocol
 from langgraph.graph import END, START, StateGraph
 
 from khoailanggraph.modules import workflow
-from khoailanggraph.modules.execution.application.walk.step_replay import StepReplay
+from khoailanggraph.modules.execution.application.walk.step_boundary import StepBoundary
 from khoailanggraph.modules.workflow import REState, RunContext
 
 if TYPE_CHECKING:
@@ -18,7 +20,7 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
     from langgraph.runtime import Runtime
 
-    from khoailanggraph.modules.workflow import GraphBlueprint, NodeFunction
+    from khoailanggraph.modules.workflow import GraphBlueprint, NodeFunction, REStateUpdate
 
 # The compiled graph of a workflow, as the walk of a run drives it.
 type CompiledGraph = CompiledStateGraph[REState, RunContext]
@@ -34,15 +36,22 @@ class _GraphNode(Protocol):
 
 def _given_context(node: NodeFunction) -> _GraphNode:
     """The node as the graph calls it: the context of the run comes from the runtime, so that no
-    node needs to know LangGraph. Each step counts in `step_seq` of the state; a step that already
-    succeeded from this state gives back what it returned then, and its node does not run again."""
+    node needs to know LangGraph. Each step counts in `step_seq` of the state. A step that already
+    succeeded from this state gives back what it returned then, and its node does not run again;
+    a step that runs is saved before the graph keeps the state after it."""
 
     def run(state: REState, *, runtime: Runtime[RunContext]) -> Mapping[str, object]:
         context = runtime.context
-        replay = context.elements.get(StepReplay)
-        saved = replay.saved_update() if isinstance(replay, StepReplay) else None
-        update = node(state, context) if saved is None else saved
-        return {**update, "step_seq": state.get("step_seq", 0) + 1}
+        step_seq = state.get("step_seq", 0) + 1
+        boundary = context.elements.get(StepBoundary)
+        if not isinstance(boundary, StepBoundary):
+            return {**node(state, context), "step_seq": step_seq}
+        saved = boundary.saved_update()
+        if saved is not None:
+            return {**saved, "step_seq": step_seq}
+        update: REStateUpdate = {**node(state, context), "step_seq": step_seq}
+        boundary.record(state, update)
+        return update
 
     return run
 

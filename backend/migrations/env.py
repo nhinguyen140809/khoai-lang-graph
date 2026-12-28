@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers tables
 from khoailanggraph.composition.settings import get_settings
+from khoailanggraph.modules.execution.adapters import CHECKPOINT_TABLES
 from khoailanggraph.shared.database.db import Base
 
 config = context.config
@@ -21,6 +22,14 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+# What alembic calls a table when it asks whether to compare an object.
+TABLE = "table"
+
+
+def _ours(name: str | None, type_: str, _parents: object) -> bool:
+    """The tables of the application, without those that the saver of the walks keeps in the same
+    Postgres database and makes itself."""
+    return not (type_ == TABLE and name in CHECKPOINT_TABLES)
 
 
 def _database_url() -> str:
@@ -36,6 +45,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         render_as_batch=True,
+        include_name=_ours,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -51,7 +61,10 @@ def run_migrations_online() -> None:
     )
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata, render_as_batch=True
+            connection=connection,
+            target_metadata=target_metadata,
+            render_as_batch=True,
+            include_name=_ours,
         )
         with context.begin_transaction():
             context.run_migrations()

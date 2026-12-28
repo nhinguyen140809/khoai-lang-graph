@@ -1,6 +1,7 @@
 """One step of a run: its row from the moment its node begins, the text, notes and usage while the
 node calls models, and at its end the items it produced, the state after it and the interrupt of a
-checkpoint."""
+checkpoint. The end of a step is saved when its node returns, before the graph keeps the state
+after it."""
 
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.execution.application.walk.graph_walker import NodeReturn
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
-    from khoailanggraph.modules.workflow import StepResult
+    from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.ids.id_source import IdSource
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.model_id import ModelId
@@ -53,6 +54,12 @@ class StepExecution:
     # What the step that begins returned when it succeeded before from the same state; None when
     # it runs for the first time.
     replayed: Mapping[str, object] | None = None
+    # The step that ended stopped the walk: it waits for the user, failed, or the run was
+    # cancelled. The walk reads it once the graph kept the state after the step.
+    stops_walk: bool = False
+    # The step that ended in the thread of its node. Its span was opened in the thread of the
+    # walk, which ends it there once the graph kept the state after the step.
+    ended_step: RunStep | None = None
 
     def saved_update_of_step(self) -> Mapping[str, object] | None:
         """The update that the step which begins returned when it succeeded before."""
@@ -153,12 +160,26 @@ class StepExecution:
         self.walk.paused = bool(replayed.get("interrupt_payload"))
         return self.walk.paused or self.walk.cancelled()
 
-    def finish(self) -> bool:
-        """The step ended: record it. Returns True when the walk must stop here."""
+    def record(self, began_from: REState, update: NodeReturn) -> None:
+        """The node of the step returned `update`: the step ends and is saved with the state after
+        it, in one transaction."""
+        self.returned = update
+        after = workflow.checked_state(workflow.state_after(began_from, update))
+        self.stops_walk = self.finish(after)
+
+    def take_stop(self) -> bool:
+        """The step that ended: its span ends, and whether it stops the walk is told once."""
+        if self.ended_step is not None:
+            self.walk.trace.end_step(self.ended_step.error)
+            self.ended_step = None
+        stops, self.stops_walk = self.stops_walk, False
+        return stops
+
+    def finish(self, state: REState) -> bool:
+        """The step ended with `state`: record it. Returns True when the walk must stop here."""
         walk = self.walk
         step = self.step
-        state = walk.state
-        if step is None or state is None:
+        if step is None:
             return False
         failed = self.returned.get("status") == RunStatus.FAILED
         self.store_calls()
@@ -195,7 +216,7 @@ class StepExecution:
             },
         )
         self._record_checkpoint(step)
-        walk.trace.end_step(step.error if failed else None)
+        self.ended_step = step
         self.step = None
         walk.journal.step = None
         walk.commit()

@@ -21,7 +21,7 @@ from khoailanggraph.modules.execution.application.model_calls.call_hooks import 
 from khoailanggraph.modules.execution.application.model_calls.model_clients import (
     HookedModelClients,
 )
-from khoailanggraph.modules.execution.application.walk.step_replay import StepReplay
+from khoailanggraph.modules.execution.application.walk.step_boundary import StepBoundary
 from khoailanggraph.modules.execution.infrastructure.run_context.run_elements import RunScope
 from khoailanggraph.modules.execution.infrastructure.run_context.tool_calls import call_tool
 from khoailanggraph.modules.runs.adapters import (
@@ -91,7 +91,7 @@ class RunContextFactory:
             ),
         ).with_elements(
             WorkflowVersion(self.walk.run.workflow_version),
-            StepReplay(self.steps.saved_update_of_step),
+            StepBoundary(self.steps.saved_update_of_step, self.steps.record),
             *(factory.element_for(scope) for factory in dependencies.element_factories),
         )
 

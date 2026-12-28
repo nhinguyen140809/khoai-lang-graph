@@ -10,6 +10,7 @@ from pydantic import Field
 
 from khoailanggraph.modules.accounts.adapters import AuthSettings
 from khoailanggraph.modules.assistant.adapters import AssistantSettings
+from khoailanggraph.modules.execution.adapters import CheckpointSettings
 from khoailanggraph.modules.model_access.adapters import LlmSettings
 from khoailanggraph.modules.runs.adapters import RunSettings
 from khoailanggraph.modules.usage.adapters import UsageSettings
@@ -31,6 +32,7 @@ class Settings(PlatformSettings):
     llm: LlmSettings = Field(default_factory=LlmSettings)
     decisions: DecisionSettings = Field(default_factory=DecisionSettings)
     runs: RunSettings = Field(default_factory=RunSettings)
+    checkpoints: CheckpointSettings = Field(default_factory=CheckpointSettings)
     usage: UsageSettings = Field(default_factory=UsageSettings)
     agents: AgentSettings = Field(default_factory=AgentSettings)
     assistant: AssistantSettings = Field(default_factory=AssistantSettings)

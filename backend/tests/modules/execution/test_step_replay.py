@@ -1,19 +1,25 @@
 """A step that runs again from the state it ran from before: when it succeeded then, the walk takes
-back what it returned and its node does not run; every step counts in `step_seq` of the state."""
+back what it returned and its node does not run. A step is saved before the graph keeps the state
+after it, so a walk that stops at any point goes on without writing a step twice."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
 import sqlalchemy as sa
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.execution.application.walk.step_replay import StepReplay
-from khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph import compile_blueprint
+from khoailanggraph.modules.execution.application.walk.step_boundary import StepBoundary
+from khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph import (
+    CompiledGraph,
+    compile_blueprint,
+)
 from khoailanggraph.modules.runs.domain.run_step import RunStep
 from khoailanggraph.modules.runs.infrastructure.stores.run_step_store import SqlRunStepStore
 from khoailanggraph.modules.workflow import (
@@ -32,47 +38,130 @@ from support.run_context import fake_run_context
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.workflow import REState, REStateUpdate, RunContext
+    from langchain_core.runnables import RunnableConfig
+
+    from khoailanggraph.modules.workflow import NodeFunction, REState, REStateUpdate, RunContext
 
 NOW = datetime(2026, 12, 27, tzinfo=UTC).replace(tzinfo=None)
 STEP = "write"
+NEXT_STEP = "review"
 WRITTEN: REStateUpdate = {"routed_target": NodeId("analyst")}
+THREAD: RunnableConfig = {"configurable": {"thread_id": "run-1"}}
 
 
-def _walk_one_step(saved: Mapping[str, object] | None) -> tuple[REState, list[str]]:
-    """The state after one step whose node notes each call, with `saved` as what it returned
-    before."""
-    calls: list[str] = []
+class _Stop(BaseException):
+    """The process stops: nothing of the walk catches it."""
 
-    def write(_state: REState, _context: RunContext) -> REStateUpdate:
-        calls.append(STEP)
-        return WRITTEN
 
+@dataclass
+class InMemorySteps:
+    """The steps of one run as a walk saves them, by their key; a stop may be planned at one of
+    the three points of a step."""
+
+    graph: CompiledGraph | None = None
+    succeeded: dict[int, Mapping[str, object]] = field(default_factory=dict)
+    calls: list[str] = field(default_factory=list)
+    stop_before_saving: set[str] = field(default_factory=set)
+    stop_after_saving: set[str] = field(default_factory=set)
+
+    def node(self, name: str) -> NodeFunction:
+        def run(_state: REState, _context: RunContext) -> REStateUpdate:
+            self.calls.append(name)
+            if name in self.stop_before_saving:
+                self.stop_before_saving.discard(name)
+                raise _Stop
+            return WRITTEN
+
+        return run
+
+    def saved_update(self) -> Mapping[str, object] | None:
+        """What the step that begins returned before, found by the key in the state it begins
+        from, as the walk finds it."""
+        assert self.graph is not None
+        began_from = self.graph.get_state(THREAD).values
+        return self.succeeded.get(int(began_from.get("step_seq", 0)))
+
+    def record(self, began_from: REState, update: REStateUpdate) -> None:
+        self.succeeded[began_from.get("step_seq", 0)] = update
+        if self.calls[-1] in self.stop_after_saving:
+            self.stop_after_saving.discard(self.calls[-1])
+            raise _Stop
+
+
+def _graph(steps: InMemorySteps) -> CompiledGraph:
     graph = compile_blueprint(
         GraphBlueprint(
-            nodes=(BlueprintNode(STEP, write),),
-            plain_edges=(PlainEdge(node_ids.START, STEP), PlainEdge(STEP, node_ids.END)),
+            nodes=(
+                BlueprintNode(STEP, steps.node(STEP)),
+                BlueprintNode(NEXT_STEP, steps.node(NEXT_STEP)),
+            ),
+            plain_edges=(
+                PlainEdge(node_ids.START, STEP),
+                PlainEdge(STEP, NEXT_STEP),
+                PlainEdge(NEXT_STEP, node_ids.END),
+            ),
             routed_edges=(),
-        )
+        ),
+        InMemorySaver(),
     )
-    context = fake_run_context().with_elements(StepReplay(lambda: saved))
-    state = make_initial_state("project-1", "An idea", {}, first_run=True)
-    state["step_seq"] = 4
-    return cast("REState", graph.invoke(state, context=context)), calls
+    steps.graph = graph
+    return graph
 
 
-def test_a_step_that_runs_for_the_first_time_runs_its_node_and_counts() -> None:
-    after, calls = _walk_one_step(None)
+def _walk(steps: InMemorySteps, graph_input: REState | None) -> bool:
+    """Walk the thread of the run; False when the process stopped."""
+    assert steps.graph is not None
+    context = fake_run_context().with_elements(StepBoundary(steps.saved_update, steps.record))
+    try:
+        steps.graph.invoke(graph_input, THREAD, context=context, durability="sync")
+    except _Stop:
+        return False
+    return True
 
-    assert calls == [STEP]
-    assert (after["routed_target"], after["step_seq"]) == ("analyst", 5)
+
+def _first_walk(steps: InMemorySteps) -> bool:
+    _graph(steps)
+    return _walk(steps, make_initial_state("project-1", "An idea", {}, first_run=True))
 
 
-def test_a_step_that_succeeded_before_gives_back_what_it_returned_then() -> None:
-    after, calls = _walk_one_step({"routed_target": "backlog_manager", "step_seq": 5})
+def test_a_step_that_runs_for_the_first_time_runs_its_node_and_is_saved_with_its_key() -> None:
+    steps = InMemorySteps()
 
-    assert calls == []
-    assert (after["routed_target"], after["step_seq"]) == ("backlog_manager", 5)
+    assert _first_walk(steps)
+
+    assert steps.calls == [STEP, NEXT_STEP]
+    assert {key: update["step_seq"] for key, update in steps.succeeded.items()} == {0: 1, 1: 2}
+
+
+def test_a_walk_that_stops_before_a_step_was_saved_runs_the_step_again() -> None:
+    steps = InMemorySteps(stop_before_saving={STEP})
+
+    assert not _first_walk(steps)
+    assert _walk(steps, None)
+
+    assert steps.calls == [STEP, STEP, NEXT_STEP]
+    assert list(steps.succeeded) == [0, 1]
+
+
+def test_a_walk_that_stops_after_a_step_was_saved_takes_back_what_it_returned() -> None:
+    steps = InMemorySteps(stop_after_saving={STEP})
+
+    assert not _first_walk(steps)
+    assert _walk(steps, None)
+
+    assert steps.calls == [STEP, NEXT_STEP], "the step that was saved does not run again"
+    assert steps.graph is not None
+    assert steps.graph.get_state(THREAD).values["step_seq"] == 2
+
+
+def test_a_walk_that_stops_after_the_state_was_kept_goes_on_with_the_next_step() -> None:
+    steps = InMemorySteps(stop_before_saving={NEXT_STEP})
+
+    assert not _first_walk(steps)
+    assert _walk(steps, None)
+
+    assert steps.calls == [STEP, NEXT_STEP, NEXT_STEP]
+    assert list(steps.succeeded) == [0, 1]
 
 
 @pytest.fixture
