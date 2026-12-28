@@ -384,8 +384,8 @@ async def test_a_step_keeps_the_notes_it_wrote_and_the_stream_sends_each_one(
     planner = next(step for step in steps if step["node"] == "planner")
     text = await _listen(app, client, f"/runs/{run['id']}/stream", 1.5)
 
+    # A loop hands in only its findings: what it did, the user read while it worked.
     assert [(note["kind"], note["text"]) for note in planner["notes"]] == [
-        ("doing", "I am listing who the idea affects."),
         ("finding", "The idea does not say who **approves** a session."),
     ]
     assert all(note["created_at"].endswith("Z") for note in planner["notes"])

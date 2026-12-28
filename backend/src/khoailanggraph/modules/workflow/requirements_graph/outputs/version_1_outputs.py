@@ -28,8 +28,10 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.value_lists i
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     AgentNotes,
+    HandedInOutput,
     ItemDraft,
     NarratedOutput,
+    Notes,
     OutputModel,
     Rationale,
     Report,
@@ -164,7 +166,7 @@ class ObservationDraft(ObservationFinding, ItemDraft):
     )
 
 
-class MinerSubmission(NarratedOutput):
+class MinerSubmission(HandedInOutput):
     """What the miner hands in after it wrote the observations of one document with its tools:
     the report to the user about the document."""
 
@@ -174,10 +176,11 @@ class MinerSubmission(NarratedOutput):
 class MinerOutput(MinerSubmission):
     """The stakeholder observations mined from one source document."""
 
+    notes: Notes
     observations: list[NewObservation]
 
 
-class PlannerOutput(ElicitationPlanContent, NarratedOutput):
+class PlannerOutput(ElicitationPlanContent, HandedInOutput):
     """The plan content verbatim, and the report; the planner produces no items."""
 
     report: Report
@@ -222,7 +225,7 @@ class NewSpecRequirement(ItemDraft):
     depends_on: list[str]
 
 
-class SpecificationSubmission(NarratedOutput):
+class SpecificationSubmission(HandedInOutput):
     """What the requirement engineer hands in about its specification as a whole: the report to
     the user, the review that follows, the summary, the frame of the specification and the open
     questions of the analysis that it settles."""
@@ -254,6 +257,7 @@ class EngineerOutput(SpecificationSubmission):
     """The whole specification in one answer: the submission, and every requirement that the step
     writes."""
 
+    notes: Notes
     requirements: list[NewSpecRequirement]
 
 
@@ -278,7 +282,7 @@ class NewBacklogItem(ItemDraft):
     depends_on: list[str]
 
 
-class BacklogSubmission(NarratedOutput):
+class BacklogSubmission(HandedInOutput):
     """What the backlog manager hands in about the backlog as a whole: the report to the user, the
     summary and the frame of the backlog."""
 
@@ -299,4 +303,5 @@ class BacklogSubmission(NarratedOutput):
 class BacklogOutput(BacklogSubmission):
     """The whole backlog in one answer: the submission, and its items in backlog order."""
 
+    notes: Notes
     items: list[NewBacklogItem]

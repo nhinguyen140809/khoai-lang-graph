@@ -1,10 +1,15 @@
 export const idea = 'A web app where students book study rooms'
 
-/** What the scripted planner notes while it works, in the order it writes it. */
+/**
+ * What the scripted planner notes: the finding that it hands in. What it was doing, the user read
+ * while it worked, so the hand-in keeps only its findings.
+ */
 export const plannerNotes = [
-  { kind: 'doing', text: 'I am listing who the idea affects.' },
   { kind: 'finding', text: 'The idea does not say who **approves** a session.' },
 ]
+
+/** The tool of each call that the scripted corpus builder notes: its two searches. */
+export const corpusToolNotes = ['search', 'search']
 
 /** What the scripted interviewer tells the user when it stops an interview. */
 export const interviewReport =

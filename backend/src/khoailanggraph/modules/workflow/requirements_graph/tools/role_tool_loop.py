@@ -25,6 +25,7 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import 
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     prompt_messages,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import HandedInOutput
 from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
     AgentSettings,
 )
@@ -235,7 +236,8 @@ def _hand_in[Submission: BaseModel](
     sections: Mapping[str, SectionText],
 ) -> Submission:
     """Run the loop of the role in the step, with the model of the run and the calls that its
-    step kept; what the model says while it works becomes notes of the step."""
+    step kept; what the model says while it works becomes notes of the step, and so do the
+    findings that it hands in."""
     role, step_tools, submission = role_loop
     loop_run = LoopRun(
         context.client_of(role),
@@ -245,7 +247,10 @@ def _hand_in[Submission: BaseModel](
         context.kept_calls,
         notes=step_notes(step),
     )
-    return run_role_loop(role, definition, loop_run, sections)
+    handed_in = run_role_loop(role, definition, loop_run, sections)
+    if isinstance(handed_in, HandedInOutput):
+        step.add_notes(handed_in.first_notes(context.element(AgentSettings).max_notes_per_answer))
+    return handed_in
 
 
 def step_notes(step: ReadingStep) -> NoteSink:

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Annotated
 from pydantic import AfterValidator, Field, JsonValue, create_model
 
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
-    NarratedOutput,
+    HandedInOutput,
     Report,
 )
 
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class IntentDirectiveOutput(NarratedOutput):  # noqa: D101 - older than the rule
+class IntentDirectiveOutput(HandedInOutput):  # noqa: D101 - older than the rule
     report: Report
     target_node: str
     instruction: str
