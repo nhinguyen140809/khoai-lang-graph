@@ -269,8 +269,8 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert analysis["review_status"] in {"approved"}  # noqa: FURB171 - older than the rule
     assert spec["review_status"] == "approved"
     outcomes = final["checkpoint_outcomes"]
-    # The agents that ask before they write do not ask when their checkpoint is off, so the run
-    # never walks `checkpoint_plan` or `ask_personas`.
+    # The agents that ask do not stop when their node is not a point where the run stops, so the
+    # run never walks `ask_personas`.
     assert {outcome["node"] for outcome in outcomes} == {
         "checkpoint_personas",
         "checkpoint_analysis",
@@ -310,13 +310,13 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 21, "the nodes of the definition, the safe point and the two ends"
+    assert len(node_ids) == 20, "the nodes of the definition, the safe point and the two ends"
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
     assert "validator" in node_ids
     assert "intent_router" in node_ids
-    assert "checkpoint_plan" in node_ids
+    assert "checkpoint_plan" not in node_ids, "the planner asks inside its loop"
 
     edge_pairs = (
         drawn["edges"]
@@ -741,7 +741,7 @@ class _AskingPlannerData(DemoData):
 
     seen_by_the_plan: ClassVar[list[str]] = []
 
-    PlannerQuestionsOutput = staticmethod(
+    PlannerQuestions = staticmethod(
         lambda system, user, call_number: {
             "questions": [
                 {
@@ -764,44 +764,14 @@ class _AskingPlannerData(DemoData):
         return plan_answer(system, user, call_number)
 
 
-def _state_asking_before_the_plan() -> REState:
-    state = run_state()
-    state["run_config"]["review_checkpoints"] = ["checkpoint_plan"]
-    return state
-
-
-def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_plan() -> None:
-    """The first round of a project, with the plan checkpoint on, ends with the questions: they
-    wait in the brief of the checkpoint that asks them, and no plan is written yet."""
-    sink = InMemoryStepResults()
-
-    with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
-        update: REStateUpdate = planner.planner_node(
-            _state_asking_before_the_plan(), fake_run_context(sink, InMemoryDirectiveSink())
-        )
-
-    (question,) = update["review_briefs"][node_ids.CHECKPOINT_PLAN]["questions"]
-    assert question["key"] == "login"
-    assert "elicitation_plan" not in update, "no plan before the answers"
-    assert sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN) is None
-    assert (
-        next_node(node_ids.PLANNER, {**run_state(), **update}, latest_definition().version)
-        == "checkpoint_plan"
-    )
-
-
-def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothing_more() -> None:
+def test_a_planner_that_may_not_stop_for_the_user_plans_from_the_defaults_of_its_questions() -> (
+    None
+):
+    """A run that does not stop at the planner asks nobody: the planner takes the default of each
+    question it asks, and the questions never become a part of the plan."""
     _AskingPlannerData.seen_by_the_plan.clear()
-    state = _state_asking_before_the_plan()
-    state["initial_intent"] += "\n\nClarifications from the user:\n- How do students sign in?: own"
-    state["checkpoint_outcomes"] = [
-        {"node": node_ids.CHECKPOINT_PLAN, "option": "", "feedback": "", "automatic": False}
-    ]
-    state["review_briefs"] = {
-        node_ids.CHECKPOINT_PLAN: {
-            "questions": [{"key": "login", "kind": "free_text", "prompt": "?"}]
-        }
-    }
+    state = run_state()
+    state["run_config"]["review_checkpoints"] = []
     sink = InMemoryStepResults()
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
@@ -810,8 +780,9 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
         )
 
     assert "elicitation_plan" in update
-    assert update["review_briefs"][node_ids.CHECKPOINT_PLAN] == {"questions": []}
-    assert "How do students sign in?: own" in _AskingPlannerData.seen_by_the_plan[0]
+    (planned,) = _AskingPlannerData.seen_by_the_plan
+    assert "nobody was asked" in planned
+    assert "With their campus account" in planned
     plan = sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN)
     assert plan is not None
     assert "questions" not in plan["content"], "the questions are asked, not documented"
@@ -819,23 +790,6 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
         next_node(node_ids.PLANNER, {**state, **update}, latest_definition().version)
         == "corpus_builder"
     )
-
-
-def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> None:
-    """A planning round that asks nothing must not leave the questions of the round before
-    waiting in the brief, or a later plan would re-ask what the user already settled."""
-    state = run_state()
-    state["review_briefs"] = {
-        node_ids.CHECKPOINT_PLAN: {
-            "questions": [{"key": "stale", "kind": "free_text", "prompt": "An old question?"}]
-        }
-    }
-
-    update: REStateUpdate = planner.planner_node(
-        state, fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
-    )
-
-    assert update["review_briefs"][node_ids.CHECKPOINT_PLAN] == {"questions": []}
 
 
 def _transcripts(sink: InMemoryStepResults) -> list[dict[str, object]]:

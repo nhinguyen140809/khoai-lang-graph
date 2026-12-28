@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow import make_initial_state
-from support.fake_data import DEMO_INTENT, DemoData
+from support.fake_data import DEMO_INTENT, DemoData, no_questions
 from support.named_ids import RUN_PROJECT_ID
 from support.run_context import SCRIPTED_MODELS
 
@@ -14,13 +14,13 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import REState
 
 # Where an agent may ask the user before it writes.
-ASKS = ["checkpoint_plan", "ask_personas", "requirement_engineer"]
+ASKS = ["planner", "ask_personas", "requirement_engineer"]
 
 
 class AsksNothing(DemoData):
     """Every agent that may ask is asked for its questions and has none, so that no step waits."""
 
-    PersonaQuestionsOutput = staticmethod(DemoData.PlannerQuestionsOutput)
+    PersonaQuestionsOutput = staticmethod(no_questions)
 
 
 def whole_run_state() -> REState:

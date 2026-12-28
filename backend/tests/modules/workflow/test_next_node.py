@@ -227,7 +227,7 @@ def test_every_node_of_the_blueprint_adds_itself_to_the_trail() -> None:
     node = next(
         n
         for n in requirements_blueprint(latest_definition()).nodes
-        if n.id == node_ids.CHECKPOINT_PLAN
+        if n.id == node_ids.CHECKPOINT_PERSONAS
     )
     assert node.function.__name__ == "run"
 

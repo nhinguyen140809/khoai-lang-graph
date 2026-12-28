@@ -55,9 +55,10 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^\\S+(?:\\s+\\S+){0,3}$"
+        "minLength": 1,
+        "maxLength": 40
       },
-      "description": "Types of stakeholder to interview, each a name of at most four words. Personas are generated from this list.",
+      "description": "Types of stakeholder to interview, each a short name of at most 40 characters. Personas are generated from this list.",
       "minItems": 1,
       "x-ui-widget": "tags"
     },

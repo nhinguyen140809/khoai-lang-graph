@@ -8,7 +8,7 @@ idea: >-
   My bakery throws away bread in the evening and runs out of cakes at noon. I want customers to order
   before they come.
 decisions:
-  - checkpoint: checkpoint_plan
+  - checkpoint: planner
     visit: 1
     answers:
       - question: '.'

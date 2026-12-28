@@ -66,7 +66,12 @@ def test_a_state_comes_back_from_the_sqlite_saver_as_it_went_in(tmp_path: Path) 
     state = make_initial_state("project-1", "An idea", {"parameters": {}}, first_run=True)
     state["status"] = RunStatus.INTERRUPTED
     state["checkpoint_outcomes"] = [
-        {"node": NodeId("checkpoint_plan"), "option": "approve", "feedback": "", "automatic": False}
+        {
+            "node": NodeId("checkpoint_personas"),
+            "option": "approve",
+            "feedback": "",
+            "automatic": False,
+        }
     ]
     state["step_seq"] = 3
     database = DatabaseSettings(database_url=f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")

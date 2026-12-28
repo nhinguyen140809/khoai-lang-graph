@@ -88,8 +88,8 @@ def make_checkpoint(
         context: RunContext,
         step: StepContext,
     ) -> REStateUpdate:
-        # A checkpoint sits on a plain edge in places (checkpoint_plan right after the
-        # planner), so a failure earlier in the chain must not become a wait for the user.
+        # A checkpoint may sit on a plain edge, so a failure earlier in the chain must not
+        # become a wait for the user.
         if stop_prior_failure(state):
             return {}
         run_config = step.run_config
@@ -152,7 +152,6 @@ def make_checkpoint(
     return node
 
 
-checkpoint_plan = make_checkpoint(node_ids.CHECKPOINT_PLAN, kinds.ELICITATION_PLAN)
 ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, kinds.PERSONA_CATALOG)
 ask_message = make_checkpoint(node_ids.ASK_MESSAGE, kinds.ELICITATION_PLAN)
 checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, kinds.PERSONA_CATALOG)

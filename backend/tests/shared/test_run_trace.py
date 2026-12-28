@@ -97,7 +97,7 @@ async def test_a_failed_call_is_kept_with_its_reason_and_the_retry_after_it(
     asked: Counter[str] = Counter()
 
     def fails_once(self: FakeChatModel, *args: Any, **kwargs: Any) -> Any:
-        schema = getattr(self._bound_schema, "__name__", "")
+        schema = self.answer_name
         asked[schema] += 1
         if schema == "PlannerOutput" and asked[schema] == 1:
             msg = "the gateway closed the connection"

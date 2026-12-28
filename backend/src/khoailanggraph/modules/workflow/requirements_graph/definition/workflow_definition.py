@@ -21,8 +21,8 @@ version 1 used.
 
 Version 2 puts every agent role on a prompt that names the topics of the common settings it reads,
 instead of the whole common settings. The persona generator asks before it writes, at
-`ask_personas`, as `checkpoint_plan` comes before the plan; the requirement engineer asks inside its
-loop with the tool `ask_user`.
+`ask_personas`; the planner and the requirement engineer ask inside their loops with the tool
+`ask_user`.
 
 A version is read through `WorkflowDefinition`, never as raw JSON: `latest_definition()` is the
 version a new run uses, `definition_at(version)` the one a past run used. It keys the raw lists of

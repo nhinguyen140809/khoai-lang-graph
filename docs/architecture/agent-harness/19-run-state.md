@@ -39,7 +39,7 @@ Mọi khẳng định ở mục 2 và 3 lấy từ việc đọc code tại comm
 
 Câu trả lời của người dùng cho câu hỏi của agent đi theo hai đường:
 
-- Câu hỏi về idea (`checkpoint_plan`): `_settle_asked_idea` ghép câu trả lời vào cuối `initial_intent` dưới dòng `Clarifications from the user`.
+- Câu hỏi của planner và requirement engineer: hai role này hỏi bằng tool `ask_user` trong loop của mình; câu trả lời là kết quả của lần gọi tool và được ghi vào sổ quyết định (mục 6). Node `checkpoint_plan` và cách ghép câu trả lời vào `initial_intent` đã bỏ.
 - Câu hỏi trước một review (`ask_personas`; `ask_analysis` và `ask_spec` đã bỏ, xem mục 6): câu trả lời thành các dòng `- <câu hỏi>: <câu trả lời>` trong `feedback` của `CheckpointOutcome`. `_decisions_of` gom các dòng này, bỏ dòng trùng bằng so sánh chuỗi, và đưa vào chỉ thị của interviewer, requirement engineer và backlog manager.
 
 Câu hỏi và câu trả lời cũng được lưu bền trong database: `interrupts.questions_json` và `human_decisions.answers_json`. Không node nào đọc lại hai bảng này.

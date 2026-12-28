@@ -424,14 +424,17 @@ async def test_the_questions_of_the_agent_and_the_review_are_separate_interrupts
     assert review["prompt"].startswith("I proposed the interviewees.")
 
 
-async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
+async def test_the_planner_asks_inside_its_loop_and_plans_from_the_answers(
     client: AsyncClient,
 ) -> None:
+    asked_by_the_planner: list[str] = []
     seen_by_the_plan: list[str] = []
 
     class AskingPlannerData(DemoData):
-        PlannerQuestionsOutput = staticmethod(
-            lambda system, user, call_number: {
+        @staticmethod
+        def PlannerQuestions(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            asked_by_the_planner.append(user)
+            return {
                 "questions": [
                     {
                         "key": "login",
@@ -445,7 +448,6 @@ async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
                     }
                 ],
             }
-        )
 
         @staticmethod
         def PlannerOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
@@ -454,20 +456,11 @@ async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
 
     thread_id = await open_thread(client)
     with patch.object(llm_factory, "make_demo_data", lambda _name, cls=AskingPlannerData: cls()):
-        run = (await send_task(client, thread_id, ["checkpoint_plan"]))["run"]
+        run = (await send_task(client, thread_id, ["planner"]))["run"]
 
         assert run["status"] == "interrupted"
         ask = await pending_interrupt(client, run["id"])
-
-        assert (ask["node"], ask["purpose"]) == ("checkpoint_plan", "ask")
-        assert ask["review_artifacts"] == [], "there is no plan yet: the questions come first"
-        assert ask["options"] == []
-        (question,) = ask["questions"]
-        assert (question["key"], question["default_answer"]["choice_keys"]) == (
-            "login",
-            ["campus"],
-        )
-        assert seen_by_the_plan == [], "the plan is not written before the answers"
+        planned_before_the_answers = list(seen_by_the_plan)
 
         accepted = await resume_run(
             client,
@@ -476,16 +469,22 @@ async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
             answers={"login": {"choice_keys": ["own"], "text": None, "number": None}},
         )
 
+    assert ask["node"] == "planner"
+    assert ask["review_artifacts"] == [], "there is no plan yet: the questions come first"
+    assert ask["options"] == []
+    (question,) = ask["questions"]
+    assert (question["key"], question["default_answer"]["choice_keys"]) == ("login", ["campus"])
+    assert planned_before_the_answers == [], "the plan is not written before the answers"
     assert accepted.status_code == 202
     finished = (await client.get(f"/runs/{run['id']}")).json()
     assert finished["status"] == "succeeded"
-    # The planner comes back with the answers as a part of the idea and writes the plan.
-    assert "How do students sign in?: own" in seen_by_the_plan[0]
+    # The turns before the question come back from the record: the model is asked them once.
+    assert len(asked_by_the_planner) == 1
+    (planned,) = seen_by_the_plan
+    assert "How do students sign in? With an account of this app" in planned
     steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
-    assert [step["node"] for step in steps["items"]][:5] == [
+    assert [step["node"] for step in steps["items"]][:3] == [
         "intent_router",
-        "planner",
-        "checkpoint_plan",
         "planner",
         "corpus_builder",
     ]
@@ -599,7 +598,7 @@ async def test_the_engineer_asks_inside_its_loop_and_writes_from_the_answer(
 
     class RecordingData(DemoData):
         @staticmethod
-        def LoopQuestions(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        def EngineerQuestions(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
             asked_by_the_engineer.append(user)
             return {
                 "questions": [
