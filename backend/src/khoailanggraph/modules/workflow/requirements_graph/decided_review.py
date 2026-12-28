@@ -1,6 +1,5 @@
 """What a checkpoint does with the decision of the user: the outcome it records, the documents the
-user approved, the rework the user asked for, and the answers to the questions about the idea or a
-message."""
+user approved, and the rework the user asked for."""
 
 from __future__ import annotations
 
@@ -8,16 +7,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.application.run_context import WorkflowVersion
-from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
-from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.checkpoint_options import (
     OTHER_OPTION,
-)
-from khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections import (
-    checkpoint_purpose,
-)
-from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    definition_of_run,
 )
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     directive_sink,
@@ -30,7 +21,6 @@ from khoailanggraph.modules.workflow.requirements_graph.step.review_shapes impor
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
     REStateUpdate,
-    ReviewBrief,
     checked_state,
 )
 from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
@@ -44,11 +34,6 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
     from khoailanggraph.shared.kernel.node_id import NodeId
-
-# What the idea gains from the answers to the questions asked about it.
-CLARIFICATIONS_HEADING = "\n\nClarifications from the user:\n"
-# What the router reads with a message whose questions the user left blank.
-UNANSWERED_MESSAGE = "\n\n(The user left the questions unanswered.)"
 
 
 @dataclass(frozen=True)
@@ -91,8 +76,6 @@ def update_of_decision(
         {**state, "checkpoint_outcomes": [*state["checkpoint_outcomes"], outcome]}
     )
     target = next_node(node, after, version)
-    clarifications = _clarifications(asked, decision)
-    update.update(settled_idea(state, node, target, clarifications, version))
     if decision.option and decision.option != OTHER_OPTION and not approves:
         label = chosen["label"] if chosen is not None else decision.option
         directive = directive_sink(context).create_directive(
@@ -107,37 +90,3 @@ def update_of_decision(
         )
         update["rework_directives"] = [directive]
     return update
-
-
-def settled_idea(
-    state: REState, node: NodeId, target: NodeId, clarifications: list[str], version: int
-) -> REStateUpdate:
-    """What the user answered to questions that no review follows: questions asked about a message
-    go back to the router with the message, so that it reads the message together with the
-    answers, even when the user left them blank."""
-    spec = definition_of_run(version).graph.nodes().get(node)
-    if checkpoint_purpose(spec) is not CheckpointPurpose.ASK or (
-        spec is not None and spec.get("asks_before") is not None
-    ):
-        return {}
-    if target != node_ids.INTENT_ROUTER:
-        return {}
-    briefs = dict(state.get("review_briefs", {}))
-    message = briefs.get(node, ReviewBrief())
-    text = CLARIFICATIONS_HEADING + "\n".join(clarifications)
-    answers = text if clarifications else UNANSWERED_MESSAGE
-    briefs[node] = {**message, "answered_message": message.get("message", "") + answers}
-    return {"review_briefs": briefs}
-
-
-def _clarifications(asked: CheckpointReview, decision: UserDecision) -> list[str]:
-    """Each answer of the user, as a line with the question it answers."""
-    prompts = {question["key"]: question["prompt"] for question in asked["questions"]}
-    lines = []
-    for key, answer in question_answers_of(decision.answers).items():
-        text = answer["text"] or ", ".join(answer["choice_keys"])
-        if not text and answer["number"] is not None:
-            text = str(answer["number"])
-        if text:
-            lines.append(f"- {prompts.get(key, key)}: {text}")
-    return lines

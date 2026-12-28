@@ -21,7 +21,6 @@ CHECKPOINT_PERSONAS = NodeId("checkpoint_personas")
 CHECKPOINT_ANALYSIS = NodeId("checkpoint_analysis")
 CHECKPOINT_SPEC = NodeId("checkpoint_spec")
 ASK_PERSONAS = NodeId("ask_personas")
-ASK_MESSAGE = NodeId("ask_message")
 
 # The point after each node where a walk turns to the intent router when the user sent a message
 # meanwhile. The graph adds it; the definition does not name it, and it is no step of the run.

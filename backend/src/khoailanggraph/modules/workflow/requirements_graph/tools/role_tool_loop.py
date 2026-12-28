@@ -57,9 +57,14 @@ if TYPE_CHECKING:
         WorkflowDefinition,
     )
     from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import Known
-    from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
+    from khoailanggraph.modules.workflow.requirements_graph.step.step_context import (
+        ReadingStep,
+        StepContext,
+    )
     from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DraftKind
     from khoailanggraph.shared.agents.context import SectionText
+    from khoailanggraph.shared.agents.middleware.replay import CallStore
+    from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tokens import TokenEstimator
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.node_id import NodeId
@@ -156,7 +161,7 @@ class AskingLoop[Submission: BaseModel]:
 
 def hand_in_after_asking[Submission: BaseModel](
     context: RunContext,
-    step: StepContext,
+    step: ReadingStep,
     definition: WorkflowDefinition,
     asking_loop: AskingLoop[Submission],
     sections: Mapping[str, SectionText],
@@ -173,8 +178,42 @@ def hand_in_after_asking[Submission: BaseModel](
     return _hand_in(context, step, definition, parts, sections)
 
 
+@dataclass(frozen=True)
+class LoopRun[Submission: BaseModel]:
+    """One run of the loop of a role: its model, its tools, what it hands in, the run parameters
+    that hold its limits, and the store in which a rerun of the step finds the calls that the loop
+    made before (None to call again)."""
+
+    client: ModelClient
+    step_tools: StepTools
+    submission: type[Submission]
+    parameters: RunParameters
+    kept_calls: CallStore | None = None
+
+
+def run_role_loop[Submission: BaseModel](
+    role: AgentRole,
+    definition: WorkflowDefinition,
+    loop_run: LoopRun[Submission],
+    sections: Mapping[str, SectionText],
+) -> Submission:
+    """Run the loop of `role` on the prompt that `sections` fill, with the tools and the limits of
+    its execution in the definition, and return what it handed in."""
+    execution = definition.roles.execution_of(role)
+    client = loop_run.client
+    settings = ToolLoopSettings(
+        tools_of(execution.tools, loop_run.step_tools),
+        loop_limits(execution, loop_run.parameters),
+        STEP_LOOP_WORDS,
+        loop_context(execution, client.token_estimator),
+        loop_run.kept_calls,
+    )
+    messages = prompt_messages(role, client, sections, definition)
+    return ToolLoopAgent(client, settings, loop_run.submission).hand_in(messages)
+
+
 def _read_scope(
-    step: StepContext, definition: WorkflowDefinition, readable: frozenset[ArtifactKind] | None
+    step: ReadingStep, definition: WorkflowDefinition, readable: frozenset[ArtifactKind] | None
 ) -> ReadScope:
     """What the read tools of the step may read: the documents of the node, or all of them."""
     return ReadScope(
@@ -186,28 +225,25 @@ def _read_scope(
 
 def _hand_in[Submission: BaseModel](
     context: RunContext,
-    step: StepContext,
+    step: ReadingStep,
     definition: WorkflowDefinition,
     role_loop: tuple[AgentRole, StepTools, type[Submission]],
     sections: Mapping[str, SectionText],
 ) -> Submission:
-    """Run the loop of the role with its tools and the limits of its execution in the
-    definition, and return what it handed in."""
+    """Run the loop of the role in the step, with the model of the run and the calls that its
+    step kept."""
     role, step_tools, submission = role_loop
-    execution = definition.roles.execution_of(role)
-    client = context.client_of(role)
-    settings = ToolLoopSettings(
-        tools_of(execution.tools, step_tools),
-        loop_limits(execution, step.run_config.parameters),
-        STEP_LOOP_WORDS,
-        loop_context(execution, client.token_estimator),
+    loop_run = LoopRun(
+        context.client_of(role),
+        step_tools,
+        submission,
+        step.run_config.parameters,
         context.kept_calls,
     )
-    messages = prompt_messages(role, client, sections, definition)
-    return ToolLoopAgent(client, settings, submission).hand_in(messages)
+    return run_role_loop(role, definition, loop_run, sections)
 
 
-def _user_asks(context: RunContext, step: StepContext, node: NodeId) -> UserAsks:
+def _user_asks(context: RunContext, step: ReadingStep, node: NodeId) -> UserAsks:
     """How the step reads the decisions of the user and asks. The run stops for the user only when
     the node is one of the points where the run stops for the user."""
     return UserAsks(

@@ -31,6 +31,9 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr
 from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs import (
     AnalystOutput,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs.intent_router_output import (
+    IntentDirectiveOutput,
+)
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     BacklogOutput,
     EngineerOutput,
@@ -39,6 +42,8 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from langchain_core.messages.ai import UsageMetadata
 
 
 # Seconds that each call of the model waits before it answers: zero for the tests, raised by the
@@ -56,6 +61,7 @@ def set_call_delay(seconds: float) -> None:
 STRUCTURED_OUTPUT_KEY = "ls_structured_output_format"
 # The tool with which an agent asks the user inside its loop.
 _ASK_TOOL = "ask_user"
+_DECISIONS_TOOL = "decisions_overview"
 
 # The whole answer of a tool loop, by the schema of what the loop hands in: the demo dataset
 # answers it, and the model writes it call by call.
@@ -64,6 +70,7 @@ _LOOP_ANSWERS: dict[str, type[BaseModel]] = {
     "SpecificationSubmission": EngineerOutput,
     "BacklogSubmission": BacklogOutput,
     "PlannerOutput": PlannerOutput,
+    "IntentDirectiveOutput": IntentDirectiveOutput,
 }
 
 # The schema under which a demo dataset gives the questions that the agent of a loop asks first,
@@ -71,6 +78,7 @@ _LOOP_ANSWERS: dict[str, type[BaseModel]] = {
 _LOOP_QUESTIONS: dict[str, str] = {
     "SpecificationSubmission": "EngineerQuestions",
     "PlannerOutput": "PlannerQuestions",
+    "IntentDirectiveOutput": "RouterQuestions",
 }
 
 
@@ -208,9 +216,16 @@ class FakeChatModel(BaseChatModel):
         task = str([message for message in messages if message.type == "human"][-1].content)
         turns = [message for message in messages if isinstance(message, AIMessage)]
         if not turns:
-            asked = _asked_first(self.demo, self._loop_tools, system, task)
+            read = _decisions_read_first(self.demo, self._loop_tools)
+            asked = read or _asked_first(self.demo, self._loop_tools, system, task)
             calls.loop_turns = (
                 [asked] if asked else _turns_of_loop(self.demo, self._loop_tools, system, task)
+            )
+        elif len(turns) == 1 and _only_reads_decisions(turns[0]):
+            # What the user decided is the result of the first turn: the work is written with it.
+            decided = str(messages[-1].content)
+            calls.loop_turns = _turns_of_loop(
+                self.demo, self._loop_tools, system, f"{task}\n{decided}"
             )
         elif len(turns) == 1 and _only_asks(turns[0]):
             # The answers of the user are the result of the first turn: the work is written from
@@ -229,7 +244,7 @@ class FakeChatModel(BaseChatModel):
         while calls.loop_turns:
             turn = calls.loop_turns.pop(0)
             if all(call["name"] in bound for call in turn):
-                return AIMessage(content="", tool_calls=turn)
+                return AIMessage(content="", tool_calls=turn, usage_metadata=_usage(messages, turn))
         return AIMessage(content="I have handed in my work.")
 
 
@@ -237,6 +252,14 @@ class FakeChatModel(BaseChatModel):
 _ISSUE_LINE = re.compile(r"^(\d+)\. `([^`]+)`", re.MULTILINE)
 # One step of such a path: a name, or the position in a list.
 _PATH_STEP = re.compile(r"(\w+)|\[(\d+)\]")
+
+
+def _usage(messages: Sequence[BaseMessage], turn: list[ToolCall]) -> UsageMetadata:
+    """What a turn of a loop used, about four characters to a token as the structured answers
+    count it."""
+    read = sum(len(str(message.content)) for message in messages) // 4
+    written = len(str([call["args"] for call in turn])) // 4
+    return {"input_tokens": read, "output_tokens": written, "total_tokens": read + written}
 
 
 def _corrected_calls(demo: Any, messages: Sequence[BaseMessage]) -> list[ToolCall]:
@@ -289,6 +312,23 @@ def _asked_first(
         return []
     questions = invoke_demo(demo, hook, system, task)
     return [] if not questions else [_tool_call(ask, questions, "ask_0")]
+
+
+def _decisions_read_first(demo: Any, tools: Sequence[type[BaseModel]]) -> list[ToolCall]:
+    """The turn that reads the decisions of the user before the loop writes, for a loop whose
+    submission the dataset names in `reads_decisions`; such a loop asks nothing."""
+    overview = next((tool for tool in tools if tool.__name__ == _DECISIONS_TOOL), None)
+    reading = getattr(demo, "reads_decisions", ())
+    if overview is None or _base_name(_submit_tool(tools)) not in reading:
+        return []
+    return [_tool_call(overview, {}, "read_0")]
+
+
+def _only_reads_decisions(turn: AIMessage) -> bool:
+    """Whether a turn of a loop only read the decisions of the user."""
+    return bool(turn.tool_calls) and all(
+        call["name"] == _DECISIONS_TOOL for call in turn.tool_calls
+    )
 
 
 def _only_asks(turn: AIMessage) -> bool:

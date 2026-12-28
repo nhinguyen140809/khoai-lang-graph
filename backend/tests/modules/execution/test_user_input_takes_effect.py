@@ -43,7 +43,10 @@ def _block(prompt: str, tag: str) -> str:
 
 
 class _Reading(DemoData):
-    """The scripted model, which keeps what each agent was told."""
+    """The scripted model, which keeps what each agent was told. The router reads the decisions
+    of the user first."""
+
+    reads_decisions = ("IntentDirectiveOutput",)
 
     def __init__(self) -> None:
         super().__init__()
@@ -51,7 +54,7 @@ class _Reading(DemoData):
         self.engineer_rules = ""
         self.routes: list[str] = []
         self.routed: list[str] = []
-        # What the router read of the decisions of the user, one entry per call.
+        # What the router read, with the decisions of the user, one entry per call.
         self.decided: list[str] = []
         self.router_failures = 0
         # The questions that the engineer asks inside its loop, each set once.
@@ -81,7 +84,7 @@ class _Reading(DemoData):
         routed = dict(DemoData.IntentDirectiveOutput(system, user, call_number))
         messages = _block(user, "messages")
         self.routed.append(messages)
-        self.decided.append(_block(user, "decisions"))
+        self.decided.append(user)
         later = TASK not in messages  # the message that opens the project asks for nothing
         if later and self.router_failures:
             self.router_failures -= 1
@@ -204,7 +207,7 @@ async def test_a_later_run_reads_what_the_user_answered_in_an_earlier_one(
 
     await client.post(f"/threads/{thread_id}/messages", json={"content": "Add a dark mode."})
 
-    assert reading.decided[-1] == f"- {key}: Where should a video play? In the service that has it"
+    assert f"- {key}: Where should a video play? In the service that has it" in reading.decided[-1]
 
 
 async def test_a_second_message_does_not_take_the_place_of_the_first(

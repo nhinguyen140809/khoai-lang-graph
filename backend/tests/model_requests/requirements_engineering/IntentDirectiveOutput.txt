@@ -108,13 +108,16 @@ Read the pending messages together with the current artifacts and pick the node 
 - `<project>`: what the project holds now: the topics and the kinds of stakeholders of the plan, what the documents cover, the uploads that nobody read yet, the personas, and the open points of the analysis.
 - `<specification>`: what the specification currently says.
 - `<backlog>`: what the backlog currently holds.
-- `<decisions>`: what the user already answered to the questions of the agents in this project, newest first, one line each as "<key>: <question> <answer>".
 
 ## Procedure
 
+What the user has decided in this project is not in the prompt. Read it with `decisions_overview`, and read the choices and the earlier answers of a question with `decisions_read`.
+
 1. Read the newest message first; join the older undelivered messages into the same intent. Read `<history_summary>`, `<history>` and the project to know what exists and what the message refers to.
-2. Choose the node whose artifact the message changes.
-3. Restate the intent as one instruction to that node. Name the items it is about, if any are known.
+2. When the message is too unclear to tell which step should act or what it should change, call `decisions_overview` first, because the user may have settled it already. Leave out what a decision of the user settles, even when your question would use other words. When something is still unclear, call `ask_user` once, alone in its message, with at most 3 questions, each with 2 to 4 choices and your own assumption as the default. The answers come back as the result of the call; follow them as decisions.
+3. Choose the node whose artifact the message changes.
+4. Restate the intent as one instruction to that node, with what the user answered. Name the items it is about, if any are known.
+5. Hand in the directive with `step_submit`.
 
 ## Rules
 
@@ -122,18 +125,19 @@ Read the pending messages together with the current artifacts and pick the node 
 - Write the instruction in English. Keep keys exactly as given.
 - Choose the step from what the project holds, not from habit. When the project holds nothing yet, the message is the idea of a new product and the planner acts; later, the step is the one whose document the message changes. A step cannot act on what does not exist, so if you choose one that needs a document the project lacks, the server sends the message to the step that makes it.
 - Write the instruction for the step that will act: the complete sentence says what is to change and in which part, using what the notes, the history and the project tell you, because that step reads the instruction as it is and nothing else of this conversation. The report says that you got the idea and that you start by planning the interviews, in one short sentence, such as "Got your idea for the study room app; I will start by planning who to interview."
-- When a message is about an item that is missing, as the section "What the user refers to" says, the message is not clear enough: ask which item is meant, also when the rest of the message is clear. Every key in `<missing_keys>` is missing. Until the user has answered, leave the missing item out of `about`, and write in the instruction that it does not exist and that no other item is changed in its place.
-- Do not ask what `<decisions>` already answers: the user decided it, and would have to answer the same thing twice. When a message changes a decision so that it must be asked again, give the question the key of the earlier one, so that the new answer takes its place, and say in the question what changed.
+- When a message is about an item that is missing, as the section "What the user refers to" says, the message is not clear enough: ask which item is meant, also when the rest of the message is clear. Every key in `<missing_keys>` is missing. When the user does not name an existing item in the answer, leave the missing item out of `about`, and write in the instruction that it does not exist and that no other item is changed in its place.
+- Do not ask about the idea of a new product, and do not ask when the planner acts: the planner asks what the idea leaves open, and the user would answer the same thing twice.
 - Route to a node only from the permitted targets; never to a persona agent. A persona agent is a simulated stakeholder, and a message sent to it changes no document.
 - A message that just restates a wish that is already covered by the artifacts routes to the node that would be next. The user asks for what already exists, so nothing needs to be done again, and running an earlier step would waste their work.
 
 ## Output
 
-- `report`: one short sentence to the user that says you got the message and what you do next (which step acts, in plain words), or that you need to ask something first; the server turns it into a message of the chat. Name things by what they say, never by their keys.
+Hand in the directive with `step_submit`:
+
+- `report`: one short sentence to the user that says you got the message and what you do next (which step acts, in plain words); the server turns it into a message of the chat. Name things by what they say, never by their keys.
 - `target_node`: the step that acts first.
 - `instruction`: what that step is to change.
 - `about`: the keys of the items that the message is about, copied from the inputs: personas, open points, requirements or backlog items. Leave it empty when the message names none.
-- `questions`: the questions to ask the user when the message is too unclear to act on, or an empty list. When you ask, the target and the instruction are only your best guess.
 
 ===== human =====
 ## Context
@@ -162,10 +166,6 @@ Read the pending messages together with the current artifacts and pick the node 
 (none yet)
 </backlog>
 
-<decisions>
-(none)
-</decisions>
-
 <history>
 (none)
 </history>
@@ -180,176 +180,219 @@ Read the pending messages together with the current artifacts and pick the node 
 
 ## Task
 
-Route the message above and return the directive in the output format.
+Route the messages above. Ask the user first only when a message is too unclear to act on and the decisions of the user do not settle it. Then hand in the directive with `step_submit`.
 
 ===== form of the answer =====
-{
-  "$defs": {
-    "ReviewChoiceOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "key": {
-          "description": "A short key in lower case with underscores, such as `students`.",
-          "title": "Key",
+[
+  {
+    "description": "List what the user has decided in this project: one line for each question that an agent asked, with its key, the question and the answer that holds now. Call it before you ask the user anything, and do not ask what an answer here already settles, even when your question would use other words.",
+    "properties": {},
+    "title": "decisions_overview",
+    "type": "object"
+  },
+  {
+    "description": "Read the answers of the user to questions by their keys, at most 20 keys in one call: each question with its choices, every answer that it got, the newest first, and whether that answer still holds. Take the keys from `decisions_overview`.",
+    "properties": {
+      "keys": {
+        "description": "The keys of the questions.",
+        "items": {
           "type": "string"
         },
-        "label": {
-          "description": "What the user reads, at most 60 characters, in plain text.",
-          "title": "Label",
-          "type": "string"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "What happens if the user picks it, in one sentence of at most 120 characters, in plain text. Leave it out when the label already says it.",
-          "title": "Description"
-        }
-      },
-      "required": [
-        "key",
-        "label"
-      ],
-      "title": "ReviewChoiceOutput",
-      "type": "object"
+        "maxItems": 20,
+        "minItems": 1,
+        "title": "Keys",
+        "type": "array"
+      }
     },
-    "ReviewQuestionOutput": {
-      "additionalProperties": false,
-      "properties": {
-        "key": {
-          "description": "A short key in lower case with underscores, unique here.",
-          "title": "Key",
-          "type": "string"
-        },
-        "kind": {
-          "description": "Prefer `single_select` (one answer) or `multi_select` (several) with choices that you propose, so that the user only picks. Use `free_text` only when no set of choices could fit. The user can always answer something else.",
-          "enum": [
-            "single_select",
-            "multi_select",
-            "free_text"
-          ],
-          "title": "Kind",
-          "type": "string"
-        },
-        "prompt": {
-          "description": "The question in one sentence of at most 140 characters, in plain text.",
-          "title": "Prompt",
-          "type": "string"
-        },
-        "choices": {
-          "description": "2 to 4 choices for a selection; none for a `free_text`.",
-          "items": {
-            "$ref": "#/$defs/ReviewChoiceOutput"
-          },
-          "title": "Choices",
-          "type": "array"
-        },
-        "default_choice_keys": {
-          "description": "Your own assumption: the key of the choice you would take (one for `single_select`). Always give it, so that the user can accept the review without answering.",
-          "items": {
+    "required": [
+      "keys"
+    ],
+    "title": "decisions_read",
+    "type": "object"
+  },
+  {
+    "$defs": {
+      "ReviewChoiceOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "A short key in lower case with underscores, such as `students`.",
+            "title": "Key",
             "type": "string"
           },
-          "title": "Default Choice Keys",
-          "type": "array"
-        }
-      },
-      "required": [
-        "key",
-        "kind",
-        "prompt"
-      ],
-      "title": "ReviewQuestionOutput",
-      "type": "object"
-    },
-    "StepNoteOutput": {
-      "additionalProperties": false,
-      "description": "One short note of a node to the user, written while it worked.",
-      "properties": {
-        "kind": {
-          "enum": [
-            "doing",
-            "finding"
-          ],
-          "title": "Kind",
-          "type": "string"
+          "label": {
+            "description": "What the user reads, at most 60 characters, in plain text.",
+            "title": "Label",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What happens if the user picks it, in one sentence of at most 120 characters, in plain text. Leave it out when the label already says it.",
+            "title": "Description"
+          }
         },
-        "text": {
-          "description": "The note in plain words: one short sentence, about 100 characters.",
-          "title": "Text",
-          "type": "string"
-        }
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "ReviewChoiceOutput",
+        "type": "object"
       },
-      "required": [
-        "kind",
-        "text"
-      ],
-      "title": "StepNoteOutput",
-      "type": "object"
-    }
+      "ReviewQuestionOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "A short key in lower case with underscores, unique here.",
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Prefer `single_select` (one answer) or `multi_select` (several) with choices that you propose, so that the user only picks. Use `free_text` only when no set of choices could fit. The user can always answer something else.",
+            "enum": [
+              "single_select",
+              "multi_select",
+              "free_text"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "The question in one sentence of at most 140 characters, in plain text.",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "choices": {
+            "description": "2 to 4 choices for a selection; none for a `free_text`.",
+            "items": {
+              "$ref": "#/$defs/ReviewChoiceOutput"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "default_choice_keys": {
+            "description": "Your own assumption: the key of the choice you would take (one for `single_select`). Always give it, so that the user can accept the review without answering.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Default Choice Keys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "prompt"
+        ],
+        "title": "ReviewQuestionOutput",
+        "type": "object"
+      }
+    },
+    "description": "Ask the user what only the user can decide and what you cannot settle from what you read. The run stops until the user answers, and the answers come back as the result of this call, so ask only when the answer changes your work. First look at `decisions_overview`: do not ask what the user already decided. Ask at once all the questions that you have, in one call that is the only call of its message, and write each one as the section \"Asking the user\" says. When something has changed so that an earlier answer may no longer hold, ask again with the key of that question and say in the question what changed.",
+    "properties": {
+      "questions": {
+        "description": "The questions, the one that changes the most first.",
+        "items": {
+          "$ref": "#/$defs/ReviewQuestionOutput"
+        },
+        "maxItems": 3,
+        "minItems": 1,
+        "title": "Questions",
+        "type": "array"
+      }
+    },
+    "required": [
+      "questions"
+    ],
+    "title": "ask_user",
+    "type": "object"
   },
-  "additionalProperties": false,
-  "properties": {
-    "notes": {
-      "description": "One to five short notes to the user, in the order you write them, each with a `kind` and a `text`. Begin with a `doing` note, in the present tense, that says what you are doing now or are about to do, such as \"I am comparing what the students and the librarians say about booking.\" Add a `finding` for something the user may care about, such as a conflict, a gap or a surprise; a `finding` says one thing, so two findings are two notes. Keep every note to one short sentence of at most 100 characters that names two or three concrete things at most; never list everything you looked at, and do not join two points with \"but\" or \"and\". A good `finding`: \"The idea does not say how a group of eight is recognised.\" When there is more to say, write another note instead of a longer one: the notes arrive one after another, so several short ones read better than one long one. Write in the output language, in plain words, as you would explain it to a colleague who does not build software. Name things by what they say, never by their keys, ids or field names, and never mention JSON, prompts or tools. Do not repeat the report: notes tell what you are doing and what you notice on the way, the report tells what the work ended with. You may use Markdown for **bold** and *italic* only. Always write the `doing` note; add a `finding` only when you have one, and never pad.",
-      "items": {
-        "$ref": "#/$defs/StepNoteOutput"
+  {
+    "$defs": {
+      "StepNoteOutput": {
+        "additionalProperties": false,
+        "description": "One short note of a node to the user, written while it worked.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "doing",
+              "finding"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "description": "The note in plain words: one short sentence, about 100 characters.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "StepNoteOutput",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Hand in your work: the arguments of this call hold the report to the user and the rest of the work that no other tool wrote. When you write items, call it after every item and link is written; the hand-in is refused while the document that you write holds no item of a kind that the step must write, and the error names those kinds. The step ends with this call, so call it last and alone, after the other calls have worked and after the user has answered what you asked.",
+    "properties": {
+      "notes": {
+        "description": "One to five short notes to the user, in the order you write them, each with a `kind` and a `text`. Begin with a `doing` note, in the present tense, that says what you are doing now or are about to do, such as \"I am comparing what the students and the librarians say about booking.\" Add a `finding` for something the user may care about, such as a conflict, a gap or a surprise; a `finding` says one thing, so two findings are two notes. Keep every note to one short sentence of at most 100 characters that names two or three concrete things at most; never list everything you looked at, and do not join two points with \"but\" or \"and\". A good `finding`: \"The idea does not say how a group of eight is recognised.\" When there is more to say, write another note instead of a longer one: the notes arrive one after another, so several short ones read better than one long one. Write in the output language, in plain words, as you would explain it to a colleague who does not build software. Name things by what they say, never by their keys, ids or field names, and never mention JSON, prompts or tools. Do not repeat the report: notes tell what you are doing and what you notice on the way, the report tells what the work ended with. You may use Markdown for **bold** and *italic* only. Always write the `doing` note; add a `finding` only when you have one, and never pad.",
+        "items": {
+          "$ref": "#/$defs/StepNoteOutput"
+        },
+        "minItems": 1,
+        "title": "Notes",
+        "type": "array"
       },
-      "minItems": 1,
-      "title": "Notes",
-      "type": "array"
-    },
-    "report": {
-      "description": "One to three sentences to the user, in the output language, about what you did: what was done in plain words first, then only what needs their attention. Name things by what they say, never by their key. You may use Markdown for **bold**, *italic* and a short list; never headings, tables, links or code. When you name three or more things side by side, write one sentence that introduces them and then a Markdown list with one `- ` bullet per thing, each on its own line, instead of a long sentence with commas.",
-      "minLength": 1,
-      "title": "Report",
-      "type": "string"
-    },
-    "target_node": {
-      "enum": [
-        "planner",
-        "corpus_builder",
-        "persona_generator",
-        "interviewer",
-        "requirement_engineer",
-        "backlog_manager",
-        "analyst"
-      ],
-      "title": "Target Node",
-      "type": "string"
-    },
-    "instruction": {
-      "title": "Instruction",
-      "type": "string"
-    },
-    "about": {
-      "items": {
+      "report": {
+        "description": "One to three sentences to the user, in the output language, about what you did: what was done in plain words first, then only what needs their attention. Name things by what they say, never by their key. You may use Markdown for **bold**, *italic* and a short list; never headings, tables, links or code. When you name three or more things side by side, write one sentence that introduces them and then a Markdown list with one `- ` bullet per thing, each on its own line, instead of a long sentence with commas.",
+        "minLength": 1,
+        "title": "Report",
         "type": "string"
       },
-      "title": "About",
-      "type": "array"
-    },
-    "questions": {
-      "description": "Only when the message is too unclear for you to tell which step should act or what it should change: at most three questions that settle it, and then the target and the instruction are only your best guess. Leave the list empty when the message is clear enough, which is the usual case. Prefer `single_select` or `multi_select` with two to four choices that you propose and your own assumption in `default_choice_keys`, so that the user only has to pick. Use `free_text` only when no set of choices could fit. The user can always answer something else, so do not add a choice for it.",
-      "items": {
-        "$ref": "#/$defs/ReviewQuestionOutput"
+      "target_node": {
+        "enum": [
+          "planner",
+          "corpus_builder",
+          "persona_generator",
+          "interviewer",
+          "requirement_engineer",
+          "backlog_manager",
+          "analyst"
+        ],
+        "title": "Target Node",
+        "type": "string"
       },
-      "title": "Questions",
-      "type": "array"
-    }
-  },
-  "required": [
-    "notes",
-    "report",
-    "target_node",
-    "instruction",
-    "about"
-  ],
-  "title": "IntentDirectiveOutput",
-  "type": "object"
-}
+      "instruction": {
+        "title": "Instruction",
+        "type": "string"
+      },
+      "about": {
+        "items": {
+          "type": "string"
+        },
+        "title": "About",
+        "type": "array"
+      }
+    },
+    "required": [
+      "notes",
+      "report",
+      "target_node",
+      "instruction",
+      "about"
+    ],
+    "title": "step_submit",
+    "type": "object"
+  }
+]

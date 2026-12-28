@@ -310,13 +310,14 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 20, "the nodes of the definition, the safe point and the two ends"
+    assert len(node_ids) == 19, "the nodes of the definition, the safe point and the two ends"
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
     assert "validator" in node_ids
     assert "intent_router" in node_ids
     assert "checkpoint_plan" not in node_ids, "the planner asks inside its loop"
+    assert "ask_message" not in node_ids, "the router asks inside its loop"
 
     edge_pairs = (
         drawn["edges"]
@@ -926,11 +927,13 @@ def test_the_interviewer_is_given_what_is_still_to_collect() -> None:
 class _UnclearMessageData(DemoData):
     """A router that cannot tell what the message wants changed, and asks."""
 
-    IntentDirectiveOutput = staticmethod(
+    def __init__(self) -> None:
+        super().__init__()
+        # What the router read when it routed: the prompt, with the answers to what it asked.
+        self.routed_from: list[str] = []
+
+    RouterQuestions = staticmethod(
         lambda system, user, call_number: {
-            "target_node": "requirement_engineer",
-            "instruction": "Change the booking limit.",
-            "about": [],
             "questions": [
                 {
                     "key": "limit",
@@ -946,6 +949,14 @@ class _UnclearMessageData(DemoData):
         }
     )
 
+    def IntentDirectiveOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.routed_from.append(user)
+        return {
+            "target_node": "requirement_engineer",
+            "instruction": "Change the booking limit.",
+            "about": [],
+        }
+
 
 def _router_context(message: str, project: InMemoryStepResults | None = None) -> RunContext:
     """A message to `project`, by default one that holds every document, so that any step can read
@@ -955,50 +966,24 @@ def _router_context(message: str, project: InMemoryStepResults | None = None) ->
     )
 
 
-def _router_state(*, asks_on: bool) -> REState:
+def _router_state() -> REState:
     state = run_state()
     state["first_run"] = False
-    state["run_config"]["review_checkpoints"] = ["ask_message"] if asks_on else []
+    state["run_config"]["review_checkpoints"] = []
     return state
 
 
-def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the_answers() -> None:
-    with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        update: REStateUpdate = intent_router.intent_router_node(
-            _router_state(asks_on=True), _router_context("Change the limit")
-        )
-
-    brief = update["review_briefs"][node_ids.ASK_MESSAGE]
-    assert [question["key"] for question in brief["questions"]] == ["limit"]
-    assert brief["message"].endswith("Change the limit")
-    assert update["routed_target"] == "ask_message"
-    assert "rework_directives" not in update, "no directive before the message is understood"
-    assert (
-        next_node(node_ids.INTENT_ROUTER, {**run_state(), **update}, latest_definition().version)
-        == "ask_message"
-    )
-    assert next_node(node_ids.ASK_MESSAGE, run_state(), LATEST_VERSION) == "intent_router"
-
-
-def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() -> None:
-    state = _router_state(asks_on=True)
-    state["review_briefs"] = {
-        node_ids.ASK_MESSAGE: {
-            "questions": [],
-            "message": "1. Change the limit",
-            "answered_message": (
-                "1. Change the limit\n\nClarifications from the user:\n- Which: length"
-            ),
-        }
-    }
-
-    with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        context = fake_run_context(finished_run(), InMemoryDirectiveSink())
-        update: REStateUpdate = intent_router.intent_router_node(state, context)
+def test_a_router_that_may_not_stop_for_the_user_routes_on_the_defaults_of_its_questions() -> None:
+    data = _UnclearMessageData()
+    context = _router_context("Change it")
+    with patch.object(llm_factory, "make_demo_data", lambda _name: data):
+        update = intent_router.intent_router_node(_router_state(), context)
 
     assert update["routed_target"] == "requirement_engineer"
-    assert update["review_briefs"][node_ids.ASK_MESSAGE] == {}, "the next message starts clean"
-    assert update["rework_directives"]
+    assert update["rework_directives"], "the message is acted on at once"
+    (routed_from,) = data.routed_from
+    assert "Which limit do you mean?" in routed_from
+    assert "How long a room is booked" in routed_from, "the default of the question holds"
 
 
 def test_the_directive_of_the_first_message_is_not_a_rework_instruction() -> None:
@@ -1011,15 +996,6 @@ def test_the_directive_of_the_first_message_is_not_a_rework_instruction() -> Non
 
     assert update["routed_target"] == "planner"
     assert "rework_directives" not in update, "the steps after the plan would read it as rework"
-
-
-def test_a_router_whose_ask_is_off_acts_on_its_best_guess() -> None:
-    with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        update = intent_router.intent_router_node(
-            _router_state(asks_on=False), _router_context("Change it")
-        )
-
-    assert update["routed_target"] == "requirement_engineer"
 
 
 def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan_that_exists() -> (
@@ -1066,9 +1042,9 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     planner, and the router needs no rule about first messages."""
 
     def routed(
-        state: REState, *, asks_on: bool = True, steps: InMemoryStepResults | None = None
+        state: REState, *, steps: InMemoryStepResults | None = None
     ) -> tuple[REStateUpdate, InMemoryDirectiveSink]:
-        state["run_config"]["review_checkpoints"] = ["ask_message"] if asks_on else []
+        state["run_config"]["review_checkpoints"] = []
         directives = InMemoryDirectiveSink()
         context = fake_run_context(steps or InMemoryStepResults(), directives)
         with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
@@ -1079,7 +1055,6 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     update, directives = routed(run_state())
     assert update["routed_target"] == "planner"
     assert [row["target_node"] for row in directives.rows] == ["planner"]
-    assert not update["review_briefs"][node_ids.ASK_MESSAGE], "the planner asks its own questions"
     assert next_node(node_ids.START, run_state(), LATEST_VERSION) == "intent_router"
 
     # Interviews are held but nothing was analyzed: the analyst comes first.
@@ -1087,7 +1062,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     for item in held.items:
         if item["kind"] == ANALYZED_REQUIREMENT:
             held.step().changes.drop_item(str(item["item_id"]))
-    update, _ = routed(run_state(), asks_on=False, steps=held)
+    update, _ = routed(run_state(), steps=held)
     assert update["routed_target"] == "analyst"
 
 

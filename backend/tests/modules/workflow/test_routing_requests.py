@@ -9,13 +9,12 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.modules.workflow.requirements_graph.nodes import intent_router
 from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import router_targets
 from support.scripts import load_script
 
 STEPS = set(router_targets())
 # The tests give the answer themselves, so no model is asked.
-NO_MODEL = None
+NO_MODEL: Any = SimpleNamespace(client=None, settings=None)
 
 
 script = load_script("measure_routing")
@@ -42,9 +41,9 @@ def test_the_router_reads_the_whole_request(request_: Any, monkeypatch: pytest.M
 
     def answer(*args: Any) -> SimpleNamespace:
         prompts.append("\n".join(args[3].values()))
-        return SimpleNamespace(target_node="planner", about=["PER-001"], questions=[])
+        return SimpleNamespace(target_node="planner", about=["PER-001"])
 
-    monkeypatch.setattr(intent_router, "ask_model", answer)
+    monkeypatch.setattr(script, "run_role_loop", answer)
 
     choice = script.choose(NO_MODEL, request_, PROJECTS[request_.project])
 
@@ -63,13 +62,23 @@ def test_the_router_is_told_which_keys_are_missing(
 
     def answer(*args: Any) -> SimpleNamespace:
         given.update(args[3])
-        return SimpleNamespace(target_node="planner", about=[], questions=[])
+        return SimpleNamespace(target_node="planner", about=[])
 
-    monkeypatch.setattr(intent_router, "ask_model", answer)
+    monkeypatch.setattr(script, "run_role_loop", answer)
     script.choose(
         NO_MODEL, script.Request("k", "study_rooms", [message], []), PROJECTS["study_rooms"]
     )
     assert given["missing_keys"] == told
+
+
+def test_a_router_that_asks_the_user_chose_to_ask(monkeypatch: pytest.MonkeyPatch) -> None:
+    def asks(*_args: Any) -> SimpleNamespace:
+        raise script.RouterAskedError
+
+    monkeypatch.setattr(script, "run_role_loop", asks)
+    request = script.Request("k", "study_rooms", ["Change the limit."], [script.ASK])
+
+    assert script.choose(NO_MODEL, request, PROJECTS["study_rooms"]) == script.Choice(script.ASK)
 
 
 @each_request
@@ -103,7 +112,7 @@ def test_a_call_that_fails_is_a_wrong_choice(monkeypatch: pytest.MonkeyPatch) ->
     def refuse(*_: object, **__: object) -> None:
         raise TimeoutError
 
-    monkeypatch.setattr(script, "ask_router", refuse)
+    monkeypatch.setattr(script, "run_role_loop", refuse)
     choice = script.choose(NO_MODEL, REQUESTS[0], PROJECTS[REQUESTS[0].project])
     assert choice.step == "failed (TimeoutError)"
     assert not script.step_is_right(REQUESTS[0], choice)

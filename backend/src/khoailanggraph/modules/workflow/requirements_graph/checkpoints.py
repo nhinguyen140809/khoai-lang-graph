@@ -153,7 +153,6 @@ def make_checkpoint(
 
 
 ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, kinds.PERSONA_CATALOG)
-ask_message = make_checkpoint(node_ids.ASK_MESSAGE, kinds.ELICITATION_PLAN)
 checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, kinds.PERSONA_CATALOG)
 checkpoint_analysis = make_checkpoint(node_ids.CHECKPOINT_ANALYSIS, kinds.REQUIREMENTS_ANALYSIS)
 checkpoint_spec = make_checkpoint(node_ids.CHECKPOINT_SPEC, kinds.REQUIREMENT_SPECIFICATION)
