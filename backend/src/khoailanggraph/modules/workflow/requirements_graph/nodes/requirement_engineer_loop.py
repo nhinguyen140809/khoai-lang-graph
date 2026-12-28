@@ -1,7 +1,8 @@
 """The requirement engineer when it works with tools: it reads the analysis with its tools, writes
 the requirements of the specification with their links, several in one call, and hands in the
-frame of the specification to end its step once the specification holds a requirement. The
-questions that it may ask come before the loop, as in one call."""
+frame of the specification to end its step once the specification holds a requirement. It reads
+what the user decided with its tools, and asks the user inside the loop when the answer changes
+the requirements."""
 
 from __future__ import annotations
 
@@ -21,10 +22,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
     GRAPH_PACKAGE,
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import live_items
-from khoailanggraph.modules.workflow.requirements_graph.node_calls.asking import (
-    ask_before_writing,
-    review_for,
-)
+from khoailanggraph.modules.workflow.requirements_graph.node_calls.asking import review_for
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import set_summary
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import tell_user
 from khoailanggraph.modules.workflow.requirements_graph.nodes.specification_frame import (
@@ -65,7 +63,6 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
         WorkflowDefinition,
     )
-    from khoailanggraph.modules.workflow.requirements_graph.node_calls.asking import AskFirst
     from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import ItemDraft
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         REState,
@@ -110,9 +107,8 @@ def specify_with_tools(
     context: RunContext,
     step: StepContext,
     definition: WorkflowDefinition,
-    asks: AskFirst,
 ) -> REStateUpdate:
-    """The step of the engineer as a loop of tool calls, after the questions that it may ask."""
+    """The step of the engineer as a loop of tool calls."""
     analysis = live_items(
         step.entries, step.entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
     )
@@ -123,14 +119,13 @@ def specify_with_tools(
         "open_questions": prompt_views([item for item in analysis if is_open_question(item)])
         or EMPTY_INPUT,
         "current_specification": title_chunks(live_items(step.entries, specification)),
+        # The decisions of the user come from its tools, so the instruction holds only what the
+        # user wrote at the reviews.
         "directive": step.brief.instruction(
-            step.brief.decisions(node_ids.CHECKPOINT_ANALYSIS),
-            step.brief.decisions(node_ids.CHECKPOINT_SPEC),
+            step.brief.user_words(node_ids.CHECKPOINT_ANALYSIS),
+            step.brief.user_words(node_ids.CHECKPOINT_SPEC),
         ),
     }
-    asked = ask_before_writing(state, context, step, asks, inputs)
-    if asked.waits:
-        return asked.update
     frame = {} if specification is None else specification["content"]
     role_loop = RoleLoop(
         roles.REQUIREMENT_ENGINEER,
@@ -149,7 +144,7 @@ def specify_with_tools(
     set_summary(step, artifact_id, submission.summary)
     close_resolved(step, analysis, submission.resolutions)
     tell_user(context, step, submission)
-    return asked.update | review_for(state, node_ids.CHECKPOINT_SPEC, submission)
+    return review_for(state, node_ids.CHECKPOINT_SPEC, submission)
 
 
 def _type_priority_review(context: RunContext, frame: Mapping[str, object]) -> DraftRevision:

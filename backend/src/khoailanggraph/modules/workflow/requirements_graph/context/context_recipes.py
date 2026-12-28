@@ -155,7 +155,7 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
     {
         agent_roles.ANALYST: _recipe(
             agent_roles.ANALYST,
-            _CHOICES,
+            _LANGUAGE,
             ("topics", "personas"),
             ("current_analysis", "directive"),
         ),

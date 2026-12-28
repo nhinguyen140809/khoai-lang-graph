@@ -77,10 +77,13 @@ _MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
 
 
 def checkpoint_purpose(node: NodeDefinition | None) -> CheckpointPurpose:
-    """What the user does at a checkpoint node; a node that states no purpose, or that the
-    definition does not have, is a review."""
+    """What the user does where the run stops at a node: at an agent node, the agent asks its
+    questions; at a checkpoint, what it states, and a review when it states none or the
+    definition does not have it."""
     if node is None:
         return _DEFAULT_PURPOSE
+    if node.get("kind") == _AGENT:
+        return CheckpointPurpose.ASK
     return CheckpointPurpose(node.get(_PURPOSE, _DEFAULT_PURPOSE))
 
 
@@ -325,12 +328,25 @@ class AgentTools:
         return {key: list(tool.get("acts", [])) for key, tool in self.tools().items()}
 
 
+def pause_points(graph: DefinitionGraph, roles: AgentRoles) -> list[NodeId]:
+    """The nodes at which a run may stop for the user, which `review_checkpoints` chooses from:
+    the checkpoints, in the order of the file, then the agents whose role asks the user inside its
+    loop."""
+    asking = [
+        node
+        for node, spec in graph.agent_nodes().items()
+        if roles.execution_of(AgentRole(spec["agent_role"])).asks_user
+    ]
+    return [*graph.checkpoint_names(), *asking]
+
+
 class RunDefaultsRules:
     """The parameters of a run, and the rules that the run defaults of a user or a project hold."""
 
-    def __init__(self, document: Document, graph: DefinitionGraph) -> None:
+    def __init__(self, document: Document, graph: DefinitionGraph, roles: AgentRoles) -> None:
         self._document = document
         self._graph = graph
+        self._roles = roles
 
     def run_parameters_schema(self) -> JsonSchema:
         """The JSON Schema of the run config `parameters`."""
@@ -354,7 +370,7 @@ class RunDefaultsRules:
 
     def _review_problems(self, prefix: str, reviews: list[str] | None) -> list[FieldProblem]:
         problems: list[FieldProblem] = []
-        checkpoints = set(self._graph.checkpoint_names())
+        checkpoints = set(pause_points(self._graph, self._roles))
         seen: set[str] = set()
         for index, checkpoint in enumerate(reviews or []):
             field = f"{prefix}.review_checkpoints.{index}"

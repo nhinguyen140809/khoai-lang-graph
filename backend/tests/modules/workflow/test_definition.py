@@ -21,6 +21,7 @@ from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes 
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
 )
+from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from support.workflow_document import DOCUMENT
 
@@ -58,6 +59,15 @@ def test_a_checkpoint_that_states_no_purpose_is_a_review() -> None:
     ask: NodeDefinition = {**review, "purpose": "ask"}
     assert checkpoint_purpose(review) is CheckpointPurpose.REVIEW
     assert checkpoint_purpose(ask) is CheckpointPurpose.ASK
+
+
+def test_the_run_stops_at_an_agent_node_only_for_the_questions_of_its_agent() -> None:
+    engineer: NodeDefinition = {
+        "id": NodeId("requirement_engineer"),
+        "kind": "agent",
+        "label": "Engineer",
+    }
+    assert checkpoint_purpose(engineer) is CheckpointPurpose.ASK
 
 
 def test_definition_validates_against_its_schema(definition_schema: dict[str, Any]) -> None:
@@ -307,3 +317,22 @@ def test_a_tool_loop_names_its_tools_and_the_parameters_of_its_limits(
     validator = Draft202012Validator({"$defs": defs, "$ref": "#/$defs/roleExecution"})
 
     assert validator.is_valid(execution) is valid
+
+
+def test_a_run_stops_for_the_user_at_the_checkpoints_and_at_the_agents_that_ask() -> None:
+    points = wf.latest_definition().pause_points()
+
+    assert points[: len(wf.latest_definition().graph.checkpoint_names())] == list(
+        wf.latest_definition().graph.checkpoint_names()
+    )
+    assert NodeId("requirement_engineer") in points
+    assert NodeId("analyst") not in points, "the analyst has no tool that asks"
+
+
+def test_the_reviews_of_a_run_may_name_an_agent_that_asks_and_no_other_agent() -> None:
+    rules = wf.latest_definition().run_defaults_rules
+    defaults = RunDefaults(review_checkpoints=["requirement_engineer", "analyst"])
+
+    problems = rules.run_defaults_problems("run_config", defaults)
+
+    assert [problem["field"] for problem in problems] == ["run_config.review_checkpoints.1"]
