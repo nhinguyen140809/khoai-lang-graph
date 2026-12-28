@@ -50,11 +50,24 @@ class StepExecution:
     started: float = 0.0
     text_buffer: list[str] = field(default_factory=list)
     text_flushed_at: float = 0.0
+    # What the step that begins returned when it succeeded before from the same state; None when
+    # it runs for the first time.
+    replayed: Mapping[str, object] | None = None
+
+    def saved_update_of_step(self) -> Mapping[str, object] | None:
+        """The update that the step which begins returned when it succeeded before."""
+        return self.replayed
 
     def begin(self, node: NodeId) -> None:
-        """The node is about to run: its step begins."""
+        """The node is about to run: its step begins. A step that already succeeded from this
+        state begins no new step: the walk takes back what it returned and writes nothing."""
         walk = self.walk
         run = walk.run
+        step_seq = int(walk.state.get("step_seq", 0)) if walk.state is not None else 0
+        self.replayed = walk.step_store.succeeded_update(run.id, step_seq)
+        if self.replayed is not None:
+            self.returned = {}
+            return
         spec = workflow.definition_of_run(run.workflow_version).graph.nodes().get(node)
         node_stage = None if spec is None else spec.get("stage")
         state = walk.state
@@ -73,6 +86,7 @@ class StepExecution:
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=parse_item_id(str(subject["item_id"])) if subject else None,
             now=self.walk.clock(),
+            step_seq=step_seq,
         )
         walk.step_store.add(step)
         self.step = step
@@ -129,6 +143,16 @@ class StepExecution:
         if waiting:
             self.walk.give_to_router(waiting)
 
+    def end_replay(self) -> bool:
+        """The step that ran again ended with what it returned before. Returns True when the walk
+        must stop here: the step stopped it at a review that still waits, or the run was
+        cancelled."""
+        replayed, self.replayed = self.replayed, None
+        if replayed is None:
+            return False
+        self.walk.paused = bool(replayed.get("interrupt_payload"))
+        return self.walk.paused or self.walk.cancelled()
+
     def finish(self) -> bool:
         """The step ended: record it. Returns True when the walk must stop here."""
         walk = self.walk
@@ -156,7 +180,7 @@ class StepExecution:
         else:
             step.succeed(self.walk.clock(), produced, recap)
         walk.step_store.save(step)
-        walk.step_store.keep_state(step.id, state)
+        walk.step_store.keep_state(step.id, state, None if failed else self.returned)
         walk.run.reach(
             StageName(state.get("current_stage", walk.run.current_stage)),
             int(state.get("iteration_count", 0)),

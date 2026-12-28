@@ -50,6 +50,7 @@ def run_step_of_row(row: RunStepRow) -> RunStep:
         started_at=row.started_at,
         finished_at=row.finished_at,
         recap=None if row.recap_json is None else StepRecap.of_json(read_object(row.recap_json)),
+        step_seq=row.step_seq,
     )
 
 
@@ -74,6 +75,7 @@ class SqlRunStepStore(RunStepStore):
             iteration=step.iteration,
             subject_item_id=step.subject_item_id,
             started_at=step.started_at,
+            step_seq=step.step_seq,
         )
         _write(row, step)
         self._session.add(row)
@@ -135,13 +137,20 @@ class SqlRunStepStore(RunStepStore):
             )
         )
 
-    def keep_state(self, step_id: UUID, state: Mapping[str, object] | None) -> None:
+    def keep_state(
+        self,
+        step_id: UUID,
+        state: Mapping[str, object] | None,
+        update: Mapping[str, object] | None = None,
+    ) -> None:
         """See the port."""
         row = self._row(step_id)
         if row is None:
             msg = "the step to keep a state of is not stored"
             raise ValueError(msg)
         row.state_json = None if state is None else json_bytes_with_text(state)
+        if state is None or update is not None:
+            row.state_update_json = None if update is None else json_bytes_with_text(update)
 
     def state_of(self, step_id: UUID) -> dict[str, object] | None:
         """See the port."""
@@ -149,6 +158,17 @@ class SqlRunStepStore(RunStepStore):
         if row is None or row.state_json is None:
             return None
         return dict(read_object(row.state_json))
+
+    def succeeded_update(self, run_id: RunId, step_seq: int) -> dict[str, object] | None:
+        """See the port."""
+        saved = self._session.scalar(
+            select(RunStepRow.state_update_json).where(
+                RunStepRow.run_id == run_id,
+                RunStepRow.step_seq == step_seq,
+                RunStepRow.status == StepStatus.SUCCEEDED,
+            )
+        )
+        return None if saved is None else dict(read_object(saved))
 
     def _row(self, step_id: UUID) -> RunStepRow | None:
         row = self._rows.get(step_id)

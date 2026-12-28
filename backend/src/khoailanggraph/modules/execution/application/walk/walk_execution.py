@@ -94,6 +94,8 @@ class WalkExecution:
     def _state_reached(self, state: REState) -> bool:
         """The graph reached a state: the step that led there ends. True stops the walk."""
         self.walk.state = state
+        if self.steps.replayed is not None:
+            return self.steps.end_replay()
         return self.steps.step is not None and self.steps.finish()
 
     def fail_unexpected(self, exc: Exception) -> None:

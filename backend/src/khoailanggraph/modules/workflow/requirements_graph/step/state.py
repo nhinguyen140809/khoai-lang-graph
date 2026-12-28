@@ -141,6 +141,9 @@ class REState(TypedDict):
     interrupt_payload: InterruptPayload | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
     review_briefs: dict[NodeId, ReviewBrief]
+    # How many steps the state has gone through: the key of the next step in its run, the same
+    # each time the walk runs that step again from this state. Absent in a state kept before it.
+    step_seq: NotRequired[int]
 
     # — run bookkeeping —
     # The keys of the personas heard in this round of interviews.
@@ -173,6 +176,7 @@ class REStateUpdate(TypedDict, total=False):
     start_at: NodeId
     interrupt_payload: InterruptPayload | None
     review_briefs: dict[NodeId, ReviewBrief]
+    step_seq: int
     heard_personas: list[str]
     interview_turn: int
     interviewer_stop: bool
