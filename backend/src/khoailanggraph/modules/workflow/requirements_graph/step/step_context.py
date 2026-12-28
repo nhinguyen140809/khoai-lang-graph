@@ -44,6 +44,7 @@ from khoailanggraph.shared.types.errors import run_code_of
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.workflow.application.ports import EntryReader
     from khoailanggraph.modules.workflow.application.run_context import RunContext
     from khoailanggraph.modules.workflow.application.step_result import ConversationSummary
@@ -124,10 +125,10 @@ def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFunction]:
         return _guarded(
             fn,
             node_id,
-            lambda state, context: StepContext(
-                StagedEntryReader(context.changes.entries, access),
+            lambda state, context, changes: StepContext(
+                StagedEntryReader(changes.entries, access),
                 context.note_stream,
-                StepChanges(context.changes, access),
+                StepChanges(changes, access),
                 brief_of(
                     node_id,
                     state,
@@ -151,8 +152,8 @@ def safe_reading_node(node_id: NodeId) -> Callable[[ReadingNode], NodeFunction]:
         return _guarded(
             fn,
             node_id,
-            lambda state, context: ReadingStep(
-                StagedEntryReader(context.changes.entries, access),
+            lambda state, context, changes: ReadingStep(
+                StagedEntryReader(changes.entries, access),
                 context.note_stream,
                 **_run_of(state),
             ),
@@ -181,10 +182,11 @@ def _run_of(state: REState) -> _Run:
 def _guarded[S: ReadingStep](
     fn: Callable[[REState, RunContext, S], REStateUpdate],
     node_id: NodeId,
-    step_of: Callable[[REState, RunContext], S],
+    step_of: Callable[[REState, RunContext, ChangeSet], S],
 ) -> NodeFunction:
-    """Run the node in its step, and hand its result to the run. A node that succeeds moves the
-    run to the stage of the node in the definition, unless it names the stage that it moves to.
+    """Run the node in its step, over a change set of its own, and hand its result to the run. A
+    node that succeeds moves the run to the stage of the node in the definition, unless it names
+    the stage that it moves to.
 
     Any exception becomes `error` and `status: failed` in the state, so the conditional edges drain
     the run to the graph exit, and the result of the step is a failure.
@@ -194,7 +196,8 @@ def _guarded[S: ReadingStep](
 
     @wraps(fn)
     def run(state: REState, context: RunContext) -> REStateUpdate:
-        step = step_of(state, context)
+        changes = context.open_changes()
+        step = step_of(state, context, changes)
         status = StepStatus.SUCCEEDED
         try:
             if isinstance(step, StepContext):
@@ -223,12 +226,12 @@ def _guarded[S: ReadingStep](
             if leaves_recap(node_id):
                 iteration = int(state.get("iteration_count", 0))
                 notes = agent_notes_kept(node_id, step.agent_notes)
-                recap = recap_of(step.brief.new, iteration, context.changes, notes)
+                recap = recap_of(step.brief.new, iteration, changes, notes)
         context.keep_result(
             StepResult(
                 status,
                 update,
-                context.changes,
+                changes,
                 tuple(step.reports),
                 tuple(step.notes),
                 given,

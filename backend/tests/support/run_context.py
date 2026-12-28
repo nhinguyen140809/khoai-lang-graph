@@ -48,7 +48,7 @@ def fake_run_context(
     steps = steps if steps is not None else InMemoryStepResults()
     return RunContext(
         run_id="run-1",
-        changes=steps.changes,
+        open_changes=steps.open_changes,
         keep_result=steps.keep,
         directive_sink=directives if directives is not None else InMemoryDirectiveSink(),
         model_clients=HookedModelClients(

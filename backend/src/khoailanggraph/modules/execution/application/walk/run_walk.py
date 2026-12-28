@@ -11,7 +11,7 @@ from khoailanggraph.modules.runs import takes_waiting_message
 from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.execution.application.walk.ports import (
@@ -62,7 +62,9 @@ class RunWalk:
     result_store: StepResultStore
     # The summaries of the conversations that the steps read, in the transaction of the walk.
     memory_summaries: MemorySummaryStore
-    changes: ChangeSet
+    # A new change set over the project as the saved changes leave it: one for each step, and one
+    # for what the walk changes outside a step, such as an approval at a review.
+    open_changes: Callable[[], ChangeSet]
     trace: WalkTrace
     config: Mapping[str, object]
     limits: ExecutionConfig

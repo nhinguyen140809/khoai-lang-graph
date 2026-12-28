@@ -106,7 +106,7 @@ class StartingState:
         # first message is the idea itself, and later ones say what to do next.
         self.walk.give_to_router(sent)
         if not first_run:
-            refs = project_refs(self.walk.changes.entries, self.walk.project.id)
+            refs = project_refs(self.walk.open_changes().entries, self.walk.project.id)
             state = workflow.checked_state({**state, **refs})
             state["current_stage"] = self.walk.run.current_stage
             state["start_at"] = INTENT_ROUTER
@@ -149,9 +149,10 @@ class StartingState:
         )
         self.walk.journal.user_id = decision.decided_by
         if chosen.get("approves"):
+            approval = self.walk.open_changes()
             for artifact_id in sorted(interrupt.reviewed_artifact_ids):
-                self.walk.changes.approve_artifact(ArtifactId(artifact_id))
-            self.change_store.save(self.walk.changes)
+                approval.approve_artifact(ArtifactId(artifact_id))
+            self.change_store.save(approval)
         version = self.walk.run.workflow_version
         target = workflow.next_node(NodeId(interrupt.node), state, version)
         settle_asked_idea(NodeId(interrupt.node), target, state, clarifications, version)

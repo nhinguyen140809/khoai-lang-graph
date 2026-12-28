@@ -115,7 +115,7 @@ class RunExecution:
                 step_store=steps,
                 workflow_version=run.workflow_version,
             )
-            changes = run_unit_of_work(session, run.workflow_version).change_set()
+            artifacts = run_unit_of_work(session, run.workflow_version)
             run.begin_walk(utcnow())
             with walk_trace(
                 run_id=run.id,
@@ -138,7 +138,7 @@ class RunExecution:
                     thread_messages=thread_message_store(session),
                     result_store=SqlStepResultStore(session, journal, trace, run.workflow_version),
                     memory_summaries=memory_summary_store(session),
-                    changes=changes,
+                    open_changes=artifacts.change_set,
                     trace=trace,
                     config=config,
                     limits=ExecutionConfig.model_validate(config),
