@@ -212,7 +212,7 @@ def describe_answers(
         if question.get("source") != "agent":  # noqa: PLR2004 - older than the rule
             continue
         answer = answers.get(question["key"]) or question["default_answer"]
-        text = _answer_words(question, answer)
+        text = answer_words(question, answer)
         if text:
             lines.append(f"- {question['prompt']} {text}")
     if not lines:
@@ -235,6 +235,7 @@ def answered_outcome(
         "option": option,
         "feedback": "\n\n".join(part for part in (feedback or "", decided) if part),
         "automatic": False,
+        "user_words": feedback or "",
     }
 
 
@@ -252,7 +253,8 @@ def unasked_outcome(node: NodeId) -> CheckpointOutcome:
     }
 
 
-def _answer_words(question: CheckpointQuestion, answer: QuestionAnswer | None) -> str:
+def answer_words(question: CheckpointQuestion, answer: QuestionAnswer | None) -> str:
+    """The answer to a question in words: the labels of the chosen choices, then the text."""
     if answer is None:
         return ""
     labels = {choice["key"]: choice["label"] for choice in question["choices"]}

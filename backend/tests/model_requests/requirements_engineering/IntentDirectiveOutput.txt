@@ -108,6 +108,7 @@ Read the pending messages together with the current artifacts and pick the node 
 - `<project>`: what the project holds now: the topics and the kinds of stakeholders of the plan, what the documents cover, the uploads that nobody read yet, the personas, and the open points of the analysis.
 - `<specification>`: what the specification currently says.
 - `<backlog>`: what the backlog currently holds.
+- `<decisions>`: what the user already answered to the questions of the agents in this project, newest first, one line each as "<key>: <question> <answer>".
 
 ## Procedure
 
@@ -122,6 +123,7 @@ Read the pending messages together with the current artifacts and pick the node 
 - Choose the step from what the project holds, not from habit. When the project holds nothing yet, the message is the idea of a new product and the planner acts; later, the step is the one whose document the message changes. A step cannot act on what does not exist, so if you choose one that needs a document the project lacks, the server sends the message to the step that makes it.
 - Write the instruction for the step that will act: the complete sentence says what is to change and in which part, using what the notes, the history and the project tell you, because that step reads the instruction as it is and nothing else of this conversation. The report says that you got the idea and that you start by planning the interviews, in one short sentence, such as "Got your idea for the study room app; I will start by planning who to interview."
 - When a message is about an item that is missing, as the section "What the user refers to" says, the message is not clear enough: ask which item is meant, also when the rest of the message is clear. Every key in `<missing_keys>` is missing. Until the user has answered, leave the missing item out of `about`, and write in the instruction that it does not exist and that no other item is changed in its place.
+- Do not ask what `<decisions>` already answers: the user decided it, and would have to answer the same thing twice. When a message changes a decision so that it must be asked again, give the question the key of the earlier one, so that the new answer takes its place, and say in the question what changed.
 - Route to a node only from the permitted targets; never to a persona agent. A persona agent is a simulated stakeholder, and a message sent to it changes no document.
 - A message that just restates a wish that is already covered by the artifacts routes to the node that would be next. The user asks for what already exists, so nothing needs to be done again, and running an earlier step would waste their work.
 
@@ -159,6 +161,10 @@ Read the pending messages together with the current artifacts and pick the node 
 <backlog>
 (none yet)
 </backlog>
+
+<decisions>
+(none)
+</decisions>
 
 <history>
 (none)

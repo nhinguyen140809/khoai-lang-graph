@@ -51,6 +51,8 @@ class _Reading(DemoData):
         self.engineer_rules = ""
         self.routes: list[str] = []
         self.routed: list[str] = []
+        # What the router read of the decisions of the user, one entry per call.
+        self.decided: list[str] = []
         self.router_failures = 0
 
     def EngineerOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
@@ -87,6 +89,7 @@ class _Reading(DemoData):
         routed = dict(DemoData.IntentDirectiveOutput(system, user, call_number))
         messages = _block(user, "messages")
         self.routed.append(messages)
+        self.decided.append(_block(user, "decisions"))
         later = TASK not in messages  # the message that opens the project asks for nothing
         if later and self.router_failures:
             self.router_failures -= 1
@@ -206,6 +209,22 @@ async def test_a_new_analysis_reads_what_the_user_answered_about_it(
     second = reading.read["analyst"][-1]
     assert "In the service that has it" in second
     assert "Look at privacy again." in second
+
+
+async def test_a_later_run_reads_what_the_user_answered_in_an_earlier_one(
+    client: AsyncClient, reading: _Reading
+) -> None:
+    """An answer lived in the state of its run, so the next run of the project asked it again."""
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["ask_analysis"]))["run"]
+    asked = await pending_interrupt(client, run["id"])
+    key = asked["questions"][0]["key"]
+    await resume_run(client, run["id"], asked, answers={key: {"choice_keys": ["outside"]}})
+    assert (await client.get(f"/runs/{run['id']}")).json()["status"] == "succeeded"
+
+    await client.post(f"/threads/{thread_id}/messages", json={"content": "Add a dark mode."})
+
+    assert reading.decided[-1] == f"- {key}: Where should a video play? In the service that has it"
 
 
 async def test_a_second_message_does_not_take_the_place_of_the_first(

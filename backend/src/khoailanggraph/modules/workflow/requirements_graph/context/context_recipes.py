@@ -142,7 +142,7 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                 agent_roles.INTENT_ROUTER,
                 _CHOICES,
                 ("project", "history_summary"),
-                ("specification", "backlog", "history", "messages", "missing_keys"),
+                ("specification", "backlog", "decisions", "history", "messages", "missing_keys"),
             ),
         )
     }

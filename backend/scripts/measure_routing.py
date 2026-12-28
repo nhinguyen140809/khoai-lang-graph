@@ -94,6 +94,8 @@ def choose(router: ModelClient, request: Request, project: ProjectHoldings) -> C
             ),
             thread=ThreadMessages(history=request.history),
             output_language=OUTPUT_LANGUAGE,
+            # A request is measured on its own, before the user decided anything in its project.
+            decisions="",
         )
     except Exception as error:  # noqa: BLE001 - the report shows it
         return Choice(f"{FAILED} ({type(error).__name__})")
