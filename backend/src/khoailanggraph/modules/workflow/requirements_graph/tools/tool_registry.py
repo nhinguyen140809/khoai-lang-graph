@@ -76,6 +76,7 @@ BUILDERS: dict[str, ToolBuilder] = {
     read_tools.ENTRIES_READ: lambda step, words: read_tools.entries_read(
         step.scope, words, step.settings.read_tools_max_keys
     ),
+    read_tools.ENTRIES_COVERAGE: lambda step, words: read_tools.entries_coverage(step.scope, words),
     read_tools.TRANSCRIPT_READ: lambda step, words: read_tools.transcript_read(step.scope, words),
     read_tools.TRANSCRIPT_SEARCH: lambda step, words: read_tools.transcript_search(
         step.scope, words, step.settings.read_tools_max_matches

@@ -256,12 +256,13 @@ def test_the_matrix_template_says_so_and_an_earlier_version_is_read_by_key() -> 
     assert not first.documents.shows_traceability_matrix("full_project")
 
 
-def test_the_analyst_and_the_engineer_work_with_tools_and_the_other_roles_answer_once() -> None:
+def test_only_the_analyst_the_engineer_and_the_backlog_manager_work_with_tools() -> None:
     roles = wf.latest_definition().roles
     modes = {role: roles.execution_of(role).mode for role in roles.role_names()}
 
     assert modes.pop(agent_roles.ANALYST) is ExecutionMode.TOOL_LOOP
     assert modes.pop(agent_roles.REQUIREMENT_ENGINEER) is ExecutionMode.TOOL_LOOP
+    assert modes.pop(agent_roles.BACKLOG_MANAGER) is ExecutionMode.TOOL_LOOP
     assert set(modes.values()) == {ExecutionMode.STRUCTURED_OUTPUT}
 
 

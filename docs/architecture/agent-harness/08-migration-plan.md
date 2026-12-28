@@ -91,7 +91,7 @@ Các bảng của từng giai đoạn liệt kê việc ở mức nhỏ để d�
 | G17 read tool và corpus builder | 5.2 corpus builder dạng loop, 5.3 read tool, T11 bỏ fallback của research | đổi hành vi nhỏ | G16 |
 | G18 change set | 6.1 ChangeSet, 6.2 đường lưu mới, T6 step thất bại không để lại gì | refactor | G16. Đã làm, trừ adapter `single` đổi output thành change set (node vẫn ghi từng thay đổi qua `StepChanges`) |
 | G19 pilot analyst | 6.3 analyst dạng loop | đổi hành vi, điểm quyết định D-T1 | G18 |
-| G20 engineer và backlog | 6.4 engineer dạng loop, 6.5 backlog dạng loop, T10 trace theo item thay thế | đổi hành vi | G19. 6.4 đã làm, chưa chạy eval |
+| G20 engineer và backlog | 6.4 engineer dạng loop, 6.5 backlog dạng loop, T10 trace theo item thay thế | đổi hành vi | G19. 6.4 và 6.5 đã làm, chưa chạy eval |
 | G21 validator | 6.6 validator dạng loop, T13 checklist của validator | đổi hành vi | G20 |
 | G22 miner và persona generator | 6.7 miner dạng loop, 6.8 persona generator dạng loop | đổi hành vi | G19 |
 | G23 role spec | 7.a, 7.c, 7.d | refactor | G13 |

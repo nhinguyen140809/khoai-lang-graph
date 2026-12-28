@@ -140,9 +140,31 @@
       "memory": { "recap_scope": "upstream", "agent_notes": { "max_notes": 3, "max_chars": 300 }, "recap_summary": { "tail_tokens": 2000, "summarize_after_tokens": 1500, "summary_prompt_version": 1 } },
       "label": "Backlog manager",
       "description": "Writes the product backlog.",
-      "prompt_version": 3,
+      "prompt_version": 4,
       "reads": ["requirement_specification", "product_backlog", "validation_report"],
-      "writes": ["product_backlog"]
+      "writes": ["product_backlog"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "entries_overview" },
+          { "name": "entries_read" },
+          { "name": "entries_coverage" },
+          { "name": "change_add_backlog_item" },
+          { "name": "change_supersede" },
+          { "name": "change_review" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "backlog_manager_max_turns",
+        "max_tool_calls_parameter": "backlog_manager_max_tool_calls",
+        "result_max_tokens": 2000,
+        "clear_above_tokens": 42000
+      },
+      "material": {
+        "sections": [
+          { "section": "specification", "budget_tokens": 6000, "overflow": "index" },
+          { "section": "current_backlog", "budget_tokens": 6000, "overflow": "index" }
+        ]
+      }
     },
     {
       "key": "validator",
@@ -1326,6 +1348,24 @@
         "maximum": 100,
         "default": 40,
         "description": "The most tool calls that the requirement engineer may make in one step, counted call by call, when it works with tools; handing in its work is not counted."
+      },
+      "backlog_manager_max_turns": {
+        "type": "integer",
+        "title": "Maximum backlog manager turns",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 30,
+        "default": 12,
+        "description": "The most times the backlog manager may be asked for its next tool calls in one step, when it works with tools; the step fails when it hands in nothing by then."
+      },
+      "backlog_manager_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum backlog manager tool calls",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 150,
+        "default": 60,
+        "description": "The most tool calls that the backlog manager may make in one step, counted call by call, when it works with tools; handing in its work is not counted."
       },
       "target_sources_num": {
         "type": "integer",

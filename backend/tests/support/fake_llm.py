@@ -32,6 +32,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs
     AnalystOutput,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
+    BacklogOutput,
     EngineerOutput,
 )
 
@@ -58,6 +59,7 @@ STRUCTURED_OUTPUT_KEY = "ls_structured_output_format"
 _LOOP_ANSWERS: dict[str, type[BaseModel]] = {
     "AnalysisSubmission": AnalystOutput,
     "SpecificationSubmission": EngineerOutput,
+    "BacklogSubmission": BacklogOutput,
 }
 
 

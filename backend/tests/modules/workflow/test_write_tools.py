@@ -169,10 +169,10 @@ def test_items_are_dropped_together_or_not_at_all() -> None:
     with pytest.raises(ToolError) as raised:
         _call(tool, {"keys": [_raw_key(writes), "RR-404"]})
     assert raised.value.code is ToolErrorCode.NOT_FOUND
-    assert writes.step.changes.summary().superseded == ()
+    assert _raw_key(writes) in writes.current_items()
 
     _call(tool, {"keys": [_raw_key(writes)]})
-    assert writes.step.changes.summary().superseded == (_raw_key(writes),)
+    assert _raw_key(writes) not in writes.current_items()
 
 
 def test_the_review_lists_what_the_step_wrote() -> None:

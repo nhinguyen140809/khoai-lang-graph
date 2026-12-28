@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, create_model
 
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
+    title_chunks,
     transcript_lines,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
@@ -30,6 +31,10 @@ from khoailanggraph.modules.workflow.requirements_graph.personas import orchestr
 from khoailanggraph.shared.agents.tools import AgentTool, ToolError, ToolErrorCode, read_tool
 from khoailanggraph.shared.files.prompt_files import fill, load_text
 from khoailanggraph.shared.ids.numbered_keys import nested_number
+from khoailanggraph.shared.kernel.workflow_kinds import (
+    ItemKind,
+    LinkType,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -44,6 +49,7 @@ if TYPE_CHECKING:
 # The names of the tools, as the definition names them and the model calls them.
 ENTRIES_OVERVIEW = "entries_overview"
 ENTRIES_READ = "entries_read"
+ENTRIES_COVERAGE = "entries_coverage"
 TRANSCRIPT_READ = "transcript_read"
 TRANSCRIPT_SEARCH = "transcript_search"
 
@@ -51,6 +57,8 @@ KEYS_NOT_FOUND = load_text(GRAPH_PACKAGE, "_keys_not_found", 1)
 PERSONA_NOT_FOUND = load_text(GRAPH_PACKAGE, "_persona_not_found", 1)
 NO_MATCHES = load_text(GRAPH_PACKAGE, "_no_matches", 1)
 MORE_MATCHES = load_text(GRAPH_PACKAGE, "_more_matches", 1)
+KIND_HAS_NO_ITEMS = load_text(GRAPH_PACKAGE, "_kind_has_no_items", 1)
+ALL_LINKED = load_text(GRAPH_PACKAGE, "_all_linked", 1)
 
 
 @dataclass(frozen=True)
@@ -128,6 +136,41 @@ def entries_read(scope: ReadScope, description: str, max_keys: int) -> AgentTool
         if not found:
             raise ToolError(ToolErrorCode.NOT_FOUND, not_found)
         return "\n".join([prompt_views(found), *([not_found] if missing else [])])
+
+    return run
+
+
+class _CoverageArgs(BaseModel):
+    from_kind: ItemKind = Field(description="The kind of the items that hold the links.")
+    to_kind: ItemKind = Field(description="The kind of the items that the links point to.")
+    link_type: LinkType = Field(description="The type of the links.")
+
+
+def entries_coverage(scope: ReadScope, description: str) -> AgentTool:
+    """The tool that lists the current items of one kind that no current item of another kind
+    links to with a link type, such as the requirements that no story is derived from. The
+    links of an item point from the later item to the earlier one."""
+    args = create_model(ENTRIES_COVERAGE, __base__=_CoverageArgs, __doc__=description)
+
+    @read_tool(args)
+    def run(call: _CoverageArgs) -> str:
+        current = without_superseded([item for _, items in scope.artifacts() for item in items])
+        targets = [item for item in current if item["kind"] == call.to_kind]
+        if not targets:
+            words = {"kind": call.to_kind}
+            raise ToolError(ToolErrorCode.NOT_FOUND, fill(KIND_HAS_NO_ITEMS, words))
+        linked = {
+            key
+            for item in current
+            if item["kind"] == call.from_kind
+            for link in item["links"]
+            if link["link_type"] == call.link_type
+            for key in link["targets"]
+        }
+        unlinked = [item for item in targets if item["key"] not in linked]
+        if not unlinked:
+            return fill(ALL_LINKED, call.model_dump())
+        return "\n".join(chunk.text for chunk in title_chunks(unlinked))
 
     return run
 

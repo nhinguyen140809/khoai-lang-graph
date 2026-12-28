@@ -11,7 +11,7 @@ call are written. An item may link to the ref of an item written before it in th
 from __future__ import annotations
 
 import types
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from types import GenericAlias
 from typing import TYPE_CHECKING, Annotated
 
@@ -89,6 +89,9 @@ class DraftKind:
     links: Mapping[str, LinkType]
     closed_fields: Sequence[ClosedField] = ()
     revision: DraftRevision | None = None
+    # The fields of the content that the step sets, not the draft: an item that a draft writes
+    # again keeps their values, and a new item gets the value given here.
+    kept_fields: Mapping[str, object] = field(default_factory=dict)
 
     def revised(self, drafts: Sequence[ItemDraft]) -> Sequence[ItemDraft]:
         """The drafts as the step writes them, after the revision of their kind, if it has one."""
@@ -115,9 +118,9 @@ def drafts_with_fields(
         replace(
             spec,
             closed_fields=tuple(
-                replace(field, path=field.path.removeprefix(f"{output_list}."))
-                for field in fields
-                if field.path.startswith(f"{output_list}.")
+                replace(closed, path=closed.path.removeprefix(f"{output_list}."))
+                for closed in fields
+                if closed.path.startswith(f"{output_list}.")
             ),
         )
         for output_list, spec in drafts_by_list.items()
@@ -187,10 +190,13 @@ class DocumentWrites:
     def _write(self, spec: DraftKind, draft: ItemDraft) -> ItemRef:
         try:
             item = self.drafts.write(
-                spec.kind, spec.content_of(draft), ref=draft.ref, supersedes=draft.supersedes
+                spec.kind,
+                spec.content_of(draft) | self._kept_values(spec, draft),
+                ref=draft.ref,
+                supersedes=draft.supersedes,
             )
-            for field, link_type in spec.links.items():
-                for reference in references_of(getattr(draft, field)):
+            for link_field, link_type in spec.links.items():
+                for reference in references_of(getattr(draft, link_field)):
                     self._link(item["item_id"], link_type, reference)
         except IntegrityError as error:
             problems = "; ".join(violation.message for violation in error.violations)
@@ -198,6 +204,18 @@ class DocumentWrites:
                 ToolErrorCode.RULE_VIOLATION, fill(LINK_REFUSED, {"problems": problems})
             ) from error
         return item
+
+    def _kept_values(self, spec: DraftKind, draft: ItemDraft) -> dict[str, object]:
+        """The values of the kept fields of the kind: those of the item that the draft writes
+        again, else those of a new item."""
+        if not spec.kept_fields:
+            return {}
+        title = getattr(draft, "title", None)
+        existing = self.drafts.written_again(spec.kind, draft.ref, title, draft.supersedes)
+        if existing is None:
+            return dict(spec.kept_fields)
+        content = existing["content"]
+        return {name: content.get(name, value) for name, value in spec.kept_fields.items()}
 
     def _link(self, source_id: str, link_type: LinkType, reference: LinkReference) -> None:
         key = key_of(reference)
@@ -318,7 +336,7 @@ def change_supersede(writes: DocumentWrites, description: str) -> AgentTool:
             raise ToolError(ToolErrorCode.NOT_FOUND, fill(KEYS_NOT_IN_DOCUMENT, words))
         with writes.step.changes.all_or_nothing():
             for key in dict.fromkeys(call.keys):
-                writes.step.changes.mark_item_superseded(items[key])
+                writes.step.changes.drop_item(items[key])
         return fill(ITEMS_SUPERSEDED, {"keys": ", ".join(call.keys)})
 
     return run
