@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.workflow.application.ports import SummaryScope
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
-    latest_definition,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.conversation_memory import recalled
 from khoailanggraph.modules.workflow.requirements_graph.step.decision_ledger import ledger_text
@@ -162,10 +162,11 @@ def recaps_summed_up(
 ) -> tuple[TaskBrief, ConversationSummary | None]:
     """The brief with the older recaps replaced by their summary, when the role of `node` sums
     them up and they pass its limit, and the summary that the step made of them, if any."""
-    role = latest_definition().graph.nodes()[node].get("agent_role")
+    definition = run_definition_of(context)
+    role = definition.graph.role_of(node)
     if role is None or not brief.recaps:
         return brief, None
-    rules = latest_definition().roles.memory_of(role).recap_summary
+    rules = definition.roles.memory_of(role).recap_summary
     if rules is None:
         return brief, None
     instructions = brief.handled_instructions

@@ -24,7 +24,7 @@ from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views imp
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    latest_definition,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.step.conversation_memory import (
@@ -133,7 +133,7 @@ def remembered_interview(  # noqa: PLR0913 - what a reading of an interview depe
     conversation of the role in the definition. With `makes_summary`, the turns that are due are
     summed up now, and the summary is kept with the step; otherwise the role reads every turn
     after the latest summary."""
-    conversation = latest_definition().roles.conversation_of(role)
+    conversation = run_definition_of(context).roles.conversation_of(role)
     if conversation is None:
         msg = f"the role {role} holds no conversation"
         raise LookupError(msg)

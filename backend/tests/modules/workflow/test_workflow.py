@@ -98,6 +98,9 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes.persona_generator_
 from khoailanggraph.modules.workflow.requirements_graph.nodes.requirement_engineer_loop import (
     specification_drafts,
 )
+from khoailanggraph.modules.workflow.requirements_graph.nodes.source_selection import (
+    source_selection_kind,
+)
 from khoailanggraph.modules.workflow.requirements_graph.nodes.stakeholder_miner_loop import (
     observation_drafts,
 )
@@ -110,6 +113,10 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
 )
 from khoailanggraph.modules.workflow.requirements_graph.personas.persona_set import (
     PersonaGrounds,
+)
+from khoailanggraph.modules.workflow.requirements_graph.research.corpus_search import (
+    SEARCH_TOOL,
+    FoundPages,
 )
 from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources import (
     origin_of,
@@ -130,7 +137,6 @@ from support.compiled_graphs import compiled_requirements_graph
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
-    corpus_answer,
     interviewer_turn_answer,
     plan_answer,
 )
@@ -394,20 +400,9 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
     node. Each variant of the demo dataset lies in one place and the run must
     fail on exactly that node's gate message. A persona that alters a quote is
     refused inside the loop of the persona generator instead, so that the
-    model writes it again.
+    model writes it again, and the corpus builder keeps a page only by the id
+    that its search gave it, so it cannot keep a page that was never found.
     """
-
-    class InventedUrlsData(DemoData):
-        @staticmethod
-        def CorpusBuilderOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
-            answer = corpus_answer(system, user, call_number)
-            sources = cast("list[dict[str, object]]", answer["sources"])
-            fake = dict(sources[0])
-            fake.update(
-                {"ref": "S9", "title": "Fabricated study", "url": "https://invented.test/doc"}
-            )
-            sources.append(fake)
-            return answer
 
     class SilentDocumentsData(DemoData):
         @staticmethod
@@ -415,8 +410,6 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
             return {"observations": []}
 
     cases = [
-        # An empty selection falls back to the top search hits, so it does not fail a run.
-        (InventedUrlsData, "corpus_builder_node: ", "selected invented documents"),
         # No interviewee can rest on documents in which nobody speaks.
         (SilentDocumentsData, "stakeholder_miner_node: ", "holds a statement of the people"),
     ]
@@ -1303,8 +1296,10 @@ def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:
             *personas,
             *observations,
             *issue_drafts(),
+            source_selection_kind(FoundPages(), set()),
         )
     )
     for name in named:
-        assert name in BUILDERS or name in add_tools
+        # The search of the corpus builder is built by its node, from the search of the run.
+        assert name in BUILDERS or name in add_tools or name == SEARCH_TOOL
         assert load_tool_description(GRAPH_PACKAGE, name)

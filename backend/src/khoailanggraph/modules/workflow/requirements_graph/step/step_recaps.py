@@ -19,7 +19,6 @@ from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
 from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import layout_of
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
-    latest_definition,
 )
 from khoailanggraph.shared.files.prompt_files import fill, load_text
 from khoailanggraph.shared.kernel.directive_source import DirectiveSource
@@ -35,9 +34,13 @@ if TYPE_CHECKING:
         RecapRecord,
         StepRecaps,
     )
+    from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+        WorkflowDefinition,
+    )
     from khoailanggraph.shared.kernel.node_id import NodeId
 
 WHAT_YOU_DID = load_text(GRAPH_PACKAGE, "_what_you_did", 1)
+STEPS_OF_RUN = load_text(GRAPH_PACKAGE, "_steps_of_run", 1)
 EARLIER_STEPS_IN_SHORT = load_text(GRAPH_PACKAGE, "_earlier_steps_in_short", 1)
 
 _REASONS: Mapping[DirectiveSource, StepReason] = {
@@ -48,13 +51,16 @@ _REASONS: Mapping[DirectiveSource, StepReason] = {
 }
 
 
-def recaps_for(node: NodeId, run_id: str, recaps: StepRecaps | None) -> list[RecapRecord]:
+def recaps_for(
+    node: NodeId, run_id: str, recaps: StepRecaps | None, definition: WorkflowDefinition
+) -> list[RecapRecord]:
     """The recaps that a step of `node` reads: of the roles that its role may read in the run,
-    then its own in the earlier runs of the project. None for a node without a role."""
-    role = latest_definition().graph.nodes()[node].get("agent_role")
+    then its own in the earlier runs of the project, by `definition`, the one of the run. None
+    for a node without a role."""
+    role = definition.graph.role_of(node)
     if recaps is None or role is None:
         return []
-    roles = latest_definition().roles
+    roles = definition.roles
     in_run = roles.recap_roles(role)
     if not in_run:
         return []
@@ -66,19 +72,21 @@ def recaps_for(node: NodeId, run_id: str, recaps: StepRecaps | None) -> list[Rec
     return [*earlier, *recaps.recaps_of_run(run_id, in_run)]
 
 
-def leaves_recap(node: NodeId) -> bool:
+def leaves_recap(node: NodeId, definition: WorkflowDefinition) -> bool:
     """Whether a step of the node leaves a recap: a node of a role that holds a conversation does
     not, since its turns are remembered by the conversation."""
-    role = latest_definition().graph.nodes()[node].get("agent_role")
-    return role is None or latest_definition().roles.conversation_of(role) is None
+    role = definition.graph.role_of(node)
+    return role is None or definition.roles.conversation_of(role) is None
 
 
-def agent_notes_kept(node: NodeId, notes: Sequence[AgentNote]) -> tuple[AgentNote, ...]:
-    """The notes of the agent of a step that its role keeps, by the limits of the definition."""
-    role = latest_definition().graph.nodes()[node].get("agent_role")
+def agent_notes_kept(
+    node: NodeId, notes: Sequence[AgentNote], definition: WorkflowDefinition
+) -> tuple[AgentNote, ...]:
+    """The notes of the agent of a step that its role keeps, by the limits of `definition`."""
+    role = definition.graph.role_of(node)
     if role is None:
         return ()
-    return latest_definition().roles.memory_of(role).agent_notes.kept(notes)
+    return definition.roles.memory_of(role).agent_notes.kept(notes)
 
 
 def recap_of(
@@ -132,22 +140,42 @@ def what_you_did(
     """The part of the brief that tells the earlier steps, newest first, then the `summary` of
     the steps before them; empty without any. `instructions` holds the instruction of each
     directive that the step may read, by id."""
-    shown = [record for record in recaps if not record["recap"].is_empty]
-    if not shown and not summary:
+    lines = _shown_lines(recaps, instructions, with_notes=True)
+    if not lines and not summary:
         return ""
-    lines = [recap_line(record, instructions) for record in reversed(shown)]
     told = fill(WHAT_YOU_DID, {"steps": "\n".join(lines)})
     if not summary:
         return told
     return f"{told}\n\n{fill(EARLIER_STEPS_IN_SHORT, {'summary': summary})}"
 
 
+def steps_of_run(recaps: Sequence[RecapRecord], instructions: Mapping[str, str]) -> str:
+    """What the earlier steps did, newest first, as the code recorded it: without the notes of
+    their agents, so that a step that answers for the whole run does not pass on a wrong note.
+    Empty without any."""
+    lines = _shown_lines(recaps, instructions, with_notes=False)
+    return fill(STEPS_OF_RUN, {"steps": "\n".join(lines)}) if lines else ""
+
+
+def _shown_lines(
+    recaps: Sequence[RecapRecord], instructions: Mapping[str, str], *, with_notes: bool
+) -> list[str]:
+    """One JSON line for each earlier step that did something, newest first."""
+    return [
+        json.dumps(_line(record, instructions, with_notes=with_notes), ensure_ascii=False)
+        for record in reversed(recaps)
+        if not record["recap"].is_empty
+    ]
+
+
 def recap_line(record: RecapRecord, instructions: Mapping[str, str]) -> str:
     """One earlier step as the brief tells it: one JSON object."""
-    return json.dumps(_line(record, instructions), ensure_ascii=False)
+    return json.dumps(_line(record, instructions, with_notes=True), ensure_ascii=False)
 
 
-def _line(record: RecapRecord, instructions: Mapping[str, str]) -> dict[str, object]:
+def _line(
+    record: RecapRecord, instructions: Mapping[str, str], *, with_notes: bool
+) -> dict[str, object]:
     recap = record["recap"]
     line: dict[str, object] = {
         "run": "this" if record["in_this_run"] else "earlier",
@@ -167,7 +195,7 @@ def _line(record: RecapRecord, instructions: Mapping[str, str]) -> dict[str, obj
     line.update({name: value for name, value in fields.items() if value})
     if recap.links_added:
         line["links_added"] = recap.links_added
-    if recap.agent_notes:
+    if with_notes and recap.agent_notes:
         line["notes"] = [f"{note.kind}: {note.text}" for note in recap.agent_notes]
     return line
 

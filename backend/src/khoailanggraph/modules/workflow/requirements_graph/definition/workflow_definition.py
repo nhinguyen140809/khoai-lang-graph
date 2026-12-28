@@ -37,6 +37,7 @@ import json
 from functools import cache
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.application.run_context import WorkflowVersion
 from khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections import (
     AgentRoles,
     AgentTools,
@@ -49,6 +50,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.definition_se
 from khoailanggraph.shared.files.package_files import package_file_bytes
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.application.run_context import RunContext
     from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         LinkTypeDefinition,
     )
@@ -97,6 +99,11 @@ def definition_of_run(workflow_version: int) -> WorkflowDefinition:
     """The version of the definition that a run froze when it started; the latest one for a
     version that was never published."""
     return definition_at(workflow_version) or latest_definition()
+
+
+def run_definition_of(context: RunContext) -> WorkflowDefinition:
+    """The version of the definition that the run of `context` froze when it started."""
+    return definition_of_run(context.element(WorkflowVersion).number)
 
 
 def latest_link_types() -> dict[LinkType, LinkTypeDefinition]:

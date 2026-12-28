@@ -1,0 +1,22 @@
+# The words that the corpus builder reads about one search. A name in braces is filled in by code.
+
+# How many pages the search found, and how many of them are new.
+count: "{found} pages, {fresh} new."
+# Added when more pages are new than the report shows.
+count_capped: "The first {max_shown} are shown; all of them are kept."
+# The sources that did not answer, so that their silence is not read as "nothing found".
+silent_sources: >-
+  These sources did not answer: {names}. That does not mean that they have nothing on the topic.
+# What to try next.
+found_nothing: Try other words, or another kind of document.
+nothing_new: You have seen all of them. Try another angle or another kind of document.
+nobody_speaks: >-
+  None of them lets the people speak. Try the words that they would use, another kind of document,
+  or a neighboring group or field.
+# Who speaks in a page, by the grade of its voice.
+voices:
+  first_hand: the people speak
+  reported: reports what they say or do
+  unknown: not clear who speaks
+  none: nobody concerned speaks
+  off_topic: off topic

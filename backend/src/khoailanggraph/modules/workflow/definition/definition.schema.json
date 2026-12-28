@@ -540,6 +540,11 @@
         "limit": {
           "anyOf": [{ "$ref": "#/$defs/edgeLimit" }, { "type": "null" }],
           "description": "What bounds a loop that the edge closes; null for an edge that closes none or that no limit bounds."
+        },
+        "when": {
+          "type": "string",
+          "minLength": 1,
+          "description": "For an edge that a model chooses, the case in which the model chooses it, as the model reads it after the name of the target; absent for an edge that the state alone chooses."
         }
       },
       "required": ["source", "target", "label", "conditional", "option"]

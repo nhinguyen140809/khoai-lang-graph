@@ -4,7 +4,11 @@ what to try next, and the new pages.
 
 from __future__ import annotations
 
+from importlib import resources
 from typing import TYPE_CHECKING
+
+from pydantic import BaseModel
+from yaml import safe_load
 
 from khoailanggraph.modules.workflow.requirements_graph.research.page_grading import (
     HEARD,
@@ -20,13 +24,23 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.shared.search.contract import SearchResult
 
-_VOICE_WORDS = {
-    Voice.FIRST_HAND: "the people speak",
-    Voice.REPORTED: "reports what they say or do",
-    Voice.UNKNOWN: "not clear who speaks",
-    Voice.NONE: "nobody concerned speaks",
-    Voice.OFF_TOPIC: "off topic",
-}
+
+class _ReportWords(BaseModel):
+    """The words of the report, as `search_report.yaml` holds them."""
+
+    count: str
+    count_capped: str
+    silent_sources: str
+    found_nothing: str
+    nothing_new: str
+    nobody_speaks: str
+    voices: dict[Voice, str]
+
+
+# The words of the report live beside its code, as the words of a prompt do.
+_WORDS = _ReportWords.model_validate(
+    safe_load((resources.files(__package__) / "search_report.yaml").read_text(encoding="utf-8"))
+)
 
 
 def report_of(
@@ -47,47 +61,42 @@ def report_of(
 
 
 def _count_of(found: int, fresh: int, max_shown: int) -> str:
-    count = f"{found} pages, {fresh} new."
+    count = _WORDS.count.format(found=found, fresh=fresh)
     if fresh <= max_shown:
         return count
-    return f"{count} The first {max_shown} are shown; all of them are kept."
+    return f"{count} {_WORDS.count_capped.format(max_shown=max_shown)}"
 
 
 def _silent_sources(names: Sequence[str]) -> str:
     """Says which sources did not answer, so that their silence is not read as "nothing found"."""
     if not names:
         return ""
-    return (
-        f"These sources did not answer: {', '.join(names)}. That does not mean that they have "
-        "nothing on the topic."
-    )
+    return _WORDS.silent_sources.format(names=", ".join(names))
 
 
 def _next_step(found: int, fresh: int, voices: Sequence[Voice]) -> str:
     """What to try next when the search brought nothing, nothing new or nobody who speaks."""
     if not found:
-        return "Try other words, or another kind of document."
+        return _WORDS.found_nothing
     if not fresh:
-        return "You have seen all of them. Try another angle or another kind of document."
+        return _WORDS.nothing_new
     if voices and not HEARD.intersection(voices):
-        return (
-            "None of them lets the people speak. Try the words that they would use, another kind "
-            "of document, or a neighboring group or field."
-        )
+        return _WORDS.nobody_speaks
     return ""
 
 
 def _shown_pages(
     pages: Sequence[Mapping[str, object]], voices: Sequence[Voice], limits: AgentSettings
 ) -> list[str]:
-    marks = [f" | {_VOICE_WORDS[voice]}" for voice in voices] or [""] * len(pages)
+    marks = [f" | {_WORDS.voices[voice]}" for voice in voices] or [""] * len(pages)
     marked = list(zip(pages, marks, strict=True))[: limits.corpus_search_max_shown_pages]
     return [
-        _page_line(index, page, mark, limits.corpus_search_max_snippet_chars)
+        _page_line(str(page.get("hit_id") or index), page, mark, limits)
         for index, (page, mark) in enumerate(marked, start=1)
     ]
 
 
-def _page_line(index: int, page: Mapping[str, object], mark: str, max_chars: int) -> str:
-    text = collapse_whitespace(str(page["text"]))[:max_chars]
-    return f"[{index}] {page['title']} | {page['publisher']} | {page['url']}{mark}\n    {text}"
+def _page_line(label: str, page: Mapping[str, object], mark: str, limits: AgentSettings) -> str:
+    """One page as the agent reads it, under its id, else its place in the list."""
+    text = collapse_whitespace(str(page["text"]))[: limits.corpus_search_max_snippet_chars]
+    return f"[{label}] {page['title']} | {page['publisher']} | {page['url']}{mark}\n    {text}"

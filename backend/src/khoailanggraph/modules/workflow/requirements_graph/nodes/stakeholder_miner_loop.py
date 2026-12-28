@@ -21,12 +21,15 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import held_quote
-from khoailanggraph.modules.workflow.requirements_graph.nodes.corpus_builder import CORPUS_TITLE
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     ItemLink,
     MinerSubmission,
     ObservationDraft,
 )
+from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
+    AgentSettings,
+)
+from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources import CORPUS_TITLE
 from khoailanggraph.modules.workflow.requirements_graph.research.stakeholder_groups import (
     group_name,
 )
@@ -100,6 +103,8 @@ def mine_with_tools(
             linked_documents=(kinds.RESEARCH_CORPUS,),
         )
         submission = hand_in_with_tools(context, step, definition, role_loop, sections)
+        # The report of each document is told once all of them are read; its findings at once.
+        step.add_notes(submission.first_notes(context.element(AgentSettings).max_notes_per_answer))
         readings.append((content_of(document, SourceDocumentContent).title, submission.report))
     return readings
 

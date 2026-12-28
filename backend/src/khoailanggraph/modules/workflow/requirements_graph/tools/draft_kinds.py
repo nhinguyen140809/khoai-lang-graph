@@ -62,6 +62,9 @@ class DraftKind:
     kept_fields: Mapping[str, object] = field(default_factory=dict)
     item_content: ItemContentOf | None = None
     step_links: StepLinksOf | None = None
+    # The name of the tool that adds the items, for a kind whose tool does not follow the name of
+    # the kind, such as the tool that keeps pages of a search as documents of the corpus.
+    named_tool: str | None = None
 
     def revised(self, drafts: Sequence[ItemDraft]) -> Sequence[ItemDraft]:
         """The drafts as the step writes them, after the revision of their kind, if it has one."""
@@ -74,7 +77,7 @@ class DraftKind:
     @property
     def tool_name(self) -> str:
         """The name of the tool that adds items of the kind."""
-        return f"{CHANGE_ADD_PREFIX}{self.kind}"
+        return self.named_tool or f"{CHANGE_ADD_PREFIX}{self.kind}"
 
     def content_of(self, draft: ItemDraft) -> dict[str, object]:
         """The content of the item: what the kind builds from the draft when it builds it, else the

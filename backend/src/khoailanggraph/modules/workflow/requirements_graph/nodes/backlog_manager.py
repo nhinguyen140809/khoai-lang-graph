@@ -2,7 +2,7 @@
 specification."""
 
 from khoailanggraph.modules.artifacts.domain.content.items import BacklogItemContent, DeliveryStatus
-from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
@@ -53,7 +53,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
-    run_definition = definition.definition_of_run(context.element(WorkflowVersion).number)
+    run_definition = definition.run_definition_of(context)
     if works_with_tools(run_definition, roles.BACKLOG_MANAGER):
         return manage_backlog_with_tools(context, step, run_definition)
     run_config = step.run_config

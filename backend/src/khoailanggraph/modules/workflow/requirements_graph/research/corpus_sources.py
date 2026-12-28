@@ -24,6 +24,16 @@ if TYPE_CHECKING:
 # How much of a document the corpus shows of it, when the system and not the model writes it.
 SOURCE_EXCERPT_LENGTH = 400
 
+# The title of the research corpus that a step creates when the project has none.
+CORPUS_TITLE = "Research corpus"
+# The summary of the corpus, by the number of its documents.
+_CORPUS_SUMMARY = "{count} documents"
+
+
+def corpus_summary(count: int) -> str:
+    """The summary of a corpus of `count` documents."""
+    return _CORPUS_SUMMARY.format(count=count)
+
 
 def new_pages[PageT: Mapping[str, object]](
     pages: Sequence[PageT], held: Sequence[ItemRecord]

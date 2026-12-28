@@ -10,14 +10,14 @@ from khoailanggraph.modules.artifacts.domain.content.items import (
     SourceDocumentContent,
 )
 from khoailanggraph.modules.workflow.application.ports import ItemRecord
-from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_view,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    definition_of_run,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
@@ -158,7 +158,7 @@ def stakeholder_miner_node(
     ]
 
     mining = Mining(state["initial_intent"], known_groups)
-    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    run_definition = run_definition_of(context)
     if works_with_tools(run_definition, roles.STAKEHOLDER_MINER):
         readings = mine_with_tools(context, step, run_definition, mining, source_records)
         corpus_items = live_items(

@@ -108,7 +108,7 @@ What the user has decided in this project is not in the prompt. Read it with `de
 
 1. If the directive is not empty, read it first and address its points in this pass.
 2. Call `decisions_overview` to see what the user has already decided in this project, and follow each decision.
-3. Read the items of the analysis with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. On a rework pass, also read the requirements of the specification that the directive names.
+3. Read the items of the analysis with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. When you need every item of one kind, such as all the analyzed requirements, call `entries_list` with `detailed` instead, page by page. On a rework pass, also read the requirements of the specification that the directive names, and call `entries_trace` with `forward` on an item of the analysis to find the requirements that were made from it, so that you change those instead of writing new ones.
 4. Find what only the user can decide and what would change the requirements, such as an open question of the analysis, a limit that no interviewee gave, or what happens in a case that nobody described. Leave out what a decision of the user already settles, even when your question would use other words. When something is left, call `ask_user` once, alone in its message, with at most 3 questions, those that change the most, each with 2 to 4 choices and your own assumption as the default. The answers come back as the result of the call; follow them as decisions.
 5. Write the requirements with `change_add_spec_requirement`, many in one call: each with a short title, one clear and testable statement, its type, its priority, its rationale, its acceptance criteria and its verification method. The step has a limit of calls, and a specification written one requirement per call runs out of calls before it is complete.
 6. List a requirement before the requirements that depend on it, in an earlier call or earlier in the same list, because `depends_on` names only a requirement that is written before it.
@@ -301,9 +301,47 @@ Write this pass of the requirement specification with your tools, many requireme
 ===== form of the answer =====
 [
   {
-    "description": "List the artifacts of the project that you may read: for each one its kind, its title, its version, its review status and how many current items of each kind it holds. Call it first, to see what there is before you read items by key.",
-    "properties": {},
-    "title": "entries_overview",
+    "$defs": {
+      "ResponseFormat": {
+        "description": "How much of each item a read returns.",
+        "enum": [
+          "concise",
+          "detailed"
+        ],
+        "title": "ResponseFormat",
+        "type": "string"
+      }
+    },
+    "description": "List the current items of one kind, such as `stakeholder_observation`, in the order of their keys, at most 20 on one page. With `concise`, each item is one line with its key, its kind and its title; with `detailed`, each item is one JSON object with its key, its content and its links. When more items follow, the last line says so: call again with the key of the last item in `after_key` to read the next page.",
+    "properties": {
+      "kind": {
+        "description": "The kind of the items to list.",
+        "title": "Kind",
+        "type": "string"
+      },
+      "after_key": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The key of the last item that the previous call listed. Leave it out to start.",
+        "title": "After Key"
+      },
+      "response_format": {
+        "$ref": "#/$defs/ResponseFormat",
+        "default": "concise",
+        "description": "`concise` for one line per item with its key, its kind and its title, `detailed` for the whole of each item."
+      }
+    },
+    "required": [
+      "kind"
+    ],
+    "title": "entries_list",
     "type": "object"
   },
   {
@@ -324,6 +362,37 @@ Write this pass of the requirement specification with your tools, many requireme
       "keys"
     ],
     "title": "entries_read",
+    "type": "object"
+  },
+  {
+    "$defs": {
+      "TraceDirection": {
+        "description": "Which links of an item a trace follows: those it holds, to the items it was made from, or\nthose of the items that were made from it.",
+        "enum": [
+          "backward",
+          "forward"
+        ],
+        "title": "TraceDirection",
+        "type": "string"
+      }
+    },
+    "description": "List the links of one item, one line each with the type of the link, the key, kind and title of the linked item, and the words that the link quotes. With `backward`, you get the items that this item was made from, such as the analyzed requirements of a requirement of the specification; with `forward`, you get the items that were made from it, such as the user stories of a requirement. Trace again from a linked item to follow a chain further.",
+    "properties": {
+      "key": {
+        "description": "The key of the item to trace, such as SR-003.",
+        "title": "Key",
+        "type": "string"
+      },
+      "direction": {
+        "$ref": "#/$defs/TraceDirection",
+        "description": "`backward` for the items that this item was made from, `forward` for the items that were made from it."
+      }
+    },
+    "required": [
+      "key",
+      "direction"
+    ],
+    "title": "entries_trace",
     "type": "object"
   },
   {

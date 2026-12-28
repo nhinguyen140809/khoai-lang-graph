@@ -4,12 +4,12 @@ the idea. The research and the personas read the plan through `plan_terms`."""
 import json
 
 from khoailanggraph.modules.workflow.application.ports import ArtifactRecord
-from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
-    definition_of_run,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.stored_plan import (
     stored_plan_of,
@@ -53,7 +53,7 @@ def planner_node(
     the user what the idea leaves open before it hands in the plan; otherwise it writes the plan
     in one call."""
     known = _planner_context(state, step)
-    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    run_definition = run_definition_of(context)
     if works_with_tools(run_definition, roles.PLANNER):
         sections = {**known, "task": PLANNER_PLAN_WITH_TOOLS_TASK}
         plan = hand_in_after_asking(context, step, run_definition, PLANNER_LOOP, sections)

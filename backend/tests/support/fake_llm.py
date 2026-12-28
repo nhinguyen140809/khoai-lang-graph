@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, PrivateAttr
 
 from support.demo_answers import invoke_demo
 from support.fake_assistant_loop import assistant_turn, plays_assistant_loop
+from support.fake_corpus_loop import corpus_turn, plays_corpus_loop
 from support.fake_loop_turns import (
     asked_first,
     base_name,
@@ -145,6 +146,9 @@ class FakeChatModel(BaseChatModel):
     ) -> ChatResult:
         if _call_delay_seconds:
             time.sleep(_call_delay_seconds)
+        if self._in_loop and plays_corpus_loop(self._loop_tools):
+            turn = corpus_turn(self.demo, self._loop_tools, messages)
+            return ChatResult(generations=[ChatGeneration(message=turn)])
         if self._in_loop and plays_assistant_loop(self._loop_tools):
             return ChatResult(
                 generations=[ChatGeneration(message=assistant_turn(self.demo, messages))]

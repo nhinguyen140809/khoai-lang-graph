@@ -45,7 +45,7 @@ def _call(call_id: str, **args: Any) -> ToolCall:
 
 
 def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
-    schema = search_tool(AGENT_LIMITS).model_json_schema()
+    schema = search_tool(AGENT_LIMITS.corpus_search_max_rounds).model_json_schema()
 
     assert "Search for voices, not for rules" in schema["description"]
     assert set(schema["properties"]) == {
@@ -127,7 +127,7 @@ def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
     assert search.asked == [
         (["room booking"], {"route": "forum_thread", "preferred_domains": ["quora.com"]})
     ]
-    assert pages == [{**PAGE, "searched_as": "forum_thread"}]
+    assert pages == [{**PAGE, "hit_id": "H1", "searched_as": "forum_thread"}]
 
 
 def _told(search: FakeScriptedSearch) -> str:
@@ -183,7 +183,7 @@ def test_the_search_tool_is_one_that_the_definition_lists() -> None:
 def test_the_description_of_the_tool_says_the_limit_of_the_config() -> None:
     limits = AGENT_LIMITS.model_copy(update={"corpus_search_max_rounds": 4})
 
-    description = search_tool(limits).__doc__ or ""
+    description = search_tool(limits.corpus_search_max_rounds).__doc__ or ""
 
     assert description.startswith("Search the web, academic papers")
     assert description.endswith("You have at most 4 rounds.")

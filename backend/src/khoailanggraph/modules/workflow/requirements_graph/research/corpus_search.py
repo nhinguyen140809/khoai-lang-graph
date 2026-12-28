@@ -29,7 +29,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.search_report i
 )
 from khoailanggraph.shared.agents.chat_messages import ChatMessage, SystemMessage, UserMessage
 from khoailanggraph.shared.agents.loop import AgentLoop, LoopKeeping, LoopLimits, LoopWords
-from khoailanggraph.shared.agents.tools import read_tool
+from khoailanggraph.shared.agents.tools import AgentTool, read_tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.files.prompt_files import fill, load_text, load_tool_description
 from khoailanggraph.shared.search.contract import SearchHit
@@ -121,16 +121,16 @@ def _search_web_schema() -> type[SearchWebArguments]:
     )
 
 
-SEARCH_TOOL_DESCRIPTION = load_tool_description(workflow_definition.GRAPH_PACKAGE, "search_web")
+SEARCH_TOOL_DESCRIPTION = load_tool_description(workflow_definition.GRAPH_PACKAGE, SEARCH_TOOL)
 
 
 SearchWeb = _search_web_schema()
 
 
-def search_tool(limits: AgentSettings) -> type[SearchWebArguments]:
-    """The search tool with its description, as the model gets it."""
-    rounds = {"max_rounds": str(limits.corpus_search_max_rounds)}
-    description = fill(SEARCH_TOOL_DESCRIPTION, rounds)
+def search_tool(max_rounds: int) -> type[SearchWebArguments]:
+    """The search tool with its description, as the model gets it: `max_rounds` is the most turns
+    that the agent has."""
+    description = fill(SEARCH_TOOL_DESCRIPTION, {"max_rounds": str(max_rounds)})
     return create_model(SEARCH_TOOL, __base__=SearchWeb, __doc__=description)
 
 
@@ -187,20 +187,50 @@ def _options_of(call: SearchWebArguments) -> SearchOptions:
     return options
 
 
-class FoundPage(SearchHit, total=False):
-    """A page that the agent found, with the route of the search that found it when it took one."""
+# The start of the id under which the agent names a page that it found, such as `H3`.
+HIT_ID_PREFIX = "H"
 
+
+class FoundPage(SearchHit, total=False):
+    """A page that the agent found, with the id under which the agent names it, and the route of
+    the search that found it when it took one."""
+
+    hit_id: str
     searched_as: str
 
 
 @dataclass
-class _Found:
-    """Every distinct page of a conversation by its URL, and who speaks in it when that is known."""
+class FoundPages:
+    """Every distinct page of a conversation by its URL, each with its id, and who speaks in it
+    when that is known."""
 
-    pages: dict[str, SearchHit] = field(default_factory=dict)
+    pages: dict[str, FoundPage] = field(default_factory=dict)
     voices: dict[str, Voice] = field(default_factory=dict)
 
+    def add(self, hit: SearchHit, route: str | None = None) -> FoundPage | None:
+        """Keep a page found for the first time under the next id, with the route of its search,
+        and return it; None for a page found before."""
+        if hit["url"] in self.pages:
+            return None
+        page = FoundPage(
+            title=hit["title"],
+            url=hit["url"],
+            publisher=hit["publisher"],
+            year=hit["year"],
+            text=hit["text"],
+            hit_id=f"{HIT_ID_PREFIX}{len(self.pages) + 1}",
+        )
+        if route:
+            page["searched_as"] = route
+        self.pages[hit["url"]] = page
+        return page
+
+    def by_id(self, hit_id: str) -> FoundPage | None:
+        """The page that the agent names by `hit_id`, if one has it."""
+        return next((page for page in self.pages.values() if page.get("hit_id") == hit_id), None)
+
     def best_first(self) -> list[SearchHit]:
+        """The pages, those in which the people of the study speak first."""
         voices = [self.voices.get(url, Voice.UNKNOWN) for url in self.pages]
         return [page for page, _ in best_first(list(self.pages.values()), voices)]
 
@@ -225,12 +255,8 @@ def run_search_loop(
 ) -> list[SearchHit]:
     """Let the agent search until it stops, and return every distinct page it found, those in which
     the people of the study speak first."""
-    found = _Found()
-
-    @read_tool(search_tool(setup.limits), parallel=True, subjects=lambda call: [call.query])
-    def search(call: SearchWebArguments) -> str:
-        return _run_search(setup, found, call)
-
+    found = FoundPages()
+    search = search_tool_of(setup, found, setup.limits.corpus_search_max_rounds)
     limits = LoopLimits(
         setup.limits.corpus_search_max_rounds, setup.limits.corpus_search_max_searches
     )
@@ -239,18 +265,24 @@ def run_search_loop(
     return found.best_first()
 
 
-def _run_search(setup: SearchSetup, found: _Found, call: SearchWebArguments) -> str:
+def search_tool_of(setup: SearchSetup, found: FoundPages, max_rounds: int) -> AgentTool:
+    """The search tool of one conversation, which keeps each page that it finds in `found`;
+    `max_rounds` is the most turns that the agent has to search."""
+
+    @read_tool(search_tool(max_rounds), parallel=True, subjects=lambda call: [call.query])
+    def search(call: SearchWebArguments) -> str:
+        return _run_search(setup, found, call)
+
+    return search
+
+
+def _run_search(setup: SearchSetup, found: FoundPages, call: SearchWebArguments) -> str:
     """Run one call of the tool; the text for the agent."""
     query = call.query
     options = _options_of(call)
     result = setup.search([query], options) if options else setup.search([query])
     route = options.get("route")
-    fresh: list[SearchHit] = []
-    for hit in result.hits:
-        if hit["url"] not in found.pages:
-            page = FoundPage(**hit, searched_as=route) if route else hit
-            found.pages[hit["url"]] = page
-            fresh.append(page)
+    fresh = [page for hit in result.hits if (page := found.add(hit, route)) is not None]
     if setup.grade is None:
         return report_of(result, fresh, setup.limits)
     graded = best_first(fresh, setup.grade(query, fresh))

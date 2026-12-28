@@ -19,7 +19,6 @@ from khoailanggraph.modules.workflow.application.ports import (
 )
 from khoailanggraph.modules.workflow.application.run_context import (
     RunContext,
-    WorkflowVersion,
 )
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.open_issues import (
@@ -33,7 +32,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
     node_ids,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    definition_of_run,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
@@ -130,7 +129,7 @@ def validator_node(  # noqa: PLR0914 - older than the rule
     step: StepContext,
 ) -> REStateUpdate:
     """The validation step: the verdict on the documents, and the issues that it sends back."""
-    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    run_definition = run_definition_of(context)
     if works_with_tools(run_definition, roles.VALIDATOR):
         return validate_with_tools(state, context, step, run_definition)
     run_config = step.run_config
