@@ -10,6 +10,7 @@
   "agent_roles": [
     {
       "key": "planner",
+      "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Planner",
       "description": "Turns the intent into an elicitation plan.",
       "prompt_version": 3,
@@ -18,6 +19,7 @@
     },
     {
       "key": "corpus_builder",
+      "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Corpus builder",
       "description": "Chooses the documents that the interviewees are based on.",
       "prompt_version": 4,
@@ -34,6 +36,7 @@
     },
     {
       "key": "persona_generator",
+      "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
       "prompt_version": 6,
@@ -42,6 +45,15 @@
     },
     {
       "key": "interviewer",
+      "conversation": {
+        "kind": "interview",
+        "summary": {
+          "tail_tokens": 1500,
+          "summarize_after_tokens": 1000,
+          "summary_prompt_version": 1
+        }
+      },
+      "memory": { "recap_scope": "upstream" },
       "label": "Interviewer",
       "description": "Asks interview questions.",
       "prompt_version": 4,
@@ -55,6 +67,14 @@
     },
     {
       "key": "persona_agent",
+      "conversation": {
+        "kind": "interview",
+        "summary": {
+          "tail_tokens": 1500,
+          "summarize_after_tokens": 1000,
+          "summary_prompt_version": 1
+        }
+      },
       "label": "Interviewee",
       "description": "Answers as one persona.",
       "prompt_version": 4,
@@ -63,6 +83,15 @@
     },
     {
       "key": "analyst",
+      "memory": {
+        "recap_scope": "upstream",
+        "agent_notes": { "max_notes": 3, "max_chars": 300 },
+        "recap_summary": {
+          "tail_tokens": 2000,
+          "summarize_after_tokens": 1500,
+          "summary_prompt_version": 1
+        }
+      },
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
       "prompt_version": 4,
@@ -91,11 +120,28 @@
           { "name": "step_submit" }
         ],
         "max_turns_parameter": "analyst_max_turns",
-        "max_tool_calls_parameter": "analyst_max_tool_calls"
+        "max_tool_calls_parameter": "analyst_max_tool_calls",
+        "result_max_tokens": 2000,
+        "clear_above_tokens": 42000
+      },
+      "material": {
+        "sections": [
+          { "section": "personas", "budget_tokens": 9400, "overflow": "index" },
+          { "section": "current_analysis", "budget_tokens": 6000, "overflow": "index" }
+        ]
       }
     },
     {
       "key": "requirement_engineer",
+      "memory": {
+        "recap_scope": "upstream",
+        "agent_notes": { "max_notes": 3, "max_chars": 300 },
+        "recap_summary": {
+          "tail_tokens": 2000,
+          "summarize_after_tokens": 1500,
+          "summary_prompt_version": 1
+        }
+      },
       "label": "Requirement engineer",
       "description": "Writes the requirement specification.",
       "prompt_version": 3,
@@ -110,6 +156,15 @@
     },
     {
       "key": "backlog_manager",
+      "memory": {
+        "recap_scope": "upstream",
+        "agent_notes": { "max_notes": 3, "max_chars": 300 },
+        "recap_summary": {
+          "tail_tokens": 2000,
+          "summarize_after_tokens": 1500,
+          "summary_prompt_version": 1
+        }
+      },
       "label": "Backlog manager",
       "description": "Writes the product backlog.",
       "prompt_version": 3,
@@ -118,10 +173,23 @@
     },
     {
       "key": "validator",
+      "memory": {
+        "recap_scope": "upstream",
+        "recap_summary": {
+          "tail_tokens": 2000,
+          "summarize_after_tokens": 1500,
+          "summary_prompt_version": 1
+        }
+      },
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
       "prompt_version": 4,
-      "reads": ["requirements_analysis", "requirement_specification", "product_backlog"],
+      "reads": [
+        "requirements_analysis",
+        "requirement_specification",
+        "product_backlog",
+        "validation_report"
+      ],
       "writes": ["validation_report"]
     },
     {

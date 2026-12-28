@@ -86,6 +86,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
 from khoailanggraph.shared.kernel.directive_source import DirectiveSource
 from khoailanggraph.shared.kernel.run_status import RunStatus
@@ -171,10 +172,11 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         {
             "output_language": run_config.output_language.english_name,
             "categories": value_lines("validation_category"),
-            "specification": prompt_views(spec_items) if spec_items else "(none)",
-            "backlog": prompt_views(backlog_items) if backlog_items else "(none)",
+            "specification": prompt_views(spec_items) if spec_items else EMPTY_INPUT,
+            "backlog": prompt_views(backlog_items) if backlog_items else EMPTY_INPUT,
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
             "iteration": str(iteration),
+            "directive": step.brief.instruction(),
         },
         validation_fields(),
     )

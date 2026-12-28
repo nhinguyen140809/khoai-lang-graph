@@ -23,7 +23,11 @@ from khoailanggraph.modules.execution.application.model_calls.model_clients impo
 )
 from khoailanggraph.modules.execution.infrastructure.run_context.run_elements import RunScope
 from khoailanggraph.modules.execution.infrastructure.run_context.tool_calls import call_tool
-from khoailanggraph.modules.runs.adapters import run_directive_sink
+from khoailanggraph.modules.runs.adapters import (
+    run_directive_sink,
+    run_memory_summaries,
+    run_step_recaps,
+)
 from khoailanggraph.modules.workflow import RunContext, WorkflowVersion
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 
@@ -66,6 +70,8 @@ class RunContextFactory:
                 self.session,
                 lambda: self.steps.step.id if self.steps.step is not None else None,
             ),
+            step_recaps=run_step_recaps(self.session),
+            memory_summaries=run_memory_summaries(self.session),
             model_clients=HookedModelClients(
                 dependencies.model_clients(),
                 self.walk.limits.models,

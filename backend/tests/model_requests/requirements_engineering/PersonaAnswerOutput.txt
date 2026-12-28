@@ -22,7 +22,8 @@ Answer the interviewer's question in first person, consistent with your goals, b
 - `<persona>`: the stakeholder you play.
 - `<knowledge>`: what your group said in research documents, one line for each observation. It is everything you know beyond your own profile. `(none)` when no research was mined.
 - `<question>`: the question to answer.
-- `<conversation>`: the interview so far, one message per line.
+- `<interview_summary>`: notes of the older turns of the interview. Empty when `<conversation>` holds the whole interview.
+- `<conversation>`: the newest messages of the interview, one message per line.
 
 ## Procedure
 
@@ -61,6 +62,10 @@ When the question is about something that neither holds, such as how the pharmac
 - students, judging by simplicity and speed of booking: Undergraduates looking for career guidance through short, mostly written exchanges. In a research document: "61% said they would stop using a tool that needs more than a few taps to book a chat."
 - students, judging by privacy of career questions: Undergraduates looking for career guidance through short, mostly written exchanges. In a research document: ""I don't want my career questions visible to everyone," wrote one third-year respondent."
 </knowledge>
+
+<interview_summary>
+
+</interview_summary>
 
 <conversation>
 PER-001#1 interviewer: Walk me through the last time you looked for a mentor or career advice.

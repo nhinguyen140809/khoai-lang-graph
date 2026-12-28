@@ -17,6 +17,9 @@ from khoailanggraph.modules.execution.infrastructure.replies.replying import (
     ReplyProcess,
     message_replies,
 )
+from khoailanggraph.modules.execution.infrastructure.replies.thread_summaries import (
+    enqueue_thread_summary,
+)
 from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import enqueue_run
 from khoailanggraph.modules.runs.adapters import choices_input, choices_of
 from khoailanggraph.modules.threads import MessageId
@@ -31,6 +34,9 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.execution.application.replies.thread_summary import (
+        ThreadSummaryJob,
+    )
     from khoailanggraph.modules.execution.infrastructure.run_context.job_dependencies import (
         ReplyJobDependencies,
     )
@@ -92,6 +98,7 @@ class ReplyJobHandler(JobHandler):
                 open_session,
                 _start_run,
                 _start_reply,
+                _start_thread_summary,
             )
         finally:
             await engine.dispose()
@@ -103,6 +110,10 @@ async def _start_run(session: AsyncSession, run_id: RunId) -> None:  # noqa: RUF
 
 async def _start_reply(session: AsyncSession, job: ReplyJob) -> None:  # noqa: RUF029 - every starter of a reply is awaited
     enqueue_reply(session, job)
+
+
+async def _start_thread_summary(session: AsyncSession, job: ThreadSummaryJob) -> None:  # noqa: RUF029 - every starter of a reply is awaited
+    enqueue_thread_summary(session, job)
 
 
 def _reply_job_of(claim: Claim) -> ReplyJob:

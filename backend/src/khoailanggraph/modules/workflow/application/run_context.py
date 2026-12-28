@@ -18,8 +18,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.change_sets.change_set import ChangeSet
     from khoailanggraph.modules.workflow.application.ports import (
         DirectiveSink,
+        MemorySummaries,
         RunModelClients,
         Search,
+        StepRecaps,
     )
     from khoailanggraph.modules.workflow.application.step_result import (
         NoteStream,
@@ -55,6 +57,11 @@ class RunContext:
     model_clients: RunModelClients
     # Where a node reads what the user asked of a document; without it, nothing was asked.
     directive_sink: DirectiveSink | None = None
+    # What the earlier steps did; without it, a step remembers none of them.
+    step_recaps: StepRecaps | None = None
+    # The summaries of the conversations that the steps read; without it, a step reads every part
+    # of them word for word.
+    memory_summaries: MemorySummaries | None = None
     # Where the notes of a step go while it runs; without it, they are only kept with the result.
     note_stream: NoteStream | None = None
     elements: RunElements = field(default_factory=dict)
@@ -87,9 +94,11 @@ class ResearchSources:
 
 @dataclass(frozen=True)
 class ThreadMessages:
-    """The messages of the thread that the run answers, and the lines of the ones before them."""
+    """The messages of the thread that the run answers, and what came before them: the summary of
+    the older messages (empty without one), and the lines of the messages after it."""
 
     pending: Sequence[Mapping[str, str]] = ()
+    history_summary: str = ""
     history: Sequence[str] = ()
 
 
@@ -99,10 +108,3 @@ class WorkflowVersion:
     graph and the rules of."""
 
     number: int
-
-
-@dataclass(frozen=True)
-class InterviewWindow:
-    """How many of the last messages of an interview a model reads."""
-
-    max_messages: int

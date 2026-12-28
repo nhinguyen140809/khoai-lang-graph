@@ -287,7 +287,7 @@ Domain:
 | Class | Trách nhiệm |
 |---|---|
 | `CostEntry` | một dòng của ledger, ứng với một call tới model: user, project, nguồn và id của nguồn, agent role, model id, token (input, output, cache read, cache write), `cost_usd`, `duration_ms`, thời điểm call kết thúc. Chỉ thêm, không sửa, không xóa |
-| `CostSource` | tập đóng các nguồn chi phí, bao gồm: `run_step` (id là step của run), `assistant_reply` (id là reply) |
+| `CostSource` | tập đóng các nguồn chi phí, bao gồm: `run_step` (id là step của run), `assistant_reply` (id là reply), `memory_summary` (id là bản tóm tắt của thread, vì lần gọi đó không thuộc step nào) |
 | `BudgetPeriod` | tập đóng các kỳ của budget, bao gồm: `month` (tháng theo lịch UTC). (mở rộng, optional) có thể bổ sung: `week` (tuần ISO bắt đầu từ thứ Hai, UTC) |
 | `Budget` | hạn mức của một user cho một kỳ, tính bằng US dollar. User không đặt budget cho một kỳ thì dùng mặc định của setting cho kỳ đó; mặc định không đặt thì kỳ đó không giới hạn |
 | `BudgetStatus` | số đã tiêu và số còn lại của một budget trong kỳ hiện tại; `is_spent()` là hàm thuần |

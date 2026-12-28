@@ -1,5 +1,5 @@
 """What the interviewer, the persona agent and the analyst share about an interview: its transcript,
-its status and its last messages."""
+its status, and what a model reads of its messages."""
 
 from typing import TypedDict
 
@@ -16,16 +16,31 @@ from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
     ArtifactRef,
     ItemRecord,
+    SummaryScope,
 )
-from khoailanggraph.modules.workflow.application.run_context import InterviewWindow, RunContext
+from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
+    transcript_lines,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    latest_definition,
+)
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
+from khoailanggraph.modules.workflow.requirements_graph.step.conversation_memory import (
+    RecalledConversation,
+    recalled,
+)
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import (
     StepContext,
 )
+from khoailanggraph.shared.agents.memory import MemoryItem
+from khoailanggraph.shared.ids.numbered_keys import nested_number
+from khoailanggraph.shared.kernel.agent_role import AgentRole
+from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 
 INTERVIEWER_KEY = "interviewer"
 
@@ -103,9 +118,46 @@ def transcript_of(
     return record, []
 
 
-def recent_messages(context: RunContext, messages: list[ItemRecord]) -> list[ItemRecord]:
-    """The last messages of an interview, which is what a model reads of it."""
-    return messages[-context.element(InterviewWindow).max_messages :]
+def remembered_interview(  # noqa: PLR0913 - what a reading of an interview depends on
+    context: RunContext,
+    step: StepContext,
+    role: AgentRole,
+    *,
+    transcript: ArtifactRecord,
+    persona: ItemRecord,
+    messages: list[ItemRecord],
+    makes_summary: bool,
+) -> RecalledConversation:
+    """What `role` reads of the interview of `persona`, whose messages are `messages`: the
+    summary of its older turns, and the newest turns word for word, as one line each, by the
+    conversation of the role in the definition. With `makes_summary`, the turns that are due are
+    summed up now, and the summary is kept with the step; otherwise the role reads every turn
+    after the latest summary."""
+    conversation = latest_definition().roles.conversation_of(role)
+    if conversation is None:
+        msg = f"the role {role} holds no conversation"
+        raise LookupError(msg)
+    ordered = sorted(messages, key=lambda message: nested_number(str(message["key"])))
+    lines = transcript_lines(str(persona["key"]), ordered)
+    items = [
+        MemoryItem(str(message["item_id"]), line)
+        for message, line in zip(ordered, lines, strict=True)
+    ]
+    scope = SummaryScope(MemoryScopeKind.INTERVIEW, str(transcript["artifact_id"]))
+    memory = recalled(
+        context, role, scope, items, conversation.summary, makes_summary=makes_summary
+    )
+    if memory.made is not None:
+        step.summaries.append(memory.made)
+    return memory
+
+
+def read_word_for_word(
+    memory: RecalledConversation, messages: list[ItemRecord]
+) -> list[ItemRecord]:
+    """The messages that a model reads word for word, in the order of `messages`."""
+    shown = {item.source_id for item in memory.word_for_word}
+    return [message for message in messages if str(message["item_id"]) in shown]
 
 
 def merge_transcripts(state: REState, transcript: ArtifactRef) -> list[ArtifactRef]:

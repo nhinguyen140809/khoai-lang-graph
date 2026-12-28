@@ -1,7 +1,7 @@
-"""What the assistant reads, section by section (docs/architecture/agent-harness/
-04-context-design.md section 6). The tools and the commands change only with the definition; the
-head of the project rarely changes in a thread; the history and the message change with each
-message. No section has a budget yet, so nothing is shortened."""
+"""What the assistant reads, section by section. The tools and the commands change only with the
+definition; the head of the project rarely changes in a thread, and the summary of the older
+messages only when it is made again; the newer messages and the message change with each message.
+No section has a budget yet, so nothing is shortened."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ ASSISTANT = Recipe(
             "tools": _FIXED,
             "commands": _FIXED,
             "project": _SLOW,
+            "history_summary": _SLOW,
             "history": _STEP,
             "message": _STEP,
         }

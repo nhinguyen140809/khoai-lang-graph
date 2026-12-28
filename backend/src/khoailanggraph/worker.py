@@ -20,7 +20,12 @@ from khoailanggraph.composition.file_deletion_jobs import (
 )
 from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.execution.adapters import REPLY_JOB, RUN_JOB, job_handlers
+from khoailanggraph.modules.execution.adapters import (
+    REPLY_JOB,
+    RUN_JOB,
+    THREAD_SUMMARY_JOB,
+    job_handlers,
+)
 from khoailanggraph.modules.model_access.adapters import turn_off_langsmith
 from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.shared.database.db import loggable_database_url
@@ -53,6 +58,7 @@ def build_worker(
             concurrency={
                 RUN_JOB: limits.worker_max_runs,
                 REPLY_JOB: limits.worker_max_assistant_turns,
+                THREAD_SUMMARY_JOB: limits.worker_max_thread_summaries,
                 **file_deletion_limits(limits.worker_max_file_deletions),
             },
             lease=limits.worker_lease,

@@ -18,17 +18,17 @@ import structlog
 from khoailanggraph.modules.assistant.application.answers import AssistantDecision, AssistantStep
 from khoailanggraph.modules.assistant.application.command_checks import kept_commands
 from khoailanggraph.modules.assistant.application.model_calls import (
-    MessageCallHooks,
     answered,
     with_words,
 )
 from khoailanggraph.modules.assistant.application.reply_outcome import AssistantOutcome
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
 from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_REPLIES
+from khoailanggraph.modules.model_access import SummingCallHooks
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, assemble_prompt, command_catalog
 from khoailanggraph.shared.agents.chat_messages import UserMessage
-from khoailanggraph.shared.agents.context import ContextBuilder, Stability
+from khoailanggraph.shared.agents.context import EMPTY_INPUT, ContextBuilder, Stability
 from khoailanggraph.shared.time.clock import MILLISECONDS_PER_SECOND
 
 if TYPE_CHECKING:
@@ -108,14 +108,16 @@ async def decide(  # noqa: PLR0914 - older than the rule
     """
     project = request.project
     prompt = ASSISTANCE.agent_prompt()
-    call_hooks = MessageCallHooks()
+    call_hooks = SummingCallHooks()
     model = request.clients.of_role(ASSISTANCE.agent_role, context.role_models(), call_hooks)
     recipe = ASSISTANCE.context_recipe
+    history = await context.history()
     sections = recipe.sections_of(
         {
             "output_language": project.output_language.english_name,
             "project": await context.project_head(),
-            "history": await context.history(),
+            "history_summary": history.summary or EMPTY_INPUT,
+            "history": history.recent or EMPTY_INPUT,
             "tools": context.tool_catalog(),
             "commands": command_lines(),
             "max_reads": str(ASSISTANCE.max_reads),
@@ -169,7 +171,7 @@ class _Work:
     """What a message cost the assistant while it decided, and what it looked at on the way."""
 
     model_id: str
-    call_hooks: MessageCallHooks
+    call_hooks: SummingCallHooks
     # The clock of the decision, and its time when the decision began.
     clock: MonotonicClock
     started: float

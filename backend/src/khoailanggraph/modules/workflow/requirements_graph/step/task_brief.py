@@ -3,8 +3,9 @@
 Each instruction for a step is a directive of the run with the node it is for: a message that the
 router sent to the node, the answer of a review that sends the work back, the interviews that the
 analyst asks for again, and what a failed validation found. A step is given the directives for its
-node that no step of the node received yet. Those it received before in the run come in a part of
-their own, so that the step keeps what it already changed and does not do it a second time.
+node that no step of the node received yet. What the earlier steps did comes in a part of its own,
+from their recaps, so that the step keeps what was already changed and does not do it a second
+time; a run whose steps kept no recap is told the directives received before instead.
 
 What the user decided at a review, and answered to the questions before it, is not a directive:
 the step reads it so that it does not ask again.
@@ -12,14 +13,22 @@ the step reads it so that it does not ask again.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.application.ports import SummaryScope
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
     latest_definition,
 )
+from khoailanggraph.modules.workflow.requirements_graph.step.conversation_memory import recalled
+from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import (
+    recap_line,
+    what_you_did,
+)
+from khoailanggraph.shared.agents.memory import MemoryItem
 from khoailanggraph.shared.files.prompt_files import fill, load_text
+from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -27,7 +36,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import (
         ArtifactDirectiveRecord,
         DirectiveSink,
+        RecapRecord,
     )
+    from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.application.step_result import ConversationSummary
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         CheckpointOutcome,
         REState,
@@ -39,11 +51,15 @@ HANDLED = load_text(GRAPH_PACKAGE, "_handled_directives", 1)
 
 @dataclass(frozen=True)
 class TaskBrief:
-    """The directives of a run for one node, newest first, and the reviews of the run."""
+    """The directives of a run for one node, newest first, the reviews of the run, and the
+    recaps of the earlier steps that the step reads, oldest first."""
 
     new: Sequence[ArtifactDirectiveRecord] = ()
     handled: Sequence[ArtifactDirectiveRecord] = ()
     outcomes: Sequence[CheckpointOutcome] = ()
+    recaps: Sequence[RecapRecord] = ()
+    # The summary of the recaps older than `recaps`; empty when the step reads all of them.
+    recap_summary: str = ""
 
     @property
     def given(self) -> list[str]:
@@ -52,8 +68,10 @@ class TaskBrief:
 
     def instruction(self, *parts: str) -> str:
         """What the step is asked: `parts` (what the user decided), then its new directives, then
-        what it was asked before, each once."""
+        what the earlier steps did, or else what it was asked before, each once."""
         asked = [*parts, *(directive["instruction"] for directive in self.new)]
+        if recalled := what_you_did(self.recaps, self.handled_instructions, self.recap_summary):
+            return instruction_of(*asked, recalled)
         done = [
             directive["instruction"]
             for directive in self.handled
@@ -63,6 +81,11 @@ class TaskBrief:
             return instruction_of(*asked)
         lines = "\n".join(f"- {line}" for line in dict.fromkeys(done))
         return instruction_of(*asked, fill(HANDLED, {"handled": lines}))
+
+    @property
+    def handled_instructions(self) -> dict[str, str]:
+        """The instruction of each directive that an earlier step of the node took in, by id."""
+        return {directive["id"]: directive["instruction"] for directive in self.handled}
 
     def feedback(self, checkpoint: NodeId) -> str:
         """What the user wrote at the latest review of `checkpoint`, when it was not answered by
@@ -93,11 +116,17 @@ class TaskBrief:
         return instruction_of(self.feedback(checkpoint), "\n".join(lines))
 
 
-def brief_of(node: NodeId, state: REState, directives: DirectiveSink | None) -> TaskBrief:
-    """The brief of a step of `node`: the directives of the run that are for the node."""
+def brief_of(
+    node: NodeId,
+    state: REState,
+    directives: DirectiveSink | None,
+    recaps: Sequence[RecapRecord] = (),
+) -> TaskBrief:
+    """The brief of a step of `node`: the directives of the run that are for the node, and the
+    recaps it reads."""
     outcomes = list(state.get("checkpoint_outcomes", []))
     if directives is None:
-        return TaskBrief(outcomes=outcomes)
+        return TaskBrief(outcomes=outcomes, recaps=recaps)
     records = [
         record
         for directive_id in reversed(state.get("rework_directives", []))
@@ -108,9 +137,32 @@ def brief_of(node: NodeId, state: REState, directives: DirectiveSink | None) -> 
         new=[record for record in records if not record["consumed"]],
         handled=[record for record in records if record["consumed"]],
         outcomes=outcomes,
+        recaps=recaps,
     )
 
 
 def instruction_of(*parts: str) -> str:
     """The parts that are not empty, one after the other, each once."""
     return "\n\n".join(dict.fromkeys(part for part in parts if part))
+
+
+def recaps_summed_up(
+    brief: TaskBrief, node: NodeId, context: RunContext
+) -> tuple[TaskBrief, ConversationSummary | None]:
+    """The brief with the older recaps replaced by their summary, when the role of `node` sums
+    them up and they pass its limit, and the summary that the step made of them, if any."""
+    role = latest_definition().graph.nodes()[node].get("agent_role")
+    if role is None or not brief.recaps:
+        return brief, None
+    rules = latest_definition().roles.memory_of(role).recap_summary
+    if rules is None:
+        return brief, None
+    instructions = brief.handled_instructions
+    items = [
+        MemoryItem(record["step_id"], recap_line(record, instructions)) for record in brief.recaps
+    ]
+    scope = SummaryScope(MemoryScopeKind.ROLE_RUN, context.run_id, role)
+    memory = recalled(context, role, scope, items, rules, makes_summary=True)
+    kept = {item.source_id for item in memory.word_for_word}
+    recaps = [record for record in brief.recaps if record["step_id"] in kept]
+    return replace(brief, recaps=recaps, recap_summary=memory.summary), memory.made

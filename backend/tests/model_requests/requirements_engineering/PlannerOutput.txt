@@ -172,6 +172,37 @@ Plan the elicitation for the product above. If the idea includes clarifications 
 ===== form of the answer =====
 {
   "$defs": {
+    "AgentNoteKind": {
+      "description": "What a note of an agent to the later steps says.",
+      "enum": [
+        "reason",
+        "left_undone",
+        "check_next"
+      ],
+      "title": "AgentNoteKind",
+      "type": "string"
+    },
+    "AgentNoteOutput": {
+      "additionalProperties": false,
+      "description": "One note of the agent to the later steps of the run, which the user does not read.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/AgentNoteKind",
+          "description": "`reason`: why you chose what you chose. `left_undone`: what you left undone and why. `check_next`: what the next step should check."
+        },
+        "text": {
+          "description": "One or two sentences that name the items by their keys.",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ],
+      "title": "AgentNoteOutput",
+      "type": "object"
+    },
     "DataToCollect": {
       "additionalProperties": false,
       "description": "What an interview must bring back for one topic before the topic counts as covered.",
@@ -367,6 +398,14 @@ Plan the elicitation for the product above. If the idea includes clarifications 
       "default": null,
       "description": "One or two sentences, in the output language, about what the document says, for the top of it: the content, not what you did. Null when there is nothing to sum up.",
       "title": "Summary"
+    },
+    "agent_notes": {
+      "description": "Notes for the steps that work on these documents after you, never shown to the user: the reason of a choice that is not obvious from the documents, what you left undone and why, and what the next step should check. Write the few that matter most; leave the list empty when there is nothing to add to what the documents say.",
+      "items": {
+        "$ref": "#/$defs/AgentNoteOutput"
+      },
+      "title": "Agent Notes",
+      "type": "array"
     }
   },
   "required": [

@@ -7,7 +7,7 @@ long. Every word that the model reads comes from the caller.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from enum import IntEnum
 from itertools import pairwise
 from typing import TYPE_CHECKING, Protocol
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.tokens import TokenEstimator
 
 SEPARATOR = "\n"
+# What a section of a prompt says when there is nothing to give it, so that its tag is never empty.
+EMPTY_INPUT = "(none)"
 
 
 class Stability(IntEnum):
@@ -38,10 +40,11 @@ class Stability(IntEnum):
 @dataclass(frozen=True)
 class SectionChunk:
     """A chunk of a section that is kept or left out as a whole. `key` names what it was written
-    from, when that has a name."""
+    from, when that has a name, and `title` what that is called, for a list of what there is."""
 
     text: str
     key: str | None = None
+    title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +149,23 @@ class SectionRule:
 
 
 @dataclass(frozen=True)
+class SectionLimit:
+    """How long a section may be, and what to do with the chunks that take more."""
+
+    budget_tokens: int
+    overflow: Overflow
+
+    def __post_init__(self) -> None:
+        if self.budget_tokens <= 0:
+            msg = "the budget of a section is above 0 tokens"
+            raise ValueError(msg)
+
+
+# The text of a section as one chunk, or its chunks in the order they are read.
+type SectionText = str | Sequence[SectionChunk]
+
+
+@dataclass(frozen=True)
 class Recipe:
     """The sections that one reader is given, by name. The reader is given nothing else, and
     `withheld` names what it must never be given, so that a recipe that takes one of them fails at
@@ -160,9 +180,19 @@ class Recipe:
             msg = f"the recipe '{self.name}' takes {given}, which its reader must never be given"
             raise ValueError(msg)
 
-    def sections_of(self, texts: Mapping[str, str]) -> list[Section]:
-        """One section of one chunk for each text. `ValueError` when the texts are not for the
-        sections of the recipe, so that a reader is given neither more nor less than it names."""
+    def limited(self, limits: Mapping[str, SectionLimit]) -> Recipe:
+        """The recipe with the budget and the overflow of each section that `limits` names;
+        `ValueError` for a name that is not one of its sections."""
+        if unknown := sorted(set(limits) - set(self.sections)):
+            msg = f"the recipe '{self.name}' has no section {unknown}"
+            raise ValueError(msg)
+        sections = {name: _limited(rule, limits.get(name)) for name, rule in self.sections.items()}
+        return replace(self, sections=sections)
+
+    def sections_of(self, texts: Mapping[str, SectionText]) -> list[Section]:
+        """One section for each text: a string is one chunk. `ValueError` when the texts are not
+        for the sections of the recipe, so that a reader is given neither more nor less than it
+        names."""
         problems = [
             f"{problem} {sorted(names)}"
             for problem, names in (
@@ -175,9 +205,7 @@ class Recipe:
             msg = f"the recipe '{self.name}' " + " and ".join(problems)
             raise ValueError(msg)
         return [
-            Section(
-                name, rule.stability, [SectionChunk(texts[name])], rule.budget_tokens, rule.overflow
-            )
+            Section(name, rule.stability, _chunks(texts[name]), rule.budget_tokens, rule.overflow)
             for name, rule in self.sections.items()
         ]
 
@@ -295,6 +323,19 @@ def _trace(built: BuiltContext, name: str | None) -> None:
         "khoai.context.sections": json.dumps(records),
     }
     span.add_event("context", attributes, {})
+
+
+def _limited(rule: SectionRule, limit: SectionLimit | None) -> SectionRule:
+    if limit is None:
+        return rule
+    return replace(rule, budget_tokens=limit.budget_tokens, overflow=limit.overflow)
+
+
+def _chunks(text: SectionText) -> Sequence[SectionChunk]:
+    """The chunks of a text; an empty list is one empty chunk, as an empty string is."""
+    if isinstance(text, str):
+        return [SectionChunk(text)]
+    return text or [SectionChunk("")]
 
 
 def _joined(texts: Sequence[str]) -> str:

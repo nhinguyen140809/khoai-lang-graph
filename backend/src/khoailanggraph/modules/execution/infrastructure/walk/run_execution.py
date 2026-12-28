@@ -44,6 +44,7 @@ from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import ExecutionConfig
 from khoailanggraph.modules.runs.adapters import (
     interrupt_store,
+    memory_summary_store,
     run_directive_sink,
     run_event_log,
     run_step_store,
@@ -136,6 +137,7 @@ class RunExecution:
                     events=run_event_log(session),
                     thread_messages=thread_message_store(session),
                     result_store=SqlStepResultStore(session, journal, trace, run.workflow_version),
+                    memory_summaries=memory_summary_store(session),
                     changes=changes,
                     trace=trace,
                     config=config,

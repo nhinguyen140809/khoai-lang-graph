@@ -30,8 +30,9 @@ class ThreadMessageReads(Protocol):
         """The message with this id; None when there is none."""
         ...
 
-    def latest_messages(self, thread_id: ThreadId, count: int) -> list[ThreadMessage]:
-        """The last `count` messages of a thread, the newest first."""
+    def messages_after(self, thread_id: ThreadId, after: MessageId | None) -> list[ThreadMessage]:
+        """The messages of a thread that came after the message `after`; every message of the
+        thread when `after` is None or is not one of its messages."""
         ...
 
     def pending_messages(self, thread_id: ThreadId) -> list[ThreadMessage]:
@@ -125,8 +126,10 @@ class AsyncThreadMessageReads(Protocol):
         when there is one."""
         ...
 
-    async def latest_messages(self, thread_id: ThreadId, count: int) -> list[ThreadMessage]:
-        """See `ThreadMessageReads.latest_messages`."""
+    async def messages_after(
+        self, thread_id: ThreadId, after: MessageId | None
+    ) -> list[ThreadMessage]:
+        """See `ThreadMessageReads.messages_after`."""
         ...
 
     async def pending_messages(self, thread_id: ThreadId) -> list[ThreadMessage]:

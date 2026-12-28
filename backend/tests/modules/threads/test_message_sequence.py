@@ -1,4 +1,5 @@
-"""The messages of a thread are numbered in order, and two never share a number."""
+"""The messages of a thread are numbered in order, two never share a number, and they are read in
+that order from the one after a given message."""
 
 from __future__ import annotations
 
@@ -92,3 +93,18 @@ def test_the_same_holds_for_the_messages_that_a_run_writes() -> None:
 
     assert asked.call_count == 2
     assert written.sequence == 2
+
+
+async def test_the_messages_after_one_are_read_in_order_and_all_of_them_without_one(
+    session: AsyncSession,
+) -> None:
+    thread_id = ThreadId(uuid4())
+    store = async_thread_message_store(session)
+    posted = [await store.writes.post(thread_id, A_MESSAGE) for _ in range(3)]
+    await store.writes.post(ThreadId(uuid4()), A_MESSAGE)
+
+    after_first = await store.reads.messages_after(thread_id, posted[0].id)
+    every = await store.reads.messages_after(thread_id, None)
+
+    assert [message.id for message in after_first] == [message.id for message in posted[1:]]
+    assert [message.id for message in every] == [message.id for message in posted]

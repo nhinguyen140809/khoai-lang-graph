@@ -191,9 +191,96 @@
           "items": { "$ref": "#/$defs/name" },
           "description": "The artifact kinds that a step of the role creates or changes, its items and the links from them included. A step writes no other kind. Without it, the role writes any kind."
         },
-        "execution": { "$ref": "#/$defs/roleExecution" }
+        "execution": { "$ref": "#/$defs/roleExecution" },
+        "material": { "$ref": "#/$defs/roleMaterial" },
+        "memory": { "$ref": "#/$defs/roleMemory" },
+        "conversation": { "$ref": "#/$defs/roleConversation" }
       },
       "required": ["key", "label", "description", "prompt_version"]
+    },
+    "roleMemory": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the role remembers of the earlier steps. Without it, the role reads its own recaps, and those of the latest earlier run of the project.",
+      "properties": {
+        "recap_scope": {
+          "enum": ["own", "upstream", "run"],
+          "description": "Whose recaps of the run the role reads. own: its own. upstream: its own, and those of the roles upstream of it, which write the kinds it reads. run: those of every role."
+        },
+        "previous_runs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of how many earlier runs of the project the role reads its own recaps."
+        },
+        "agent_notes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_notes", "max_chars"],
+          "description": "The notes that the agent of the role leaves for the later steps, kept in the recap of its step. Without it, the role keeps none.",
+          "properties": {
+            "max_notes": { "type": "integer", "minimum": 0, "description": "How many notes are kept, the first ones written." },
+            "max_chars": { "type": "integer", "minimum": 0, "description": "How long a note may be; a longer one is shortened at a word." }
+          }
+        },
+        "recap_summary": {
+          "$ref": "#/$defs/summaryRules",
+          "description": "When the older recaps that the role reads are summed up by the model of the role. Without it, the role reads every recap word for word."
+        }
+      }
+    },
+    "roleConversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "summary"],
+      "description": "The conversation that the steps of the role take turns in. Its turns are remembered by the conversation, so the steps of the role leave no recap.",
+      "properties": {
+        "kind": { "enum": ["interview", "thread"], "description": "interview: the turns of one interview of a persona. thread: the messages of a thread, which every role that answers in it reads." },
+        "summary": { "$ref": "#/$defs/summaryRules", "description": "When the older turns of the conversation are summed up." }
+      }
+    },
+    "summaryRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tail_tokens", "summarize_after_tokens", "summary_prompt_version"],
+      "description": "When the older part of what a role reads is summed up. The newest part is always read word for word; the part before it is summed up once it grows past its limit, and is read word for word until then.",
+      "properties": {
+        "tail_tokens": { "type": "integer", "minimum": 1, "description": "How many estimated tokens of the newest part are always read word for word; the newest part alone when it is longer." },
+        "summarize_after_tokens": { "type": "integer", "minimum": 1, "description": "How many estimated tokens before the newest part may wait before they are summed up." },
+        "summary_prompt_version": { "type": "integer", "minimum": 1, "description": "The version of the prompt that writes the summary." }
+      }
+    },
+    "roleMaterial": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the role reads in its prompt. Without it, no section of the prompt has a budget and none is shortened.",
+      "properties": {
+        "sections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sectionBudget" },
+          "description": "The sections of the prompt that have a budget, each named once."
+        }
+      },
+      "required": ["sections"]
+    },
+    "sectionBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "section": {
+          "$ref": "#/$defs/name",
+          "description": "The placeholder of the prompt of the role that the section fills."
+        },
+        "budget_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most estimated tokens of the section."
+        },
+        "overflow": {
+          "enum": ["refuse", "latest", "index"],
+          "description": "What becomes of a section above its budget. refuse: the step stops. latest: the last entries are kept, below a line that says how many earlier ones are left out. index: the entries are replaced by a list of their titles and keys, which the role reads with its tools; only for a role that runs as a tool loop."
+        }
+      },
+      "required": ["section", "budget_tokens", "overflow"]
     },
     "roleExecution": {
       "type": "object",
@@ -217,6 +304,16 @@
         "max_tool_calls_parameter": {
           "$ref": "#/$defs/name",
           "description": "The run parameter that holds the most tool calls of one loop, counted call by call."
+        },
+        "result_max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The most estimated tokens of one tool result that the model reads; a longer result keeps its start and says how much is left out. Without it, results are not cut."
+        },
+        "clear_above_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The estimated tokens of the conversation of a loop above which every tool result before the last message of the model is replaced by a line that names its call. Without it, results are not cleared."
         }
       },
       "required": ["mode"],

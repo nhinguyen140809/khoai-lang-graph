@@ -8,9 +8,15 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
-from khoailanggraph.modules.workflow.application.step_agents import ToolLoopAgent
+from khoailanggraph.modules.workflow.application.step_agents import (
+    ToolLoopAgent,
+    ToolLoopSettings,
+)
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
-from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import prompt_views
+from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
+    item_title,
+    prompt_view_chunks,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.stored_plan import (
     read_stored_plan,
@@ -45,7 +51,10 @@ from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings 
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
 from khoailanggraph.modules.workflow.requirements_graph.step.state import AnalystVerdict
-from khoailanggraph.modules.workflow.requirements_graph.tools.loop_words import STEP_LOOP_WORDS
+from khoailanggraph.modules.workflow.requirements_graph.tools.loop_words import (
+    STEP_CONTEXT_WORDS,
+    STEP_LOOP_WORDS,
+)
 from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import ReadScope
 from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import (
     StepTools,
@@ -55,7 +64,12 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import
     DocumentWrites,
     DraftKind,
 )
+from khoailanggraph.shared.agents.context import SectionChunk
 from khoailanggraph.shared.agents.loop import LoopLimits
+from khoailanggraph.shared.agents.middleware.loop_context import (
+    LoopContext,
+    LoopContextLimits,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -72,6 +86,7 @@ if TYPE_CHECKING:
         REStateUpdate,
     )
     from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
+    from khoailanggraph.shared.agents.tokens import TokenEstimator
 
 # The title of the analysis of a project, which the step creates when there is none yet.
 ANALYSIS_TITLE = "Requirements analysis"
@@ -177,19 +192,19 @@ def analyse_with_tools(
         {
             "output_language": step.run_config.output_language.english_name,
             "topics": "\n".join(topics),
-            "personas": prompt_views(orchestrator.personas_of(step.entries, step.project_id)),
-            "current_analysis": _titles(current),
+            "personas": prompt_view_chunks(orchestrator.personas_of(step.entries, step.project_id)),
+            "current_analysis": _title_chunks(current),
             "directive": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_ANALYSIS)),
         },
         definition,
     )
-    agent = ToolLoopAgent(
-        client,
+    settings = ToolLoopSettings(
         tools_of(execution.tools, step_tools),
         _limits(execution, step.run_config.parameters),
         STEP_LOOP_WORDS,
-        AnalysisSubmission,
+        _context(execution, client.token_estimator),
     )
+    agent = ToolLoopAgent(client, settings, AnalysisSubmission)
     submission = agent.hand_in(messages)
     step.changes.update_artifact_content(
         artifact_id,
@@ -219,12 +234,16 @@ def _analysis_id(step: StepContext) -> str:
     return created["artifact_id"]
 
 
-def _titles(items: list[ItemRecord]) -> str:
-    """One line for each item: its key, its kind and its title."""
-    return "\n".join(
-        f"{item['key']} {item['kind']}: {item['content'].get('title', '')}"
+def _title_chunks(items: list[ItemRecord]) -> list[SectionChunk]:
+    """One line for each item, a chunk of its own: its key, its kind and its title."""
+    return [
+        SectionChunk(
+            f"{item['key']} {item['kind']}: {item['content'].get('title', '')}",
+            item["key"],
+            item_title(item),
+        )
         for item in sorted(items, key=lambda item: str(item["key"]))
-    )
+    ]
 
 
 def _limits(execution: RoleExecution, parameters: RunParameters) -> LoopLimits:
@@ -233,6 +252,12 @@ def _limits(execution: RoleExecution, parameters: RunParameters) -> LoopLimits:
     if names[0] is None or names[1] is None:
         raise LoopLimitMissingError(execution)
     return LoopLimits(int(getattr(parameters, names[0])), int(getattr(parameters, names[1])))
+
+
+def _context(execution: RoleExecution, estimator: TokenEstimator) -> LoopContext:
+    """The size of the conversation of the loop, as the definition gives it."""
+    limits = LoopContextLimits(execution.result_max_tokens, execution.clear_above_tokens)
+    return LoopContext(limits, STEP_CONTEXT_WORDS, estimator)
 
 
 def _unresolved_conflicts(step: StepContext) -> bool:

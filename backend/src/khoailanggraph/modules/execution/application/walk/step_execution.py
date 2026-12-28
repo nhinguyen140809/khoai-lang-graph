@@ -6,10 +6,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.walk.project_refs import heard_persona
-from khoailanggraph.modules.runs import ReviewRequest, RunStep
+from khoailanggraph.modules.runs import MemoryScope, MemorySummary, ReviewRequest, RunStep
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
 from khoailanggraph.shared.kernel.agent_role import AgentRole
@@ -20,10 +21,13 @@ from khoailanggraph.shared.types.errors import run_code_named
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from datetime import datetime
 
     from khoailanggraph.modules.execution.application.walk.graph_walker import NodeReturn
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
     from khoailanggraph.modules.workflow import StepResult
+    from khoailanggraph.shared.ids.id_source import IdSource
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.model_id import ModelId
 
 TOKEN_GROUP_SECONDS = 0.2
@@ -136,6 +140,12 @@ class StepExecution:
         self.store_calls()
         if not failed:
             walk.result_store.save(walk.results)
+        recap = next((r.recap for r in reversed(walk.results) if r.recap is not None), None)
+        if not failed:
+            for summary in summaries_made(
+                walk.results, step.id, walk.run.project_id, walk.new_id, walk.clock()
+            ):
+                walk.memory_summaries.add(summary)
         _forget_results(walk.results)
         produced = [dict(ref) for ref in walk.journal.produced()]
         if failed:
@@ -144,7 +154,7 @@ class StepExecution:
             step.fail(self.walk.clock(), message, produced)
             walk.fail(run_code_named(error.get("code")), message)
         else:
-            step.succeed(self.walk.clock(), produced)
+            step.succeed(self.walk.clock(), produced, recap)
         walk.step_store.save(step)
         walk.step_store.keep_state(step.id, state)
         walk.run.reach(
@@ -297,3 +307,34 @@ def _forget_results(results: list[StepResult]) -> None:
     for result in results:
         result.changes.clear()
     results.clear()
+
+
+def summaries_made(
+    results: Sequence[StepResult],
+    step_id: UUID,
+    project_id: ProjectId,
+    new_id: IdSource,
+    now: datetime,
+) -> list[MemorySummary]:
+    """The summaries that the step `step_id` made, as Runs keeps them: saved with the step, so
+    that they are kept or lost with it."""
+    return [
+        MemorySummary(
+            id=new_id(),
+            project_id=project_id,
+            scope=MemoryScope(
+                kind=made.scope.kind,
+                scope_id=UUID(made.scope.scope_id),
+                agent_role=made.scope.agent_role,
+            ),
+            first_source_id=UUID(made.summary.first_source_id),
+            last_source_id=UUID(made.summary.last_source_id),
+            content=made.summary.content,
+            model_id=made.model_id,
+            prompt_version=made.prompt_version,
+            created_in_step_id=step_id,
+            created_at=now,
+        )
+        for result in results
+        for made in result.summaries
+    ]

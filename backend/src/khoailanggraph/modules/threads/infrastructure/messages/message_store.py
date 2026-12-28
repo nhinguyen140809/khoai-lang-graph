@@ -69,14 +69,16 @@ class SqlThreadMessageReads(ThreadMessageReads):
         row = self._session.get(MessageRow, message_id)
         return None if row is None else message_of(row)
 
-    def latest_messages(self, thread_id: ThreadId, count: int) -> list[ThreadMessage]:
+    def messages_after(self, thread_id: ThreadId, after: MessageId | None) -> list[ThreadMessage]:
         """See the port."""
         statement = (
             select(MessageRow)
             .where(MessageRow.thread_id == thread_id)
-            .order_by(MessageRow.sequence.desc())
-            .limit(count)
+            .order_by(MessageRow.sequence)
         )
+        last = None if after is None else self._session.get(MessageRow, after)
+        if last is not None and last.thread_id == thread_id:
+            statement = statement.where(MessageRow.sequence > last.sequence)
         return [message_of(row) for row in self._session.scalars(statement)]
 
     def pending_messages(self, thread_id: ThreadId) -> list[ThreadMessage]:

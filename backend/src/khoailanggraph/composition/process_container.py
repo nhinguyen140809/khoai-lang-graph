@@ -40,14 +40,7 @@ class ProcessContainer(containers.DeclarativeContainer):
             providers.Factory(
                 FixedElementFactory, workflow.DecisionProviders(jev=JevDecisionModel)
             ),
-            providers.Factory(
-                FixedElementFactory,
-                providers.Factory(
-                    workflow.InterviewWindow,
-                    settings.provided.runs.provided.history_max_interview_messages,
-                ),
-            ),
-            providers.Factory(ThreadMessagesFactory, settings.provided.runs),
+            providers.Factory(ThreadMessagesFactory),
             providers.Factory(
                 ResearchSourcesFactory,
                 providers.Callable(

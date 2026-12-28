@@ -17,6 +17,7 @@ from khoailanggraph.shared.database.json_bytes import (
     read_object,
     read_objects,
 )
+from khoailanggraph.shared.kernel.step_recap import StepRecap
 from khoailanggraph.shared.kernel.step_status import StepStatus
 
 if TYPE_CHECKING:
@@ -48,6 +49,7 @@ def run_step_of_row(row: RunStepRow) -> RunStep:
         error=row.error,
         started_at=row.started_at,
         finished_at=row.finished_at,
+        recap=None if row.recap_json is None else StepRecap.of_json(read_object(row.recap_json)),
     )
 
 
@@ -176,6 +178,7 @@ def _write(row: RunStepRow, step: RunStep) -> None:
     row.produced_json = json_bytes_with_text([dict(entry) for entry in step.produced])
     row.error = step.error
     row.finished_at = step.finished_at
+    row.recap_json = None if step.recap is None else json_bytes(step.recap.as_json())
 
 
 def run_step_store(session: Session) -> RunStepStore:

@@ -13,11 +13,21 @@ from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LIST_KEY, VALUES_KEY
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.definition import definition_schema
+from khoailanggraph.modules.workflow.definition.role_conversations import (
+    role_conversation_of,
+    summary_rules_of,
+)
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.role_execution import (
     ExecutionMode,
     RoleExecution,
     RoleTool,
+)
+from khoailanggraph.modules.workflow.domain.role_material import OverflowKind, SectionBudget
+from khoailanggraph.modules.workflow.domain.role_memory import (
+    AgentNoteLimits,
+    RecapScope,
+    RoleMemory,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import messages
 from khoailanggraph.shared.kernel.agent_role import AgentRole
@@ -31,6 +41,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import RoleModelProblems
+    from khoailanggraph.modules.workflow.domain.role_conversation import RoleConversation
     from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         AgentRoleDefinition,
         ArtifactKindDefinition,
@@ -217,7 +228,59 @@ class AgentRoles:
             tools=tuple(RoleTool(tool["name"]) for tool in entry.get("tools", [])),
             max_turns_parameter=entry.get("max_turns_parameter"),
             max_tool_calls_parameter=entry.get("max_tool_calls_parameter"),
+            result_max_tokens=entry.get("result_max_tokens"),
+            clear_above_tokens=entry.get("clear_above_tokens"),
         )
+
+    def material_of(self, role: AgentRole) -> tuple[SectionBudget, ...]:
+        """The budgets of the sections of the prompt of the role; none when the definition gives
+        none, so that no section is shortened."""
+        material = self.agent_roles()[role].get("material")
+        if material is None:
+            return ()
+        return tuple(
+            SectionBudget(entry["section"], entry["budget_tokens"], OverflowKind(entry["overflow"]))
+            for entry in material["sections"]
+        )
+
+    def memory_of(self, role: AgentRole) -> RoleMemory:
+        """What the role remembers of the earlier steps and leaves for the later ones; its own
+        recaps, those of the latest earlier run, and no note, when the definition does not say."""
+        entry = self.agent_roles()[role].get("memory")
+        if entry is None:
+            return RoleMemory()
+        default = RoleMemory()
+        notes = entry.get("agent_notes")
+        return RoleMemory(
+            RecapScope(entry.get("recap_scope", default.recap_scope)),
+            entry.get("previous_runs", default.previous_runs),
+            default.agent_notes
+            if notes is None
+            else AgentNoteLimits(notes["max_notes"], notes["max_chars"]),
+            summary_rules_of(entry.get("recap_summary")),
+        )
+
+    def conversation_of(self, role: AgentRole) -> RoleConversation | None:
+        """The conversation that the steps of the role take turns in; none for most roles."""
+        entry = self.agent_roles()[role].get("conversation")
+        if entry is None:
+            return None
+        return role_conversation_of(entry)
+
+    def recap_roles(self, role: AgentRole) -> list[AgentRole]:
+        """The roles whose recaps the role reads in its run, itself first: by its scope, the roles
+        that write a kind that it reads, from the reads and writes of the definition. A role
+        that holds a conversation leaves no recap, so none is read of it."""
+        scope = self.memory_of(role).recap_scope
+        roles = self.agent_roles()
+        others = [other for other in roles if other != role and self.conversation_of(other) is None]
+        own = [] if self.conversation_of(role) is not None else [role]
+        if scope is RecapScope.OWN:
+            return own
+        if scope is RecapScope.RUN:
+            return [*own, *others]
+        reads = set(roles[role].get("reads", []))
+        return [*own, *(other for other in others if reads & set(roles[other].get("writes", [])))]
 
     def role_names(self) -> list[AgentRole]:
         """The names of the agent roles, in the order of the file."""

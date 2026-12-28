@@ -23,6 +23,7 @@ import argparse
 import asyncio
 import json
 import re
+import sys
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -240,6 +241,10 @@ async def _write_documents(
         )
 
 
+# The sample message is not posted to its thread, so every message of the thread came before it.
+AFTER_EVERY_MESSAGE = sys.maxsize
+
+
 async def _thread_snapshot(session: AsyncSession, thread_id: ThreadId) -> ThreadSnapshot:
     """The thread of the sample, as the assistant is told of it."""
     row = await session.get_one(ThreadRow, thread_id)
@@ -257,6 +262,7 @@ async def ask(sample: SampleProject, message: Message, settings: Settings) -> An
                 project=project,
                 thread=await _thread_snapshot(session, sample.thread_ids[message.key]),
                 content=message.message,
+                message_sequence=AFTER_EVERY_MESSAGE,
                 user_id=project.owner_id,
                 settings=settings.runs,
                 usage=settings.usage,

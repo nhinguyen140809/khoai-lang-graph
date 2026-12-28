@@ -24,11 +24,13 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
 from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
     requirements_blueprint,
 )
+from khoailanggraph.shared.files.prompt_files import load_text
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.stage_name import StageName
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.assistance.definition import AssistanceTool
+    from khoailanggraph.modules.workflow.domain.role_conversation import RoleConversation
     from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt
     from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import GraphBlueprint
     from khoailanggraph.shared.agents.context import Recipe
@@ -37,6 +39,8 @@ if TYPE_CHECKING:
 # The reasons a graph is not given for a run.
 VERSION_NOT_PUBLISHED = "The workflow {name} has no version {version}."
 WALKS_NO_GRAPH = "The workflow {name} does not walk a graph."
+# The prompt that sums up the older messages of a thread.
+THREAD_SUMMARY_PROMPT = "_thread_summary"
 
 
 class Workflow(ABC):
@@ -139,6 +143,20 @@ class AssistanceWorkflow(Workflow):
         role = self.agent_role
         return load_cached(
             assistance_definition.GRAPH_PACKAGE, role, assistance_definition.prompt_version(role)
+        )
+
+    @property
+    def conversation(self) -> RoleConversation:
+        """The thread that the agent answers in, and when its older messages are summed up."""
+        return assistance_definition.conversation()
+
+    def thread_summary_prompt(self) -> str:
+        """The prompt that sums up the older messages of a thread, at the version that the
+        conversation of the agent names."""
+        return load_text(
+            assistance_definition.GRAPH_PACKAGE,
+            THREAD_SUMMARY_PROMPT,
+            self.conversation.summary.prompt_version,
         )
 
     def tool_named(self, key: str) -> AssistanceTool | None:  # noqa: PLR6301 - read through the workflow

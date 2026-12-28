@@ -12,13 +12,16 @@ from khoailanggraph.modules.workflow.application.ports import (
     DirectiveSink,
     EntryReader,
     ItemRecord,
+    MemorySummaries,
+    RecapRecord,
     RoleModelProblems,
     RunLimitError,
     RunModelClients,
     Search,
+    StepRecaps,
+    SummaryScope,
 )
 from khoailanggraph.modules.workflow.application.run_context import (
-    InterviewWindow,
     ResearchSources,
     RunContext,
     ThreadMessages,
@@ -26,7 +29,10 @@ from khoailanggraph.modules.workflow.application.run_context import (
     WorkflowVersion,
     run_elements,
 )
-from khoailanggraph.modules.workflow.application.step_result import StepResult
+from khoailanggraph.modules.workflow.application.step_result import (
+    ConversationSummary,
+    StepResult,
+)
 from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE, AssistanceTool
 from khoailanggraph.modules.workflow.definition.catalogs import (
     CommandEntry,
@@ -146,6 +152,7 @@ __all__ = [
     "CheckpointPurpose",
     "CommandEntry",
     "CommandNeed",
+    "ConversationSummary",
     "DecisionAnswer",
     "DecisionFallback",
     "DecisionModel",
@@ -163,10 +170,10 @@ __all__ = [
     "GraphBlueprint",
     "GraphWorkflow",
     "IncrementalNoteParser",
-    "InterviewWindow",
     "ItemRecord",
     "ItemRef",
     "LoadedPrompt",
+    "MemorySummaries",
     "NodeFunction",
     "NodeId",
     "PlainEdge",
@@ -175,6 +182,7 @@ __all__ = [
     "QuestionType",
     "REState",
     "REStateUpdate",
+    "RecapRecord",
     "ResearchSources",
     "ReviewBrief",
     "RoleModelProblems",
@@ -187,8 +195,10 @@ __all__ = [
     "Search",
     "StageName",
     "StagedEntryReader",
+    "StepRecaps",
     "StepResult",
     "StepStatus",
+    "SummaryScope",
     "ThreadMessages",
     "UploadedDocuments",
     "Workflow",

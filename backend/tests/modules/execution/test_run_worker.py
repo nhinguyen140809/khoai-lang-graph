@@ -118,6 +118,13 @@ def _claim(app: FastAPI, lease: timedelta = LEASE) -> Claim | None:
     return SqlJobQueue(container_of(app).sync_engine()).claim([RUN_JOB], "worker", lease)
 
 
+def _run_jobs_left(session: Session) -> int:
+    """The jobs of runs that wait; a reply also leaves the job of the summary of its thread."""
+    return (
+        session.scalar(select(func.count()).select_from(JobRow).where(JobRow.kind == RUN_JOB)) or 0
+    )
+
+
 def _work(app: FastAPI) -> int:
     """Do the jobs that wait; returns how many there were."""
     done = 0
@@ -296,7 +303,7 @@ async def test_a_worker_that_stops_at_any_commit_is_followed_by_one_that_ends_th
     assert total == sum(spent), "the run shows what the lost step cost too"
     twice = {kind: 2 * count for kind, count in expected_documents.items()}
     assert _documents(session) == twice, "the lost step left nothing in the documents"
-    assert session.scalar(select(func.count()).select_from(JobRow)) == 0
+    assert _run_jobs_left(session) == 0
 
 
 async def test_the_answer_to_a_review_outlives_the_worker_that_took_it(
@@ -419,7 +426,7 @@ async def test_the_run_that_waiting_messages_start_is_a_job_of_its_own(
     SqlJobQueue(container_of(app).sync_engine()).complete(claim)
 
     assert (await _run(client, first["id"]))["status"] == RunStatus.SUCCEEDED
-    assert session.scalar(select(func.count()).select_from(JobRow)) == 1
+    assert _run_jobs_left(session) == 1
     assert _work(app) == 1
 
 

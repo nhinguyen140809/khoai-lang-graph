@@ -430,7 +430,7 @@ Response `201`:
 |---|---|---|
 | `GET /threads/{thread_id}/runs` | Runs of a thread; ordered by `created_at` descending. `?workflow=` lists only the runs of the workflow it names, such as `requirements_engineering` for the work of the project and `assistance` for the runs that answered one message | MVP |
 | `GET /runs/{run_id}` | Number in the thread, status, stage, iteration, step count, usage, error, `workflow_name`, `workflow_version`, `last_event_id`. The status transitions are listed in [Runtime: lifecycle](architecture/runtime.md#3-lifecycle) | MVP |
-| `GET /runs/{run_id}/steps` | Run steps; ordered by `sequence`. A step also carries its `notes` ([StepNote](DATA_SHAPE.md#stepnote-mvp)) and its `journal` ([StepJournal](DATA_SHAPE.md#stepjournal-mvp)) | MVP |
+| `GET /runs/{run_id}/steps` | Run steps; ordered by `sequence`. A step also carries its `notes` ([StepNote](DATA_SHAPE.md#stepnote-mvp)) and its `recap` ([StepRecap](DATA_SHAPE.md#steprecap-mvp)) | MVP |
 | `GET /runs/{run_id}/state` | The current workflow state of the run, see [workflow state](#workflow-state) | MVP |
 | `GET /runs/{run_id}/steps/{step_id}/state` | The workflow state saved after that step; the starting point of a retry from the next step | MVP |
 | `GET /runs/{run_id}/stream` | Event stream, see [section 6](#6-run-event-stream) | MVP |

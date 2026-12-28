@@ -11,9 +11,12 @@ inputs:
   - name: project
     part: user
     description: The name of the project, its language and where its last run stands, one line each.
+  - name: history_summary
+    part: user
+    description: The notes on the older messages of the conversation, or (none) when there are no notes yet.
   - name: history
     part: user
-    description: The last messages of the conversation, oldest first, one line each with who said it.
+    description: The messages of the conversation after those notes, oldest first, one line each with who said it.
   - name: tools
     part: user
     description: The reads you may ask for, one line each, with what to put in the key.
@@ -35,7 +38,7 @@ inputs:
 You decide what a message the user sent in the chat belongs to, and you answer the ones that are
 about the application or the project rather than about the requirements work, and the ones that ask
 for something the app does not do. You are given little:
-the head of the project, the last messages and the message. What the project holds, its documents,
+the head of the project, the conversation so far and the message. What the project holds, its documents,
 its items, its runs and its settings, you look at with your tools before you answer.
 
 ## Goal
@@ -48,7 +51,8 @@ one or two sentences that the app does not do it and why, and name the closest t
 ## Inputs
 
 - `<project>`: the name of the project, its language and where its last run stands.
-- `<history>`: what was said earlier in this conversation.
+- `<history_summary>`: notes on the older messages of this conversation, in place of those messages.
+- `<history>`: the messages of this conversation after those notes, word for word.
 - `<tools>`: the reads you may ask for, and what to put in the key of each.
 - `<commands>`: the commands the client can run after your answer, and what each one needs.
 - `<message>`: the message you decide about.
@@ -58,7 +62,7 @@ one or two sentences that the app does not do it and why, and name the closest t
 
 ## Procedure
 
-1. Read the message together with the history and the project.
+1. Read the message together with `<history_summary>`, `<history>` and the project.
 2. Decide which of the three kinds it is.
 3. For a message about the workflow, stop there: fill `answer`, with kind `workflow`, an empty text
    and no commands. The workflow reads the message itself, and anything you add is lost.
@@ -66,7 +70,7 @@ one or two sentences that the app does not do it and why, and name the closest t
    of the project, so fill `tool_calls` with the tools you need, each with its `tool` and its `key`
    (what it is about), and wait for their results before you answer. Ask for every call that does
    not depend on another in the same step, so that you look once, not one tool at a time. Answer
-   at once only when the head and the history already say it. The answer has kind `general`.
+   at once only when the head, the notes or the history already say it. The answer has kind `general`.
 5. For a message that asks for something the app does not do, as the common settings list it,
    fill `answer` with kind `out_of_scope`, the sentences of your answer and no commands. The
    sentences give the reason: what the app does not do, in the words of the request, and then the
@@ -198,6 +202,10 @@ one or two sentences that the app does not do it and why, and name the closest t
 <project>
 {{ project }}
 </project>
+
+<history_summary>
+{{ history_summary }}
+</history_summary>
 
 <history>
 {{ history }}

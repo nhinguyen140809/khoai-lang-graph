@@ -1,9 +1,9 @@
-"""What each role of the workflow reads, section by section (docs/architecture/agent-harness/
-04-context-design.md section 6).
+"""What each role of the workflow reads, section by section.
 
 A section is named by the placeholder of the prompt that it fills. Its stability says how often it
 changes in a run: the prompt places what changes less first, so that a provider reuses the start of
-the request from call to call. No section has a budget yet, so nothing is shortened.
+the request from call to call. The budget of a section and what becomes of it above the budget come
+from the material of the role in the workflow definition; a section without one is never shortened.
 
 A recipe names everything that its role reads: the role is given no other text. `withheld` names
 what a role must never read, as the report of the workflow requires: the persona agent reads no
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 # What a user writes to the run, and what anyone writes about an item.
-USER_MESSAGES = frozenset({"messages", "history", "message"})
+USER_MESSAGES = frozenset({"messages", "history_summary", "history", "message"})
 COMMENTS = frozenset({"comments"})
 
 _FIXED = SectionRule(Stability.FIXED)
@@ -92,6 +92,7 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                     "directive",
                     "open_assumptions",
                     "persona",
+                    "interview_summary",
                     "transcript",
                     "coverage",
                     "turn",
@@ -103,7 +104,7 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                 agent_roles.PERSONA_AGENT,
                 _LANGUAGE,
                 (),
-                ("persona", "knowledge", "conversation", "question"),
+                ("persona", "knowledge", "interview_summary", "conversation", "question"),
                 COMMENTS | USER_MESSAGES,
             ),
             _recipe(
@@ -134,13 +135,13 @@ RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
                 agent_roles.VALIDATOR,
                 ("categories", "output_language"),
                 (),
-                ("specification", "backlog", "open_issues", "iteration"),
+                ("specification", "backlog", "open_issues", "iteration", "directive"),
                 COMMENTS,
             ),
             _recipe(
                 agent_roles.INTENT_ROUTER,
                 _CHOICES,
-                ("project",),
+                ("project", "history_summary"),
                 ("specification", "backlog", "history", "messages", "missing_keys"),
             ),
         )

@@ -16,9 +16,12 @@ inputs:
   - name: question
     part: user
     description: The question to answer.
+  - name: interview_summary
+    part: user
+    description: The notes of the older turns of the interview, which the conversation leaves out. Empty when the conversation holds the whole interview.
   - name: conversation
     part: user
-    description: 'The interview so far, one message per line as "<key> <role>: <content>". Empty on the first turn.'
+    description: 'The newest messages of the interview, one message per line as "<key> <role>: <content>". Empty on the first turn.'
 ---
 
 # System
@@ -46,7 +49,8 @@ Answer the interviewer's question in first person, consistent with your goals, b
 - `<persona>`: the stakeholder you play.
 - `<knowledge>`: what your group said in research documents, one line for each observation. It is everything you know beyond your own profile. `(none)` when no research was mined.
 - `<question>`: the question to answer.
-- `<conversation>`: the interview so far, one message per line.
+- `<interview_summary>`: notes of the older turns of the interview. Empty when `<conversation>` holds the whole interview.
+- `<conversation>`: the newest messages of the interview, one message per line.
 
 ## Procedure
 
@@ -85,6 +89,10 @@ When the question is about something that neither holds, such as how the pharmac
 <knowledge>
 {{ knowledge }}
 </knowledge>
+
+<interview_summary>
+{{ interview_summary }}
+</interview_summary>
 
 <conversation>
 {{ conversation }}

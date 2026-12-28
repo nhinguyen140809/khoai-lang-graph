@@ -23,10 +23,14 @@ class RoleTool:
 
 @dataclass(frozen=True)
 class RoleExecution:
-    """How a role runs: its mode and, for a tool loop, its tools in the order the model reads them
-    and the run parameters that hold the limits of the loop."""
+    """How a role runs: its mode and, for a tool loop, its tools in the order the model reads them,
+    the run parameters that hold the limits of the loop, and the size of its conversation in
+    estimated tokens (None for no limit): the most of one tool result that the model reads, and the
+    size above which older tool results are cleared."""
 
     mode: ExecutionMode
     tools: tuple[RoleTool, ...] = ()
     max_turns_parameter: str | None = None
     max_tool_calls_parameter: str | None = None
+    result_max_tokens: int | None = None
+    clear_above_tokens: int | None = None

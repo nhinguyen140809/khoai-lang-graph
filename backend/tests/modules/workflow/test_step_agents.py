@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.application.ports import RunLimitError
-from khoailanggraph.modules.workflow.application.step_agents import ToolLoopAgent
+from khoailanggraph.modules.workflow.application.step_agents import ToolLoopAgent, ToolLoopSettings
 from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ToolCall, UserMessage
 from khoailanggraph.shared.agents.loop import HandInWords, LoopLimits, LoopWords
 from khoailanggraph.shared.agents.tools import write_tool
@@ -30,7 +30,7 @@ class Submit(BaseModel):
 
 def _agent(model: FakeModelClient) -> ToolLoopAgent[Submit]:
     submit = write_tool(Submit, ends_loop=True)(lambda _: "handed in")
-    return ToolLoopAgent(model, [submit], LIMITS, WORDS, Submit)
+    return ToolLoopAgent(model, ToolLoopSettings([submit], LIMITS, WORDS), Submit)
 
 
 def test_the_work_that_the_model_hands_in_is_the_result() -> None:

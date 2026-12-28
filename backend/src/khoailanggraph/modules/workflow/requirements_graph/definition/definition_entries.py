@@ -13,7 +13,13 @@ from typing import Literal, NotRequired, TypedDict
 from khoailanggraph.modules.artifacts.domain.kinds.links import LinkTypeRules
 from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
 from khoailanggraph.modules.artifacts.domain.rules.placement_rules import ArtifactKindRules
+from khoailanggraph.modules.workflow.definition.role_conversations import (
+    RoleConversationDefinition,
+    SummaryRulesDefinition,
+)
 from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
+from khoailanggraph.modules.workflow.domain.role_material import OverflowKind
+from khoailanggraph.modules.workflow.domain.role_memory import RecapScope
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.question_type import QuestionType
@@ -43,6 +49,38 @@ class RoleExecutionDefinition(TypedDict):
     tools: NotRequired[list[RoleToolDefinition]]
     max_turns_parameter: NotRequired[str]
     max_tool_calls_parameter: NotRequired[str]
+    result_max_tokens: NotRequired[int]
+    clear_above_tokens: NotRequired[int]
+
+
+class SectionBudgetDefinition(TypedDict):
+    """The budget of one section of the prompt of a role, and what to do above it."""
+
+    section: str
+    budget_tokens: int
+    overflow: OverflowKind
+
+
+class RoleMaterialDefinition(TypedDict):
+    """What a role reads: the budgets of the sections of its prompt that have one."""
+
+    sections: list[SectionBudgetDefinition]
+
+
+class AgentNoteLimitsDefinition(TypedDict):
+    """How many notes the agent of a role leaves for the later steps, and how long each may be."""
+
+    max_notes: int
+    max_chars: int
+
+
+class RoleMemoryDefinition(TypedDict):
+    """What a role remembers of the earlier steps, and what it leaves for the steps after it."""
+
+    recap_scope: NotRequired[RecapScope]
+    previous_runs: NotRequired[int]
+    agent_notes: NotRequired[AgentNoteLimitsDefinition]
+    recap_summary: NotRequired[SummaryRulesDefinition]
 
 
 class AgentRoleDefinition(TypedDict):
@@ -56,6 +94,9 @@ class AgentRoleDefinition(TypedDict):
     reads: NotRequired[list[ArtifactKind]]
     writes: NotRequired[list[ArtifactKind]]
     execution: NotRequired[RoleExecutionDefinition]
+    material: NotRequired[RoleMaterialDefinition]
+    memory: NotRequired[RoleMemoryDefinition]
+    conversation: NotRequired[RoleConversationDefinition]
 
 
 class StageDefinition(TypedDict):

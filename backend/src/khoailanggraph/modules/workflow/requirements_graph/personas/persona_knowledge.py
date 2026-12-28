@@ -14,6 +14,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.kinds import 
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import project_items
+from khoailanggraph.shared.agents.context import EMPTY_INPUT
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import (
@@ -34,7 +35,7 @@ def persona_knowledge(
     profile."""
     records = project_items(entries, project_id, RESEARCH_CORPUS, STAKEHOLDER_OBSERVATION)
     if not records:
-        return "(none)"
+        return EMPTY_INPUT
     grounded = set(content_of(persona, PersonaContent).grounded_in)
     observations = [
         (record["key"], content_of(record, StakeholderObservationContent)) for record in records
@@ -51,4 +52,4 @@ def persona_knowledge(
         f'{observation.description} In a research document: "{observation.evidence}"'
         for observation in [*own, *others][: limits.persona_max_knowledge_lines]
     ]
-    return "\n".join(lines)[: limits.persona_max_knowledge_chars] or "(none)"
+    return "\n".join(lines)[: limits.persona_max_knowledge_chars] or EMPTY_INPUT

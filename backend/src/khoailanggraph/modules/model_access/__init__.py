@@ -2,6 +2,7 @@
 may be chosen, and what the tokens of a call cost. This package is the public API of the module and
 holds no framework; its adapters are in `adapters`."""
 
+from khoailanggraph.modules.model_access.application.call_hooks import SummingCallHooks
 from khoailanggraph.modules.model_access.application.client import (
     ModelCallHooks,
     ModelClients,
@@ -14,5 +15,6 @@ __all__ = [
     "ModelClients",
     "ModelProfile",
     "ModelRegistry",
+    "SummingCallHooks",
     "cost_of",
 ]

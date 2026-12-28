@@ -23,6 +23,7 @@ from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import ItemId, ProjectId, RunId, ThreadId
 from khoailanggraph.shared.kernel.directive_kind import DirectiveKind
 from khoailanggraph.shared.kernel.directive_source import DirectiveSource
+from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.kernel.run_status import RunStatus
@@ -102,10 +103,44 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     produced_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     # The short notes the step wrote to the user while it worked, in order.
     notes_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    # What a step that succeeded did, for the steps after it.
+    recap_json: Mapped[bytes | None] = mapped_column(nullable=True)
     state_json: Mapped[bytes | None] = mapped_column(nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class MemorySummaryRow(Base):
+    """A summary of the older part of a long conversation. The same parts of the same
+    conversation are summarized once: a second summary of them is not kept."""
+
+    __tablename__ = "memory_summaries"
+    __table_args__ = (
+        Index(
+            "uq_memory_summaries_scope_last_source",
+            "scope_kind",
+            "scope_id",
+            "agent_role",
+            "last_source_id",
+            unique=True,
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    project_id: Mapped[ProjectId] = mapped_column(Uuid(), nullable=False, index=True)
+    scope_kind: Mapped[MemoryScopeKind] = mapped_column(
+        StrEnumType(MemoryScopeKind), nullable=False
+    )
+    scope_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False)
+    agent_role: Mapped[AgentRole | None] = mapped_column(String, nullable=True)
+    first_source_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False)
+    last_source_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    model_id: Mapped[str] = mapped_column(String, nullable=False)
+    prompt_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_in_step_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
 class RunEventRow(Base):  # noqa: D101 - older than the rule

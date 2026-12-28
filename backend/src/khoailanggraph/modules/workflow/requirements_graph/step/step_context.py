@@ -25,9 +25,16 @@ from khoailanggraph.modules.workflow.requirements_graph.entries.entry_reader imp
     StagedEntryReader,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_changes import StepChanges
+from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import (
+    agent_notes_kept,
+    leaves_recap,
+    recap_of,
+    recaps_for,
+)
 from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import (
     TaskBrief,
     brief_of,
+    recaps_summed_up,
 )
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.step_status import StepStatus
@@ -38,12 +45,14 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.application.ports import EntryReader
     from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.application.step_result import ConversationSummary
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         REState,
         REStateUpdate,
     )
     from khoailanggraph.shared.kernel.node_id import NodeId
     from khoailanggraph.shared.kernel.stage_name import StageName
+    from khoailanggraph.shared.kernel.step_recap import AgentNote
 
 # A node as the graph calls it: the state and the context of the run, and the update of the state.
 type NodeFunction = Callable[[REState, RunContext], REStateUpdate]
@@ -66,6 +75,10 @@ class ReadingStep:
         self.entries = entries
         self.notes: list[Note] = []
         self.reports: list[str] = []
+        # What the agent of the step wrote for the later steps; never shown to the user.
+        self.agent_notes: list[AgentNote] = []
+        # The summaries that the step made of the conversations it reads, saved with it.
+        self.summaries: list[ConversationSummary] = []
         self._stream = stream
 
     def add_notes(self, notes: Sequence[Note]) -> None:
@@ -109,12 +122,17 @@ def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFunction]:
     def guard(fn: WritingNode) -> NodeFunction:
         return _guarded(
             fn,
-            _stage_of(node_id),
+            node_id,
             lambda state, context: StepContext(
                 StagedEntryReader(context.changes.entries, access),
                 context.note_stream,
                 StepChanges(context.changes, access),
-                brief_of(node_id, state, context.directive_sink),
+                brief_of(
+                    node_id,
+                    state,
+                    context.directive_sink,
+                    recaps_for(node_id, context.run_id, context.step_recaps),
+                ),
                 **_run_of(state),
             ),
         )
@@ -130,7 +148,7 @@ def safe_reading_node(node_id: NodeId) -> Callable[[ReadingNode], NodeFunction]:
     def guard(fn: ReadingNode) -> NodeFunction:
         return _guarded(
             fn,
-            _stage_of(node_id),
+            node_id,
             lambda state, context: ReadingStep(
                 StagedEntryReader(context.changes.entries, access),
                 context.note_stream,
@@ -160,7 +178,7 @@ def _run_of(state: REState) -> _Run:
 
 def _guarded[S: ReadingStep](
     fn: Callable[[REState, RunContext, S], REStateUpdate],
-    stage: StageName | None,
+    node_id: NodeId,
     step_of: Callable[[REState, RunContext], S],
 ) -> NodeFunction:
     """Run the node in its step, and hand its result to the run. A node that succeeds moves the
@@ -170,11 +188,17 @@ def _guarded[S: ReadingStep](
     the run to the graph exit, and the result of the step is a failure.
     """
 
+    stage = _stage_of(node_id)
+
     @wraps(fn)
     def run(state: REState, context: RunContext) -> REStateUpdate:
         step = step_of(state, context)
         status = StepStatus.SUCCEEDED
         try:
+            if isinstance(step, StepContext):
+                step.brief, made = recaps_summed_up(step.brief, node_id, context)
+                if made is not None:
+                    step.summaries.append(made)
             update = fn(state, context, step)
         except Exception as exc:  # noqa: BLE001 - every failure of a node ends its step
             status = StepStatus.FAILED
@@ -189,12 +213,25 @@ def _guarded[S: ReadingStep](
         if status == StepStatus.SUCCEEDED and stage is not None:
             update.setdefault("current_stage", stage)
         given: tuple[str, ...] = ()
-        # A step that only reads is no step that a directive is for.
+        recap = None
+        summaries = tuple(step.summaries) if status == StepStatus.SUCCEEDED else ()
+        # A step that only reads is no step that a directive is for, and leaves no recap.
         if status == StepStatus.SUCCEEDED and isinstance(step, StepContext):
             given = tuple(step.brief.given)
+            if leaves_recap(node_id):
+                iteration = int(state.get("iteration_count", 0))
+                notes = agent_notes_kept(node_id, step.agent_notes)
+                recap = recap_of(step.brief.new, iteration, context.changes, notes)
         context.keep_result(
             StepResult(
-                status, update, context.changes, tuple(step.reports), tuple(step.notes), given
+                status,
+                update,
+                context.changes,
+                tuple(step.reports),
+                tuple(step.notes),
+                given,
+                recap,
+                summaries,
             )
         )
         return update

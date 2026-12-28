@@ -9,8 +9,6 @@ import structlog
 
 from khoailanggraph.modules.assistant.application.answers import AssistantDecision
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
-from khoailanggraph.modules.model_access import ModelCallHooks
-from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.files.prompt_files import fill, load_text
@@ -27,24 +25,6 @@ logger = structlog.get_logger(__name__)
 
 # What the model reads when its answer holds no words.
 ASK_FOR_WORDS = load_text(__package__, "_empty_answer", 1)
-
-
-class MessageCallHooks(ModelCallHooks):
-    """Adds up what the calls for one message used. No call is refused: the budget is checked
-    before the message is taken."""
-
-    def __init__(self) -> None:
-        self.usage = UsageTotals()
-
-    def before_call(self) -> None:
-        """Every call is allowed."""
-
-    def on_text(self, text: str) -> None:
-        """Nobody watches the answer while it is written."""
-
-    def after_call(self, model_id: str, usage: UsageTotals) -> None:  # noqa: ARG002 - the shape of the hooks
-        """Add the call to the sum."""
-        self.usage = self.usage.plus(usage)
 
 
 async def answered[T: BaseModel](

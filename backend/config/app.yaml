@@ -144,15 +144,6 @@ runs:
   defaults:
     # The reviews a run pauses for: null is every review of the workflow, [] is none.
     review_checkpoints: null  # DEFAULT_REVIEW_CHECKPOINTS
-  # How much of what was said before a model reads.
-  message_history:
-    # Of the thread, by the assistant and the intent router.
-    max_messages: 8  # HISTORY_MAX_MESSAGES
-    # A longer message is cut.
-    max_message_chars: 300  # HISTORY_MAX_MESSAGE_CHARS
-    # Of an interview, by the interviewer and the persona. Each turn sends them again, so a high
-    # number makes late turns slow enough for the model gateway to give up the call.
-    max_interview_messages: 8  # HISTORY_MAX_INTERVIEW_MESSAGES
   # A step that has worked for longer gets no further call to a model.
   step_timeout: 15m  # STEP_TIMEOUT
   # One search, or one read of a document.
@@ -232,15 +223,16 @@ assistant:
       # The part of the list of its items that one read gives.
       max_outline_chars: 3000  # ASSISTANT_DOCUMENT_MAX_OUTLINE_CHARS
 
-# The worker process, read when RUN_EXECUTION is `worker`. A job is a run to walk or a message for
-# the assistant to answer.
+# The worker process, read when RUN_EXECUTION is `worker`. A job is a run to walk, a message for
+# the assistant to answer, a deletion of stored files, or a summary of a long thread.
 worker:
-  # Jobs of one worker at the same time. The two kinds are counted apart, so long runs do not hold
-  # back short answers.
+  # Jobs of one worker at the same time. Each kind is counted apart, so long runs do not hold back
+  # short answers.
   max_concurrent:
     runs: 4  # WORKER_MAX_RUNS
     assistant_turns: 4  # WORKER_MAX_ASSISTANT_TURNS
     file_deletions: 2  # WORKER_MAX_FILE_DELETIONS
+    thread_summaries: 2  # WORKER_MAX_THREAD_SUMMARIES
   # A waiting job starts at most this much later than it could.
   poll_interval: 250ms  # WORKER_POLL_INTERVAL
   # A planned stop lets the jobs in progress finish for this long, then gives them back. Keep it under

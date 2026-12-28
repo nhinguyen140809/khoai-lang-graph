@@ -20,8 +20,8 @@ from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model
     DecisionAnswer,
     DecisionResult,
 )
+from khoailanggraph.modules.workflow.requirements_graph.elicitation import interview_turn_policy
 from khoailanggraph.modules.workflow.requirements_graph.nodes import (
-    interviewer,
     requirement_engineer,
     validator,
 )
@@ -86,7 +86,7 @@ def _result(
 def _decisions_made_by(run: object) -> ExitStack:
     """Every node that asks for a decision asks `run` instead."""
     stack = ExitStack()
-    for node_module in (interviewer, requirement_engineer, validator):
+    for node_module in (interview_turn_policy, requirement_engineer, validator):
         stack.enter_context(patch.object(node_module, "run_decision", run))
     return stack
 
