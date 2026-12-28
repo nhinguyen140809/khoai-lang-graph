@@ -20,6 +20,7 @@ from khoailanggraph.shared.agents.chat_messages import (
     ToolCall,
     ToolResult,
 )
+from support.fake_model_client import FakeModelClient
 from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
@@ -87,19 +88,16 @@ def test_no_page_asks_no_model() -> None:
 def _searched(voices: Mapping[str, Voice]) -> tuple[list[str], str]:
     """The pages in the order the loop returns them, and what the agent read about them."""
     call = ToolCall("1", "SearchWeb", {"query": "rooms"})
-    replies = [AssistantMessage(text="", tool_calls=(call,)), AssistantMessage(text="Done.")]
-    messages: list[ChatMessage] = []
+    chat = FakeModelClient(
+        AssistantMessage(text="", tool_calls=(call,)), AssistantMessage(text="Done.")
+    )
 
     def grade(_query: str, pages: Sequence[Mapping[str, object]]) -> list[Voice]:
         return [voices[str(page["url"])] for page in pages]
 
     search = FakeScriptedSearch([hit(url) for url in voices])
-    pages = run_search_loop(
-        lambda _: replies.pop(0),
-        SearchSetup(search.search, AGENT_LIMITS, grade=grade),
-        messages,
-    )
-    told = next(message for message in messages if isinstance(message, ToolResult))
+    pages = run_search_loop(chat, SearchSetup(search.search, AGENT_LIMITS, grade=grade), [])
+    told = next(message for message in chat.read[-1] if isinstance(message, ToolResult))
     return [page["url"] for page in pages], told.text
 
 

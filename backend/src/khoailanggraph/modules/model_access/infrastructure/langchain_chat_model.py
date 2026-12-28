@@ -14,7 +14,6 @@ from khoailanggraph.modules.model_access.application.client import ModelClients
 from khoailanggraph.modules.model_access.domain.call_failures import early_finish_failure
 from khoailanggraph.modules.model_access.infrastructure.factory import ModelFactory
 from khoailanggraph.modules.model_access.infrastructure.langchain_messages import (
-    assistant_message,
     langchain_messages,
 )
 from khoailanggraph.modules.model_access.infrastructure.library_errors import (
@@ -22,6 +21,7 @@ from khoailanggraph.modules.model_access.infrastructure.library_errors import (
     failure_of,
 )
 from khoailanggraph.modules.model_access.infrastructure.usage_handler import UsageHandler
+from khoailanggraph.shared.agents.library_messages import assistant_message
 from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
 from khoailanggraph.shared.time.system_clock import elapsed_ms, monotonic_now

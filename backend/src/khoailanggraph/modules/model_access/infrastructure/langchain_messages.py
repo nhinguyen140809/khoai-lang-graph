@@ -12,14 +12,9 @@ from typing import TYPE_CHECKING
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.messages.tool import tool_call
 
-from khoailanggraph.shared.agents.chat_messages import (
-    AssistantMessage,
-    ToolCall,
-    ToolResult,
-    UnreadableToolCall,
-    UserMessage,
-)
+from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ToolResult, UserMessage
 from khoailanggraph.shared.agents.chat_messages import SystemMessage as AppSystemMessage
+from khoailanggraph.shared.agents.library_messages import DONE_STATUS, FAILED_STATUS
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -32,9 +27,6 @@ if TYPE_CHECKING:
 TEXT_BLOCK = "text"
 # The system and the first user message, which every request starts with.
 _FIRST_PAIR = 2
-# The status of the result of a call that failed, as LangChain names it.
-FAILED_STATUS = "error"
-DONE_STATUS = "success"
 
 
 def langchain_messages(
@@ -56,20 +48,6 @@ def langchain_messages(
     if len(messages) > _FIRST_PAIR and not isinstance(messages[-1], AssistantMessage):
         marked[-1] = _marked_whole(marked[-1], cache_mark)
     return marked
-
-
-def assistant_message(reply: AIMessage) -> AssistantMessage:
-    """A message of the model in the words of the app."""
-    return AssistantMessage(
-        text=reply.text,
-        tool_calls=tuple(
-            ToolCall(call["id"] or "", call["name"], call["args"]) for call in reply.tool_calls
-        ),
-        unreadable_tool_calls=tuple(
-            UnreadableToolCall(call["id"] or "", call["error"]) for call in reply.invalid_tool_calls
-        ),
-        provider_message=reply,
-    )
 
 
 def _langchain_message(message: ChatMessage) -> BaseMessage:

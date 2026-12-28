@@ -6,10 +6,10 @@ from __future__ import annotations
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from khoailanggraph.modules.model_access.infrastructure.langchain_messages import (
-    assistant_message,
     langchain_messages,
 )
 from khoailanggraph.shared.agents import chat_messages as app
+from khoailanggraph.shared.agents.library_messages import assistant_message
 
 
 def test_each_message_of_the_app_becomes_the_message_of_its_role() -> None:

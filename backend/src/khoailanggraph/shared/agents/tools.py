@@ -1,0 +1,191 @@
+"""The tools of an agent, declared on the function that runs a call.
+
+A tool is a tool of LangChain, so that the agent of LangChain runs it, with what the loop needs to
+know of it: whether it reads or writes the work, and whether a call that it accepts ends the loop.
+The function gets its arguments as the schema of the tool, already checked, and returns what the
+model reads; it raises `ToolError` for a call that the model can correct.
+
+    @read_tool(SearchWeb)
+    def search(call: SearchWeb) -> str:
+        ...
+
+The name of the tool is the name of its schema, and its description is the docstring of the schema,
+which the model reads with the fields.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Mapping
+from enum import StrEnum
+from typing import TYPE_CHECKING, Literal
+
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import BaseTool
+from pydantic import BaseModel
+
+from khoailanggraph.shared.agents.library_messages import FAILED_STATUS
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from langchain_core.messages import InvalidToolCall
+    from langchain_core.messages import ToolCall as LibraryToolCall
+
+# The tool gives back what the model reads and, beside it, the arguments it ran with.
+CONTENT_AND_ARTIFACT: Literal["content_and_artifact"] = "content_and_artifact"
+
+
+class ToolErrorCode(StrEnum):
+    """Why a call of a tool failed, as the model reads it."""
+
+    # The arguments break the schema, are no JSON, or hold a value that the tool refuses.
+    INVALID_ARGUMENT = "invalid_argument"
+    # No tool, key or id of the name that the call gives.
+    NOT_FOUND = "not_found"
+    # The call reaches beyond what the role may do.
+    NOT_ALLOWED = "not_allowed"
+    # What the call changes was changed since it was read.
+    CONFLICT = "conflict"
+    # The call breaks a rule: of the entries, or of the loop, such as handing in the work twice.
+    RULE_VIOLATION = "rule_violation"
+    # The calls that the loop allows are used.
+    LIMIT_REACHED = "limit_reached"
+    # A service that the tool needs failed for a while.
+    UNAVAILABLE = "unavailable"
+
+
+class ToolError(Exception):
+    """A tool could not do what the model asked: why, and what to do about it, for the model."""
+
+    def __init__(self, code: ToolErrorCode, message: str, hint: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.hint = hint
+
+
+def error_text(error: ToolError) -> str:
+    """What the model reads of a failed call: `{"error": {"code", "message", "hint"}}`, so that the
+    model and the trace tell the kinds of failure apart."""
+    fields = {"code": error.code, "message": error.message, "hint": error.hint}
+    return json.dumps({"error": {name: value for name, value in fields.items() if value}})
+
+
+def failed_result(call: LibraryToolCall | InvalidToolCall, error: ToolError) -> ToolMessage:
+    """The result of a call that failed, which keeps the code of the failure for the loop."""
+    return ToolMessage(
+        content=error_text(error),
+        name=call.get("name") or "",
+        tool_call_id=call.get("id") or "",
+        status=FAILED_STATUS,
+        artifact=error.code,
+    )
+
+
+def failure_code(result: ToolMessage) -> ToolErrorCode | None:
+    """Why the call of `result` failed, or None when it worked."""
+    if result.status != FAILED_STATUS:
+        return None
+    code = result.artifact
+    return code if isinstance(code, ToolErrorCode) else ToolErrorCode.INVALID_ARGUMENT
+
+
+class ToolAccess(StrEnum):
+    """What a call does to the work, which decides when it runs among the calls of its turn."""
+
+    # Changes nothing: runs after the writes written before it, and beside the other reads of its
+    # turn when the tools of both are parallel.
+    READ = "read"
+    # Changes the work: runs after every call written before it, and the calls after it wait.
+    WRITE = "write"
+
+
+# Runs a call with its arguments as the model wrote them; gives what the model reads and the
+# arguments as the schema of the tool.
+type CallRunner = Callable[[Mapping[str, object]], tuple[str, BaseModel]]
+
+
+class AgentTool(BaseTool):
+    """A tool of an agent loop. Build one with `read_tool` or `write_tool`."""
+
+    access: ToolAccess
+    # A call that the tool accepts hands in the work and ends the loop.
+    ends_loop: bool = False
+    # Its calls may run at the same time as those of another parallel tool. A tool that reads
+    # through something that one thread at a time may use, such as a database session, is not.
+    parallel: bool = False
+    arguments: type[BaseModel]
+    runner: CallRunner
+    response_format: Literal["content_and_artifact"] = CONTENT_AND_ARTIFACT
+
+    def __init__(
+        self,
+        *,
+        arguments: type[BaseModel],
+        access: ToolAccess,
+        runner: CallRunner,
+        ends_loop: bool = False,
+        parallel: bool = False,
+    ) -> None:
+        super().__init__(
+            name=arguments.__name__,
+            description=arguments.__doc__ or arguments.__name__,
+            args_schema=arguments,
+            access=access,
+            ends_loop=ends_loop,
+            parallel=parallel,
+            arguments=arguments,
+            runner=runner,
+        )
+
+    def _run(self, *args: object, **kwargs: object) -> tuple[str, BaseModel]:
+        """Run the call; LangChain gives the arguments that it checked against the schema."""
+        del args
+        return self.runner(kwargs)
+
+
+def read_tool[ArgsT: BaseModel](
+    arguments: type[ArgsT], *, parallel: bool = False
+) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
+    """Declare `run` as a tool that changes nothing, with `arguments` as its schema. With
+    `parallel`, its calls run beside those of the other parallel tools of their turn; leave it off
+    when `run` reads through something that one thread at a time may use."""
+    return _tool(arguments, ToolAccess.READ, ends_loop=False, parallel=parallel)
+
+
+def write_tool[ArgsT: BaseModel](
+    arguments: type[ArgsT], *, ends_loop: bool = False
+) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
+    """Declare `run` as a tool that changes the work, with `arguments` as its schema. With
+    `ends_loop`, a call that the tool accepts hands in the work: it runs after the other calls of
+    its turn, and the loop goes on when it raises a `ToolError`."""
+    return _tool(arguments, ToolAccess.WRITE, ends_loop=ends_loop, parallel=False)
+
+
+def _tool[ArgsT: BaseModel](
+    arguments: type[ArgsT], access: ToolAccess, *, ends_loop: bool, parallel: bool
+) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
+    def declare(run: Callable[[ArgsT], str]) -> AgentTool:
+        def runner(given: Mapping[str, object]) -> tuple[str, BaseModel]:
+            call = arguments.model_validate(dict(given))
+            return run(call), call
+
+        return AgentTool(
+            arguments=arguments,
+            access=access,
+            runner=runner,
+            ends_loop=ends_loop,
+            parallel=parallel,
+        )
+
+    return declare
+
+
+def tools_by_name(tools: Sequence[AgentTool]) -> dict[str, AgentTool]:
+    """The tools by the name that the model calls. Raises `ValueError` when two share a name."""
+    named = {tool.name: tool for tool in tools}
+    if len(named) != len(tools):
+        msg = "two tools have the same name"
+        raise ValueError(msg)
+    return named

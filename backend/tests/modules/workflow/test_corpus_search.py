@@ -20,11 +20,11 @@ from khoailanggraph.modules.workflow.requirements_graph.research.corpus_search i
 from khoailanggraph.modules.workflow.requirements_graph.research.document_kinds import KINDS
 from khoailanggraph.shared.agents.chat_messages import (
     AssistantMessage,
-    ChatMessage,
     ToolCall,
     ToolResult,
 )
 from khoailanggraph.shared.search.contract import SearchResult
+from support.fake_model_client import FakeModelClient
 from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
@@ -42,18 +42,6 @@ PAGE: SearchHit = {
 
 def _call(call_id: str, **args: Any) -> ToolCall:
     return ToolCall(call_id, "SearchWeb", args)
-
-
-class Script:
-    """A model that answers with the given messages in turn."""
-
-    def __init__(self, *replies: AssistantMessage) -> None:
-        self.replies = list(replies)
-        self.seen: list[int] = []
-
-    def __call__(self, messages: list[ChatMessage]) -> AssistantMessage:
-        self.seen.append(len(messages))
-        return self.replies.pop(0)
 
 
 def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
@@ -95,7 +83,7 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
         searches.append(args)
         return SearchResult([PAGE])
 
-    chat = Script(
+    chat = FakeModelClient(
         AssistantMessage(text="", tool_calls=(_call("1", query="students room complaints"),)),
         AssistantMessage(
             text="",
@@ -126,11 +114,11 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
     assert searches[0] == (["students room complaints"],)
     assert searches[1] == (["staff survey"], {"route": "survey"})
     assert pages[0].get("searched_as") is None
-    assert chat.seen == [0, 2, 4]
+    assert [len(read) for read in chat.read] == [0, 2, 4]
 
 
 def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
-    chat = Script(
+    chat = FakeModelClient(
         AssistantMessage(
             text="",
             tool_calls=(
@@ -156,13 +144,12 @@ def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
 
 def _told(search: FakeScriptedSearch) -> str:
     """What the agent reads after one search."""
-    messages: list[ChatMessage] = []
-    chat = Script(
+    chat = FakeModelClient(
         AssistantMessage(text="", tool_calls=(_call("1", query="rooms"),)),
         AssistantMessage(text=""),
     )
-    run_search_loop(chat, SearchSetup(search.search, AGENT_LIMITS), messages)
-    (result,) = [message for message in messages if isinstance(message, ToolResult)]
+    run_search_loop(chat, SearchSetup(search.search, AGENT_LIMITS), [])
+    (result,) = [message for message in chat.read[-1] if isinstance(message, ToolResult)]
     return result.text
 
 
@@ -190,7 +177,7 @@ def test_the_agent_gets_the_error_of_a_bad_call_and_the_loop_is_bounded() -> Non
     def search(*_: Any) -> SearchResult:
         return SearchResult([])
 
-    chat = Script(
+    chat = FakeModelClient(
         *[
             AssistantMessage(text="", tool_calls=(_call(str(index), query="x"),))
             for index in range(AGENT_LIMITS.corpus_search_max_rounds)
