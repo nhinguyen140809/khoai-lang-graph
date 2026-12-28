@@ -36,6 +36,10 @@ defaults:
 #     capabilities: [tool_calling, structured_output, streaming]
 # `without_reasoning` holds the options of a call that turn the reasoning of the model off, for small
 # tasks such as labels. Leave it out for a model that has no such option; it then reasons as usual.
+# `accepts_temperature: false` sends no temperature to a model whose provider refuses one or asks to
+# leave it out; the default is true.
+# The default model is `defaults.model` above, or the DEFAULT_MODEL variable of backend/.env when it
+# is set, so a machine changes its model without an edit of this file. Either names an `id` below.
 allowlist:
   - id: openai:deepseek-v4.1-flash
     label: DeepSeek V4.1 Flash
@@ -46,4 +50,15 @@ allowlist:
   - id: openai:deepseek-v4.1-flash-High
     label: DeepSeek V4.1 Flash (High)
     priced_as: deepseek/deepseek-flash
+    capabilities: [tool_calling, structured_output, streaming]
+  # Anthropic prices a prompt over 100,000 tokens higher (0.50 and 2.50); one price per model is
+  # kept here, the one of the shorter prompts that the workflow sends. The key is ANTHROPIC_API_KEY.
+  - id: anthropic:claude-haiku-5-5
+    label: Claude Haiku 5.5
+    context_window: 1000000
+    input_price_per_mtok: 0.10
+    output_price_per_mtok: 0.50
+    cache_read_price_per_mtok: 0.01
+    cache_write_price_per_mtok: 0.125
+    accepts_temperature: false
     capabilities: [tool_calling, structured_output, streaming]

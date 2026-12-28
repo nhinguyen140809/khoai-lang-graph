@@ -42,6 +42,10 @@ os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = ""
 # Runs finish inside the request and pause at no review, so a test sees the whole run at once.
 os.environ["RUN_EXECUTION"] = "inline"
 os.environ["DEFAULT_REVIEW_CHECKPOINTS"] = "[]"
+# The models file decides the default model, whatever model the developer's .env names.
+os.environ["DEFAULT_MODEL"] = ""
+# Nor does a test read the Anthropic key of that file.
+os.environ["ANTHROPIC_API_KEY"] = ""
 get_settings.cache_clear()
 install_fake_provider()
 # Tests that run at the same time (`-n`) keep their files apart: a temporary folder for each worker.

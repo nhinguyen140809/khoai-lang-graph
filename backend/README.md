@@ -118,7 +118,13 @@ called through the OpenAI-compatible protocol at that address with that key, so 
 run can use the gateway for some roles and another provider for others, for example
 `gemini:gemini-2.5-flash` at `https://generativelanguage.googleapis.com/v1beta/openai/`
 with `api_key_env: GEMINI_API_KEY`. A model without them uses `OPENAI_BASE_URL` and
-`OPENAI_API_KEY`. The test suite
+`OPENAI_API_KEY`.
+
+To change the model of a machine, set `DEFAULT_MODEL` in `backend/.env` to an `id` of the
+allowlist, for example `DEFAULT_MODEL=anthropic:claude-haiku-5-5` with `ANTHROPIC_API_KEY`; it
+replaces `defaults.model` of `config/models.yaml` for every role that the file maps to no other
+model. A model whose provider refuses a temperature, as the Claude models do, sets
+`accepts_temperature: false` in its entry, and its calls send none. The test suite
 (`tests/conftest.py`) and the seed (`scripts/seed_demo.py`) install their
 own scripted model and fixture corpus at the same seams, so they never call
 a gateway whatever `.env` contains.

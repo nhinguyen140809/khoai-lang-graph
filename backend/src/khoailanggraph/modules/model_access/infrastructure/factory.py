@@ -83,7 +83,7 @@ class ModelFactory:
         provider = _provider_of(model_id, profile)
         spec = ModelSpec(
             name=model_id.partition(":")[2],
-            temperature=temperature,
+            temperature=temperature if profile is None or profile.accepts_temperature else None,
             max_retries=self._registry.max_retries,
             profile=profile,
             settings=self._settings,
