@@ -20,7 +20,11 @@ if TYPE_CHECKING:
 
 API = "/api/v1"
 PAGE_SIZE = 100
-EMAIL = "evals@example.com"
+# The address of the user of a run: each run signs up a user of its own, so that the runs that share
+# a database share no account.
+EMAIL = "evals-{account}@example.com"
+# How many bytes of random digits tell the user of a run apart.
+ACCOUNT_DIGITS = 8
 INTERRUPTED = "interrupted"
 SUCCEEDED = "succeeded"
 
@@ -53,7 +57,10 @@ class AppClient:
 
     async def sign_in(self) -> None:
         """Register a user of its own and sign in."""
-        account = {"email": EMAIL, "password": secrets.token_urlsafe()}
+        account = {
+            "email": EMAIL.format(account=secrets.token_hex(ACCOUNT_DIGITS)),
+            "password": secrets.token_urlsafe(),
+        }
         await self.post("/auth/register", {**account, "display_name": "Evals"})
         await self.post("/auth/login", account)
 
