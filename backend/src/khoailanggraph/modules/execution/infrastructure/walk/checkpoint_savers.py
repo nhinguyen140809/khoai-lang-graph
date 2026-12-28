@@ -4,7 +4,9 @@ backend that the settings name, and closed with the process."""
 from __future__ import annotations
 
 import sqlite3
-from contextlib import closing
+import time
+from contextlib import closing, contextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -13,7 +15,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite import SqliteSaver
 from psycopg import Connection
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 from sqlalchemy import make_url
 
 from khoailanggraph.modules import workflow
@@ -22,7 +24,7 @@ from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings im
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Iterator
 
     from langgraph.checkpoint.base import BaseCheckpointSaver
     from sqlalchemy import URL
@@ -32,6 +34,11 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.shared.settings.database import DatabaseSettings
 
+# The key of the advisory lock that the setups of the saver and of the store hold, the same in
+# every process of the application.
+SETUP_LOCK_KEY = 7_184_002_311
+# The pause before a process tries that lock again.
+SETUP_LOCK_PAUSE = timedelta(milliseconds=200)
 # The tables that the saver keeps in the Postgres database of the application, which the
 # migrations of the application leave alone.
 CHECKPOINT_TABLES = frozenset(
@@ -109,5 +116,28 @@ def _postgres_saver(url: URL) -> Generator[BaseCheckpointSaver[str]]:
         conninfo, autocommit=True, prepare_threshold=0, row_factory=dict_row
     ) as postgres_connection:
         postgres_saver = PostgresSaver(postgres_connection, serde=state_serializer())
-        postgres_saver.setup()
+        with one_setup_at_a_time(postgres_connection):
+            postgres_saver.setup()
         yield postgres_saver
+
+
+@contextmanager
+def one_setup_at_a_time(connection: Connection[DictRow]) -> Iterator[None]:
+    """Hold the lock of the database under which the processes that start together make and
+    migrate the tables of the saver and of the store one after the other; two of them at once
+    deadlock on the indexes that each makes. A process tries the lock again after a pause rather
+    than wait in a statement: an index made `CONCURRENTLY` waits for every open transaction, that
+    wait included."""
+    while not _took_setup_lock(connection):
+        time.sleep(SETUP_LOCK_PAUSE.total_seconds())
+    try:
+        yield
+    finally:
+        connection.execute("SELECT pg_advisory_unlock(%s)", (SETUP_LOCK_KEY,))
+
+
+def _took_setup_lock(connection: Connection[DictRow]) -> bool:
+    row = connection.execute(
+        "SELECT pg_try_advisory_lock(%s) AS taken", (SETUP_LOCK_KEY,)
+    ).fetchone()
+    return row is not None and bool(row["taken"])

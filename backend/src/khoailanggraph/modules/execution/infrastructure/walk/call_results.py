@@ -21,6 +21,7 @@ from khoailanggraph.modules.execution.application.walk.step_calls import CallRes
 from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_savers import (
     POSTGRES_BACKEND_NAME,
     backend_for,
+    one_setup_at_a_time,
     sqlite_file_beside,
 )
 from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings import (
@@ -114,5 +115,6 @@ def open_call_results(
         conninfo, autocommit=True, prepare_threshold=0, row_factory=dict_row
     ) as postgres_connection:
         postgres_store = PostgresStore(postgres_connection)
-        postgres_store.setup()
+        with one_setup_at_a_time(postgres_connection):
+            postgres_store.setup()
         yield StoreCallResults(postgres_store)
