@@ -92,6 +92,8 @@ class StepRecap(BaseModel):
     # The items whose lifecycle fields the step changed.
     changed: list[RecapItem]
     superseded: list[RecapItem]
+    # The items that the step deleted, which nothing takes the place of.
+    deleted: list[RecapItem]
     links_added: int
     agent_notes: list[AgentNote]
 

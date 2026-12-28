@@ -111,7 +111,7 @@ def test_nothing_new_goes_under_a_superseded_parent(
     saved: SavedProject, changes: ChangeSet
 ) -> None:
     saved.add_backlog_item("EP-001", "epic")
-    changes.supersede_item(item_id_of("EP-001"))
+    saved.supersede("EP-001")
 
     with pytest.raises(IntegrityError) as refused:
         changes.add_item(
@@ -201,8 +201,8 @@ def test_an_item_does_not_move_to_a_wrong_parent(saved: SavedProject, changes: C
         assert _refused_rules(changes, "RAW-001", item_id_of(parent_key)) == {RuleName.PARENT_ITEM}
 
 
-def test_a_superseded_item_does_not_move(changes: ChangeSet) -> None:
-    changes.supersede_item(item_id_of("RAW-001"))
+def test_a_superseded_item_does_not_move(saved: SavedProject, changes: ChangeSet) -> None:
+    saved.supersede("RAW-001")
 
     assert _refused_rules(changes, "RAW-001", item_id_of("SEC-001")) == {RuleName.CURRENT_ITEM}
 

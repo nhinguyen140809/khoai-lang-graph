@@ -21,6 +21,7 @@ from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ArtifactCreated,
     ItemAdded,
     ItemChanged,
+    ItemDeleted,
     ItemMoved,
     ItemSuperseded,
     LinkAdded,
@@ -278,12 +279,14 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._bump(self.entries.artifact(item.artifact_id))
         return self.entries.item(item_id)
 
-    def supersede_item(self, item_id: ItemId, *, expected_version: int | None = None) -> ItemEntry:
-        """Drop an item that nothing takes the place of. It must hold no other items."""
+    def delete_item(self, item_id: ItemId, *, expected_version: int | None = None) -> None:
+        """Delete an item that nothing takes the place of; its versions stay. It holds no items."""
         item = self._item_at(item_id, expected_version)
         if self._current_children(item):
             refuse([Violation(RuleName.HOLDS_ITEMS, f"{item.key} still holds items")])
-        return self._supersede(item, expected_version)
+        self._changes.append(ItemDeleted(item, expected_version))
+        self.entries.delete_item(item_id)
+        self._bump(self.entries.artifact(item.artifact_id))
 
     def withdraw_item(self, item_id: ItemId) -> bool:
         """Take back an item that these changes added, with its changes and the links from it, as

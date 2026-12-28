@@ -137,7 +137,7 @@ async def test_leaving_a_persona_out_goes_on_to_the_analysis_without_another_int
 
     walked = await _walked(client, run["id"])
     assert walked[:4] == ["intent_router", "persona_generator", "checkpoint_personas", "analyst"]
-    assert (await _personas(client, thread_id))["PER-003"]["review_status"] == "superseded"
+    assert "PER-003" not in await _personas(client, thread_id)
 
 
 async def test_a_persona_that_was_replaced_is_not_interviewed_in_a_later_run(
