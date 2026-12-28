@@ -107,3 +107,16 @@ def transcript_lines(
         f"{entry['key']} {role_of(entry['content']['speaker'])}: {entry['content']['content']}"
         for entry in ordered
     ]
+
+
+def title_chunks(items: list[ItemRecord]) -> list[SectionChunk]:
+    """One line for each item, a chunk of its own: its key, its kind and its title. A role that
+    reads the items with its tools gets this list instead of the items."""
+    return [
+        SectionChunk(
+            f"{item['key']} {item['kind']}: {item['content'].get('title', '')}",
+            item["key"],
+            item_title(item),
+        )
+        for item in sorted(items, key=lambda item: str(item["key"]))
+    ]

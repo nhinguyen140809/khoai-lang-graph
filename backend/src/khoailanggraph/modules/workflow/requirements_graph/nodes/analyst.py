@@ -12,7 +12,6 @@ from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
-from khoailanggraph.modules.workflow.domain.role_execution import ExecutionMode
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
@@ -72,6 +71,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import works_with_tools
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 logger = structlog.get_logger(__name__)
@@ -175,9 +175,8 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     step: StepContext,
 ) -> REStateUpdate:
     definition = definition_of_run(context.element(WorkflowVersion).number)
-    execution = definition.roles.execution_of(roles.ANALYST)
-    if execution.mode is ExecutionMode.TOOL_LOOP:
-        return analyse_with_tools(state, context, step, execution, definition)
+    if works_with_tools(definition, roles.ANALYST):
+        return analyse_with_tools(state, context, step, definition)
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
