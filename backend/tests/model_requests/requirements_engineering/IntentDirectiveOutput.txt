@@ -305,9 +305,9 @@ Route the message above and return the directive in the output format.
         "corpus_builder",
         "persona_generator",
         "interviewer",
-        "analyst",
         "requirement_engineer",
-        "backlog_manager"
+        "backlog_manager",
+        "analyst"
       ],
       "title": "Target Node",
       "type": "string"

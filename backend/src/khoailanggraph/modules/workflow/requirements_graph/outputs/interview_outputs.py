@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import GenericAlias
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field, create_model, model_validator
 
@@ -11,6 +11,8 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base impo
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+
+    from khoailanggraph.shared.types.open_types import ModelFields, RuntimeType
 
 
 class InterviewerTurnOutput(OutputModel):  # noqa: D101 - older than the rule
@@ -97,7 +99,7 @@ class InterviewerTurnOutput(OutputModel):  # noqa: D101 - older than the rule
         return self
 
 
-def _one_of(keys: Sequence[str]) -> Any:  # noqa: ANN401 - a type made at run time
+def _one_of(keys: Sequence[str]) -> RuntimeType:
     """The type of a field that takes one of these keys."""
     return Literal[tuple(keys)]
 
@@ -110,7 +112,7 @@ def interviewer_output_for(
     The schema lists them as the allowed values of the fields that name one, so what the
     interviewer ties to the plan and to the transcript always exists there.
     """
-    fields: dict[str, Any] = {}
+    fields: ModelFields = {}
     if data_items:
         fields["covered_by_last_answer"] = (
             GenericAlias(list, (_one_of(data_items),)),

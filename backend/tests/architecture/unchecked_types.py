@@ -10,6 +10,8 @@ from architecture.ratchet import Rule
 from architecture.sources import source_files
 
 TYPE_IGNORE = re.compile(r"#\s*type:\s*ignore")
+# The one module that names the places where a type is open on purpose, each under a name.
+OPEN_TYPES_MODULE = "shared.types.open_types"
 
 
 def explicit_any(tree: ast.Module) -> int:
@@ -41,6 +43,7 @@ def loose_types() -> dict[str, int]:
         + _casts(source.tree)
         + len(TYPE_IGNORE.findall(source.text))
         for source in source_files()
+        if source.name != OPEN_TYPES_MODULE
     }
 
 

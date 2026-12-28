@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 from importlib import resources
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field, create_model
 
@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.shared.agents.loop import Chat
     from khoailanggraph.shared.search.contract import SearchOptions
+    from khoailanggraph.shared.types.open_types import RuntimeType
 
 # Says who speaks in the pages that a query found.
 Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]
@@ -117,7 +118,7 @@ class SearchWebArguments(BaseModel):
 def _search_web_schema() -> type[SearchWebArguments]:
     """The arguments of the tool, with the kinds of document of the value list."""
     keys = tuple(str(entry["key"]) for entry in _source_types()) or (value_lists.OTHER_SOURCE_TYPE,)
-    kind: Any = Literal[keys]
+    kind: RuntimeType = Literal[keys]
     source_type = SearchWebArguments.model_fields["source_type"]
     return create_model(
         "SearchWeb",

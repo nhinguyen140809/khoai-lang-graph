@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import (
     TYPE_CHECKING,
-    Any,
     Literal,
 )
 
@@ -30,6 +29,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_spec import (
         DecisionSpec,
     )
+    from khoailanggraph.shared.types.open_types import ModelFields
 
 
 class LLMDecisionModel(DecisionModel):
@@ -53,7 +53,7 @@ class LLMDecisionModel(DecisionModel):
         start = now_ms()
         from pydantic import create_model  # noqa: PLC0415 - a schema per batch
 
-        fields: dict[str, Any] = {}
+        fields: ModelFields = {}
         for spec in specs:
             if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
                 fields[spec.name] = (bool, spec.default if spec.default is not None else False)

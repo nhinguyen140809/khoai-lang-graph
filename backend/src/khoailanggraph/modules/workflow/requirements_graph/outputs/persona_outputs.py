@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from copy import copy
 from types import GenericAlias
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field, create_model, model_validator
 
@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from pydantic.fields import FieldInfo
+
+    from khoailanggraph.shared.types.open_types import ModelFields, RuntimeType
 
 
 class PersonaEvidence(OutputModel):
@@ -158,12 +160,12 @@ class PersonaRevisionOutput(PersonaSetOutput):
     )
 
 
-def _one_of(keys: Sequence[str]) -> Any:  # noqa: ANN401 - a type made at run time
+def _one_of(keys: Sequence[str]) -> RuntimeType:
     """The type of a field that takes one of these keys."""
     return Literal[tuple(keys)]
 
 
-def _some_of(keys: Sequence[str]) -> Any:  # noqa: ANN401 - a type made at run time
+def _some_of(keys: Sequence[str]) -> RuntimeType:
     """The type of a field that takes a list of these keys."""
     return GenericAlias(list, (_one_of(keys),))
 
@@ -191,8 +193,8 @@ def generator_output_for(
     persona_base = RevisedPersona if current_keys else NewPersonaV2
     if not observation_keys and not aspect_keys and not current_keys:
         return GeneratorOutputV2
-    persona_fields: dict[str, Any] = {}
-    output_fields: dict[str, Any] = {}
+    persona_fields: ModelFields = {}
+    output_fields: ModelFields = {}
     if observation_keys:
         keys = _some_of(observation_keys)
         evidence = create_model(
@@ -208,7 +210,7 @@ def generator_output_for(
         persona_fields["grounded_in"] = (keys, Field(min_length=1))
         persona_fields["evidence"] = (list[evidence], Field(min_length=1))
         output_fields["stakeholder_groups"] = (list[group], ...)
-    validators: dict[str, Any] = {}
+    validators: ModelFields = {}
     if aspect_keys:
         aspect = _one_of(aspect_keys)
         score = create_model(

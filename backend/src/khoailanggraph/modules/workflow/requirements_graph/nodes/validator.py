@@ -1,5 +1,6 @@
 """The validator: checks the specification and the backlog, and sends the issues it finds back to
-the node that wrote them, or ends a still-failing run at the iteration limit."""
+the node that wrote them. How many times it may do that is the limit of the edge that goes back, in
+the definition."""
 
 from collections.abc import Sequence
 
@@ -73,6 +74,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.validation_outpu
     ValidationIssueDraft,
     ValidatorOutput,
 )
+from khoailanggraph.modules.workflow.requirements_graph.routing.next_node import next_node
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
     REStateUpdate,
@@ -285,19 +287,25 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             )
         link_each(step, str(item["item_id"]), kinds.FLAGS, known, valid_flags)
 
-    updates: REStateUpdate = {"validation_report": report, "iteration_count": iteration}
+    updates: REStateUpdate = {
+        "validation_report": report,
+        "iteration_count": iteration,
+        "response_validator_status": final_status,
+    }
     if final_status is ValidationVerdict.PASS:
         updates["status"] = RunStatus.SUCCEEDED
         updates["current_stage"] = stage_names.DONE
-    elif iteration >= run_config.parameters.max_iterations:
-        # The guard ends a still-failing run quietly, without failing it.
-        updates["status"] = RunStatus.SUCCEEDED
-        updates["current_stage"] = stage_names.DONE
-    else:
+    elif _goes_back_to_the_writer(state, updates):
         updates["rework_directives"] = _validation_directives(context, iteration, draft)
     tell_user(context, step, draft)
-    updates["response_validator_status"] = final_status
     return updates
+
+
+def _goes_back_to_the_writer(state: REState, updates: REStateUpdate) -> bool:
+    """The edges of the definition send the run back to the requirement engineer after this
+    check; a check that the limit of that edge stops leaves no directive that nobody would read."""
+    after: REState = {**state, **updates, "trail": [*state.get("trail", []), node_ids.VALIDATOR]}
+    return next_node(node_ids.VALIDATOR, after) == node_ids.REQUIREMENT_ENGINEER
 
 
 # The documents that a failed validation sends back to be written again.

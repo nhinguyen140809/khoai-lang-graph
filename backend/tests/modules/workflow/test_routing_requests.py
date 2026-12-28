@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from khoailanggraph.modules.workflow.requirements_graph.nodes import intent_router
-from khoailanggraph.modules.workflow.requirements_graph.routing import router_targets
+from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import router_targets
 from support.scripts import load_script
 
 STEPS = set(router_targets())

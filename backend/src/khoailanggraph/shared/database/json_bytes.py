@@ -24,6 +24,11 @@ def json_bytes_with_text(value: object) -> bytes:
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
 
 
+def read_json(column: bytes | None) -> JsonValue:
+    """The JSON value of a column, of any shape; None when the column holds nothing."""
+    return _read(column)
+
+
 def read_object(column: bytes | None) -> dict[str, JsonValue]:
     """The JSON object of a column; empty when the column holds nothing or something else."""
     value = _read(column)

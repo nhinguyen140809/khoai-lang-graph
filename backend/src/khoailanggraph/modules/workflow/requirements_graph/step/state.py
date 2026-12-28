@@ -118,6 +118,9 @@ class REState(TypedDict):
     human_feedback: Annotated[list[str], operator.add]
     rework_directives: Annotated[list[str], operator.add]
     checkpoint_outcomes: Annotated[list[CheckpointOutcome], operator.add]
+    # The nodes that ran in this run, in the order they ran: how many times an edge was taken is
+    # counted here.
+    trail: Annotated[list[NodeId], operator.add]
 
     # — routing channels the conditional edges read (single-run scope) —
     # The verdict of the latest analyst pass, None before the first; a conflict that no one
@@ -160,6 +163,7 @@ class REStateUpdate(TypedDict, total=False):
     human_feedback: list[str]
     rework_directives: list[str]
     checkpoint_outcomes: list[CheckpointOutcome]
+    trail: list[NodeId]
     response_analyst_status: AnalystVerdict | None
     response_validator_status: ValidationVerdict | None
     routed_target: NodeId
@@ -178,6 +182,9 @@ class REStateUpdate(TypedDict, total=False):
 def checked_state(fields: object) -> REState:
     """A state read back from JSON or put together from parts, with the enums and the shapes of
     its fields again; fields that do not make a state raise the validation error."""
+    if isinstance(fields, dict):
+        # A state stored before the trail was kept has none yet.
+        fields = {"trail": [], **fields}
     return _STATE.validate_python(fields)
 
 
@@ -206,6 +213,7 @@ def make_initial_state(
         human_feedback=[],
         rework_directives=[],
         checkpoint_outcomes=[],
+        trail=[],
         response_analyst_status=None,
         response_validator_status=None,
         routed_target=NodeId(""),

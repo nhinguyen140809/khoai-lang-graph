@@ -35,7 +35,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.intent_router_ou
 from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources import (
     new_pages,
 )
-from khoailanggraph.modules.workflow.requirements_graph.routing import router_targets
+from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import router_targets
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     REState,
     REStateUpdate,

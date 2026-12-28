@@ -207,20 +207,8 @@ disallow_any_decorated = true
 disallow_any_unimported = true
 
 [[tool.mypy.overrides]]
-# The modules that wrote `Any` when the rule was added; a test keeps the list shrinking.
-module = [
-    "khoailanggraph.modules.workflow.assistance.definition",
-    "khoailanggraph.modules.workflow.requirements_graph.research.corpus_search",
-    "khoailanggraph.modules.workflow.requirements_graph.decisions.llm_decision_model",
-    "khoailanggraph.modules.workflow.requirements_graph.definition.definition_sections",
-    "khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs",
-    "khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs",
-    "khoailanggraph.modules.workflow.requirements_graph.outputs.review_outputs",
-    "khoailanggraph.modules.workflow.definition.catalogs",
-    "khoailanggraph.modules.artifacts.domain.content.registry",
-    "khoailanggraph.modules.artifacts.domain.rules.content_rules",
-    "khoailanggraph.modules.model_access.infrastructure.registry_file",
-]
+# The one module that writes `Any`, under names that say why a type is open.
+module = ["khoailanggraph.shared.types.open_types"]
 disallow_any_explicit = false
 
 [[tool.mypy.overrides]]

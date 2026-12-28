@@ -152,7 +152,7 @@ class StartingState:
             for artifact_id in sorted(interrupt.reviewed_artifact_ids):
                 self.walk.changes.approve_artifact(ArtifactId(artifact_id))
             self.change_store.save(self.walk.changes)
-        target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
+        target = workflow.next_node(NodeId(interrupt.node), state)
         settle_asked_idea(NodeId(interrupt.node), target, state, clarifications)
         if option == workflow.OTHER_OPTION:
             # Something else: the words of the user are a message of the thread, which goes to the

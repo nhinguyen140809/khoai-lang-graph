@@ -5,7 +5,7 @@ writes."""
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field, PositiveFloat
 from yaml import safe_load
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from khoailanggraph.modules.model_access.infrastructure.llm_settings import LlmSettings
+    from khoailanggraph.shared.types.open_types import JsonDocument
 
 
 class PublishedFacts(BaseModel):
@@ -100,7 +101,7 @@ def load_registry(settings: LlmSettings) -> ModelRegistry:
 
 @lru_cache
 def _parsed(path: Path, prices: Path) -> ModelRegistry:
-    raw: dict[str, Any] = safe_load(path.read_text(encoding="utf-8")) or {}
+    raw: JsonDocument = safe_load(path.read_text(encoding="utf-8")) or {}
     defaults = raw.get("defaults") or {}
     default_model = defaults.get("model")
     if not default_model:

@@ -30,6 +30,7 @@ class RunParameters(BaseModel):
     target_personas_num: int = Field(default=3, ge=1, le=10)
     max_turns: int = Field(default=6, ge=1, le=20)
     max_iterations: int = Field(default=2, ge=0, le=5)
+    max_reinterviews: int = Field(default=2, ge=0, le=5)
 
     @model_validator(mode="before")
     @classmethod
