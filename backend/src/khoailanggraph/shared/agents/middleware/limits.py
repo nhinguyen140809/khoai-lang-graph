@@ -101,8 +101,13 @@ class AgentLimits(AgentMiddleware[LoopState, None, BaseModel]):
         tool_request: ToolCallRequest,
         handler: Callable[[ToolCallRequest], ToolMessage | Command[object]],
     ) -> ToolMessage | Command[object]:
-        """Run the call when the calls before it in the turn leave one for it."""
-        if tool_request.tool_call["name"] in self._free or self._calls_left(tool_request) > 0:
+        """Run the call when the calls before it in the turn leave one for it. In the last turn
+        only the tools that the model was given run: a model may still call a tool that it saw in
+        an earlier turn, and the loop ends before it reads what that call did."""
+        if tool_request.tool_call["name"] in self._free:
+            return handler(tool_request)
+        in_last_turn = turns_of(tool_request.state["messages"]) >= self._max_turns
+        if not in_last_turn and self._calls_left(tool_request) > 0:
             return handler(tool_request)
         raise ToolError(ToolErrorCode.LIMIT_REACHED, self._no_calls_left)
 
