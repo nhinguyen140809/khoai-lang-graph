@@ -54,11 +54,23 @@ class RunStepStore(Protocol):
         """The steps of the run numbered `sequence` and after."""
         ...
 
-    def keep_state(self, step_id: UUID, state: Mapping[str, object] | None) -> None:
-        """Keep the workflow state that the step ended with; None forgets it. A value that JSON
-        cannot hold, such as an id or a time, is kept as its text."""
+    def keep_state(
+        self,
+        step_id: UUID,
+        state: Mapping[str, object] | None,
+        update: Mapping[str, object] | None = None,
+    ) -> None:
+        """Keep the workflow state that the step ended with and, when it is given, the update of
+        the state that the step returned when it succeeded, in the transaction that saves what it
+        wrote. A state of None forgets both. A value that JSON cannot hold, such as an id or a
+        time, is kept as its text."""
         ...
 
     def state_of(self, step_id: UUID) -> dict[str, object] | None:
         """The workflow state that the step kept; None when it kept none."""
+        ...
+
+    def succeeded_update(self, run_id: RunId, step_seq: int) -> dict[str, object] | None:
+        """The update that the step of the run with this key returned when it succeeded; None
+        when no step of that key succeeded."""
         ...

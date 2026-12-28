@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 from langgraph.graph import END, START, StateGraph
 
 from khoailanggraph.modules import workflow
+from khoailanggraph.modules.execution.application.walk.step_replay import StepReplay
 from khoailanggraph.modules.workflow import REState, RunContext
 
 if TYPE_CHECKING:
@@ -33,10 +34,15 @@ class _GraphNode(Protocol):
 
 def _given_context(node: NodeFunction) -> _GraphNode:
     """The node as the graph calls it: the context of the run comes from the runtime, so that no
-    node needs to know LangGraph."""
+    node needs to know LangGraph. Each step counts in `step_seq` of the state; a step that already
+    succeeded from this state gives back what it returned then, and its node does not run again."""
 
     def run(state: REState, *, runtime: Runtime[RunContext]) -> Mapping[str, object]:
-        return node(state, runtime.context)
+        context = runtime.context
+        replay = context.elements.get(StepReplay)
+        saved = replay.saved_update() if isinstance(replay, StepReplay) else None
+        update = node(state, context) if saved is None else saved
+        return {**update, "step_seq": state.get("step_seq", 0) + 1}
 
     return run
 

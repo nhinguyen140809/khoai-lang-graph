@@ -1,13 +1,16 @@
 """The update that a node gives back names the fields of the state with their types."""
 
-from typing import Annotated, get_args, get_origin, get_type_hints
+from typing import Annotated, NotRequired, get_args, get_origin, get_type_hints
 
 from khoailanggraph.modules.workflow import REState, REStateUpdate
 
 
 def _without_reducer(annotation: object) -> object:
-    """The type of a field, without the reducer that the graph reads from `Annotated`."""
-    return get_args(annotation)[0] if get_origin(annotation) is Annotated else annotation
+    """The type of a field, without the reducer that the graph reads from `Annotated` and without
+    `NotRequired`, since every field of an update may be left out."""
+    if get_origin(annotation) in {Annotated, NotRequired}:
+        return _without_reducer(get_args(annotation)[0])
+    return annotation
 
 
 # The inputs of a run, which no node rewrites.
