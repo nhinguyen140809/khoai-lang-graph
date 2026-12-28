@@ -105,7 +105,7 @@ def build_corpus_with_tools(
     for upload in corpus.uploads:
         found.add(upload)
     execution = definition.roles.execution_of(roles.CORPUS_BUILDER)
-    max_turns = loop_limits(execution, step.run_config.parameters).max_turns
+    max_searches = loop_limits(execution, step.run_config.parameters).max_tool_calls
     held_urls = {content_of(source, SourceDocumentContent).url for source in corpus.held}
     selection = source_selection_kind(found, held_urls)
     role_loop = RoleLoop(
@@ -116,7 +116,7 @@ def build_corpus_with_tools(
         CorpusSubmission,
         # Without an upload, the corpus holds only what the loop keeps, so it must keep a page.
         required_kinds=() if corpus.uploads else (kinds.SOURCE_DOCUMENT,),
-        own_tools={SEARCH_TOOL: search_tool_of(setup, found, max_turns)},
+        own_tools={SEARCH_TOOL: search_tool_of(setup, found, max_searches)},
     )
     sections = _sections(corpus, found, context.element(AgentSettings))
     submission = hand_in_with_tools(context, step, definition, role_loop, sections)

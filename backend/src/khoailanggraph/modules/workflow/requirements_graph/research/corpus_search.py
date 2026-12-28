@@ -128,10 +128,10 @@ SEARCH_TOOL_DESCRIPTION = load_tool_description(workflow_definition.GRAPH_PACKAG
 SearchWeb = _search_web_schema()
 
 
-def search_tool(max_rounds: int) -> type[SearchWebArguments]:
-    """The search tool with its description, as the model gets it: `max_rounds` is the most turns
-    that the agent has."""
-    description = fill(SEARCH_TOOL_DESCRIPTION, {"max_rounds": str(max_rounds)})
+def search_tool(max_searches: int) -> type[SearchWebArguments]:
+    """The search tool with its description, as the model gets it: `max_searches` is the most
+    searches that the agent may make."""
+    description = fill(SEARCH_TOOL_DESCRIPTION, {"max_searches": str(max_searches)})
     return create_model(SEARCH_TOOL, __base__=SearchWeb, __doc__=description)
 
 
@@ -263,7 +263,7 @@ def run_search_loop(
     """Let the agent search until it stops, and return every distinct page it found, those in which
     the people of the study speak first."""
     found = FoundPages()
-    search = search_tool_of(setup, found, setup.limits.corpus_search_max_rounds)
+    search = search_tool_of(setup, found, setup.limits.corpus_search_max_searches)
     limits = LoopLimits(
         setup.limits.corpus_search_max_rounds, setup.limits.corpus_search_max_searches
     )
@@ -272,11 +272,11 @@ def run_search_loop(
     return found.best_first()
 
 
-def search_tool_of(setup: SearchSetup, found: FoundPages, max_rounds: int) -> AgentTool:
+def search_tool_of(setup: SearchSetup, found: FoundPages, max_searches: int) -> AgentTool:
     """The search tool of one conversation, which keeps each page that it finds in `found`;
-    `max_rounds` is the most turns that the agent has to search."""
+    `max_searches` is the most searches that the agent may make."""
 
-    @read_tool(search_tool(max_rounds), parallel=True, subjects=lambda call: [call.query])
+    @read_tool(search_tool(max_searches), parallel=True, subjects=lambda call: [call.query])
     def search(call: SearchWebArguments) -> str:
         return _run_search(setup, found, call)
 
