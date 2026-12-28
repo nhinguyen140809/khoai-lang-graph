@@ -56,6 +56,10 @@ class InMemoryStepResults:
         self.nodes: list[str] = []
         self.entries = StagedEntryReader(self.changes.entries)
 
+    def open_changes(self) -> ChangeSet:
+        """The change set of the run, which every step reads and writes."""
+        return self.changes
+
     def keep(self, result: StepResult) -> None:
         self.results.append(result)
 

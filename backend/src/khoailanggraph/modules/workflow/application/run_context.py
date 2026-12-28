@@ -49,9 +49,10 @@ class RunContext:
     """What the nodes of one run are handed."""
 
     run_id: str
-    # The changes of the step that runs. Whoever runs the steps saves them and empties the set
-    # when a step ends; until then, the nodes read the project as the changes leave it.
-    changes: ChangeSet
+    # A new change set for the step that begins, over the project as the earlier steps left it.
+    # The step reads and writes the project through it, and hands it in with its result; whoever
+    # runs the steps saves it when the step succeeds and drops it otherwise.
+    open_changes: Callable[[], ChangeSet]
     # Takes the result of each step, which whoever runs the steps records.
     keep_result: Callable[[StepResult], None]
     # The models that the agents and the decisions of the run call.

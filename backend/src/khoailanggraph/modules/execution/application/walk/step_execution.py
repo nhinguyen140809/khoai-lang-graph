@@ -60,7 +60,7 @@ class StepExecution:
         state = walk.state
         subject = None
         if state is not None and node in PERSONA_NODES:
-            subject = heard_persona(state, walk.changes.entries)
+            subject = heard_persona(state, walk.open_changes().entries)
         sequence = run.begin_step(StageName(node_stage or run.current_stage))
         agent_role = None if spec is None else spec.get("agent_role")
         step = RunStep.begin(
@@ -303,9 +303,8 @@ class StepExecution:
 
 
 def _forget_results(results: list[StepResult]) -> None:
-    """Forget the results of a step that ended: what was not saved leaves the project as it was."""
-    for result in results:
-        result.changes.clear()
+    """Forget the results of a step that ended: the change set of each is its own, so what was not
+    saved leaves the project as it was."""
     results.clear()
 
 
