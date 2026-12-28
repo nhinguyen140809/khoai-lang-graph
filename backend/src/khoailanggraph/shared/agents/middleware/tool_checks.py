@@ -1,13 +1,15 @@
 """The checks of each call before it runs, and what the model reads when a call fails.
 
 A call of a tool that does not exist, or with arguments that break its schema or are no JSON, gets
-an error in the words of the loop. A `ToolError` of the tool becomes its result, so that the model
-corrects the call; any other error ends the loop and reaches its caller. Every call is traced with
-what the model read.
+an error in the words of the loop. A field that holds a list or an object written as a JSON string,
+as some models write them, is read as that list or object, and the call is checked as read. A
+`ToolError` of the tool becomes its result, so that the model corrects the call; any other error
+ends the loop and reaches its caller. Every call is traced with what the model read.
 """
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, override
 
 from langchain.agents.middleware import AgentMiddleware, hook_config
@@ -107,7 +109,15 @@ class ToolCallChecks(AgentMiddleware[LoopState, None, BaseModel]):
         try:
             tool.arguments.model_validate(call["args"])
         except ValidationError as error:
-            return failed_result(call, self._refusal(issues_of(error)))
+            decoded = _decoded_json_strings(call["args"])
+            if decoded is None:
+                return failed_result(call, self._refusal(issues_of(error)))
+            # The model reads what is wrong inside the list or object, not only that it is a string.
+            try:
+                tool.arguments.model_validate(decoded)
+            except ValidationError as decoded_error:
+                return failed_result(call, self._refusal(issues_of(decoded_error)))
+            tool_request = tool_request.override(tool_call={**call, "args": decoded})
         try:
             return handler(tool_request)
         except ToolError as error:
@@ -115,3 +125,25 @@ class ToolCallChecks(AgentMiddleware[LoopState, None, BaseModel]):
 
     def _refusal(self, issues: Sequence[ValidationIssue]) -> ToolError:
         return ToolError(ToolErrorCode.INVALID_ARGUMENT, self._refused(issues))
+
+
+# The first character of a string that may hold a JSON list or object.
+_JSON_STARTS = ("[", "{")
+
+
+def _decoded_json_strings(arguments: Mapping[str, object]) -> dict[str, object] | None:
+    """The arguments with each string that holds a JSON list or object read as that value; None
+    when no string does."""
+    decoded: dict[str, object] = {}
+    changed = False
+    for name, value in arguments.items():
+        if isinstance(value, str) and value.lstrip().startswith(_JSON_STARTS):
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                parsed = value
+            if isinstance(parsed, (list, dict)):
+                decoded[name], changed = parsed, True
+                continue
+        decoded[name] = value
+    return decoded if changed else None

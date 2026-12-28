@@ -199,6 +199,35 @@ def test_the_model_gets_its_error_back_and_goes_on(wrong: AssistantMessage, text
     assert outcome.tool_calls == 1
 
 
+class Tag(BaseModel):
+    """Tag the words."""
+
+    words: list[str]
+
+
+def test_a_list_written_as_a_json_string_is_read_as_the_list() -> None:
+    tagged: list[list[str]] = []
+
+    def tag(args: Tag) -> str:
+        tagged.append(args.words)
+        return "tagged"
+
+    chat = FakeModelClient(
+        _calls(
+            ToolCall("1", "Tag", {"words": '["ab", "cd"]'}),
+            ToolCall("2", "Tag", {"words": '[{"no": "word"}]'}),
+        ),
+        _answer("Done."),
+    )
+
+    outcome = AgentLoop(chat, [read_tool(Tag)(tag)], ENOUGH, WORDS).run(_start())
+
+    assert tagged == [["ab", "cd"]]
+    results = _results(outcome.messages)
+    assert [status for _, status, _ in results] == ["success", "error"]
+    assert results[1][2] == "invalid_argument: refused words[0]: Input should be a valid string"
+
+
 def test_a_wrong_call_does_not_stop_the_next_one_of_the_same_message() -> None:
     chat = FakeModelClient(
         _calls(_look("a"), _look("missing", "2"), _look("cd", "3")), _answer("Done.")
