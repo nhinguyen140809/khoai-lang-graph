@@ -99,7 +99,7 @@ Workflow chính gần như không có tool, còn assistant đã có một bộ t
 Ba điểm của các tool hiện có nên được dùng tiếp trong thiết kế mới:
 
 - Tool của run được bọc trong một lớp chung. Lớp này ghi event `tool_call` và đặt timeout cho tool (`features/runs/executor.py:672`, `runs.tool_timeout`).
-- File mô tả `search_web.md` nêu khi nào nên dùng tool, cách viết truy vấn và ví dụ. Cách viết này đúng với khuyến nghị của nguồn [T1] ([agent harness concepts](../../learning/agent-harness-concepts.md) mục 11).
+- File mô tả `search.md` nêu khi nào nên dùng tool, cách viết truy vấn và ví dụ. Cách viết này đúng với khuyến nghị của nguồn [T1] ([agent harness concepts](../../learning/agent-harness-concepts.md) mục 11).
 - Read tool của assistant trả về key và tiêu đề của item, và cắt ngắn kết quả bằng `_cap` và `_fit`. Mỗi tool cũng có thông tin hiển thị trên trang.
 
 Tuy vậy, workflow chưa dùng lại được read tool của assistant ngay, vì ba lý do:
