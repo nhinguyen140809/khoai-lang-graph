@@ -45,3 +45,5 @@ class AgentSettings(EnvSettings):
     # messages of one search.
     read_tools_max_keys: Annotated[PositiveInt, InFile("agents.read_tools.max_keys")]
     read_tools_max_matches: Annotated[PositiveInt, InFile("agents.read_tools.max_matches")]
+    # The tools that write the items of a document: the items of one call.
+    write_tools_max_items: Annotated[PositiveInt, InFile("agents.write_tools.max_items")]

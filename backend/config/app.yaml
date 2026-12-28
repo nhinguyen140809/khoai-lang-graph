@@ -193,6 +193,10 @@ agents:
     # The messages that one search of the interviews returns; the agent is told how many more
     # there are.
     max_matches: 20  # READ_TOOLS_MAX_MATCHES
+  # The tools with which an agent writes the items of its document.
+  write_tools:
+    # The items that one call writes, so that a step writes many items in few calls.
+    max_items: 20  # WRITE_TOOLS_MAX_ITEMS
 
 # The assistant, which answers a message about the app or the project.
 assistant:

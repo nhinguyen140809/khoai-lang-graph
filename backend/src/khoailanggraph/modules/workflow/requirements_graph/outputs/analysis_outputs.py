@@ -18,9 +18,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.value_lists i
     Priority,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
+    ItemDraft,
     ItemTitle,
     NarratedOutput,
-    OutputModel,
     Report,
     Summary,
     keys_of,
@@ -38,18 +38,15 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
 )
 
 
-class RawRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class RawRequirementDraft(ItemDraft):  # noqa: D101 - older than the rule
     title: ItemTitle
     statement: str
     topic: str | None
     stated_by: str
     evidenced_by: list[EvidencedBy] = Field(min_length=1)
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class AnalyzedRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class AnalyzedRequirementDraft(ItemDraft):  # noqa: D101 - older than the rule
     title: ItemTitle
     statement: str
     type: RequirementType
@@ -58,11 +55,9 @@ class AnalyzedRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
     rationale: str
     derived_from: list[LinkRef] = Field(min_length=1)
     involves: list[str]
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class LatentNeedDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class LatentNeedDraft(ItemDraft):  # noqa: D101 - older than the rule
     title: ItemTitle
     description: str
     reasoning: str
@@ -70,11 +65,9 @@ class LatentNeedDraft(OutputModel):  # noqa: D101 - older than the rule
     disposition: LatentNeedDisposition = LatentNeedDisposition.OPEN
     evidenced_by: list[EvidencedBy] = Field(min_length=1)
     involves: list[str]
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class AssumptionDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class AssumptionDraft(ItemDraft):  # noqa: D101 - older than the rule
     title: ItemTitle
     statement: str
     reasoning: str
@@ -95,11 +88,9 @@ class AssumptionDraft(OutputModel):  # noqa: D101 - older than the rule
         )
     )
     concerns: list[LinkRef]
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class AmbiguityIssueDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class AmbiguityIssueDraft(ItemDraft):  # noqa: D101 - older than the rule
     title: ItemTitle
     description: str
     ambiguity_type: AmbiguityType
@@ -116,11 +107,9 @@ class AmbiguityIssueDraft(OutputModel):  # noqa: D101 - older than the rule
     resolution: str | None
     concerns: list[LinkRef]
     resolved_by: str | MessageLink | None
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class ConflictDraft(OutputModel):  # noqa: D101 - older than the rule
-    ref: str
+class ConflictDraft(ItemDraft):  # noqa: D101 - older than the rule
     title: ItemTitle
     description: str
     conflict_type: ConflictType
@@ -139,10 +128,12 @@ class ConflictDraft(OutputModel):  # noqa: D101 - older than the rule
     concerns: list[LinkRef]
     involves: list[str]
     resolved_by: str | MessageLink | None
-    supersedes: list[str] = Field(default_factory=list)
 
 
-class AnalystOutput(NarratedOutput):  # noqa: D101 - older than the rule
+class AnalysisSubmission(NarratedOutput):
+    """What the analyst hands in about its analysis as a whole: the report to the user, the review
+    that follows, the summary, and the findings and questions of the analysis."""
+
     report: Report
     review: AnalysisReview | None = Field(
         default=None,
@@ -152,11 +143,16 @@ class AnalystOutput(NarratedOutput):  # noqa: D101 - older than the rule
         ),
     )
     summary: Summary
+    key_findings: list[str]
+    open_questions: list[str]
+
+
+class AnalystOutput(AnalysisSubmission):
+    """The whole analysis in one answer: the submission, and every item that the step writes."""
+
     raw_requirements: list[RawRequirementDraft]
     analyzed_requirements: list[AnalyzedRequirementDraft]
     latent_needs: list[LatentNeedDraft]
     assumptions: list[AssumptionDraft]
     ambiguity_issues: list[AmbiguityIssueDraft]
     conflicts: list[ConflictDraft]
-    key_findings: list[str]
-    open_questions: list[str]

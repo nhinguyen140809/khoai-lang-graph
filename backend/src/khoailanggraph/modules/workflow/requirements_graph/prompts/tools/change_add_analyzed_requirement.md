@@ -1,0 +1,3 @@
+<!-- The description of the tool that writes analyzed requirements with their links. -->
+
+Write analyzed requirements, up to {{ max_items }} in one call. An analyzed requirement is stated clearly and testably and is derived from raw requirements or latent needs, which `derived_from` names by key or by ref, with the personas it concerns in `involves`. Write the items it derives from first, in an earlier call or earlier in the same list. `ref` and `supersedes` work as in change_add_raw_requirement. Each item is written with its links, or not at all: the result names the items written and the error names each item that was refused, so send only those again.

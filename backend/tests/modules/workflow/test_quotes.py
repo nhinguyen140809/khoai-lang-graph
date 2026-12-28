@@ -41,7 +41,7 @@ def test_an_agent_names_a_link_by_a_key_or_an_object() -> None:
     by_message = MessageLink(message="M1", target_quote="c")
 
     assert [links.key_of(ref) for ref in (by_key, by_object, by_message)] == ["R1", "R2", "M1"]
-    assert [links._quotes_of(ref) for ref in (by_key, by_object, by_message)] == [  # noqa: SLF001 - older than the rule
+    assert [links.quotes_of(ref) for ref in (by_key, by_object, by_message)] == [
         (None, None),
         ("a", "b"),
         (None, "c"),

@@ -42,6 +42,14 @@ class OutputModel(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
 
+class ItemDraft(OutputModel):
+    """A draft of an item: a ref of its own, which the other drafts of the step link to, and the
+    keys of the items of the document that it takes the place of."""
+
+    ref: str
+    supersedes: list[str] = Field(default_factory=list)
+
+
 def keys_of(list_name: str) -> str:
     """The keys of a value list of the definition, as a phrase for a field description."""
     keys = [
