@@ -354,12 +354,12 @@ def test_the_loop_goes_on_when_the_work_is_refused() -> None:
     assert (outcome.reason, outcome.handed_in) == (StopReason.FINISHED, Submit(text="better"))
 
 
-def test_the_loop_ends_after_its_last_turn() -> None:
+def test_the_loop_ends_after_its_last_turn_without_the_call_of_a_tool_it_was_not_given() -> None:
     chat = FakeModelClient(*[_calls(_look("ab"))] * 3)
 
     outcome = AgentLoop(chat, _look_only(FakeDesk()), LoopLimits(3, 10), WORDS).run([])
 
-    assert _ending(outcome) == (StopReason.MAX_TURNS, 3, 3)
+    assert _ending(outcome) == (StopReason.MAX_TURNS, 3, 2)
 
 
 def test_the_model_is_told_before_its_last_turn() -> None:
@@ -379,6 +379,17 @@ def test_the_model_is_given_only_the_tool_that_hands_in_the_work_in_its_last_tur
     AgentLoop(chat, FakeDesk().tools(), LoopLimits(2, 10), WORDS).run(_start())
 
     assert chat.tools_read == [["Submit", "Look"], ["Submit"]]
+
+
+def test_a_tool_that_the_model_was_not_given_in_its_last_turn_does_not_run() -> None:
+    desk = FakeDesk()
+    chat = FakeModelClient(_calls(_look("ab")), _calls(_look("cd")))
+
+    outcome = AgentLoop(chat, desk.tools(), LoopLimits(2, 10), WORDS).run(_start())
+
+    assert desk.calls == ["look ab"]
+    assert _results(outcome.messages)[-1] == ("1", "error", "limit_reached: no calls left")
+    assert outcome.reason == StopReason.MAX_TURNS
 
 
 def test_the_model_is_given_only_the_tool_that_hands_in_the_work_once_no_calls_are_left() -> None:

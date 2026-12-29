@@ -33,7 +33,7 @@ from khoailanggraph.modules.accounts.infrastructure import tables as account_tab
 from khoailanggraph.modules.accounts.infrastructure.credentials.password_hashing import (
     Argon2PasswordHasher,
 )
-from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import run_job
+from khoailanggraph.modules.execution.infrastructure.walk.run_execution import RunExecution
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure import tables as run_models
@@ -214,7 +214,7 @@ async def seed(reset: bool, settings: Settings) -> None:  # noqa: FBT001 - older
         container.workflow_graphs().checkpoints_of(definition.name, definition.version).forget(
             MENTOR_RUN_ID
         )
-        run_job(sync_engine, MENTOR_RUN_ID, container.run_job_dependencies())
+        RunExecution(sync_engine, MENTOR_RUN_ID, container.run_job_dependencies()).execute()
     finally:
         container.shutdown_resources()
     sync_engine.dispose()

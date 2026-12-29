@@ -138,12 +138,16 @@ class FakeSpecifiedProject(EntryReader):
         )
 
 
+# The characters of one read: room for every item of the tests.
+MAX_CHARS = 10_000
+
+
 def _scope() -> ReadScope:
     return ReadScope(FakeSpecifiedProject(), "project-1", READABLE)
 
 
 def test_a_list_goes_in_the_order_of_the_keys_and_says_where_the_next_page_starts() -> None:
-    tool = entries_list(_scope(), "List.", page_size=2)
+    tool = entries_list(_scope(), "List.", page_size=2, max_chars=MAX_CHARS)
 
     first = tool.invoke({"kind": "spec_requirement"})
     second = tool.invoke({"kind": "spec_requirement", "after_key": "REQ-002"})
@@ -158,7 +162,7 @@ def test_a_list_goes_in_the_order_of_the_keys_and_says_where_the_next_page_start
 
 
 def test_a_detailed_list_holds_the_whole_of_each_item() -> None:
-    tool = entries_list(_scope(), "List.", page_size=5)
+    tool = entries_list(_scope(), "List.", page_size=5, max_chars=MAX_CHARS)
 
     text = tool.invoke({"kind": "backlog_item", "response_format": "detailed"})
 
@@ -169,8 +173,18 @@ def test_a_detailed_list_holds_the_whole_of_each_item() -> None:
     }
 
 
+def test_a_detailed_page_ends_before_the_item_that_does_not_fit_in_its_size() -> None:
+    tool = entries_list(_scope(), "List.", page_size=5, max_chars=1)
+
+    text = tool.invoke({"kind": "spec_requirement", "response_format": "detailed"})
+
+    assert json.loads(text.splitlines()[0])["key"] == "REQ-001"
+    assert "2 more items follow" in text
+    assert "`after_key` REQ-001" in text
+
+
 def test_a_list_of_a_kind_without_items_or_past_its_last_key_fails_as_not_found() -> None:
-    tool = entries_list(_scope(), "List.", page_size=5)
+    tool = entries_list(_scope(), "List.", page_size=5, max_chars=MAX_CHARS)
 
     with pytest.raises(ToolError) as empty:
         tool.invoke({"kind": "persona"})
@@ -247,7 +261,7 @@ def test_a_quote_is_given_back_as_the_document_writes_it_or_with_the_nearest_sen
     ("tool", "args", "subjects"),
     [
         (
-            entries_list(_scope(), "List.", page_size=2),
+            entries_list(_scope(), "List.", page_size=2, max_chars=MAX_CHARS),
             {"kind": "spec_requirement"},
             ["Requirement"],
         ),

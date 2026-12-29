@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from khoailanggraph.modules.artifacts import Actor, Origin
 from khoailanggraph.modules.artifacts.adapters import restore_documents_before_steps
@@ -12,6 +14,11 @@ from khoailanggraph.modules.execution.application.resumption.run_recovery import
     runs_to_start_again,
 )
 from khoailanggraph.modules.execution.application.walk.ports import RunRewind
+from khoailanggraph.modules.execution.infrastructure.job_kinds import (
+    REPLY_JOB,
+    RUN_ID_FIELD,
+    RUN_JOB,
+)
 from khoailanggraph.modules.runs.adapters import (
     interrupt_store,
     memory_summary_store,
@@ -23,6 +30,8 @@ from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.trace_links.adapters import remove_links_of_steps
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.jobs import payloads_of
+from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from khoailanggraph.shared.time.system_clock import utcnow
 
 if TYPE_CHECKING:
@@ -30,17 +39,26 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.runs import RunStep
-    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId
+    from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.user_id import UserId
 
 
 def recover_runs(engine: Engine) -> list[RunId]:
-    """End the runs that were `running` when the app stopped, and return the ones that were
-    `queued`, to be started; see `runs_to_start_again`."""
+    """End the runs without a job that were `running` when the app stopped, and return the ones
+    that were `queued`, to be started; see `runs_to_start_again`."""
     with make_sync_session_factory(engine)() as session:
-        queued = runs_to_start_again(stopped_run_dependencies(session))
+        queued = runs_to_start_again(
+            stopped_run_dependencies(session), partial(runs_with_jobs, session)
+        )
         session.commit()
     return queued
+
+
+def runs_with_jobs(session: Session) -> set[RunId]:
+    """The runs that have a job, a walk or a reply of the assistant: a process owns them, or will
+    once their job is claimed."""
+    payloads = [*payloads_of(session, RUN_JOB), *payloads_of(session, REPLY_JOB)]
+    return {RunId(UUID(str(payload[RUN_ID_FIELD]))) for payload in payloads}
 
 
 def stopped_run_dependencies(session: Session) -> StoppedRunDependencies:

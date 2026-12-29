@@ -4,12 +4,12 @@ the links that agents write."""
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
@@ -19,17 +19,23 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ItemRevisionRow,
 )
+from khoailanggraph.modules.execution.infrastructure.job_kinds import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.recording.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.recording.journal import SqlRunJournal
 from khoailanggraph.modules.execution.infrastructure.run_recovery import recover_runs
+from khoailanggraph.modules.execution.infrastructure.walk.run_jobs import RunJobHandler
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.modules.workflow.requirements_graph.nodes import analyst_loop
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.ids.random_ids import new_id
+from khoailanggraph.shared.jobs import SqlJobQueue
+from khoailanggraph.shared.jobs.models import JobRow
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
+from support import fake_data
 from support.api_runs import app, client, open_thread, pending_interrupt, send_task
+from support.fake_llm import DemoCalls
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -82,7 +88,8 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
     client: AsyncClient, app: FastAPI
 ) -> None:
     """The walk commits the text of the model while a step runs. A process that dies inside the
-    analyst still leaves no raw requirement, and the restart fails the run."""
+    analyst still leaves no raw requirement; another process walks the run on once the lease of
+    its job has run out."""
     thread_id = await open_thread(client)
 
     def crash(step: Any, *_args: Any, **_kwargs: Any) -> None:
@@ -92,7 +99,12 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
         raise _Crash
 
     crashed = False
-    with patch.object(analyst_loop, "set_summary", crash):
+    # One script of the model for the walk that dies and the one that walks on, as one model.
+    script = DemoCalls()
+    with (
+        patch.object(analyst_loop, "set_summary", crash),
+        patch.object(fake_data, "DemoCalls", lambda: script),
+    ):
         try:
             await send_task(client, thread_id, [])
         except BaseException as exc:  # noqa: BLE001 - the crash is the point of the test
@@ -103,6 +115,48 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
         run = session.scalars(select(RunRow)).one()
         assert run.status == "running"
         assert _raw_requirements(session) == []
+
+    # Another process that starts leaves the run to its job, which the dead process still owns.
+    recover_runs(engine)
+    with make_sync_session_factory(engine)() as session:
+        assert session.scalars(select(RunRow)).one().status == "running"
+
+    # Once the lease of the dead process has run out, another process takes the job over and
+    # walks on from the lost step.
+    with make_sync_session_factory(engine).begin() as session:
+        session.execute(update(JobRow).values(lease_expires_at=datetime(2000, 1, 1)))  # noqa: DTZ001 - the column is naive UTC
+    claim = SqlJobQueue(engine).claim([RUN_JOB], "another process", timedelta(minutes=1))
+    assert claim is not None
+    with patch.object(fake_data, "DemoCalls", lambda: script):
+        RunJobHandler(engine, container_of(app).run_job_dependencies()).run(claim)
+
+    with make_sync_session_factory(engine)() as session:
+        run = session.scalars(select(RunRow)).one()
+        steps = session.scalars(select(RunStepRow).where(RunStepRow.run_id == run.id)).all()
+        assert run.status != "running"
+        assert run.error_code != "server_restarted"
+        assert any(step.node == "analyst" and step.status == "succeeded" for step in steps)
+        assert _raw_requirements(session) != []
+
+
+async def test_a_run_without_a_job_that_was_running_at_a_restart_fails(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    """A run that no job owns, such as one left by an older version, fails when the app starts."""
+    thread_id = await open_thread(client)
+
+    def crash(step: Any, *_args: Any, **_kwargs: Any) -> None:
+        step._stream.__self__.commit()  # noqa: SLF001 - the walk of the step
+        raise _Crash
+
+    with patch.object(analyst_loop, "set_summary", crash):
+        try:
+            await send_task(client, thread_id, [])
+        except BaseException as exc:  # noqa: BLE001 - the crash is the point of the test
+            assert "_Crash" in repr(exc) or isinstance(exc, _Crash)  # noqa: PT017 - it may come in a group
+    engine = container_of(app).sync_engine()
+    with make_sync_session_factory(engine).begin() as session:
+        session.execute(delete(JobRow))
 
     recover_runs(engine)
 

@@ -29,6 +29,10 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 
+# The attempt of a job that its first owner claims as it writes it.
+FIRST_ATTEMPT = 1
+
+
 class LeaseLostError(Exception):
     """The job was given to another worker, or back to the queue, while this one worked on it."""
 
@@ -103,6 +107,39 @@ def enqueue(session: Session | AsyncSession, kind: JobKind, payload: Mapping[str
     )
     session.add(row)
     return row.id
+
+
+def enqueue_claimed(
+    session: Session | AsyncSession,
+    kind: JobKind,
+    payload: Mapping[str, object],
+    owner: str,
+    lease: timedelta,
+) -> Claim:
+    """Write a job that `owner` claims at once, in the transaction of the session, for the process
+    that does the job itself: no other worker takes it while the owner renews its lease, and any
+    worker takes it once the lease runs out."""
+    job_id = new_id()
+    now = utcnow() if _is_sqlite(session) else func.clock_timestamp()
+    session.add(
+        JobRow(
+            id=job_id,
+            kind=kind,
+            payload_json=json_bytes(dict(payload)),
+            status=JobStatus.RUNNING,
+            attempt=FIRST_ATTEMPT,
+            lease_owner=owner,
+            lease_expires_at=now + lease,
+            available_at=now,
+        )
+    )
+    return Claim(job_id, kind, dict(payload), FIRST_ATTEMPT, failures=0)
+
+
+def payloads_of(session: Session, kind: JobKind) -> list[Mapping[str, object]]:
+    """The payloads of the jobs of a kind that wait, are being done or were given up."""
+    rows = session.scalars(select(JobRow.payload_json).where(JobRow.kind == kind))
+    return [read_object(payload) for payload in rows]
 
 
 def _is_held(claim: Claim) -> ColumnElement[bool]:

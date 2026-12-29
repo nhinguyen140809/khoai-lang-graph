@@ -1,4 +1,5 @@
-"""The tools with which an agent reads the entries and the interviews of the project in its step.
+"""The tools with which an agent reads the entries of the project in its step, and the scope that
+every read tool reads through.
 
 They read through the entries of the step, so they see what the step has written so far, and only
 the artifact kinds that the definition lets the role read.
@@ -16,7 +17,7 @@ from pydantic import BaseModel, Field, create_model
 from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import layout_of
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     item_title,
-    prompt_views,
+    prompt_view_chunks,
     title_chunks,
     titles_of_keys,
     transcript_lines,
@@ -34,7 +35,6 @@ from khoailanggraph.modules.workflow.requirements_graph.entries.live_items impor
 from khoailanggraph.modules.workflow.requirements_graph.personas import orchestrator
 from khoailanggraph.shared.agents.tools import AgentTool, ToolError, ToolErrorCode, read_tool
 from khoailanggraph.shared.files.prompt_files import fill, load_text
-from khoailanggraph.shared.ids.numbered_keys import nested_number
 from khoailanggraph.shared.kernel.workflow_kinds import (
     ItemKind,
     LinkType,
@@ -48,6 +48,7 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
+    from khoailanggraph.shared.agents.context import SectionChunk
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 
 # The names of the tools, as the definition names them and the model calls them.
@@ -56,13 +57,9 @@ ENTRIES_LIST = "entries_list"
 ENTRIES_READ = "entries_read"
 ENTRIES_TRACE = "entries_trace"
 ENTRIES_COVERAGE = "entries_coverage"
-TRANSCRIPT_READ = "transcript_read"
-TRANSCRIPT_SEARCH = "transcript_search"
 
 KEYS_NOT_FOUND = load_text(GRAPH_PACKAGE, "_keys_not_found", 1)
-PERSONA_NOT_FOUND = load_text(GRAPH_PACKAGE, "_persona_not_found", 1)
-NO_MATCHES = load_text(GRAPH_PACKAGE, "_no_matches", 1)
-MORE_MATCHES = load_text(GRAPH_PACKAGE, "_more_matches", 1)
+KEYS_NOT_SHOWN = load_text(GRAPH_PACKAGE, "_keys_not_shown", 1)
 KIND_HAS_NO_ITEMS = load_text(GRAPH_PACKAGE, "_kind_has_no_items", 1)
 ALL_LINKED = load_text(GRAPH_PACKAGE, "_all_linked", 1)
 MORE_ITEMS = load_text(GRAPH_PACKAGE, "_more_items", 1)
@@ -162,9 +159,10 @@ class _ListArgs(BaseModel):
     )
 
 
-def entries_list(scope: ReadScope, description: str, page_size: int) -> AgentTool:
+def entries_list(scope: ReadScope, description: str, page_size: int, max_chars: int) -> AgentTool:
     """The tool that lists the current items of one kind in the order of their keys, a page at a
-    time; the model reads the next page from the key of the last item it got."""
+    time of at most `page_size` items and `max_chars` characters, cut between items; the model
+    reads the next page from the key of the last item it got."""
 
     args = create_model(ENTRIES_LIST, __base__=_ListArgs, __doc__=description)
 
@@ -181,12 +179,14 @@ def entries_list(scope: ReadScope, description: str, page_size: int) -> AgentToo
         if not left:
             words = {"kind": call.kind, "key": str(after)}
             raise ToolError(ToolErrorCode.NOT_FOUND, fill(NO_ITEMS_AFTER, words))
-        page = left[:page_size]
-        lines = (
-            prompt_views(page)
+        chunks = (
+            prompt_view_chunks(left[:page_size])
             if call.response_format is ResponseFormat.DETAILED
-            else "\n".join(chunk.text for chunk in title_chunks(page))
+            else title_chunks(left[:page_size])
         )
+        shown = _whole_chunks_within(chunks, max_chars)
+        page = left[: len(shown)]
+        lines = "\n".join(chunk.text for chunk in shown)
         more = len(left) - len(page)
         if more <= 0:
             return lines
@@ -200,8 +200,9 @@ class _KeysArgs(BaseModel):
     keys: list[str]
 
 
-def entries_read(scope: ReadScope, description: str, max_keys: int) -> AgentTool:
-    """The tool that reads items by key; a key without an item is named after the items."""
+def entries_read(scope: ReadScope, description: str, max_keys: int, max_chars: int) -> AgentTool:
+    """The tool that reads items by key, whole items within `max_chars` characters; a key without
+    an item, and the keys of the items left out to keep that size, are named after the items."""
     keys_field = Annotated[
         list[str],
         Field(min_length=1, max_length=max_keys, description="The keys of the items to read."),
@@ -216,7 +217,14 @@ def entries_read(scope: ReadScope, description: str, max_keys: int) -> AgentTool
         not_found = fill(KEYS_NOT_FOUND, {"keys": ", ".join(missing)})
         if not found:
             raise ToolError(ToolErrorCode.NOT_FOUND, not_found)
-        return "\n".join([prompt_views(found), *([not_found] if missing else [])])
+        chunks = prompt_view_chunks(found)
+        shown = _whole_chunks_within(chunks, max_chars)
+        left_out = [chunk.key for chunk in chunks[len(shown) :] if chunk.key is not None]
+        notices = [
+            *([fill(KEYS_NOT_SHOWN, {"keys": ", ".join(left_out)})] if left_out else []),
+            *([not_found] if missing else []),
+        ]
+        return "\n".join([*(chunk.text for chunk in shown), *notices])
 
     return run
 
@@ -321,75 +329,14 @@ def _link_line(link_type: LinkType, linked: ItemRecord | None, key: str, quote: 
     return f"{link_type} {named}" + ("" if quote is None else f' (quotes "{quote}")')
 
 
-class _InterviewArgs(BaseModel):
-    persona: str = Field(description="The key of the persona, such as PER-001.")
-    first_position: int | None = Field(
-        default=None, ge=1, description="The position of the first message to read."
-    )
-    last_position: int | None = Field(
-        default=None, ge=1, description="The position of the last message to read."
-    )
-
-
-def transcript_read(scope: ReadScope, description: str) -> AgentTool:
-    """The tool that reads the interview of one persona, or a part of it."""
-
-    @read_tool(
-        create_model(TRANSCRIPT_READ, __base__=_InterviewArgs, __doc__=description),
-        recorded=True,
-        subjects=lambda call: scope.persona_titles([call.persona]),
-    )
-    def run(call: _InterviewArgs) -> str:
-        personas = scope.personas()
-        persona = personas.get(call.persona)
-        if persona is None:
-            words = {"persona": call.persona, "personas": ", ".join(personas)}
-            raise ToolError(ToolErrorCode.NOT_FOUND, fill(PERSONA_NOT_FOUND, words))
-        first, last = call.first_position or 0, call.last_position
-
-        def in_range(message: ItemRecord) -> bool:
-            position = nested_number(message["key"])
-            return position >= first and (last is None or position <= last)
-
-        return "\n".join(scope.interview_lines(persona, in_range))
-
-    return run
-
-
-class _SearchArgs(BaseModel):
-    query: str = Field(min_length=1, description="The phrase to find, as the people would say it.")
-    personas: list[str] = Field(
-        default_factory=list, description="The keys of the personas whose interviews to search."
-    )
-
-
-def transcript_search(scope: ReadScope, description: str, max_matches: int) -> AgentTool:
-    """The tool that finds the messages of the interviews that hold a phrase."""
-
-    @read_tool(
-        create_model(TRANSCRIPT_SEARCH, __base__=_SearchArgs, __doc__=description),
-        recorded=True,
-        subjects=lambda call: [call.query],
-    )
-    def run(call: _SearchArgs) -> str:
-        personas = scope.personas()
-        unknown = [key for key in call.personas if key not in personas]
-        if unknown:
-            words = {"persona": ", ".join(unknown), "personas": ", ".join(personas)}
-            raise ToolError(ToolErrorCode.NOT_FOUND, fill(PERSONA_NOT_FOUND, words))
-        searched = [personas[key] for key in call.personas] or list(personas.values())
-        phrase = call.query.casefold()
-
-        def holds_phrase(message: ItemRecord) -> bool:
-            return phrase in str(message["content"].get("content", "")).casefold()
-
-        matches = [
-            line for persona in searched for line in scope.interview_lines(persona, holds_phrase)
-        ]
-        if not matches:
-            return fill(NO_MATCHES, {"query": call.query})
-        shown, left_out = matches[:max_matches], len(matches) - max_matches
-        more = [fill(MORE_MATCHES, {"count": str(left_out)})] if left_out > 0 else []
-        return "\n".join([*shown, *more])
-
-    return run
+def _whole_chunks_within(chunks: Sequence[SectionChunk], max_chars: int) -> list[SectionChunk]:
+    """The first chunks whose lines fit in `max_chars` characters, never cut inside a chunk; the
+    first chunk always, so that an item longer than the limit can still be read."""
+    shown: list[SectionChunk] = []
+    used = 0
+    for chunk in chunks:
+        used += len(chunk.text) + len("\n")
+        if shown and used > max_chars:
+            break
+        shown.append(chunk)
+    return shown

@@ -54,18 +54,14 @@ def build_worker(
     return Worker(
         SqlJobQueue(engine),
         handlers,
-        WorkerLimits(
-            concurrency={
+        WorkerLimits.of(
+            limits,
+            {
                 RUN_JOB: limits.worker_max_runs,
                 REPLY_JOB: limits.worker_max_assistant_turns,
                 THREAD_SUMMARY_JOB: limits.worker_max_thread_summaries,
                 **file_deletion_limits(limits.worker_max_file_deletions),
             },
-            lease=limits.worker_lease,
-            poll_interval=limits.worker_poll_interval,
-            max_failures=limits.worker_max_failures,
-            retry_delay=limits.worker_retry_delay,
-            shutdown_timeout=limits.worker_shutdown_timeout,
         ),
     )
 

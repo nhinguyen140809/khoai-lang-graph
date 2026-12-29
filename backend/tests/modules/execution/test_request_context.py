@@ -13,7 +13,9 @@ from structlog.contextvars import merge_contextvars
 
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.main import create_app
+from khoailanggraph.modules.execution.infrastructure.job_kinds import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.walk import run_jobs
+from khoailanggraph.shared.jobs import Claim
 from khoailanggraph.shared.kernel.aggregate_ids import RunId
 from support.params import as_params
 from support.settings import make_settings
@@ -89,19 +91,20 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     first, second = RunId(uuid4()), RunId(uuid4())
-    following = {first: second, second: None}
 
     class LoggingWalker:
-        def __init__(self, _engine: object, run_id: RunId, _dependencies: object) -> None:
-            self.run_id = run_id
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            pass
 
-        def execute(self, _resume: UUID | None = None) -> UUID | None:
+        def execute(self, _resume: UUID | None = None) -> None:
             structlog.get_logger("test").info("walked")
-            return following[self.run_id]
 
     monkeypatch.setattr(run_jobs, "RunExecution", LoggingWalker)
+    monkeypatch.setattr(run_jobs.RunJobHandler, "_has_work", lambda _self, _claim: True)
+    handler = run_jobs.RunJobHandler(cast("Engine", None), cast("RunJobDependencies", None))
 
     with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
-        run_jobs.run_job(cast("Engine", None), first, cast("RunJobDependencies", None))
+        for run_id in (first, second):
+            handler.run(Claim(uuid4(), RUN_JOB, run_jobs.run_payload(run_id), 1, 0))
 
     assert [line.get("run_id") for line in lines] == [str(first), str(second)]

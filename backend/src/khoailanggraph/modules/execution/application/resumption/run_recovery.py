@@ -13,6 +13,7 @@ from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Collection
     from uuid import UUID
 
     from khoailanggraph.modules.execution.application.walk.ports import RunRewind
@@ -30,6 +31,10 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.time.clock import Clock
 
 
+# The statuses of a run that a walk owns: waiting for it, or in it.
+WALKED_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING})
+
+
 @dataclass(frozen=True)
 class StoppedRunDependencies:
     """The stores that end a stopped run or undo its lost step, in one transaction, and the clock
@@ -45,12 +50,27 @@ class StoppedRunDependencies:
     clock: Clock
 
 
-def runs_to_start_again(dependencies: StoppedRunDependencies) -> list[RunId]:
-    """What the app does when it starts again: a run that was `running` lost the step in progress
-    and fails with `server_restarted`; a run that was `queued` is returned to be started; a run
-    that was `interrupted` waits as before."""
+def runs_to_start_again(
+    dependencies: StoppedRunDependencies, runs_with_jobs: Callable[[], Collection[RunId]]
+) -> list[RunId]:
+    """What the app does when it starts again, for the runs without a job, which no walker owns
+    and no worker will claim: a run that was `running` lost the step in progress and fails with
+    `server_restarted`; a run that was `queued` is returned to be started; a run that was
+    `interrupted` waits as before. A run with a job is left to it: its walker renews the lease of
+    the job, or another process takes it once the lease has run out.
+
+    The jobs are read after the runs, since a process writes the job of a run before the run
+    walks; so a run that another process starts meanwhile is seen with its job. Each run left is
+    read again under its lock, since its walk may have ended, and its job with it, in between."""
+    walked = dependencies.runs.walked_runs()
+    with_jobs = runs_with_jobs()
     queued: list[RunId] = []
-    for run in dependencies.runs.walked_runs():
+    for seen in walked:
+        if seen.id in with_jobs:
+            continue
+        run = dependencies.runs.locked(seen.id)
+        if run is None or run.status not in WALKED_STATUSES:
+            continue
         if run.status == RunStatus.QUEUED:
             queued.append(run.id)
             continue
@@ -65,7 +85,7 @@ def run_of_job(
     ended or waits for the user, or the user has answered a review since, which made a job of its
     own. `answered_interrupt_id` is the review whose answer the job walks on from."""
     run = dependencies.runs.locked(run_id)
-    if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
+    if run is None or run.status not in WALKED_STATUSES:
         return None
     last_answered = dependencies.interrupts.last_answered_by_user(run_id)
     return run if last_answered == answered_interrupt_id else None

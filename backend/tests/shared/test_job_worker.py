@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import JobHandler, JobKind, SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.shared.jobs.models import JobStatus
 from support.jobs import KIND, add_job, jobs_engine, rows
@@ -246,3 +247,29 @@ def test_a_job_that_gets_no_thread_goes_back_to_the_queue(
 
     assert refused == 1
     assert [claim.failures for claim in handler.started] == [0]
+
+
+class _QueueNotingThread(SqlJobQueue):
+    """Notes the thread that records a job done."""
+
+    completed_on: threading.Thread | None = None
+
+    def complete(self, claim: Claim) -> bool:
+        self.completed_on = threading.current_thread()
+        return super().complete(claim)
+
+
+async def test_a_job_that_a_task_holds_is_recorded_done_off_the_thread_of_the_loop(
+    engine: Engine,
+) -> None:
+    queue = _QueueNotingThread(engine)
+    worker = Worker(queue, {KIND: FakeHandler()}, _limits())
+    with make_sync_session_factory(engine).begin() as session:
+        claim = worker.enqueue_owned(session, KIND, {})
+
+    async with worker.holding(claim):
+        assert len(rows(engine)) == 1
+    worker.close()
+
+    assert queue.completed_on not in (None, threading.current_thread())
+    assert not rows(engine), "the job leaves the queue once it is done"
