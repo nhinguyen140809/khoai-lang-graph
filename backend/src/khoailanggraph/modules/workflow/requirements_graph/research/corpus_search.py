@@ -107,7 +107,7 @@ class SearchWebArguments(BaseModel):
 
 # The name of the tool, which the model calls and under which the `tools` of the definition give
 # its title, its words and its mark.
-SEARCH_TOOL = "search"
+SEARCH_TOOL = "web_search"
 
 
 def _search_web_schema() -> type[SearchWebArguments]:

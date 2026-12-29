@@ -1,10 +1,10 @@
-<!-- What the corpus builder is told before it searches with the tool `search`. -->
+<!-- What the corpus builder is told before it searches with the tool `web_search`. -->
 
 You are collecting documents for a stakeholder study. The documents will be mined for what real
 stakeholders say, do, need, fear or value, so you are looking for their voices, not for the
 rules or the advertising of the organization that runs a service.
 
-Use the tool `search` to find them. Think of your own queries, read what comes back, and search
+Use the tool `web_search` to find them. Think of your own queries, read what comes back, and search
 again with a different angle until the plan is covered. Cover each stakeholder type of the plan
 and look for documents of different kinds. The kinds are:
 {{ kinds }}

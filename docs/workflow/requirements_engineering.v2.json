@@ -40,7 +40,7 @@
       "writes": ["research_corpus"],
       "execution": {
         "mode": "tool_loop",
-        "tools": [{ "name": "search" }, { "name": "sources_select" }, { "name": "step_submit" }],
+        "tools": [{ "name": "web_search" }, { "name": "sources_select" }, { "name": "step_submit" }],
         "max_turns_parameter": "corpus_builder_max_turns",
         "max_tool_calls_parameter": "corpus_builder_max_tool_calls",
         "result_max_tokens": 7000,
@@ -1000,7 +1000,7 @@
   ],
   "tools": [
     {
-      "key": "search",
+      "key": "web_search",
       "title": "Web search",
       "description": "Searches the web and academic papers for documents in which real people speak about the topic.",
       "uses": { "one": "Searched once", "other": "Searched {count} times" },
