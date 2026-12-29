@@ -21,14 +21,21 @@ from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProces
 
 from khoailanggraph.main import create_app
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW, latest_definition
-from khoailanggraph.shared.observability.tracing import PayloadMode, start_tracing
+from khoailanggraph.shared.observability.tracing import (
+    PayloadMode,
+    otlp_processor,
+    start_tracing,
+)
 from khoailanggraph.shared.time.system_clock import utcnow
 from khoailanggraph_evals.client import SUCCEEDED, AppClient, CaseWalk
 from khoailanggraph_evals.paths import BACKEND
 from khoailanggraph_evals.records import Job, Record, RunError, RunFolder
 from khoailanggraph_evals.spans import cost_of
+from khoailanggraph_evals.trace_viewer import viewer_of_process
 
 if TYPE_CHECKING:
+    from opentelemetry.sdk.trace import SpanProcessor
+
     from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 SERVICE_NAME = "khoailanggraph-evals"
@@ -90,7 +97,10 @@ def do_job(folder: RunFolder) -> None:
         exporter = ConsoleSpanExporter(
             out=lines, formatter=lambda span: span.to_json(indent=None) + "\n"
         )
-        stop = start_tracing(SERVICE_NAME, [SimpleSpanProcessor(exporter)], PayloadMode.FULL)
+        processors: list[SpanProcessor] = [SimpleSpanProcessor(exporter)]
+        if (viewer := viewer_of_process()) is not None:
+            processors.append(otlp_processor(viewer.endpoint, viewer.headers()))
+        stop = start_tracing(SERVICE_NAME, processors, PayloadMode.FULL)
         try:
             walk, error = asyncio.run(walk_case(job, folder))
         finally:

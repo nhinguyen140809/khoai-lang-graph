@@ -217,8 +217,10 @@ class AgentLoop:
     def _outcome_of(self, state: dict[str, object]) -> LoopOutcome:
         messages = state.get("messages")
         conversation = list(messages) if isinstance(messages, list) else []
-        hand_ins = {name for name, tool in self._tools.items() if tool.ends_loop}
-        turns, calls = turns_of(conversation), calls_made(conversation, hand_ins)
+        not_counted = {
+            name for name, tool in self._tools.items() if tool.ends_loop or not tool.counted
+        }
+        turns, calls = turns_of(conversation), calls_made(conversation, not_counted)
         kept = tuple(app_messages(conversation))
         handed_in = state.get("handed_in")
         if isinstance(handed_in, BaseModel):

@@ -87,8 +87,8 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
 
     def crash(step: Any, *_args: Any, **_kwargs: Any) -> None:
         # The process dies after a commit of the walk and before the step ends. The notes of the
-        # step go to the journal of the walk, which holds its session.
-        step._stream.__self__.session.commit()  # noqa: SLF001 - the session of the walk
+        # step go to the walk.
+        step._stream.__self__.commit()  # noqa: SLF001 - the walk of the step
         raise _Crash
 
     crashed = False

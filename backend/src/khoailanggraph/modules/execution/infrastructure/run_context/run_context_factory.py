@@ -69,7 +69,7 @@ class RunContextFactory:
             run_id=str(self.walk.run.id),
             open_changes=self.walk.open_changes,
             keep_result=self.walk.results.append,
-            note_stream=self.walk.journal.add_notes,
+            note_stream=self.walk.add_notes,
             kept_calls=StepCallStore(dependencies.call_results, self.steps),
             directive_sink=run_directive_sink(
                 self.session,

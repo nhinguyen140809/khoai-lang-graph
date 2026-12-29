@@ -5,12 +5,26 @@ from __future__ import annotations
 import pytest
 from builders import CODE, case, job, record
 from khoailanggraph_evals.cases import load_cases
+from khoailanggraph_evals.database import MAX_NAME_LENGTH, database_name
 from khoailanggraph_evals.experiment import Experiment, load_experiment
 from khoailanggraph_evals.paths import CASES, EXPERIMENTS
 from khoailanggraph_evals.records import RunFolder
 from khoailanggraph_evals.report import summary_of
-from khoailanggraph_evals.runner import Spending, environment_of, pending, plan, run_jobs
+from khoailanggraph_evals.runner import (
+    SharedServices,
+    Spending,
+    environment_of,
+    pending,
+    plan,
+    run_jobs,
+)
 from khoailanggraph_evals.scores import score_experiment
+from khoailanggraph_evals.trace_viewer import (
+    ENDPOINT_VARIABLE,
+    EXPERIMENT_VARIABLE,
+    RESOURCE_VARIABLE,
+    TraceViewer,
+)
 
 
 def save(output, done):
@@ -94,3 +108,32 @@ def test_the_smoke_cases_walk_the_whole_workflow_with_the_scripted_model(tmp_pat
         assert run.metrics["model_calls"]
         assert run.metrics["personas_grounded"] == 1
     assert "the numbers say nothing about quality" in summary_of("smoke", scores)
+
+
+def test_a_run_writes_to_the_database_of_its_experiment_else_to_a_file_of_its_own(tmp_path):
+    folder = RunFolder(tmp_path)
+    shared = environment_of(job(), folder, SharedServices(database_url="postgresql://server/x"))
+    alone = environment_of(job(), folder)
+    assert shared["DATABASE_URL"] == "postgresql://server/x"
+    assert alone["DATABASE_URL"] == f"sqlite+aiosqlite:///{folder.database_file}"
+
+
+def test_the_database_of_an_experiment_is_named_after_its_folder_and_fits_postgresql(tmp_path):
+    short = tmp_path / "experiments" / "2026-12-28-loops"
+    long = tmp_path / "experiments" / ("a-very-long-name-" * 6)
+    assert database_name(short) == "khoai_eval_experiments_2026_12_28_loops"
+    assert len(database_name(long)) == MAX_NAME_LENGTH
+    assert database_name(long) != database_name(
+        tmp_path / "experiments" / ("a-very-long-name-" * 7)
+    )
+    assert database_name(short / "fake") != database_name(short)
+
+
+def test_a_run_sends_its_spans_to_the_viewer_of_its_experiment_with_its_labels(tmp_path):
+    viewer = TraceViewer("http://viewer", "7")
+    services = SharedServices(experiment="experiments/x", trace_viewer=viewer)
+    run = environment_of(job(), RunFolder(tmp_path), services)
+    without = environment_of(job(), RunFolder(tmp_path))
+    assert (run[ENDPOINT_VARIABLE], run[EXPERIMENT_VARIABLE]) == ("http://viewer", "7")
+    assert not without.get(ENDPOINT_VARIABLE), "no viewer: the variable names none"
+    assert run[RESOURCE_VARIABLE].startswith("eval.experiment=experiments%2Fx,eval.variant=")
