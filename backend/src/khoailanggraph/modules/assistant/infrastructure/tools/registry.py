@@ -14,8 +14,9 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.assistant.application.read_log import ReadLog
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
 
+    from pydantic import BaseModel, JsonValue
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
@@ -45,13 +46,39 @@ class ToolContext:
 
 @dataclass(frozen=True)
 class Tool:
-    """One read the model may ask for. `arg` says what the model puts in `key`; a
-    name in braces in the description stands for the setting of that name."""
+    """One read the model may ask for. A name in braces in the description stands for the setting
+    of that name. Build one with `assistant_read_tool`, which checks the arguments of each call."""
 
     name: str
     description: str
-    arg: str
-    run: Callable[[ToolContext, str | None], Awaitable[str]]
-    # Whether `key` is words of the user to show in the note, such as a text to look for; any other
-    # key names a record, which the note shows by its title.
-    key_is_words: bool = False
+    # The model of the arguments, each field with the words that say what to put in it.
+    arguments: type[BaseModel]
+    # Checks the arguments that the model sent, then reads.
+    run: Callable[[ToolContext, Mapping[str, JsonValue]], Awaitable[str]]
+    # What a call was about, in the words of the user, such as a text to look for, for the note of
+    # the read. A read of one record is noted by the title of the record instead.
+    subjects: Callable[[Mapping[str, JsonValue]], Sequence[str]]
+
+
+def no_subjects(_arguments: BaseModel) -> Sequence[str]:
+    """What a call of a read of records is about in the words of the user: nothing."""
+    return ()
+
+
+def assistant_read_tool[ArgsT: BaseModel](
+    name: str,
+    description: str,
+    arguments: type[ArgsT],
+    run: Callable[[ToolContext, ArgsT], Awaitable[str]],
+    subjects: Callable[[ArgsT], Sequence[str]] = no_subjects,
+) -> Tool:
+    """One tool whose read takes its arguments as `arguments`. The type of the arguments stays in
+    here, so that tools with arguments of different types fit in one tuple."""
+
+    async def run_checked(ctx: ToolContext, sent: Mapping[str, JsonValue]) -> str:
+        return await run(ctx, arguments.model_validate(sent))
+
+    def subjects_of(sent: Mapping[str, JsonValue]) -> Sequence[str]:
+        return subjects(arguments.model_validate(sent))
+
+    return Tool(name, description, arguments, run_checked, subjects_of)

@@ -72,7 +72,7 @@ async def test_the_tools_find_what_the_reply_is_to_say(sample: Any, message: Any
             run_config=RunConfig(models={}, review_checkpoints=[]),
             limits=AssistantSettings(),
         )
-        found = [await run_tool(tool, context, key) for tool, key in message.reads]
+        found = [await run_tool(tool, context, {"key": key}) for tool, key in message.reads]
 
     known = "\n".join([message.message, *found])
     for pattern in message.says:

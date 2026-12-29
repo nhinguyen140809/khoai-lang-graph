@@ -15,7 +15,7 @@ once: what it needs it looks at with its tools.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
 
@@ -60,10 +60,15 @@ class AssistantDecision(BaseModel):
     )
 
 
+# The model of the arguments of a tool: the model sends them as JSON, and a call is checked
+# against it before the tool reads.
+type ToolArguments = type[BaseModel]
+
+
 class ToolCall(BaseModel):
-    """One use of a tool of the definition to make, and what it is about."""
+    """One use of a tool of the definition to make, with the arguments that the model sent."""
 
     model_config = ConfigDict(extra="forbid")
 
     tool: ToolName
-    key: str | None = None
+    arguments: dict[str, JsonValue] = Field(default_factory=dict)

@@ -12,7 +12,7 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, create_model
 
 from khoailanggraph.modules.assistant.application.answers import AssistantDecision, ToolCall
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
@@ -39,10 +39,6 @@ if TYPE_CHECKING:
 ASK_FOR_WORDS = load_text(__package__, "_empty_answer", 1)
 # The tag of a message of the user that came while the assistant worked.
 NEW_MESSAGE = "<new_message>\n{content}\n</new_message>"
-
-
-class _ReadArgs(BaseModel):
-    key: str | None = None
 
 
 @dataclass
@@ -73,7 +69,7 @@ class ReplyReads:
         """What one read gives the model, with the messages that came while it read."""
         async with self._turn:
             reads = self.context.reads
-            reads.calls.append((call.tool, call.key))
+            reads.calls.append(call)
             reads.subject = None
             result = await self.context.run_tool(call)
             if self.watcher is not None:
@@ -83,16 +79,11 @@ class ReplyReads:
 
     def tool_of(self, spec: ReadToolSpec) -> AgentTool:
         """The tool of one read, which the worker thread of the loop calls."""
-        args = create_model(
-            spec.name.value,
-            __base__=_ReadArgs,
-            __doc__=spec.description,
-            key=(str | None, Field(default=None, description=spec.key_meaning)),
-        )
+        args = create_model(spec.name.value, __base__=spec.arguments, __doc__=spec.description)
 
         @read_tool(args)
-        def run(call: _ReadArgs) -> str:
-            asked = ToolCall(tool=spec.name, key=call.key)
+        def run(call: BaseModel) -> str:
+            asked = ToolCall(tool=spec.name, arguments=call.model_dump(mode="json"))
             return asyncio.run_coroutine_threadsafe(self.read(asked), self.event_loop).result()
 
         return run
