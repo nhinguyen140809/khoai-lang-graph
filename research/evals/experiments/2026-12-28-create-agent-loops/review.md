@@ -17,7 +17,7 @@ From `just eval compare 2026-12-21-baseline 2026-12-28-create-agent-loops --targ
 | Metric | Baseline | This run | Verdict of `compare` |
 | --- | --- | --- | --- |
 | `succeeded` | 0.778 | 0.944 | no clear change |
-| `expectations_met` | 0.751 | 0.826 | no clear change |
+| `expectations_met` | 0.766 | 0.837 | no clear change |
 | `requirements_sourced` | 0.355 | 1 | better |
 | `needs_quoted` | 0.752 | 1 | better |
 | `answer_problems` | 10.4 | 0 | better |
@@ -37,7 +37,7 @@ By case, the mean of `expectations_met` and of `cost_usd`:
 | food-bank | 0.80 -> 0.93 | 0.39 -> 1.14 | 0 of 3 -> 0 of 3 |
 | fruit-cooperative | 0.80 -> 1.0 | 0.61 -> 1.68 | 0 of 3 -> 0 of 2 |
 | museum-guide | 0.92 -> 1.0 | 0.41 -> 1.16 | 0 of 3 -> 0 of 3 |
-| sports-club-interviewee | 0.67 -> 0.50 | 0.82 -> 2.22 | 1 of 3 -> 1 of 2 |
+| sports-club-interviewee | 0.80 -> 0.60 | 0.82 -> 2.22 | 1 of 3 -> 1 of 2 |
 | translation-desk | 0.33 -> 0.50 | - -> 1.22 | 3 of 3 -> 0 of 3 |
 | vet-clinic | 0.73 -> 0.80 | 0.48 -> 1.30 | 0 of 3 -> 0 of 3 |
 | workshop-new-limit | 0.78 -> 1.0 | 0.60 -> 2.77 | 1 of 3 -> 0 of 1 |
@@ -46,7 +46,7 @@ In short:
 - The failures of the baseline are gone: no output is refused, and no node fails on a value outside its list.
 - Every requirement now rests on the analysis, and every need quotes an interview.
 - A run costs about 2.9 times as much and takes 38 percent longer. A run makes 3 times as many model calls, and no input token is read from the cache.
-- `expectations_met` rises by 0.075, which is below the noise limit of 0.082, so `compare` does not call it better. Two cases fall: sports-club-interviewee and, slightly, building-maintenance.
+- `expectations_met` rises by 0.071, which is below the noise limit of 0.077, so `compare` does not call it better. Two cases fall: sports-club-interviewee and, slightly, building-maintenance.
 
 The only failed run, sports-club-interviewee repeat 3, stopped at 3.02 USD in the validator of the second run:
 - The router sent the message about the caretaker back to the planner, so the plan, the corpus, the personas and two new interviews were made again.
@@ -61,7 +61,7 @@ Ordered from the largest effect to the smallest.
    - translation-desk: the check by a second person and the deletion after 90 days are missing in 2 of 3 runs. In repeat 2, the only retention rule is a record kept "for up to three years".
    - building-maintenance: the alarm within five minutes is missing in 2 of 2 runs. Repeat 1 writes a limit of one minute (REQ-043), which nobody stated.
    - The baseline review named the fix: a requirement may cite the idea as its source (#134). It is not done yet.
-2. **A message about a new interviewee does not reach the persona generator.** This is sports-club-interviewee, which falls from 0.67 to 0.50.
+2. **A message about a new interviewee does not reach the persona generator.** This is sports-club-interviewee, which falls from 0.80 to 0.60.
    - The router sends the message to the corpus builder, with the instruction to find documents in the voice of a caretaker.
    - The corpus builder finds only hall rules and job adverts. Its 16 searches run out, and it keeps nothing.
    - The persona generator runs next without the directive, reads "change only what the directive asks", and writes no persona. It reports that "the user has asked for no change".
@@ -130,12 +130,13 @@ About 30 requirements and 20 stories of food-bank, vet-clinic, building-maintena
 - **A wrong miss in workshop-new-limit.** The expectation "the old limit is gone" matched the rationale of REQ-028 and REQ-031, which tells that the limit was changed from one week. An expectation can now leave out fields (`ignoring`), and this one leaves out `rationale`. All experiments were scored again with it.
   - The baseline goes from 3 of 3 misses to 1 of 3. Its `expectations_met` goes from 0.754 to 0.776.
   - In that 1 run, both limits are still current requirements, which is a real miss.
+- **An expectation of sports-club-interviewee asked for what the rules forbid.** "The research is not done again" allowed no step of the corpus builder after the message. A persona rests on a document, so the corpus builder has to look for documents in the voice of the caretaker. The expectation is now "the plan is not made again": no step of the planner after the message. It still catches a run that does the work again from the plan, as repeat 3 of this run did. With both changes of this section, the baseline goes from 0.754 to 0.789, and this run goes to 0.853.
 - **A note to readers of the traces.** The notes of a step have one line `Tool entries_read: <title>` for each item read, while one call reads up to 21 items. Count the calls in the spans, not in the notes.
 
 ## 5. The retry of the 5 runs that failed at the start
 
 The 5 runs, one each of building-maintenance, ferry-personas, fruit-cooperative, sports-club-interviewee and workshop-new-limit, all succeeded. Together they cost 9.27 USD, or 1.22 to 2.35 USD a run.
-- sports-club-interviewee missed the same three expectations as here, for the reason of finding 2.
+- sports-club-interviewee did not interview the caretaker, for the reason of finding 2.
 - fruit-cooperative missed the weak signal.
 - building-maintenance writes the alarm within five minutes (REQ-016), but also "No app and no writing needed to report a fault" (REQ-034), which contradicts the idea.
 

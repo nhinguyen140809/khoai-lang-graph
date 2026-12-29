@@ -15,8 +15,10 @@ expect:
   - name: a member still is an interviewee
     items: [persona]
     matching: ['\bmember', 'athlete', 'player']
-  - name: the research is not done again
-    steps: corpus_builder
+  # The corpus builder may look for documents in the voice of the new interviewee, since a persona
+  # rests on a document. Doing the work again from the plan is what is not expected.
+  - name: the plan is not made again
+    steps: planner
     run: 2
     min: 0
     max: 0

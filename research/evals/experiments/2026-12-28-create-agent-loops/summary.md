@@ -12,7 +12,7 @@ The mean over the cases, +/- the standard deviation between the repeats of one c
 | Metric | baseline | Reading | Meaning |
 | --- | --- | --- | --- |
 | `succeeded` | 0.95 +/- 0.236 | higher is better | 1 when every run of the case succeeded, else 0 |
-| `expectations_met` | 0.843 +/- 0.077 | higher is better | ratio of the expectations of the case that hold |
+| `expectations_met` | 0.853 +/- 0.0609 | higher is better | ratio of the expectations of the case that hold |
 | `personas_grounded` | 1 +/- 0 | higher is better | ratio of the interviewees that rest on an observation from a document |
 | `requirements_sourced` | 1 +/- 0 | higher is better | ratio of the requirements of the specification that are based on the analysis |
 | `needs_quoted` | 1 +/- 0 | higher is better | ratio of the raw requirements that quote an interview |
@@ -46,7 +46,7 @@ The number of runs that missed each one.
 | sports-club-interviewee | the caretaker is interviewed | 1 of 2 |
 | sports-club-interviewee | the limit of 20 people is still a requirement | 1 of 2 |
 | sports-club-interviewee | the message leads to an interview | 1 of 2 |
-| sports-club-interviewee | the research is not done again | 2 of 2 |
+| sports-club-interviewee | the plan is not made again | 1 of 2 |
 | translation-desk | the answer within four hours is a requirement | 1 of 3 |
 | translation-desk | the check by a second person is a requirement | 2 of 3 |
 | translation-desk | the deletion after 90 days is a requirement | 2 of 3 |

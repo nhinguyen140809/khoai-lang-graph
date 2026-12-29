@@ -625,14 +625,12 @@
    "case": "sports-club-interviewee",
    "repeat": 1,
    "input_digest": "08518c961246",
-   "expect_digest": "8fceab04df73",
+   "expect_digest": "154b535d64d7",
    "error_code": null,
-   "missed": [
-    "the research is not done again"
-   ],
+   "missed": [],
    "metrics": {
     "succeeded": 1.0,
-    "expectations_met": 0.8,
+    "expectations_met": 1.0,
     "personas_grounded": 1.0,
     "requirements_sourced": 0.0,
     "needs_quoted": 0.2692307692307692,
@@ -660,10 +658,10 @@
    "case": "sports-club-interviewee",
    "repeat": 2,
    "input_digest": "08518c961246",
-   "expect_digest": "8fceab04df73",
+   "expect_digest": "154b535d64d7",
    "error_code": null,
    "missed": [
-    "the research is not done again"
+    "the plan is not made again"
    ],
    "metrics": {
     "succeeded": 1.0,
@@ -695,16 +693,15 @@
    "case": "sports-club-interviewee",
    "repeat": 3,
    "input_digest": "08518c961246",
-   "expect_digest": "8fceab04df73",
+   "expect_digest": "154b535d64d7",
    "error_code": "node_failed",
    "missed": [
     "the caretaker is interviewed",
-    "the research is not done again",
     "the message leads to an interview"
    ],
    "metrics": {
     "succeeded": 0.0,
-    "expectations_met": 0.4,
+    "expectations_met": 0.6,
     "personas_grounded": 1.0,
     "requirements_sourced": 0.1,
     "needs_quoted": 1.0,
