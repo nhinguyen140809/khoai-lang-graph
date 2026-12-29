@@ -53,7 +53,7 @@ From the root of the repository:
 
 A real run needs `OPENAI_API_KEY`, and `TAVILY_API_KEY` for the web search, in `backend/.env`. It stops before the first call when `backend/.env` changes a value of `backend/config/app.yaml` that the experiment does not name, because the result would then differ from one machine to another.
 
-A run that stopped goes on with the same command. A run without a result is done again. An experiment never mixes runs of different code, cases or configurations: after such a change, make a new folder, or delete the `results/` of the old one.
+A run that stopped goes on with the same command. A run without a result is done again. An experiment never mixes runs of different workflow code, cases or configurations: after such a change, make a new folder, or delete the `results/` of the old one. `run` refuses to go on with a recorded run once anything in `backend/` changed. Runs of a later commit may still be added by hand, when that commit changes nothing that the workflow runs, such as a seed script or a lint setting. Say so in the summary and the review.
 
 `results/` exists only on the machine that ran the experiment. It is apart from the database of the app, so a reset of that database does not touch it, but `git clean -x` deletes it. Publish a run and copy `runs/` out of the repository before you clean.
 
