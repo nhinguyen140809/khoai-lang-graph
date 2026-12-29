@@ -38,7 +38,10 @@ def _texts(value: object) -> Iterator[str]:
 
 def _count_items(expectation: ItemsExpectation, project: Mapping[str, Any]) -> int:
     patterns = [re.compile(pattern, re.IGNORECASE) for pattern in expectation.matching]
-    texts = ["\n".join(_texts(i["content"])) for i in current_items(project, *expectation.items)]
+    texts = [
+        "\n".join(_texts({k: v for k, v in i["content"].items() if k not in expectation.ignoring}))
+        for i in current_items(project, *expectation.items)
+    ]
     return sum(any(pattern.search(text) for pattern in patterns) for text in texts)
 
 

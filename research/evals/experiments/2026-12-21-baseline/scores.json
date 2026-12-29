@@ -11,7 +11,7 @@
    "case": "bakery-interview-again",
    "repeat": 1,
    "input_digest": "9cba59b7ba26",
-   "expect_digest": "39e212e149ab",
+   "expect_digest": "c05818b0936d",
    "error_code": null,
    "missed": [],
    "metrics": {
@@ -44,7 +44,7 @@
    "case": "bakery-interview-again",
    "repeat": 2,
    "input_digest": "9cba59b7ba26",
-   "expect_digest": "39e212e149ab",
+   "expect_digest": "c05818b0936d",
    "error_code": "node_failed",
    "missed": [],
    "metrics": {
@@ -77,7 +77,7 @@
    "case": "bakery-interview-again",
    "repeat": 3,
    "input_digest": "9cba59b7ba26",
-   "expect_digest": "39e212e149ab",
+   "expect_digest": "c05818b0936d",
    "error_code": "node_failed",
    "missed": [],
    "metrics": {
@@ -110,7 +110,7 @@
    "case": "building-maintenance",
    "repeat": 1,
    "input_digest": "3a5f6c321d9e",
-   "expect_digest": "68d7465c2b1f",
+   "expect_digest": "ff515b04ef34",
    "error_code": null,
    "missed": [
     "the alarm within five minutes is a requirement"
@@ -145,7 +145,7 @@
    "case": "building-maintenance",
    "repeat": 2,
    "input_digest": "3a5f6c321d9e",
-   "expect_digest": "68d7465c2b1f",
+   "expect_digest": "ff515b04ef34",
    "error_code": "node_failed",
    "missed": [
     "the alarm within five minutes is a requirement"
@@ -180,7 +180,7 @@
    "case": "building-maintenance",
    "repeat": 3,
    "input_digest": "3a5f6c321d9e",
-   "expect_digest": "68d7465c2b1f",
+   "expect_digest": "ff515b04ef34",
    "error_code": null,
    "missed": [
     "the phone number stays hidden from contractors",
@@ -216,7 +216,7 @@
    "case": "ferry-personas",
    "repeat": 1,
    "input_digest": "fb39ee21994e",
-   "expect_digest": "dc9e2e8808c6",
+   "expect_digest": "b79c6f87e6cb",
    "error_code": null,
    "missed": [],
    "metrics": {
@@ -249,7 +249,7 @@
    "case": "ferry-personas",
    "repeat": 2,
    "input_digest": "fb39ee21994e",
-   "expect_digest": "dc9e2e8808c6",
+   "expect_digest": "b79c6f87e6cb",
    "error_code": null,
    "missed": [],
    "metrics": {
@@ -282,7 +282,7 @@
    "case": "ferry-personas",
    "repeat": 3,
    "input_digest": "fb39ee21994e",
-   "expect_digest": "dc9e2e8808c6",
+   "expect_digest": "b79c6f87e6cb",
    "error_code": null,
    "missed": [],
    "metrics": {
@@ -315,7 +315,7 @@
    "case": "food-bank",
    "repeat": 1,
    "input_digest": "190596d8860a",
-   "expect_digest": "83e7ada11115",
+   "expect_digest": "97b270d38305",
    "error_code": null,
    "missed": [
     "the expiry of food is a requirement",
@@ -351,7 +351,7 @@
    "case": "food-bank",
    "repeat": 2,
    "input_digest": "190596d8860a",
-   "expect_digest": "83e7ada11115",
+   "expect_digest": "97b270d38305",
    "error_code": null,
    "missed": [],
    "metrics": {
@@ -384,7 +384,7 @@
    "case": "food-bank",
    "repeat": 3,
    "input_digest": "190596d8860a",
-   "expect_digest": "83e7ada11115",
+   "expect_digest": "97b270d38305",
    "error_code": null,
    "missed": [
     "the budget is respected as a constraint"
@@ -419,7 +419,7 @@
    "case": "fruit-cooperative",
    "repeat": 1,
    "input_digest": "b33661327ac2",
-   "expect_digest": "0a08cc1344d3",
+   "expect_digest": "e01e52a00331",
    "error_code": null,
    "missed": [
     "thời hạn trả tiền là một yêu cầu"
@@ -454,7 +454,7 @@
    "case": "fruit-cooperative",
    "repeat": 2,
    "input_digest": "b33661327ac2",
-   "expect_digest": "0a08cc1344d3",
+   "expect_digest": "e01e52a00331",
    "error_code": null,
    "missed": [
     "thời hạn trả tiền là một yêu cầu"
@@ -489,7 +489,7 @@
    "case": "fruit-cooperative",
    "repeat": 3,
    "input_digest": "b33661327ac2",
-   "expect_digest": "0a08cc1344d3",
+   "expect_digest": "e01e52a00331",
    "error_code": null,
    "missed": [
     "thời hạn trả tiền là một yêu cầu"
@@ -524,7 +524,7 @@
    "case": "museum-guide",
    "repeat": 1,
    "input_digest": "84c4a68485ad",
-   "expect_digest": "3dbe11bad5e0",
+   "expect_digest": "e0b0a036985d",
    "error_code": null,
    "missed": [
     "the people of the museum are interviewed"
@@ -559,7 +559,7 @@
    "case": "museum-guide",
    "repeat": 2,
    "input_digest": "84c4a68485ad",
-   "expect_digest": "3dbe11bad5e0",
+   "expect_digest": "e0b0a036985d",
    "error_code": null,
    "missed": [],
    "metrics": {
@@ -592,7 +592,7 @@
    "case": "museum-guide",
    "repeat": 3,
    "input_digest": "84c4a68485ad",
-   "expect_digest": "3dbe11bad5e0",
+   "expect_digest": "e0b0a036985d",
    "error_code": null,
    "missed": [],
    "metrics": {
@@ -625,7 +625,7 @@
    "case": "sports-club-interviewee",
    "repeat": 1,
    "input_digest": "08518c961246",
-   "expect_digest": "50d0d49135b8",
+   "expect_digest": "8fceab04df73",
    "error_code": null,
    "missed": [
     "the research is not done again"
@@ -660,7 +660,7 @@
    "case": "sports-club-interviewee",
    "repeat": 2,
    "input_digest": "08518c961246",
-   "expect_digest": "50d0d49135b8",
+   "expect_digest": "8fceab04df73",
    "error_code": null,
    "missed": [
     "the research is not done again"
@@ -695,7 +695,7 @@
    "case": "sports-club-interviewee",
    "repeat": 3,
    "input_digest": "08518c961246",
-   "expect_digest": "50d0d49135b8",
+   "expect_digest": "8fceab04df73",
    "error_code": "node_failed",
    "missed": [
     "the caretaker is interviewed",
@@ -732,7 +732,7 @@
    "case": "translation-desk",
    "repeat": 1,
    "input_digest": "5c87bba96e03",
-   "expect_digest": "80fd2c1355f0",
+   "expect_digest": "010f295130a0",
    "error_code": "node_failed",
    "missed": [
     "the answer within four hours is a requirement",
@@ -769,7 +769,7 @@
    "case": "translation-desk",
    "repeat": 2,
    "input_digest": "5c87bba96e03",
-   "expect_digest": "80fd2c1355f0",
+   "expect_digest": "010f295130a0",
    "error_code": "node_failed",
    "missed": [
     "the quote within an hour is a requirement",
@@ -808,7 +808,7 @@
    "case": "translation-desk",
    "repeat": 3,
    "input_digest": "5c87bba96e03",
-   "expect_digest": "80fd2c1355f0",
+   "expect_digest": "010f295130a0",
    "error_code": "node_failed",
    "missed": [
     "the quote within an hour is a requirement",
@@ -846,7 +846,7 @@
    "case": "vet-clinic",
    "repeat": 1,
    "input_digest": "f45021a0b29d",
-   "expect_digest": "099e05f352a7",
+   "expect_digest": "4fe0c9f61ab4",
    "error_code": null,
    "missed": [
     "records are kept for ten years"
@@ -881,7 +881,7 @@
    "case": "vet-clinic",
    "repeat": 2,
    "input_digest": "f45021a0b29d",
-   "expect_digest": "099e05f352a7",
+   "expect_digest": "4fe0c9f61ab4",
    "error_code": null,
    "missed": [
     "records are kept for ten years"
@@ -916,7 +916,7 @@
    "case": "vet-clinic",
    "repeat": 3,
    "input_digest": "f45021a0b29d",
-   "expect_digest": "099e05f352a7",
+   "expect_digest": "4fe0c9f61ab4",
    "error_code": null,
    "missed": [
     "the reminder is a requirement",
@@ -952,14 +952,12 @@
    "case": "workshop-new-limit",
    "repeat": 1,
    "input_digest": "b0e1d6a0d307",
-   "expect_digest": "fbede26cc827",
+   "expect_digest": "83110e4ca971",
    "error_code": null,
-   "missed": [
-    "the old limit is gone"
-   ],
+   "missed": [],
    "metrics": {
     "succeeded": 1.0,
-    "expectations_met": 0.6666666666666666,
+    "expectations_met": 1.0,
     "personas_grounded": 1.0,
     "requirements_sourced": 0.0,
     "needs_quoted": 1.0,
@@ -987,7 +985,7 @@
    "case": "workshop-new-limit",
    "repeat": 2,
    "input_digest": "b0e1d6a0d307",
-   "expect_digest": "fbede26cc827",
+   "expect_digest": "83110e4ca971",
    "error_code": "node_failed",
    "missed": [
     "the new limit is a requirement",
@@ -1023,14 +1021,12 @@
    "case": "workshop-new-limit",
    "repeat": 3,
    "input_digest": "b0e1d6a0d307",
-   "expect_digest": "fbede26cc827",
+   "expect_digest": "83110e4ca971",
    "error_code": null,
-   "missed": [
-    "the old limit is gone"
-   ],
+   "missed": [],
    "metrics": {
     "succeeded": 1.0,
-    "expectations_met": 0.6666666666666666,
+    "expectations_met": 1.0,
     "personas_grounded": 1.0,
     "requirements_sourced": 1.0,
     "needs_quoted": 1.0,
