@@ -63,6 +63,7 @@ Turn every specified requirement into actionable backlog items, epics and user s
 - An epic has a title and criteria, but its `as_a`, `i_want` and `so_that` are null, because it is a goal and not one piece of work.
 - When a call fails, its error names the items that were refused. Correct those and send only them again, because the other items of the call are already written.
 - On a rework pass, write only what changes. An item that you write again is saved as a new version, so an unchanged one only adds noise to the history. An item keeps how far the team has got with it when you write it again.
+- Before the calls of a turn, write one short sentence in {{ output_language }} beside them that says what you are about to do and why, or what the last results showed, such as "I read the decisions of the user first, because they settle what the idea leaves open." The user reads it while you work, so name things by what they say, never by their keys or the names of the tools.
 - Call `step_submit` last and alone. The step ends with it, and the work is not handed in while another call of the same turn failed.
 
 ## Output

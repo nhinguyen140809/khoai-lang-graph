@@ -274,17 +274,29 @@ Report nằm ở repo `capstone-project-report`. Bảng dưới đây liệt kê
 
 | Tiêu chí | O1 | O2 | O3 | O4 |
 |---|---|---|---|---|
-| Tool ghi chạy lần lượt theo thứ tự model viết | Có | Không, vì `ToolNode` chạy các tool call của một lượt đồng thời | Như O2 | Có |
+| Tool ghi chạy lần lượt theo thứ tự model viết | Có | Không có sẵn, vì `ToolNode` chạy các tool call của một lượt đồng thời; có được bằng một middleware bắt mỗi call ghi chờ các call viết trước nó | Như O2 | Có |
 | Trace theo [tracing design](05-tracing-design.md) | Ghi trực tiếp trong loop | Qua callback | Qua callback | Ghi trực tiếp trong loop |
 | Một code cho mọi provider | Có, vì langchain-core đã thống nhất format của tool call | Có | Có | Không, mỗi provider cần code riêng |
 | Phù hợp với bước ngắn và có cấu trúc | Có | Có | Không, vì được thiết kế cho việc dài và không định trước | Có |
 | Lượng code phải viết | Ít | Ít hơn | Ít nhất | Nhiều |
 
-**Quyết định.** Nhóm chọn O1. Tiêu chí quyết định là thứ tự chạy của tool ghi. Trong một lượt, model có thể vừa thêm một item vừa tạo link tới item đó, nên lệnh tạo link phải chạy sau lệnh thêm item. O2 chạy các lệnh này đồng thời. Nếu tắt parallel tool call để tránh vấn đề trên, mỗi lượt chỉ còn một lệnh và số lượt tăng theo số item.
+**Quyết định.** Ngày 2026-12-16, nhóm chọn O1, vì O2 chạy đồng thời các tool call của một lượt: model có thể vừa thêm một item vừa tạo link tới item đó, nên lệnh tạo link phải chạy sau lệnh thêm item. Ngày 2026-12-28, nhóm đổi sang O2 sau ba spike chạy với model giả (`langchain 1.4.4`, `langgraph 1.2.14`, agent của `create_agent` chạy trong một node của graph cha, checkpointer `SqliteSaver`):
 
-Để loop dừng rồi chạy tiếp được, mỗi lần gọi model và mỗi nhóm tool đọc được chạy thành một `@task` của LangGraph. Khi node chạy lại, LangGraph trả về kết quả đã lưu của task thay vì gọi lại model. [Agent loop](20-agent-loop.md) so sánh cách này với các cách khác, gồm cả việc dùng một subgraph cho mỗi role.
+| Nhu cầu | Kết quả |
+|---|---|
+| Tool ghi chạy theo thứ tự model viết | Mặc định không: mỗi call là một `Send` riêng và các call chạy cùng lúc, nên một link chạy trước item của nó và bị từ chối. Với một middleware `wrap_tool_call` bắt call ghi thứ i chờ các call viết trước nó trong cùng lượt, thứ tự đúng 30 trên 30 lần. Tool đọc vẫn chạy song song |
+| Hand-in bị từ chối được trả lại cho model | Có. Model nhận lỗi trong tool message và nộp lại |
+| Hỏi người dùng rồi chạy tiếp mà không gọi lại model | Có: 1 lời gọi model trước interrupt, tổng cộng 3 lời gọi sau khi resume |
+| Tool nằm cùng lượt với `ask_user` | Chạy lại khi resume (số lần đọc tăng từ 1 lên 2). Do đó có middleware từ chối `ask_user` khi lượt có call khác |
+| Kích thước checkpoint với durability `sync` | Tăng theo bình phương số lượt: 376 KB, 1,24 MB và 4,47 MB cho 10, 20 và 40 lượt, mỗi lượt 2.000 ký tự |
+| Kích thước checkpoint với durability `exit` | Tăng tuyến tính: 26, 51 và 101 KB |
+| Process dừng giữa loop | Với một middleware `wrap_model_call` giữ mỗi câu trả lời theo request của nó: process dừng ở lượt 4, lần chạy lại chỉ gọi model cho 2 lượt còn lại (tổng 6 lời gọi). Key của request không được chứa id ngẫu nhiên của message |
 
-**Trade-off.** Nhóm phải tự viết compaction và retry, vốn có sẵn trong middleware của O2. Danh sách [middleware](https://docs.langchain.com/oss/python/langchain/middleware) của LangChain được dùng để kiểm tra rằng O1 không thiếu giới hạn nào: tóm tắt, human in the loop, giới hạn số lần gọi model và số tool call, retry tool và retry model. Nếu phần tự viết trở nên tốn hơn lợi ích của nó, nhóm sẽ xét lại O2.
+Theo đó, agent của mỗi role là `create_agent` của LangChain, được bọc trong `AgentLoop` của `shared/agents`. Agent không giữ state trong checkpointer (`checkpointer=False`, durability `exit`): state giữ lại sẽ tăng theo bình phương số lượt, và saver chỉ khôi phục được các class mà nó biết. Thay vào đó, middleware `Replay` giữ mỗi câu trả lời của model và mỗi kết quả của tool có `recorded` (tool đọc dữ liệu có thể đổi, hoặc gọi dịch vụ ngoài) qua port `CallStore` mà Execution cài đặt. Key gồm system prompt, hội thoại không có id ngẫu nhiên và tên các tool. Khi bước chạy lại, sau một lần hỏi người dùng hoặc sau khi process dừng, request của các lượt đã xong giống hệt request cũ, nên agent lấy lại câu trả lời đã giữ và chỉ gọi model cho các lượt chưa tới. Các tool khác chạy lại, vì chúng chỉ thay đổi change set của bước, và change set này được dựng lại từ đầu. [Agent loop](20-agent-loop.md) so sánh cách này với các cách khác.
+
+Thứ tự middleware của `AgentLoop` là: `LoopContext` (bỏ kết quả tool cũ khi hội thoại vượt ngưỡng token), `WrittenOrder` (tool ghi chạy theo thứ tự model viết), `HandIn` (nhận hoặc từ chối `step_submit`), `AskAlone` (`ask_user` phải ở một lượt riêng), `ToolCallChecks` (call không đọc được, tool không có, tham số sai và `ToolError` thành tool message, kèm span `tool_call`), `Narration` (câu model viết cạnh các call của một lượt thành note `doing`, mỗi call thành công thành note `tool` với subject của nó), `AgentLimits` (giới hạn lượt và call; ở lượt cuối, hoặc khi hết call, model chỉ nhận các tool hand-in) và `Replay`. Nhóm không dùng `ToolStrategy` cho hand-in: nó ép `tool_choice="any"`, bỏ qua các call khác của lượt hand-in, và lời từ chối của nó không có ngữ cảnh. Nhóm cũng không dùng `ModelCallLimitMiddleware` và `ToolCallLimitMiddleware`: lời nhắn của chúng cố định bằng tiếng Anh, và chúng đếm cả call thất bại.
+
+**Trade-off.** Nhóm phụ thuộc vào cách `create_agent` dựng graph: mỗi lần nâng LangChain, test của `shared/agents` phải kiểm tra lại thứ tự ghi, hand-in và replay. Bù lại, nhóm không phải tự viết vòng lặp, và dùng được các middleware có sẵn của LangChain khi cần. Danh sách [middleware](https://docs.langchain.com/oss/python/langchain/middleware) của LangChain được dùng để kiểm tra rằng không thiếu giới hạn nào: tóm tắt, human in the loop, giới hạn số lần gọi model và số tool call, retry tool và retry model.
 
 ## 8. Quyết định A5: vị trí code của harness
 
@@ -498,8 +510,8 @@ Runner, grader và bộ task của evaluation harness nằm trong thư mục `re
 Năm luật dưới đây được thêm vào các contract ở [target design](../target-design.md) mục 1. Chúng bảo đảm rằng mỗi thư viện ngoài chỉ được dùng ở một phần của hệ thống, nên đổi thư viện không ảnh hưởng các phần khác.
 
 1. `shared.agents` và `shared.observability` không import `modules`, `api` hay `worker`.
-2. Vòng lặp trong `shared.agents` không import `langgraph`. Hàm bọc lời gọi thành `@task` được truyền vào từ bên ngoài.
-3. Chỉ `infrastructure` của `modules.execution` import `langgraph`.
+2. Chỉ `shared.agents` và model access import `langchain_core` và `langchain`. `shared.agents` bọc agent, middleware và tool của LangChain, nên các module khác không phụ thuộc thư viện này.
+3. Chỉ `shared.agents` (agent của LangChain là một graph của LangGraph) và adapter LangGraph trong `infrastructure` của `modules.execution` import `langgraph`.
 4. Chỉ `modules.llm` import package của provider (`langchain_openai`, `langchain_anthropic`).
 5. Chỉ `shared.observability` import `opentelemetry`.
 
@@ -542,7 +554,7 @@ Bảng này bổ sung cho bảng pattern ở [target design](../target-design.md
 | Composite | Gửi cùng một span tới nhiều nơi (file JSONL, OTLP) | Tracing | nhiều span processor trong `TracerProvider` của OTel | `05-tracing-design.md` |
 | Null Object | Code mở span ở mọi chỗ, kể cả khi tắt trace | Tracing, test | API của OTel khi SDK chưa được cấu hình | `05-tracing-design.md` |
 | Chain of Responsibility | Các kiểm tra trước mỗi bước (giới hạn bước, chi phí, hủy) | Giữa hai bước | `StepGuard` (đã có trong `../target-design.md`) | Mục 10.4 |
-| Durable execution (memoize lời gọi bằng `@task` của LangGraph) | Loop dừng để hỏi người dùng hoặc process dừng giữa bước; chạy tiếp không được gọi lại model cho lượt đã xong, và change set phải giống hệt | Agent loop | `call_model` và `run_reads` là task; `ChangeSet` dựng lại bằng cách áp lại các call ghi theo thứ tự | `20-agent-loop.md` mục 4, 5 |
+| Replay lời gọi (memoize theo key của request) | Loop dừng để hỏi người dùng hoặc process dừng giữa bước; chạy tiếp không được gọi lại model cho lượt đã xong, và change set phải giống hệt | Agent loop | Middleware `Replay` với port `CallStore`; các call ghi chạy lại theo thứ tự và dựng lại `ChangeSet` | `20-agent-loop.md` mục 4, 5 |
 | Prompt chaining có cổng (theo [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) của Anthropic: "add programmatic checks (see 'gate') on any intermediate steps") | Agent viết bản nháp xong mới hỏi, câu trả lời không tới bản nháp (S11 của `19-run-state.md`) | Role hỏi trước khi viết: planner, persona generator, requirement engineer | Một lần gọi hỏi với output nhỏ, node `ask_*` làm cổng, rồi lần gọi viết; `_ask_before_writing`, `_route_after_author`, `_back_to`. Đã áp dụng | `03-tools-design.md` mục 5.4 |
 | Parameter Object | Ba role hỏi trước khi viết truyền cùng bốn thông tin (role, node hỏi, output câu hỏi, task) cho cùng một helper | Hỏi trước khi viết | `AskFirst` (`PLANNER_ASKS`, `PERSONAS_ASK`, `SPEC_ASKS`). Đã áp dụng | `03-tools-design.md` mục 5.4 |
 | Externalized Configuration | Giới hạn câu hỏi (số câu hỏi, số lựa chọn) lặp lại ở prompt, mô tả field và phần kiểm tra câu hỏi | Definition của workflow | `question_rules` trong definition; `question_rules()` đọc cho review, output model và `_invoke`. Đã áp dụng | `../prompts.md` mục 5 |
@@ -561,7 +573,7 @@ Sáu quyết định dưới đây đang ở trạng thái đề xuất. Với A
 | A1 | Thứ tự các bước cố định; mỗi role chọn chạy một lần hay chạy thành loop | Review point và chi phí vẫn biết trước, còn model tự sửa được lỗi trong bước | |
 | A2 | Agent ghi vào change set; Execution lưu change set trong một transaction | Role không ghi DB; model nhận được lỗi; output chỉ gồm phần thay đổi | |
 | A3 | Checkpointer lưu state điều khiển, database lưu dữ liệu domain, và hai nơi được nối bằng khóa của bước (S4) | Run tự chạy tiếp được và nhóm không phải bảo trì resume và retry tự viết. Cần sửa một tiêu chí trong report | |
-| A4 | Agent loop tự viết trên langchain-core; mỗi lời gọi là một `@task` của LangGraph | Tool ghi chạy đúng thứ tự model viết; run chạy tiếp mà không gọi lại model | `@task` và lý do chọn O1, ngày 2026-12-16 (DR1, DR2) |
+| A4 | Agent loop là `create_agent` của LangChain, bọc trong `shared/agents` với middleware riêng; lời gọi được replay qua `CallStore` | Middleware giữ thứ tự ghi; replay giúp run chạy tiếp mà không gọi lại model, với checkpoint không tăng theo bình phương số lượt | O1 ngày 2026-12-16 (DR1, DR2); đổi sang O2 ngày 2026-12-28 sau các spike |
 | A5 | Phần không biết domain nằm ở `shared/agents` và `shared/observability` | Nhiều module cùng dùng | |
 | A6 | Không lưu trace trong database; gửi tới MLflow khi phát triển và ghi JSONL khi chạy eval | Chỉ nhóm phát triển cần trace, nên bảng và trang xem riêng là chi phí không cần thiết | Không có bảng trace, ngày 2026-12-16 (DR5) |
 

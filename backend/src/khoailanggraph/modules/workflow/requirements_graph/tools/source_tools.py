@@ -63,7 +63,7 @@ def sources_read(scope: ReadScope, description: str, max_chars: int) -> AgentToo
 
     args = create_model(SOURCES_READ, __base__=_SourceReadArgs, __doc__=description)
 
-    @read_tool(args, recorded=True)
+    @read_tool(args, recorded=True, subjects=lambda call: scope.titles_of([call.key]))
     def run(call: _SourceReadArgs) -> str:
         text = source_text(scope, call.key)
         if call.first_char >= len(text):
@@ -94,7 +94,7 @@ def sources_find_quote(scope: ReadScope, description: str) -> AgentTool:
 
     args = create_model(SOURCES_FIND_QUOTE, __base__=_QuoteArgs, __doc__=description)
 
-    @read_tool(args, recorded=True)
+    @read_tool(args, recorded=True, subjects=lambda call: [call.quote])
     def run(call: _QuoteArgs) -> str:
         text = source_text(scope, call.key)
         found = find_words(text, call.quote)

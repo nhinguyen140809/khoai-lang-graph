@@ -34,6 +34,7 @@ from khoailanggraph.shared.agents.middleware.ask_alone import AskAlone
 from khoailanggraph.shared.agents.middleware.call_order import TurnCalls, WrittenOrder
 from khoailanggraph.shared.agents.middleware.hand_in import HandIn
 from khoailanggraph.shared.agents.middleware.limits import AgentLimits
+from khoailanggraph.shared.agents.middleware.narration import Narration
 from khoailanggraph.shared.agents.middleware.replay import Replay
 from khoailanggraph.shared.agents.middleware.tool_checks import ToolCallChecks
 from khoailanggraph.shared.agents.tools import tools_by_name
@@ -45,6 +46,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.shared.agents.chat_messages import ChatMessage
     from khoailanggraph.shared.agents.middleware.loop_context import LoopContext
+    from khoailanggraph.shared.agents.middleware.narration import NoteSink
     from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tools import AgentTool
@@ -105,10 +107,13 @@ class LoopWords:
 class LoopKeeping:
     """What a loop keeps besides its turns: `context` keeps its conversation within its size, and
     `calls` keeps the answers of the model and the results of the recorded tools for a rerun of
-    its step. Left out, the loop keeps all of its conversation, and a rerun calls again."""
+    its step, and `notes` takes what the model says while it works. Left out, the loop keeps all
+    of its conversation, a rerun calls again, and what the model says beside its calls stays in
+    the conversation."""
 
     context: LoopContext | None = None
     calls: CallStore | None = None
+    notes: NoteSink | None = None
 
 
 @dataclass(frozen=True)
@@ -186,9 +191,10 @@ class AgentLoop:
     def _middleware(self) -> list[LoopMiddleware]:
         """The middleware of one run, outermost first: the size of the conversation, the order of
         the calls of a turn, the hand-in, the refusal of a question beside other calls, the checks
-        of each call, the limits, then the replay of the calls that the step kept."""
+        of each call, the notes of what the model says, the limits, then the replay of the calls
+        that the step kept."""
         words, limits, calls = self._words, self._limits, TurnCalls()
-        context, kept_calls = self._keeping.context, self._keeping.calls
+        context, kept_calls, notes = self._keeping.context, self._keeping.calls, self._keeping.notes
         middleware: list[LoopMiddleware] = [] if context is None else [context]
         middleware.append(WrittenOrder(self._tools, calls))
         if words.hand_in is not None:
@@ -204,8 +210,9 @@ class AgentLoop:
             words.no_calls_left,
             words.last_turn,
         )
+        narration = [] if notes is None else [Narration(self._tools, notes)]
         replay = [] if kept_calls is None else [Replay(self._tools, kept_calls)]
-        return [*middleware, checks, bounds, *replay]
+        return [*middleware, checks, *narration, bounds, *replay]
 
     def _outcome_of(self, state: dict[str, object]) -> LoopOutcome:
         messages = state.get("messages")

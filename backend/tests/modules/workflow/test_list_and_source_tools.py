@@ -28,6 +28,7 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.source_tools impor
 from khoailanggraph.shared.agents.tools import ToolError, ToolErrorCode
 
 if TYPE_CHECKING:
+    from khoailanggraph.shared.agents.tools import AgentTool
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 TEXT = "Commuters circle the lots every morning. They park off campus when nothing is free."
@@ -240,3 +241,23 @@ def test_a_quote_is_given_back_as_the_document_writes_it_or_with_the_nearest_sen
         "verbatim": False,
         "nearest": "They park off campus when nothing is free.",
     }
+
+
+@pytest.mark.parametrize(
+    ("tool", "args", "subjects"),
+    [
+        (
+            entries_list(_scope(), "List.", page_size=2),
+            {"kind": "spec_requirement"},
+            ["Requirement"],
+        ),
+        (entries_trace(_scope(), "Trace."), {"key": "REQ-001", "direction": "forward"}, ["Login"]),
+        (entries_trace(_scope(), "Trace."), {"key": "REQ-404", "direction": "forward"}, []),
+        (sources_read(_scope(), "Read.", 50), {"key": "SRC-001"}, ["Parking survey"]),
+        (sources_find_quote(_scope(), "Find."), {"key": "SRC-001", "quote": "lots"}, ["lots"]),
+    ],
+)
+def test_a_call_is_about_what_its_item_kind_or_document_is_called(
+    tool: AgentTool, args: dict[str, object], subjects: list[str]
+) -> None:
+    assert list(tool.subjects(tool.arguments.model_validate(args))) == subjects

@@ -24,6 +24,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     ReadingStep,
     StepContext,
 )
+from khoailanggraph.shared.agents.middleware.narration import LoopNote, LoopNoteKind
 from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 logger = structlog.get_logger(__name__)
@@ -87,7 +88,7 @@ def _report_dropped(step: StepContext, text: str, **fields: object) -> None:
     A link or a quote that does not hold is dropped instead of failing the step: the rest of the
     output is still good, and the reader sees what was left out instead of a run that stopped."""
     logger.warning("agent output dropped", note=text, **fields)
-    step.add_notes([{"kind": "finding", "text": text}])
+    step.add_notes([LoopNote(LoopNoteKind.FINDING, text).as_json()])
 
 
 def held_quote(

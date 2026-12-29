@@ -18,7 +18,11 @@ from typing import TYPE_CHECKING, Annotated
 from pydantic import BaseModel, Field, create_model
 
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError
+from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import layout_of
 from khoailanggraph.modules.artifacts.domain.rules import link_rules
+from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
+    titles_of_keys,
+)
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
 )
@@ -34,6 +38,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_output
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools.loop_words import STEP_LOOP_WORDS
 from khoailanggraph.shared.agents.closed_fields import open_values
+from khoailanggraph.shared.agents.middleware.narration import LoopNote, LoopNoteKind
 from khoailanggraph.shared.agents.tools import (
     AgentTool,
     ToolError,
@@ -105,6 +110,11 @@ class DocumentWrites:
         items = without_superseded(self.step.entries.read_items(self.artifact_id))
         return {item["key"]: item["item_id"] for item in items}
 
+    def titles_of(self, keys: Sequence[str]) -> list[str]:
+        """What the current items of `keys` are called, in the order of the keys."""
+        items = without_superseded(self.step.entries.read_items(self.artifact_id))
+        return titles_of_keys(items, keys)
+
     def missing_kinds(self, required: Sequence[ItemKind]) -> list[ItemKind]:
         """The kinds of `required` that no current item of the document has."""
         items = without_superseded(self.step.entries.read_items(self.artifact_id))
@@ -130,7 +140,16 @@ class DocumentWrites:
                 self.known.update(known_before)
                 words = {"position": str(position), "ref": draft.ref, "problem": error.message}
                 refused.append(ToolError(error.code, fill(ITEM_NOT_WRITTEN, words), error.hint))
+        self.tell(spec.tool_name, [_draft_title(spec, draft, item) for draft, item in written])
         return written, refused
+
+    def tell(self, tool: str, subjects: Sequence[str]) -> None:
+        """Tell the user what a call of `tool` changed: a note for each subject, such as the title
+        of an item that it wrote. A write tells this itself, since a call that refuses some of its
+        items still writes the others."""
+        notes = [LoopNote(LoopNoteKind.TOOL, text, tool).as_json() for text in subjects if text]
+        if notes:
+            self.step.add_notes(notes)
 
     def _write(self, spec: DraftKind, draft: ItemDraft) -> ItemRef:
         try:
@@ -281,9 +300,11 @@ def change_supersede(writes: DocumentWrites, description: str) -> AgentTool:
         if missing:
             words = {"keys": ", ".join(missing)}
             raise ToolError(ToolErrorCode.NOT_FOUND, fill(KEYS_NOT_IN_DOCUMENT, words))
+        titles = writes.titles_of(call.keys)
         with writes.step.changes.all_or_nothing():
             for key in dict.fromkeys(call.keys):
                 writes.step.changes.drop_item(items[key])
+        writes.tell(CHANGE_SUPERSEDE, titles)
         return fill(ITEMS_SUPERSEDED, {"keys": ", ".join(call.keys)})
 
     return run
@@ -326,3 +347,11 @@ def step_submit(
         return HANDED_IN
 
     return run
+
+
+def _draft_title(spec: DraftKind, draft: ItemDraft, item: ItemRef) -> str:
+    """What the item of a draft is called: the title field of its kind in the draft, else the key
+    of the item."""
+    field = layout_of(spec.kind).title_field
+    title = None if field is None else getattr(draft, field, None)
+    return title if isinstance(title, str) and title.strip() else item["key"]

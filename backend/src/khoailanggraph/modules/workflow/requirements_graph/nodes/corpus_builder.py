@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 import structlog
 
 from khoailanggraph.modules.workflow.application.ports import (
+    ArtifactRecord,
     Search,
 )
 from khoailanggraph.modules.workflow.application.run_context import ResearchSources, RunContext
@@ -60,6 +61,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import step_notes
 from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
 from khoailanggraph.shared.agents.context import EMPTY_INPUT
 from khoailanggraph.shared.agents.middleware.replay import (
@@ -121,7 +123,7 @@ def _search_for_corpus(
     setup = corpus_search.SearchSetup(
         kept_search,
         limits,
-        on_search=lambda note: step.add_notes([note]),
+        notes=step_notes(step),
         grade=grade,
         kept_calls=calls,
     )
@@ -137,6 +139,13 @@ def _encode_search(result: SearchResult) -> str:
 def _decode_search(text: str) -> SearchResult:
     fields = json.loads(text)
     return SearchResult(hits=list(fields[HITS_FIELD]), failed=tuple(fields[FAILED_FIELD]))
+
+
+def _plan_json(plan_record: ArtifactRecord | None) -> str:
+    """The elicitation plan as the search reads it, or what to cover without one."""
+    if plan_record is None:
+        return "(no plan; cover the intent's obvious stakeholder types)"
+    return json.dumps(plan_record["content"], ensure_ascii=False)
 
 
 @safe_node(node_ids.CORPUS_BUILDER)
@@ -164,15 +173,14 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     documents_tool = research.uploaded_documents
     uploaded = documents_tool(str(step.project_id)) if documents_tool is not None else []
     uploaded = new_pages(uploaded, held)
-    plan_json = (
-        json.dumps(plan_record["content"], ensure_ascii=False)
-        if plan_record is not None
-        else "(no plan; cover the intent's obvious stakeholder types)"
-    )
     held_lines = summary_lines(held, ("title", "source_type", "relevance_reason"))
-    brief = corpus_search.task_messages(
-        str(state["initial_intent"]), plan_json, wanted, held=held_lines, request=directive
+    search_brief = corpus_search.SearchBrief(
+        str(state["initial_intent"]),
+        _plan_json(plan_record),
+        wanted,
+        step.run_config.output_language.english_name,
     )
+    brief = corpus_search.task_messages(search_brief, held=held_lines, request=directive)
     found = _search_for_corpus(state, context, step, research.search, brief)
     if not found and not held:
         # The agent never called the tool: the queries of the plan still find some documents.
@@ -190,7 +198,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         {
             "output_language": run_config.output_language.english_name,
             "intent": state["initial_intent"],
-            "plan": plan_json,
+            "plan": search_brief.plan,
             "target_sources_num": str(wanted),
             "current_sources": held_lines or "(none yet)",
             "directive": directive or EMPTY_INPUT,

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 import { test } from '../../shared/fixtures.utils'
-import { idea, interviewReport, plannerNotes } from './run-notes-backend.data'
+import { corpusToolNotes, idea, interviewReport, plannerNotes } from './run-notes-backend.data'
 
 test('keeps the notes that a step wrote while it worked, in the order written', async ({ api }) => {
   const { run } = await api.startFinishedRun(idea)
@@ -12,10 +12,9 @@ test('keeps the notes that a step wrote while it worked, in the order written', 
   expect(planner?.notes.map(({ kind, text }) => ({ kind, text }))).toEqual(plannerNotes)
   // A note of a tool names the tool, and every other note names none.
   const searches = steps.find(({ node }) => node === 'corpus_builder')?.notes ?? []
-  expect(searches.filter(({ kind }) => kind === 'tool').map(({ tool }) => tool)).toEqual([
-    'search',
-    'search',
-  ])
+  expect(searches.filter(({ kind }) => kind === 'tool').map(({ tool }) => tool)).toEqual(
+    corpusToolNotes,
+  )
   expect(planner?.notes.every(({ tool }) => tool === null)).toBe(true)
 })
 
@@ -27,15 +26,13 @@ test('shows the notes of finished work behind its line, as Markdown, once the li
   const { projectId } = await api.startFinishedRun(idea)
   await user.openActivity(projectId)
 
-  const [doing] = plannerNotes
   const line = page.getByRole('button', { name: 'Show what it noted and wrote' }).first()
   await expect(line).toBeVisible()
   // Finished work is closed: what it noted is behind the line.
-  await expect(page.getByText(doing?.text ?? '')).toBeHidden()
+  await expect(page.getByText('The idea does not say who')).toBeHidden()
 
   await line.click()
 
-  await expect(page.getByText(doing?.text ?? '')).toBeVisible()
   await expect(page.getByText('The idea does not say who')).toBeVisible()
   // The text between ** is bold, shown without its marks.
   await expect(page.getByText('approves', { exact: true })).toBeVisible()

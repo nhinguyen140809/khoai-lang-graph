@@ -12,9 +12,10 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report
 )
 from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity  # noqa: TC001 - pydantic resolves the annotations of a model at run time
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
+    HandedInOutput,
     ItemDraft,
     ItemTitle,
-    NarratedOutput,
+    Notes,
     OutputModel,
     Report,
     keys_of,
@@ -56,7 +57,7 @@ class ValidationIssueItemDraft(ValidationIssueDraft, ItemDraft):
     """An issue as a loop writes it, one of the items of a call."""
 
 
-class ValidatorSubmission(NarratedOutput):
+class ValidatorSubmission(HandedInOutput):
     """What the validator hands in after it wrote its issues with its tools: the verdict, the
     checks that it made and the report to the user."""
 
@@ -73,6 +74,7 @@ class ValidatorSubmission(NarratedOutput):
 class ValidatorOutput(ValidatorSubmission):
     """The whole verdict in one answer: the submission and its issues."""
 
+    notes: Notes
     issues: list[ValidationIssueDraft]
 
 
