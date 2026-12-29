@@ -34,7 +34,7 @@ from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, EntryKind,
 from khoailanggraph.shared.types.open_types import JsonSchema, LibraryValue
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.artifacts.domain.rules.content_rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import RoleModelProblems
@@ -50,6 +50,7 @@ if TYPE_CHECKING:
         NodeDefinition,
         PersonaAspectDefinition,
         QuestionRules,
+        RoleToolDefinition,
         StageDefinition,
         ToolDefinition,
     )
@@ -64,6 +65,10 @@ _AGENT = "agent"
 # The export templates whose file is the traceability matrix in a version whose templates do not
 # say it.
 _MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
+
+
+def _role_tools(entries: Sequence[RoleToolDefinition]) -> tuple[RoleTool, ...]:
+    return tuple(RoleTool(tool["name"]) for tool in entries)
 
 
 def checkpoint_purpose(node: NodeDefinition | None) -> CheckpointPurpose:
@@ -212,14 +217,27 @@ class AgentRoles:
         entry = self.agent_roles()[role].get("execution")
         if entry is None:
             return RoleExecution(ExecutionMode.STRUCTURED_OUTPUT)
+        mode = ExecutionMode(entry["mode"])
+        tools = _role_tools(entry.get("tools", []))
+        if mode is ExecutionMode.TOOL_LOOP:
+            tools = self._with_loop_tools(tools)
         return RoleExecution(
-            mode=ExecutionMode(entry["mode"]),
-            tools=tuple(RoleTool(tool["name"]) for tool in entry.get("tools", [])),
+            mode=mode,
+            tools=tools,
             max_turns_parameter=entry.get("max_turns_parameter"),
             max_tool_calls_parameter=entry.get("max_tool_calls_parameter"),
             result_max_tokens=entry.get("result_max_tokens"),
             clear_above_tokens=entry.get("clear_above_tokens"),
         )
+
+    def tools_of_every_loop_role(self) -> tuple[RoleTool, ...]:
+        """The tools that every role running as a tool loop has, before its own tools."""
+        return _role_tools(self._document.get("tools_of_every_loop_role", []))
+
+    def _with_loop_tools(self, own_tools: tuple[RoleTool, ...]) -> tuple[RoleTool, ...]:
+        """The tools of every loop role, then the role's own tools; a tool named twice comes once,
+        at its first place, so that the order stays the same from one request to the next."""
+        return tuple(dict.fromkeys((*self.tools_of_every_loop_role(), *own_tools)))
 
     def material_of(self, role: AgentRole) -> tuple[SectionBudget, ...]:
         """The budgets of the sections of the prompt of the role; none when the definition gives

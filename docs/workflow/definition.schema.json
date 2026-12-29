@@ -66,6 +66,11 @@
       "items": { "$ref": "#/$defs/valueList" },
       "description": "Every named list of allowed values for a content field that names it with x-value-list."
     },
+    "tools_of_every_loop_role": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/roleTool" },
+      "description": "The tools that every role running as a tool loop has, before its own tools and in this order. A tool that a role also names is offered once. A role that answers with one structured output has no tools."
+    },
     "tools": {
       "type": "array",
       "items": { "$ref": "#/$defs/tool" },
