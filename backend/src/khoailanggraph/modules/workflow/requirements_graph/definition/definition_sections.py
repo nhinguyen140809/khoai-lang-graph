@@ -5,14 +5,13 @@ run defaults. `WorkflowDefinition` holds one of each.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LIST_KEY, VALUES_KEY
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
-from khoailanggraph.modules.workflow.definition import definition_schema
 from khoailanggraph.modules.workflow.definition.role_conversations import (
     role_conversation_of,
     summary_rules_of,
@@ -66,11 +65,6 @@ type Document = Mapping[str, LibraryValue]
 _CHECKPOINT = "checkpoint"
 _AGENT = "agent"
 _DEFAULT = "default"
-_PURPOSE: Final = "purpose"
-# The purpose of a checkpoint that does not state one, as the schema of every definition sets it.
-_DEFAULT_PURPOSE = CheckpointPurpose(
-    definition_schema()["$defs"]["checkpointNode"]["properties"][_PURPOSE][_DEFAULT]
-)
 # The export templates whose file is the traceability matrix in a version whose templates do not
 # say it.
 _MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
@@ -78,13 +72,10 @@ _MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
 
 def checkpoint_purpose(node: NodeDefinition | None) -> CheckpointPurpose:
     """What the user does where the run stops at a node: at an agent node, the agent asks its
-    questions; at a checkpoint, what it states, and a review when it states none or the
-    definition does not have it."""
-    if node is None:
-        return _DEFAULT_PURPOSE
-    if node.get("kind") == _AGENT:
+    questions; at a checkpoint, or a node that the definition does not have, the user reviews."""
+    if node is not None and node.get("kind") == _AGENT:
         return CheckpointPurpose.ASK
-    return CheckpointPurpose(node.get(_PURPOSE, _DEFAULT_PURPOSE))
+    return CheckpointPurpose.REVIEW
 
 
 class DefinitionGraph:
@@ -135,11 +126,6 @@ class DefinitionGraph:
         checkpoint, and `min_choices` to `max_choices` choices for a selection."""
         rules: QuestionRules = self._document["question_rules"]
         return rules
-
-    def question_brief_key(self, ask_node: str) -> NodeId:
-        """The review brief where the questions of an `ask` checkpoint wait: the brief of the
-        review that it comes before (`asks_before`), or its own when no review follows it."""
-        return NodeId(self.nodes()[NodeId(ask_node)].get("asks_before") or ask_node)
 
     def state_schema(self) -> JsonSchema:
         """The JSON Schema of the state that a run of the graph carries from step to step."""

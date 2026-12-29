@@ -11,7 +11,7 @@ call are written. An item may link to the ref of an item written before it in th
 from __future__ import annotations
 
 import types
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from types import GenericAlias
 from typing import TYPE_CHECKING, Annotated
 
@@ -44,7 +44,7 @@ from khoailanggraph.shared.agents.tools import (
 from khoailanggraph.shared.files.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
 
     from pydantic.fields import FieldInfo
 
@@ -53,15 +53,13 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
     from khoailanggraph.modules.workflow.requirements_graph.step.state import ItemRef
     from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
-    from khoailanggraph.shared.agents.closed_fields import ClosedField
+    from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import DraftKind
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 
 # The names of the tools that are not one per kind of item, as the definition names them.
 CHANGE_REVIEW = "change_review"
 CHANGE_SUPERSEDE = "change_supersede"
 STEP_SUBMIT = "step_submit"
-# The name of the tool that adds items of a kind is this prefix and the kind.
-CHANGE_ADD_PREFIX = "change_add_"
 
 LINK_TARGET_NOT_FOUND = load_text(GRAPH_PACKAGE, "_link_target_not_found", 1)
 LINK_REFUSED = load_text(GRAPH_PACKAGE, "_link_refused", 1)
@@ -71,60 +69,6 @@ ITEMS_SUPERSEDED = load_text(GRAPH_PACKAGE, "_items_superseded", 1)
 KEYS_NOT_IN_DOCUMENT = load_text(GRAPH_PACKAGE, "_keys_not_in_document", 1)
 KINDS_MISSING = load_text(GRAPH_PACKAGE, "_kinds_missing", 1)
 HANDED_IN = load_text(GRAPH_PACKAGE, "_handed_in", 1)
-
-
-# A change that a step makes to the drafts of one call before it writes them, such as a second
-# opinion on the values of some of their fields, asked for all of them at once.
-type DraftRevision = Callable[[Sequence[ItemDraft]], Sequence[ItemDraft]]
-
-
-@dataclass(frozen=True)
-class DraftKind:
-    """How a draft of one kind of item is written: its schema, the link type of each of its fields
-    that names other items, and its fields that take only the values of a list, with their paths
-    inside the draft."""
-
-    kind: ItemKind
-    draft: type[ItemDraft]
-    links: Mapping[str, LinkType]
-    closed_fields: Sequence[ClosedField] = ()
-    revision: DraftRevision | None = None
-    # The fields of the content that the step sets, not the draft: an item that a draft writes
-    # again keeps their values, and a new item gets the value given here.
-    kept_fields: Mapping[str, object] = field(default_factory=dict)
-
-    def revised(self, drafts: Sequence[ItemDraft]) -> Sequence[ItemDraft]:
-        """The drafts as the step writes them, after the revision of their kind, if it has one."""
-        return drafts if self.revision is None else self.revision(drafts)
-
-    @property
-    def tool_name(self) -> str:
-        """The name of the tool that adds items of the kind."""
-        return f"{CHANGE_ADD_PREFIX}{self.kind}"
-
-    def content_of(self, draft: ItemDraft) -> dict[str, object]:
-        """The content of the item, without the fields that are links or say what it replaces."""
-        return draft.model_dump(mode="json", exclude={"ref", "supersedes", *self.links})
-
-
-def drafts_with_fields(
-    drafts_by_list: Mapping[str, DraftKind], fields: Sequence[ClosedField]
-) -> tuple[DraftKind, ...]:
-    """Each kind of draft with the closed fields of the whole output of its role that lie under
-    the list of the output that holds its drafts, with their paths inside one draft. The closed
-    fields of a role are written for the output that holds every item at once; a loop checks
-    each draft of a call on its own."""
-    return tuple(
-        replace(
-            spec,
-            closed_fields=tuple(
-                replace(closed, path=closed.path.removeprefix(f"{output_list}."))
-                for closed in fields
-                if closed.path.startswith(f"{output_list}.")
-            ),
-        )
-        for output_list, spec in drafts_by_list.items()
-    )
 
 
 type LinkReference = str | ItemLink | MessageLink
@@ -178,6 +122,8 @@ class DocumentWrites:
         for position, draft in enumerate(drafts, start=1):
             known_before = dict(self.known)
             try:
+                if spec.check is not None:
+                    spec.check(draft)
                 with self.step.changes.all_or_nothing():
                     written.append((draft, self._write(spec, draft)))
             except ToolError as error:
@@ -379,8 +325,3 @@ def step_submit(
         return HANDED_IN
 
     return run
-
-
-def drafts_by_tool(kinds: Sequence[DraftKind]) -> dict[str, DraftKind]:
-    """The kinds of draft by the name of the tool that adds them."""
-    return {spec.tool_name: spec for spec in kinds}

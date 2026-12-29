@@ -1,14 +1,13 @@
-import { reviewNodes, reviewsInOrder } from '../../shared/reviews.constants'
+import { agentAskPrompt, reviewNodes, reviewsInOrder } from '../../shared/reviews.constants'
 
 export const idea = 'A web app where students book study rooms'
 
 const [, analysis] = reviewsInOrder
 
-/** What the scripted agent asks about the interviewees, in a step of its own before the review. */
+/** What the scripted persona generator asks about the interviewees, inside its own step. */
 export const personasAsk = {
-  node: 'ask_personas',
-  prompt:
-    'A few questions about the interviewees, so that the interviews focus on what matters to you. Answer what you can; any of them may be left blank.',
+  node: 'persona_generator',
+  prompt: agentAskPrompt,
   question: {
     key: 'focus',
     prompt: 'Whom should the interviews focus on?',

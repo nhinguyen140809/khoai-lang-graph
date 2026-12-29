@@ -13,7 +13,6 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_graph.checkpoints import (
-    ask_personas,
     checkpoint_analysis,
     checkpoint_personas,
     checkpoint_spec,
@@ -129,7 +128,6 @@ NODE_FUNCTIONS: dict[NodeId, NodeFunction] = {
     node_ids.CORPUS_BUILDER: corpus_builder_node,
     node_ids.STAKEHOLDER_MINER: stakeholder_miner_node,
     node_ids.PERSONA_GENERATOR: persona_generator_node,
-    node_ids.ASK_PERSONAS: ask_personas,
     node_ids.CHECKPOINT_PERSONAS: checkpoint_personas,
     node_ids.INTERVIEWER: interviewer_node,
     node_ids.PERSONA_AGENT: persona_agent_node,

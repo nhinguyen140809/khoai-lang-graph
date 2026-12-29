@@ -163,6 +163,12 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
             ("project", "history_summary"),
             ("specification", "backlog", "history", "messages", "missing_keys", "task"),
         ),
+        agent_roles.PERSONA_GENERATOR: _recipe(
+            agent_roles.PERSONA_GENERATOR,
+            _QUESTIONS,
+            ("intent", "plan", "observations", "aspects", "faces"),
+            ("target_personas_num", "current_personas", "directive", "task"),
+        ),
         agent_roles.ANALYST: _recipe(
             agent_roles.ANALYST,
             _LANGUAGE,

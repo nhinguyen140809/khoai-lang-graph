@@ -39,8 +39,7 @@ Mọi khẳng định ở mục 2 và 3 lấy từ việc đọc code tại comm
 
 Câu trả lời của người dùng cho câu hỏi của agent đi theo hai đường:
 
-- Câu hỏi của planner, intent router và requirement engineer: ba role này hỏi bằng tool `ask_user` trong loop của mình; câu trả lời là kết quả của lần gọi tool và được ghi vào sổ quyết định (mục 6). Node `checkpoint_plan`, `ask_message` và cách ghép câu trả lời vào `initial_intent` hoặc vào message đã bỏ.
-- Câu hỏi trước một review (`ask_personas`; `ask_analysis` và `ask_spec` đã bỏ, xem mục 6): câu trả lời thành các dòng `- <câu hỏi>: <câu trả lời>` trong `feedback` của `CheckpointOutcome`. `_decisions_of` gom các dòng này, bỏ dòng trùng bằng so sánh chuỗi, và đưa vào chỉ thị của interviewer, requirement engineer và backlog manager.
+- Câu hỏi của planner, intent router, persona generator và requirement engineer: bốn role này hỏi bằng tool `ask_user` trong loop của mình; câu trả lời là kết quả của lần gọi tool và được ghi vào sổ quyết định (mục 6). Node `checkpoint_plan`, `ask_message`, `ask_personas`, `ask_analysis`, `ask_spec` và cách ghép câu trả lời vào `initial_intent` hoặc vào message đã bỏ; graph không còn node chỉ để hỏi.
 
 Câu hỏi và câu trả lời cũng được lưu bền trong database: `interrupts.questions_json` và `human_decisions.answers_json`. Không node nào đọc lại hai bảng này.
 
@@ -176,7 +175,7 @@ Khi role chuyển sang loop, `topic` là tham số của tool `ask_user`, và vi
 | Thứ tự | Việc | Phụ thuộc |
 |---|---|---|
 | 1 | Sửa S5 (bỏ `human_feedback` khỏi state, sửa schema) và S7 (lọc `deleted_at`) | Không; sửa được ngay |
-| 1b | Sửa S11 trên kiến trúc hiện tại: persona generator và requirement engineer hỏi trước khi viết, theo mẫu của planner. Khi bước hỏi (node `ask_*`) đang bật và chưa được trả lời trong run, agent gọi một task hỏi với output nhỏ (`PersonaQuestionsOutput`, `SpecificationQuestionsOutput`). Nếu có câu hỏi, run sang `ask_personas` hoặc `ask_spec`, rồi quay lại agent để viết bản nháp theo câu trả lời; nếu không có, agent viết ngay. Khi bước hỏi tắt, agent không gọi model thêm lần nào. Review của hai bản nháp này không còn câu hỏi. Persona generator ghi version mới của catalog khi project đã có catalog. Đã làm trong definition v2. Phần của requirement engineer sau đó chuyển sang `ask_user` trong loop, và `ask_spec` đã bỏ | Cạnh mới trong definition v2 |
+| 1b | Sửa S11 trên kiến trúc hiện tại: persona generator và requirement engineer hỏi trước khi viết, theo mẫu của planner. Khi bước hỏi (node `ask_*`) đang bật và chưa được trả lời trong run, agent gọi một task hỏi với output nhỏ (`PersonaQuestionsOutput`, `SpecificationQuestionsOutput`). Nếu có câu hỏi, run sang `ask_personas` hoặc `ask_spec`, rồi quay lại agent để viết bản nháp theo câu trả lời; nếu không có, agent viết ngay. Khi bước hỏi tắt, agent không gọi model thêm lần nào. Review của hai bản nháp này không còn câu hỏi. Persona generator ghi version mới của catalog khi project đã có catalog. Đã làm trong definition v2. Sau đó cả hai role chuyển sang `ask_user` trong loop, và `ask_personas`, `ask_spec` đã bỏ | Cạnh mới trong definition v2 |
 | 2 | Sổ quyết định (6.1) và đưa vào brief của các role đặt câu hỏi (6.2) | `ContextBuilder` và task brief của [04](04-context-design.md) |
 | 3 | Bỏ: agent tự xét câu hỏi trùng sau khi đọc sổ bằng tool (6.3) | |
 | 4 | `StateAssembler` gom ba đường vào (5.2), sửa S4 và S6 | Tách `executor.py` theo `target-design.md` |

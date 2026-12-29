@@ -150,7 +150,7 @@ Trước A3 (executor hiện tại, không checkpointer): task chạy như hàm 
 |---|---|---|
 | planner | loop ngắn (mặc định 3 lượt, tham số `planner_max_turns`) | `ask_user` trước khi viết plan, sau khi đọc quyết định bằng `decisions_overview`; đã thay `PlannerQuestionsOutput` và node `checkpoint_plan` |
 | intent_router | loop ngắn (mặc định 3 lượt, tham số `intent_router_max_turns`) | `ask_user` khi message không rõ và quyết định của người dùng chưa trả lời; đã thay trường `questions` của `IntentDirectiveOutput` và node `ask_message`. Không hỏi khi planner làm, vì planner tự hỏi |
-| persona_generator | loop | Sau A3: `ask_user` ở các lượt đầu và khi gặp chỗ trống, thay `PersonaQuestionsOutput` và node `ask_personas`. Trước A3: task hỏi riêng |
+| persona_generator | loop (mặc định 6 lượt, tham số `persona_generator_max_turns`) | `ask_user` sau khi đọc quyết định bằng `decisions_overview`, ở các lượt đầu và khi gặp chỗ trống; đã thay `PersonaQuestionsOutput` và node `ask_personas`. Mỗi persona được ghi bằng `change_add_persona`; persona bị bỏ được ghi bằng `change_supersede` |
 | analyst | loop | Không hỏi; conflict mà người dùng phải chốt được ghi thành câu hỏi mở của analysis, và requirement engineer hỏi |
 | requirement_engineer | loop | `ask_user` sau khi đọc quyết định bằng `decisions_overview`, ở các lượt đầu và khi gặp chỗ trống; đã thay `SpecificationQuestionsOutput` và node `ask_spec` |
 | backlog_manager, validator, stakeholder_miner, corpus_builder | loop | Không hỏi |
@@ -178,10 +178,10 @@ Hai script thử ở [design review](21-design-review.md) mục 3.1 là mẫu ch
 | Thứ tự | Việc | Phụ thuộc |
 |---|---|---|
 | 1 | `AgentLoop`, `ToolBatchRunner`; chuyển `run_search_loop` của corpus builder sang `AgentLoop` (hàm gọi model là hàm thường). Đã làm | Không |
-| 2 | `ChangeSet` (đã làm) và tool ghi (chưa làm); pilot analyst theo D-T1 của [03](03-tools-design.md#10-điểm-cần-quyết-định) | Bước 1 |
-| 3 | Các role còn lại theo thứ tự của [03](03-tools-design.md#6-tool-của-từng-role) mục 6 | Kết quả eval của bước 2 |
+| 2 | `ChangeSet` và tool ghi; pilot analyst theo D-T1 của [03](03-tools-design.md#10-điểm-cần-quyết-định). Đã làm | Bước 1 |
+| 3 | Các role còn lại theo thứ tự của [03](03-tools-design.md#6-tool-của-từng-role) mục 6. Đã làm cho requirement engineer, backlog manager, planner, intent router và persona generator; validator, stakeholder miner, interviewer và persona agent chưa chuyển | Kết quả eval của bước 2 |
 | 4 | Giữ kết quả của lời gọi model và của call đọc cho lần chạy lại của bước. Đã làm, khác với thiết kế: thay cho `@task` với durability `sync`, middleware `Replay` giữ kết quả trong store của LangGraph (bộ nhớ, file SQLite riêng hoặc bảng riêng trong Postgres), và graph của agent không lưu state vào checkpointer của graph cha (`checkpointer=False`). Thử với model giả cho thấy agent lồng trong node mà lưu state với durability `sync` thì tạo 215 KB checkpoint cho 6 lượt, còn với `exit` thì process bị dừng đột ngột phải gọi lại mọi lượt. Ngoài ra, serializer của checkpointer chỉ dựng lại các class đã đăng ký, nên bài đã nộp và artifact của tool trở lại dưới dạng dict. Store của `Replay` bao cả lỗi bằng exception lẫn process bị dừng, và `interrupt()` trong tool của agent vẫn dừng run và nhận câu trả lời khi resume. Corpus builder giữ lời gọi model, lượt chấm trang và lượt tìm web; tool tìm của nó không có cờ `recorded` vì nó gom trang trong lúc chạy, nên khi chạy lại nó gom lại từ kết quả tìm đã giữ | A3 |
-| 5 | `ask_user` qua `interrupt()` cho planner, rồi persona generator, requirement engineer, intent router; bỏ task hỏi riêng và node `ask_*` tương ứng | Bước 4; sổ quyết định ([19](19-run-state.md#8-kế-hoạch) bước 2) |
+| 5 | `ask_user` qua `interrupt()` cho planner, rồi persona generator, requirement engineer, intent router; bỏ task hỏi riêng và node `ask_*` tương ứng. Đã làm cho cả bốn role | Bước 4; sổ quyết định ([19](19-run-state.md#8-kế-hoạch) bước 2) |
 
 ## 10. Checklist
 

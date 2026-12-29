@@ -61,7 +61,7 @@ if TYPE_CHECKING:
         ReadingStep,
         StepContext,
     )
-    from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import DraftKind
+    from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import DraftKind
     from khoailanggraph.shared.agents.context import SectionText
     from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient

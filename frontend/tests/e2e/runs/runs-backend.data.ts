@@ -1,4 +1,4 @@
-import { reviewsInOrder } from '../../shared/reviews.constants'
+import { agentAskPrompt, reviewsInOrder } from '../../shared/reviews.constants'
 
 export const idea = 'A mobile app that lets neighbours share tools'
 
@@ -11,12 +11,8 @@ const [personas, analysis, specification] = reviewsInOrder
  * turns the first specification back, so the specification is reviewed twice.
  */
 export const reviewStops: { status: string; prompt: string; approve: string | null }[] = [
-  {
-    status: personas.status,
-    prompt:
-      'A few questions about the interviewees, so that the interviews focus on what matters to you. Answer what you can; any of them may be left blank.',
-    approve: null,
-  },
+  // The persona generator asks inside its own step, so the status bar names its stage.
+  { status: 'Proposing the interviewees', prompt: agentAskPrompt, approve: null },
   {
     status: personas.status,
     prompt: 'I proposed the interviewees. Check that they cover the people who matter.',

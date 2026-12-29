@@ -37,12 +37,6 @@ def _routed_to(state: REState, edge: EdgeDefinition, _graph: DefinitionGraph) ->
     return str(state.get("routed_target", "")) == edge["target"]
 
 
-def _questions_waiting(state: REState, edge: EdgeDefinition, graph: DefinitionGraph) -> bool:
-    """The agent that the edge leaves left questions at the checkpoint that it leads to."""
-    brief = graph.question_brief_key(edge["target"])
-    return bool(state.get("review_briefs", {}).get(brief, {}).get("questions"))
-
-
 def _interviews_complete(state: REState, _edge: EdgeDefinition, _graph: DefinitionGraph) -> bool:
     """Every persona of the round was interviewed."""
     return orchestrator.interviews_complete(state)
@@ -63,7 +57,6 @@ def _validator_failed(state: REState, _edge: EdgeDefinition, _graph: DefinitionG
 CONDITIONS: Mapping[ConditionName, Condition] = {
     "first_run": _first_run,
     "routed_to": _routed_to,
-    "questions_waiting": _questions_waiting,
     "interviews_complete": _interviews_complete,
     "analyst_needs_interviews": _analyst_needs_interviews,
     "validator_failed": _validator_failed,

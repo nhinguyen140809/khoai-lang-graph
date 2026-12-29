@@ -35,15 +35,15 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs
 from khoailanggraph.modules.workflow.requirements_graph.outputs.closed_fields import analysis_fields
 from khoailanggraph.modules.workflow.requirements_graph.personas import orchestrator
 from khoailanggraph.modules.workflow.requirements_graph.step.state import AnalystVerdict
+from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import (
+    DraftKind,
+    drafts_with_fields,
+)
 from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
     LoopDocument,
     RoleLoop,
     document_id,
     hand_in_with_tools,
-)
-from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import (
-    DraftKind,
-    drafts_with_fields,
 )
 
 if TYPE_CHECKING:

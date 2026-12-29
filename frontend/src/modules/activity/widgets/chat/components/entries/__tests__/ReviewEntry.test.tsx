@@ -12,7 +12,7 @@ const base: Interrupt = {
   id: 'i1',
   run_id: 'r1',
   step_id: 's1',
-  node: 'ask_personas',
+  node: 'persona_generator',
   purpose: 'ask',
   prompt: 'A few questions.',
   options: [],

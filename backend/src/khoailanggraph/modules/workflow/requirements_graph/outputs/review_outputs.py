@@ -12,9 +12,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
-    NarratedOutput,
     OutputModel,
-    Report,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.review import (
     CHOICE_LENGTH,
@@ -209,36 +207,3 @@ else:
     PersonasReview = _review_for(node_ids.CHECKPOINT_PERSONAS, ReviewBriefOutput)
     AnalysisReview = _review_for(node_ids.CHECKPOINT_ANALYSIS, ReviewBriefOutput)
     SpecificationReview = _review_for(node_ids.CHECKPOINT_SPEC, ReviewBriefOutput)
-
-
-class QuestionsOutput(NarratedOutput):
-    """What an agent asks the user before it writes its document: the questions that what it read
-    leaves open, or none. The questions are not a part of the document."""
-
-    report: Report
-    questions: list[ReviewQuestionOutput]
-
-
-# How every question asked before a document is put, after what it is about.
-_ASK_HOW = (
-    f"Prefer `single_select` or `multi_select` with {_CHOICES} choices that you propose, and "
-    "always give your own assumption in `default_choice_keys`, so that the user only has to pick "
-    "and may accept the proposal without typing. Use `free_text` only when no set of choices "
-    "could fit. The user can always answer something else, so do not add a choice for it. Never "
-    "ask what the decisions of the user already settle."
-)
-
-
-class PersonaQuestionsOutput(QuestionsOutput):
-    """What the persona generator asks before it writes the personas."""
-
-    questions: list[ReviewQuestionOutput] = Field(
-        default_factory=list,
-        description=(
-            f"At most {MAX_QUESTIONS} questions whose answers would change who is interviewed "
-            "and that the "
-            "plan and the observations do not settle, such as whether to add a persona for a "
-            "stakeholder group that no document speaks for. Return an empty list when they "
-            "settle it. " + _ASK_HOW
-        ),
-    )

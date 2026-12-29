@@ -1,18 +1,20 @@
-"""The persona generator: builds every persona from the mined observations, after the questions it
-may ask, and revises them after a review."""
+"""The persona generator: builds every persona from the mined observations, and revises them after
+a review. A definition that runs it with tools gives the step to its loop."""
 
 import json
 from collections.abc import Mapping, Sequence
 
 from khoailanggraph.modules.artifacts.domain.content.faces import catalog_view_lines
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
+    title_chunks,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     GRAPH_PACKAGE,
+    definition_of_run,
     latest_definition,
 )
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.stored_plan import (
@@ -24,14 +26,14 @@ from khoailanggraph.modules.workflow.requirements_graph.entries.live_items impor
     of_kind,
     project_items,
 )
-from khoailanggraph.modules.workflow.requirements_graph.node_calls.asking import (
-    AskFirst,
-    ask_before_writing,
-    review_for,
-)
+from khoailanggraph.modules.workflow.requirements_graph.node_calls.asking import review_for
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     invoke,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_graph.nodes.persona_generator_loop import (
+    PersonaLoopRun,
+    generate_personas_with_tools,
 )
 from khoailanggraph.modules.workflow.requirements_graph.nodes.planner import (
     plan_terms,
@@ -46,15 +48,16 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs 
     RevisedPersona,
     generator_output_for,
 )
-from khoailanggraph.modules.workflow.requirements_graph.outputs.review_outputs import (
-    PersonaQuestionsOutput,
-)
 from khoailanggraph.modules.workflow.requirements_graph.personas.persona_checks import (
     check_groups,
     keep_grounded,
     persona_content,
 )
 from khoailanggraph.modules.workflow.requirements_graph.personas.persona_set import (
+    CATALOG_TITLE,
+    PersonaGrounds,
+    catalog_frame,
+    catalog_summary,
     interviews_to_hold,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
@@ -70,12 +73,15 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
-from khoailanggraph.shared.agents.context import EMPTY_INPUT
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
+    works_with_tools,
+)
+from khoailanggraph.shared.agents.context import EMPTY_INPUT, SectionText
 from khoailanggraph.shared.files.prompt_files import load_text
 
 
 @safe_node(node_ids.PERSONA_GENERATOR)
-def persona_generator_node(  # noqa: PLR0914 - older than the rule
+def persona_generator_node(
     state: REState,
     context: RunContext,
     step: StepContext,
@@ -84,59 +90,84 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     personas, only those that the request touches are written again or removed.
 
     The clusters of the mined observations, the personas built on them, and
-    every evidence quote are checked against the observation record — a quote
+    every evidence quote are checked against the observation record: a quote
     that drifted from what was mined, or an observation key that does not
-    exist, fails the run instead of entering the store.
+    exist, never enters the store.
     """
     if stop_prior_failure(state):
         return {}
-    run_config = step.run_config
-    entries = step.entries
     plan_record, _topics, stakeholder_types = plan_terms(step)
-
     observation_records = project_items(
-        entries, step.project_id, kinds.RESEARCH_CORPUS, kinds.STAKEHOLDER_OBSERVATION
+        step.entries, step.project_id, kinds.RESEARCH_CORPUS, kinds.STAKEHOLDER_OBSERVATION
     )
-    known_observations = {record["key"]: record for record in observation_records}
-    observations_lines = (
-        prompt_views(observation_records) or "(none mined; fall back to the intent)"
+    catalog_record = step.entries.read_artifact(step.project_id, kinds.PERSONA_CATALOG)
+    grounds = PersonaGrounds(
+        {record["key"]: record for record in observation_records},
+        persona_aspect_list(
+            None if plan_record is None else stored_plan_of(plan_record["content"])
+        ),
+        stakeholder_types,
+        of_kind(live_items(step.entries, catalog_record), kinds.PERSONA),
     )
-
-    aspects = persona_aspect_list(
-        None if plan_record is None else stored_plan_of(plan_record["content"])
-    )
-    catalog_record = entries.read_artifact(step.project_id, kinds.PERSONA_CATALOG)
-    current = of_kind(live_items(entries, catalog_record), kinds.PERSONA)
     inputs = {
-        "output_language": run_config.output_language.english_name,
+        "output_language": step.run_config.output_language.english_name,
         "intent": state["initial_intent"],
         "plan": (
             json.dumps(plan_record["content"], ensure_ascii=False)
             if plan_record is not None
             else "(no plan; cover the intent's obvious stakeholder types)"
         ),
-        "observations": observations_lines,
-        "aspects": aspect_lines(aspects),
+        "observations": (
+            prompt_views(observation_records) or "(none mined; fall back to the intent)"
+        ),
+        "aspects": aspect_lines(grounds.aspects),
         "faces": "\n".join(catalog_view_lines()),
-        "target_personas_num": str(run_config.parameters.target_personas_num),
-        "current_personas": prompt_views(current) or "(none yet)",
-        "decisions": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_PERSONAS))
-        or EMPTY_INPUT,
+        "target_personas_num": str(step.run_config.parameters.target_personas_num),
     }
-    asked = ask_before_writing(state, context, step, PERSONAS_ASK, inputs)
-    if asked.waits:
-        return asked.update
-    current_keys = [item["key"] for item in current]
+    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    if works_with_tools(run_definition, roles.PERSONA_GENERATOR):
+        sections: dict[str, SectionText] = {
+            **inputs,
+            "current_personas": title_chunks(grounds.current) or EMPTY_INPUT,
+            # The decisions of the user come from the tools, so the directive holds only what the
+            # user wrote at the review of the personas.
+            "directive": step.brief.instruction(
+                step.brief.user_words(node_ids.CHECKPOINT_PERSONAS)
+            ),
+            "task": PERSONAS_WRITE_WITH_TOOLS_TASK,
+        }
+        return generate_personas_with_tools(
+            state, context, step, PersonaLoopRun(run_definition, grounds, sections)
+        )
+    return _generate_personas(state, context, step, grounds, inputs)
+
+
+def _generate_personas(
+    state: REState,
+    context: RunContext,
+    step: StepContext,
+    grounds: PersonaGrounds,
+    inputs: Mapping[str, str],
+) -> REStateUpdate:
+    """The persona step as one call that returns every persona to write."""
+    current_keys = [item["key"] for item in grounds.current]
+    known_observations = grounds.observations
     draft: GeneratorOutputV2 | PersonaRevisionOutput = invoke(
         roles.PERSONA_GENERATOR,
         context,
         generator_output_for(
             sorted(known_observations),
-            [entry["key"] for entry in aspects],
+            [entry["key"] for entry in grounds.aspects],
             current_keys,
         ),
-        {**inputs, "task": PERSONAS_REVISE_TASK if current else PERSONAS_WRITE_TASK},
-        persona_fields(stakeholder_types),
+        {
+            **inputs,
+            "current_personas": prompt_views(grounds.current) or "(none yet)",
+            "decisions": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_PERSONAS))
+            or EMPTY_INPUT,
+            "task": PERSONAS_REVISE_TASK if grounds.current else PERSONAS_WRITE_TASK,
+        },
+        persona_fields(grounds.stakeholder_types),
     )
 
     check_groups(draft, known_observations)
@@ -146,22 +177,16 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         step,
         step.project_id,
         kinds.PERSONA_CATALOG,
-        title="Interviewees",
-        content={
-            "selection_rationale": draft.selection_rationale,
-            "stakeholder_groups": [
-                group.model_dump(mode="json", exclude={"ref"}) for group in draft.stakeholder_groups
-            ],
-            "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
-        },
+        title=CATALOG_TITLE,
+        content=catalog_frame(draft),
     )
-    drafts = DraftWriter(step.changes, catalog["artifact_id"], current, {})
+    drafts = DraftWriter(step.changes, catalog["artifact_id"], grounds.current, {})
     personas: list[ItemRef] = []
     gone = set(removes)
     for persona_draft in draft.personas:
         if not keep_grounded(persona_draft, known_observations):
             continue
-        content = persona_content(persona_draft, aspects)
+        content = persona_content(persona_draft, grounds.aspects)
         replaced = persona_draft.supersedes if isinstance(persona_draft, RevisedPersona) else []
         gone.update(replaced)
         item = drafts.add(kinds.PERSONA, content, ref=persona_draft.ref, supersedes=replaced)
@@ -172,32 +197,26 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
                 target_id=known_observations[key]["item_id"],
                 link_type=kinds.GROUNDED_IN,
             )
-    for entry in current:
+    for entry in grounds.current:
         if entry["key"] in removes:
             step.changes.drop_item(entry["item_id"])
     tell_user(context, step, draft)
-    kept = [entry for entry in current if entry["key"] not in gone]
+    kept = [entry for entry in grounds.current if entry["key"] not in gone]
     if not kept and not personas:
         msg = "no persona is left: each has a type outside the plan or cites unknown observations"
         raise ValueError(msg)
     step.changes.set_artifact_summary(
-        catalog["artifact_id"],
-        f"{len(kept) + len(personas)} personas, "
-        f"grounded in {len(observation_records)} observations",
+        catalog["artifact_id"], catalog_summary(len(kept) + len(personas), len(known_observations))
     )
-    held = interviews_to_hold(entries, step.project_id, kept, adds=bool(personas))
-    return held | asked.update | review_for(state, node_ids.CHECKPOINT_PERSONAS, draft)
+    held = interviews_to_hold(step.entries, step.project_id, kept, adds=bool(personas))
+    return held | review_for(state, node_ids.CHECKPOINT_PERSONAS, draft)
 
-
-PERSONAS_ASK_TASK = load_text(GRAPH_PACKAGE, "_personas_questions", 1)
 
 PERSONAS_WRITE_TASK = load_text(GRAPH_PACKAGE, "_personas_write", 1)
 
 PERSONAS_REVISE_TASK = load_text(GRAPH_PACKAGE, "_personas_revise", 1)
 
-PERSONAS_ASK = AskFirst(
-    roles.PERSONA_GENERATOR, node_ids.ASK_PERSONAS, PersonaQuestionsOutput, PERSONAS_ASK_TASK
-)
+PERSONAS_WRITE_WITH_TOOLS_TASK = load_text(GRAPH_PACKAGE, "_personas_write_with_tools", 1)
 
 
 def persona_aspect_list(plan: StoredPlan | None) -> list[dict[str, str]]:

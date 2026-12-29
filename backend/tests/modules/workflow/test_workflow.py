@@ -92,6 +92,9 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes.analyst_loop impor
 from khoailanggraph.modules.workflow.requirements_graph.nodes.backlog_manager_loop import (
     backlog_drafts,
 )
+from khoailanggraph.modules.workflow.requirements_graph.nodes.persona_generator_loop import (
+    persona_drafts,
+)
 from khoailanggraph.modules.workflow.requirements_graph.nodes.requirement_engineer_loop import (
     specification_drafts,
 )
@@ -101,13 +104,16 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_output
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     ResolutionDraft,
 )
+from khoailanggraph.modules.workflow.requirements_graph.personas.persona_set import (
+    PersonaGrounds,
+)
 from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources import (
     origin_of,
     with_every_upload,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
+from khoailanggraph.modules.workflow.requirements_graph.tools.draft_kinds import drafts_by_tool
 from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import BUILDERS
-from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import drafts_by_tool
 from khoailanggraph.shared.files.prompt_files import load_tool_description
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from khoailanggraph.shared.types.model_id import ModelId
@@ -122,7 +128,6 @@ from support.fake_data import (
     DemoData,
     corpus_answer,
     interviewer_turn_answer,
-    personas_answer,
     plan_answer,
 )
 from support.fake_llm import FakeChatModel
@@ -310,7 +315,7 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 19, "the nodes of the definition, the safe point and the two ends"
+    assert len(node_ids) == 18, "the nodes of the definition, the safe point and the two ends"
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
@@ -318,6 +323,7 @@ def test_get_graph_topology_matches_definition() -> None:
     assert "intent_router" in node_ids
     assert "checkpoint_plan" not in node_ids, "the planner asks inside its loop"
     assert "ask_message" not in node_ids, "the router asks inside its loop"
+    assert "ask_personas" not in node_ids, "the persona generator asks inside its loop"
 
     edge_pairs = (
         drawn["edges"]
@@ -382,7 +388,9 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
     run anyway and their own surface error would overwrite the root cause's;
     the `stop_prior_failure` guard keeps the kept error on the first failing
     node. Each variant of the demo dataset lies in one place and the run must
-    fail on exactly that node's gate message.
+    fail on exactly that node's gate message. A persona that alters a quote is
+    refused inside the loop of the persona generator instead, so that the
+    model writes it again.
     """
 
     class InventedUrlsData(DemoData):
@@ -397,20 +405,10 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
             sources.append(fake)
             return answer
 
-    class AlteredEvidenceData(DemoData):
-        @staticmethod
-        def GeneratorOutputV2(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
-            answer = personas_answer(system, user, call_number)
-            first = cast("list[dict[str, object]]", answer["personas"])[0]
-            evidence = cast("list[dict[str, object]]", first["evidence"])[0]
-            evidence["quote"] = str(evidence["quote"]) + " drifted"
-            return answer
-
     cases = [
         # A drifted quote is salvaged from the document and an empty selection falls back to the
         # top search hits, so neither fails a run any more.
         (InventedUrlsData, "corpus_builder_node: ", "selected invented documents"),
-        (AlteredEvidenceData, "persona_generator_node: ", "altered the evidence quote of OBS-001"),
     ]
     for dataset_class, node_prefix, needle in cases:
         with patch.object(llm_factory, "make_demo_data", lambda _name, cls=dataset_class: cls()):
@@ -1284,7 +1282,10 @@ def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:
         for tool in definition.roles.execution_of(role).tools
     }
 
-    add_tools = drafts_by_tool((*analysis_drafts(()), *specification_drafts(), *backlog_drafts()))
+    personas = persona_drafts(PersonaGrounds({}, [], [], []), [])
+    add_tools = drafts_by_tool(
+        (*analysis_drafts(()), *specification_drafts(), *backlog_drafts(), *personas)
+    )
     for name in named:
         assert name in BUILDERS or name in add_tools
         assert load_tool_description(GRAPH_PACKAGE, name)

@@ -14,13 +14,13 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import REState
 
 # Where an agent may ask the user before it writes.
-ASKS = ["planner", "ask_personas", "requirement_engineer"]
+ASKS = ["planner", "persona_generator", "requirement_engineer"]
 
 
 class AsksNothing(DemoData):
     """Every agent that may ask is asked for its questions and has none, so that no step waits."""
 
-    PersonaQuestionsOutput = staticmethod(no_questions)
+    PersonaQuestions = staticmethod(no_questions)
 
 
 def whole_run_state() -> REState:

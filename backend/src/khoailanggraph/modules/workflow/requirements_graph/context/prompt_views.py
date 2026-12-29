@@ -110,11 +110,11 @@ def transcript_lines(
 
 
 def title_chunks(items: list[ItemRecord]) -> list[SectionChunk]:
-    """One line for each item, a chunk of its own: its key, its kind and its title. A role that
-    reads the items with its tools gets this list instead of the items."""
+    """One line for each item, a chunk of its own: its key, its kind and what it is called. A role
+    that reads the items with its tools gets this list instead of the items."""
     return [
         SectionChunk(
-            f"{item['key']} {item['kind']}: {item['content'].get('title', '')}",
+            f"{item['key']} {item['kind']}: {item_title(item)}",
             item["key"],
             item_title(item),
         )
