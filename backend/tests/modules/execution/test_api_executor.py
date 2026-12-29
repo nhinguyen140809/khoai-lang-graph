@@ -319,7 +319,8 @@ async def test_the_text_a_node_generates_and_the_tools_it_calls_are_events(
     assert tokens
     first = jsonlib.loads(tokens[0].data_json)
     assert first["text"]
-    assert first["node"] == "intent_router"
+    # The router and the planner hand in their work through tools, which stream no text here.
+    assert first["node"] == "corpus_builder"
     assert tokens[0].step_id is not None
     assert str(tokens[0].step_id) == first["step_id"]
     called = [jsonlib.loads(event.data_json)["tool"] for event in tools]
@@ -488,6 +489,67 @@ async def test_the_planner_asks_inside_its_loop_and_plans_from_the_answers(
         "planner",
         "corpus_builder",
     ]
+
+
+async def test_the_router_asks_about_an_unclear_message_and_routes_on_the_answer(
+    client: AsyncClient,
+) -> None:
+    routed_from: list[str] = []
+
+    class AskingRouterData(DemoData):
+        @staticmethod
+        def RouterQuestions(system: str, user: str, call_number: int) -> dict[str, Any] | None:  # noqa: N802 - schema name
+            if "Change the limit." not in user:
+                return None  # the idea of the product is the planner's to ask about
+            return {
+                "questions": [
+                    {
+                        "key": "limit",
+                        "kind": "single_select",
+                        "prompt": "Which limit do you mean?",
+                        "choices": [
+                            {"key": "length", "label": "How long a room is booked"},
+                            {"key": "ahead", "label": "How far ahead a room is booked"},
+                        ],
+                        "default_choice_keys": ["length"],
+                    }
+                ],
+            }
+
+        @staticmethod
+        def IntentDirectiveOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            routed_from.append(user)
+            return dict(DemoData.IntentDirectiveOutput(system, user, call_number))
+
+    thread_id = await open_thread(client)
+    with patch.object(llm_factory, "make_demo_data", lambda _name, cls=AskingRouterData: cls()):
+        first = (await send_task(client, thread_id, ["intent_router"]))["run"]
+        assert (await client.get(f"/runs/{first['id']}")).json()["status"] == "succeeded"
+        routed_from.clear()
+        sent = await client.post(
+            f"/threads/{thread_id}/messages",
+            json={
+                "content": "Change the limit.",
+                "run_config": {"review_checkpoints": ["intent_router"]},
+            },
+        )
+        run = sent.json()["run"]
+        ask = await pending_interrupt(client, run["id"])
+        routed_before_the_answer = list(routed_from)
+        accepted = await resume_run(
+            client,
+            run["id"],
+            ask,
+            answers={"limit": {"choice_keys": ["ahead"], "text": None, "number": None}},
+        )
+
+    assert ask["node"] == "intent_router"
+    assert [question["key"] for question in ask["questions"]] == ["limit"]
+    assert routed_before_the_answer == [], "the message is routed after the answer"
+    assert accepted.status_code == 202
+    assert (await client.get(f"/runs/{run['id']}")).json()["status"] == "succeeded"
+    (routed,) = routed_from
+    assert "Which limit do you mean? How far ahead a room is booked" in routed
 
 
 async def test_the_answers_to_the_questions_of_the_agent_are_checked_and_continue_the_run(

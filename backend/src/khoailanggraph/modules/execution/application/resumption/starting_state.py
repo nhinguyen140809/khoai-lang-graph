@@ -67,6 +67,8 @@ class StartingState:
         state = workflow.checked_state(kept.state)
         if asked is None or resume_interrupt is None:
             return WalkStart(state=state)
+        # The step that asked runs again with the answer: an intent router reads its messages again.
+        self._give_to_router(self._messages_read_by(asked))
         if not asked.is_waiting:
             # The step went on with the answer before the process stopped: it runs again with it.
             return WalkStart(state=state, resumed_step=asked)
@@ -81,15 +83,24 @@ class StartingState:
         return WalkStart(state=state, decision_id=str(decision.id), resumed_step=asked)
 
     def _undo_lost(self, step: RunStep) -> None:
-        """Undo a step that a stopped process left running, so that its node runs again. The
-        intent router reads again the messages that the lost step read: those delivered to it, or
-        else those that started the run."""
-        reads = self.walk.thread_messages.reads
-        read = []
-        if step.node == INTENT_ROUTER:
-            # The messages that start a run are read by its first step without being delivered.
-            read = reads.user_messages_of_step(step.id) or reads.user_messages_of_run(step.run_id)
+        """Undo a step that a stopped process left running, so that its node runs again, and an
+        intent router with the messages that the lost step read. They are read before the undo,
+        which takes their delivery back."""
+        read = self._messages_read_by(step)
         undo_step_in_progress(self._stopped_run_dependencies(), self.walk.run, step)
+        self._give_to_router(read)
+
+    def _messages_read_by(self, step: RunStep) -> list[ThreadMessage]:
+        """The messages that an intent router step read: those delivered to it, or else those that
+        started the run; none for a step of another node."""
+        if step.node != INTENT_ROUTER:
+            return []
+        reads = self.walk.thread_messages.reads
+        # The messages that start a run are read by its first step without being delivered.
+        return reads.user_messages_of_step(step.id) or reads.user_messages_of_run(step.run_id)
+
+    def _give_to_router(self, read: list[ThreadMessage]) -> None:
+        """The intent router of the walk reads `read`, when there is any."""
         if read:
             self.walk.give_to_router(read)
 

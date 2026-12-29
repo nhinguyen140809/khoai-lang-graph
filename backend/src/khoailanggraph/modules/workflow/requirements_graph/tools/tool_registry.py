@@ -41,20 +41,31 @@ class NoUserAsksError(LookupError):
     """A tool of the decisions of the user was named for a step that cannot reach them."""
 
 
+class NoReadScopeError(LookupError):
+    """A tool that reads the documents was named for a step that reads none."""
+
+
 @dataclass(frozen=True)
 class StepTools:
     """What the tools of one step are built with: what they read, the limits of the agents and,
     for a step that writes, what it writes into, the kinds of draft it writes, what it hands in
     and the kinds of item that its document must hold before it may hand in, and for a step of an
-    agent node, how it reads the decisions of the user and asks."""
+    agent node, how it reads the decisions of the user and asks. A loop that reads no document,
+    such as one measured outside a run, has no read scope."""
 
-    scope: read_tools.ReadScope
+    scope: read_tools.ReadScope | None
     settings: AgentSettings
     writes: write_tools.DocumentWrites | None = None
     drafts: Sequence[write_tools.DraftKind] = ()
     submission: type[BaseModel] | None = None
     required_kinds: Sequence[ItemKind] = ()
     asks: decision_tools.UserAsks | None = None
+
+    def read_scope(self) -> read_tools.ReadScope:
+        """What the read tools read. Raises `NoReadScopeError` for a step that reads nothing."""
+        if self.scope is None:
+            raise NoReadScopeError
+        return self.scope
 
     def document_writes(self) -> write_tools.DocumentWrites:
         """What the write tools write into. Raises `NoWritesError` for a step that writes
@@ -89,14 +100,20 @@ class StepTools:
 type ToolBuilder = Callable[[StepTools, str], AgentTool]
 
 BUILDERS: dict[str, ToolBuilder] = {
-    read_tools.ENTRIES_OVERVIEW: lambda step, words: read_tools.entries_overview(step.scope, words),
-    read_tools.ENTRIES_READ: lambda step, words: read_tools.entries_read(
-        step.scope, words, step.settings.read_tools_max_keys
+    read_tools.ENTRIES_OVERVIEW: lambda step, words: read_tools.entries_overview(
+        step.read_scope(), words
     ),
-    read_tools.ENTRIES_COVERAGE: lambda step, words: read_tools.entries_coverage(step.scope, words),
-    read_tools.TRANSCRIPT_READ: lambda step, words: read_tools.transcript_read(step.scope, words),
+    read_tools.ENTRIES_READ: lambda step, words: read_tools.entries_read(
+        step.read_scope(), words, step.settings.read_tools_max_keys
+    ),
+    read_tools.ENTRIES_COVERAGE: lambda step, words: read_tools.entries_coverage(
+        step.read_scope(), words
+    ),
+    read_tools.TRANSCRIPT_READ: lambda step, words: read_tools.transcript_read(
+        step.read_scope(), words
+    ),
     read_tools.TRANSCRIPT_SEARCH: lambda step, words: read_tools.transcript_search(
-        step.scope, words, step.settings.read_tools_max_matches
+        step.read_scope(), words, step.settings.read_tools_max_matches
     ),
     write_tools.CHANGE_SUPERSEDE: lambda step, words: write_tools.change_supersede(
         step.document_writes(), words

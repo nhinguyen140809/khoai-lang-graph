@@ -365,7 +365,7 @@ Sending a message is the only way the chat box starts work, and it is never reje
 - The full behavior, including what happens when the run ends first, is in [Runtime: messages during a run](architecture/runtime.md#5-messages-during-a-run).
 
 Before the message goes to the run, one call decides whether it is work for the run, a question
-about the application or something the app does not do, and answers the last two: about 1–3 sentences, a few reads of the project (`max_reads` of [`assistance.v1.json`](workflow/assistance.v1.json), 5 by default, and the reads that do not depend on each other go in one step:  an item, a document,
+about the application or something the app does not do, and answers the last two: about 1-3 sentences, a few reads of the project (`max_reads` of [`assistance.v1.json`](workflow/assistance.v1.json), 5 by default, and the reads that do not depend on each other go in one step:  an item, a document,
 the last run, the open findings, a trace, the gaps in the coverage, the meaning of a term, a step of the definition, the month's budget, the settings), and the
 commands for the client to run. Each command in `commands` of the answer message is
 `{command, artifact_id, item_id, label}`: `command` is a key of
@@ -636,13 +636,13 @@ Resume rules:
 - When the chosen option does not approve, nothing is approved: the agents read `feedback` and the answers before they write again, and every version they write records the decision in `inputs`.
 - The server stores a human decision, marks the interrupt resolved, gives the decision as `decision` of the interrupt, and continues the run. The response is `202` with the run.
 
-An interrupt can ask several questions of different types and is answered at once. The checkpoints of definition version 1 ask none of their own. The questions of the agent and the review of documents are separate interrupts, told apart by `purpose`. A `review` holds the documents and its options and no question of the agent. An `ask` holds up to three questions that the agent chose, each with `source` `agent`, a default that is the agent's own assumption and, for a selection, a last choice `other` that asks for text; it has no option and no document under review (the answer has no `option`), and it is not created at all when the agent has no question. The agent proposes choices for a question, so that the user picks and types only when the proposal is not right. A question of the agent is not required: leaving it alone accepts its default, and the agents after the checkpoint read the answers as part of their instruction. The same node words the `prompt` for the case and may suggest the feedback of an option (`suggested_feedback`). The example comes from a checkpoint that clarifies the intent of a project, see [Runtime: open points](architecture/runtime.md#8-open-points):
+An interrupt can ask several questions of different types and is answered at once. The checkpoints of definition version 1 ask none of their own. The questions of the agent and the review of documents are separate interrupts, told apart by `purpose`. A `review` holds the documents and its options and no question of the agent. An `ask` holds up to three questions that the agent chose, each with `source` `agent`, a default that is the agent's own assumption and, for a selection, a last choice `other` that asks for text; it has no option and no document under review (the answer has no `option`), and it is not created at all when the agent has no question. The agent proposes choices for a question, so that the user picks and types only when the proposal is not right. A question of the agent is not required: leaving it alone accepts its default. An agent that asks inside its tool loop (the planner, the intent router and the requirement engineer) gets an `ask` with the `node` of its own step; the step runs again with the answers, which the agent reads as the result of its question. After an `ask` checkpoint of the graph, the agents read the answers as part of their instruction. The same node words the `prompt` for the case and may suggest the feedback of an option (`suggested_feedback`). The example comes from the planner, which asks what the idea of a project leaves open before it plans, see [Runtime: open points](architecture/runtime.md#8-open-points):
 
 ```json
 {
   "id": "8c1d...",
   "step_id": "e1b4...",
-  "node": "ask_message",
+  "node": "planner",
   "prompt": "Before I plan the interviews, tell me who will use the platform and what the first version must take care of.",
   "options": [],
   "questions": [

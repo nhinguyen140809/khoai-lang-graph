@@ -337,7 +337,7 @@ Khi model gọi `ask_user`:
 
 API của provider không giữ state, nên chạy tiếp sau vài giờ chỉ cần lịch sử đã lưu. Tài liệu của Anthropic không nói về việc dừng giữa `tool_use` và `tool_result`; điều này là suy luận từ việc mỗi request gửi lại toàn bộ lịch sử. Hệ quả là prompt cache đã hết hạn khi chạy tiếp, nên lượt đầu sau khi dừng tốn giá input đầy đủ.
 
-So với cách hỏi bằng node riêng: agent nhận câu trả lời ngay trong loop của nó, không cần chạy lại bước; output câu hỏi riêng (`SpecificationQuestionsOutput`) và trường `review.questions` không còn cần thiết. Node `ask_spec`, `ask_analysis` và `checkpoint_plan` đã bỏ; `ask_personas` và `ask_message` bỏ khi persona generator và intent router chuyển sang loop. Điểm dừng mà `review_checkpoints` chọn gồm các review point của definition và node của các agent có tool `ask_user`. Review có option (duyệt, từ chối) vẫn là review point của graph do definition khai báo, vì review point là điểm workflow chờ người dùng quyết định, không phải câu hỏi do agent quyết định.
+So với cách hỏi bằng node riêng: agent nhận câu trả lời ngay trong loop của nó, không cần chạy lại bước; output câu hỏi riêng (`SpecificationQuestionsOutput`) và trường `review.questions` không còn cần thiết. Node `ask_spec`, `ask_analysis`, `checkpoint_plan` và `ask_message` đã bỏ; `ask_personas` bỏ khi persona generator chuyển sang loop. Điểm dừng mà `review_checkpoints` chọn gồm các review point của definition và node của các agent có tool `ask_user`. Review có option (duyệt, từ chối) vẫn là review point của graph do definition khai báo, vì review point là điểm workflow chờ người dùng quyết định, không phải câu hỏi do agent quyết định.
 
 Role nào dùng `ask_user`: planner và intent router (hỏi trước khi làm), persona generator và requirement engineer (hỏi khi gặp chỗ trống trong lúc làm, để bản nháp đưa ra review đã theo câu trả lời). Analyst không dùng `ask_user`, vì câu hỏi của analyst là về conflict mà spec phải chốt, và câu trả lời dành cho requirement engineer. Analyst ghi mỗi conflict mà người dùng phải chốt thành câu hỏi mở của analysis (ambiguity issue hoặc conflict có trạng thái `open`); requirement engineer đọc các câu hỏi mở cùng sổ quyết định, và hỏi bằng `ask_user` khi câu trả lời làm đổi requirement. Review của analysis vẫn cho thấy các câu hỏi mở qua item của analysis.
 
@@ -362,11 +362,11 @@ Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hà
 | corpus_builder | loop (đã có) | `web_search`, `sources_select`, `step_submit` | fallback giữ hit đầu (#129); kiểm tra URL tự do | 7 |
 | interviewer | một lượt mỗi node (graph lặp) | `transcript_read`, `entries_read`, `interview_ask` | phần đuôi 8 message cố định | 8, cùng context design |
 | persona_agent | một lượt mỗi node | `entries_read` giới hạn ở observation của persona đó, `interview_answer` | nhận kiến thức trong prompt | 8 |
-| planner | một lần gọi | không thêm | | giữ |
-| intent_router | một lần gọi | `entries_search` (tùy chọn), `route_to` | | giữ, đo sau |
+| planner | loop ngắn (đã có) | `decisions_overview`, `decisions_read`, `ask_user`, `step_submit` | task hỏi riêng và node `checkpoint_plan` | đã làm |
+| intent_router | loop ngắn (đã có) | `decisions_overview`, `decisions_read`, `ask_user`, `step_submit` | trường `questions` và node `ask_message` | đã làm |
 | assistant | loop (đã có) | `entries_*` dùng chung, `runs_latest`, `runs_settings`, `budget_left`, `step_info` | read tool riêng trong `features/assistant/tools/reads.py` | cùng lúc với bước 1 |
 
-"Giữ" nghĩa là role tiếp tục gọi model một lần. Context và output của các role này nhỏ (planner và router nhận dưới 3.000 token input trên run demo), nên chuyển sang loop không có lợi rõ ràng.
+Planner và intent router có context và output nhỏ (dưới 3.000 token input trên run demo), nên loop của hai role này chỉ dùng tool để đọc quyết định của người dùng và để hỏi, với giới hạn mặc định 3 lượt và 6 tool call; phần việc chính vẫn nộp trong một lần gọi `step_submit`.
 
 Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của definition, mục 10 D-T2): `max_turns` 12, `max_tool_calls` 40, cộng với kiểm tra chi phí trước mỗi lần gọi đã có.
 
