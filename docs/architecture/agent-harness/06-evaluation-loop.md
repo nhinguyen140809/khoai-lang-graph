@@ -71,7 +71,7 @@ Một lỗi tìm thấy trong trace (ví dụ persona agent trả lời trái v�
 | Số lượt và tool call mỗi bước; tỷ lệ tool call lỗi tham số | mô tả tool chưa rõ, hoặc giới hạn quá thấp |
 | Tỷ lệ `step_submit` bị từ chối | model chưa tự kiểm tra trước khi nộp |
 | `stop_reason = max_turns` | loop không hội tụ |
-| Tỷ lệ task hỏi riêng trả danh sách câu hỏi rỗng, theo role (`checkpoint_plan`, `ask_personas`); token của các lần đó. Requirement engineer hỏi bằng `ask_user` trong loop nên không có task hỏi riêng | lần gọi hỏi riêng thường không cần thiết; khi tỷ lệ cao, xét gộp hỏi vào lần viết ([design review](21-design-review.md) mục 3.4) |
+| Tỷ lệ task hỏi riêng trả danh sách câu hỏi rỗng, theo role (`ask_personas`); token của các lần đó. Planner và requirement engineer hỏi bằng `ask_user` trong loop nên không có task hỏi riêng | lần gọi hỏi riêng thường không cần thiết; khi tỷ lệ cao, xét gộp hỏi vào lần viết ([design review](21-design-review.md) mục 3.4) |
 | Chi phí và thời gian mỗi run | |
 
 ### 4.3 Đọc transcript

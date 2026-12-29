@@ -382,7 +382,7 @@ async def test_a_cancel_stops_the_run_and_what_waits_in_it_under_the_lock() -> N
         step_id=uuid4(),
         run_id=run.id,
         sequence=1,
-        node=NodeId("checkpoint_plan"),
+        node=NodeId("planner"),
         agent_role=None,
         stage=STAGE,
         iteration=0,

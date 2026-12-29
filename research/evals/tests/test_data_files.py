@@ -17,7 +17,10 @@ def test_the_data_files_name_only_what_the_product_has():
 @pytest.mark.parametrize(
     ("changes", "problem"),
     [
-        ({"decisions": [{"checkpoint": "nowhere"}]}, "no checkpoint is named 'nowhere'"),
+        (
+            {"decisions": [{"checkpoint": "nowhere"}]},
+            "the run never stops at a node named 'nowhere'",
+        ),
         ({"decisions": [{"checkpoint": "checkpoint_spec", "option": "x"}]}, "has no option 'x'"),
         (
             {"decisions": [{"checkpoint": "checkpoint_spec", "option": "not_ok"}]},

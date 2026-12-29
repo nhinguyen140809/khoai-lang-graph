@@ -135,13 +135,20 @@ class CheckedModelClient(ModelClient):
         reasoning: ReasoningMode = ReasoningMode.DEFAULT,
     ) -> AssistantMessage:
         """The next message of a conversation in which the model may call `tools`. The caller
-        answers a wrong call in the conversation, where the model reads the error."""
-        self._before_call()
-        outcome = self._model.next_turn(messages, tools, reasoning, self._text_sink())
-        result = self._recorded(outcome)
-        if isinstance(result, InvalidOutputError | ProviderCallError):
-            raise result
-        return result
+        answers a wrong call in the conversation, where the model reads the error; a call that got
+        no answer is made again, as often as an answer is."""
+        names = ", ".join(tool.__name__ for tool in tools)
+        for attempt in range(1, self._max_attempts + 1):
+            self._before_call()
+            outcome = self._model.next_turn(messages, tools, reasoning, self._text_sink())
+            result = self._recorded(outcome)
+            if not isinstance(result, InvalidOutputError | ProviderCallError):
+                return result
+            self._tell_failure(result, attempt, names)
+            if attempt == self._max_attempts or not is_worth_another(result):
+                raise result
+        msg = "a model call needs at least one attempt"
+        raise ValueError(msg)
 
     def _written[T: BaseModel](
         self, messages: Sequence[ChatMessage], schema: type[T]
@@ -152,14 +159,7 @@ class CheckedModelClient(ModelClient):
             result = self._attempt(asked, schema)
             if not isinstance(result, InvalidOutputError | ProviderCallError):
                 return result, attempt
-            logger.warning(
-                "model answer failed",
-                model=self.model_id,
-                schema=schema.__name__,
-                attempt=attempt,
-                code=result.code,
-                error=str(result),
-            )
+            self._tell_failure(result, attempt, schema.__name__)
             if attempt == self._max_attempts or not is_worth_another(result):
                 raise result
             if isinstance(result, InvalidOutputError):
@@ -167,6 +167,17 @@ class CheckedModelClient(ModelClient):
                 asked = [*messages, UserMessage(refused)]
         msg = "a model call needs at least one attempt"
         raise ValueError(msg)
+
+    def _tell_failure(self, failure: CallFailure, attempt: int, asked_for: str) -> None:
+        """Log an attempt that got no usable answer, with the schema or the tools it asked for."""
+        logger.warning(
+            "model answer failed",
+            model=self.model_id,
+            schema=asked_for,
+            attempt=attempt,
+            code=failure.code,
+            error=str(failure),
+        )
 
     def _choose_again(
         self, messages: Sequence[ChatMessage], answer: BaseModel, wrong: Sequence[OpenValue]

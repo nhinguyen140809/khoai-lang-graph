@@ -6,9 +6,14 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-# A type of stakeholder is a name of at most four words, such as "Library staff"; what more there
-# is to say about the type belongs to the persona, not to its name.
-StakeholderType = Annotated[str, StringConstraints(pattern=r"^\S+(?:\s+\S+){0,3}$")]
+# A type of stakeholder is a short name, such as "Library staff"; what more there is to say about
+# the type belongs to the persona, not to its name. The limit counts characters, not words, since
+# a word of some languages, such as Vietnamese, is one syllable, and four of them make no name.
+STAKEHOLDER_TYPE_MAX_LENGTH = 40
+StakeholderType = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=STAKEHOLDER_TYPE_MAX_LENGTH),
+]
 
 
 class DataToCollect(BaseModel):
@@ -76,7 +81,8 @@ class ElicitationPlanContent(BaseModel):
     stakeholder_types: list[StakeholderType] = Field(
         min_length=1,
         description=(
-            "The types of stakeholder to interview, each a name of two to four words, such as "
+            f"The types of stakeholder to interview, each a short name of at most "
+            f"{STAKEHOLDER_TYPE_MAX_LENGTH} characters, such as "
             '"Library staff" or "Night-shift nurse": no sentence, no reason and no example.'
         ),
     )

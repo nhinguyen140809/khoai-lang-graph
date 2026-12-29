@@ -97,12 +97,11 @@ Bảng edge sau khi thêm hai trường (thứ tự trong file là thứ tự du
 | Node nguồn | Edge theo thứ tự | Ghi chú |
 |---|---|---|
 | `intent_router` | `ask_message`, `planner`, `interviewer`, `requirement_engineer`, `backlog_manager`: `routed_to`; `analyst`: `otherwise` | Giữ hành vi hiện nay: đích lạ đi tới `analyst` |
-| `planner` | `checkpoint_plan`: `questions_waiting`; `corpus_builder`: `otherwise` | |
 | `interviewer` | `analyst`: `interviews_complete`; `persona_agent`: `otherwise` | |
 | `analyst` | `rework_elicitation`: `analyst_needs_interviews`; `checkpoint_analysis`: `otherwise` | |
 | `validator` | `requirement_engineer`: `validator_failed`; `__end__`: `otherwise` | |
 | `checkpoint_personas`, `checkpoint_analysis`, `checkpoint_spec` | Mỗi option một edge: `option` | Edge đi theo option `other` tới `intent_router` |
-| Các node còn lại | Một edge, `condition` là `null` | `corpus_builder`, `stakeholder_miner`, `persona_generator`, `persona_agent`, `rework_elicitation`, `requirement_engineer`, `backlog_manager`, `ask_*`, `checkpoint_plan`, `ask_message` |
+| Các node còn lại | Một edge, `condition` là `null` | `corpus_builder`, `stakeholder_miner`, `persona_generator`, `persona_agent`, `rework_elicitation`, `requirement_engineer`, `backlog_manager`, `planner`, `ask_*`, `ask_message` |
 
 ### 3.4 Giới hạn của edge và bộ đếm
 
@@ -114,14 +113,13 @@ Bảng edge sau khi thêm hai trường (thứ tự trong file là thứ tự du
 | `node` | Logic của node bảo đảm vòng kết thúc, theo `parameter` | Node; engine chỉ ghi nhận |
 | `user` | Edge khiến run chờ câu trả lời của người dùng | Người dùng |
 
-Quy tắc kiểm tra: mọi vòng của graph phải chứa ít nhất một edge có `limit`, hoặc một edge chỉ được đi theo option không mặc định của một review (chỉ người dùng chọn được). Trong v3 có năm vòng không chứa option không mặc định nào (tính trên JSON bằng script, chưa đưa vào test):
+Quy tắc kiểm tra: mọi vòng của graph phải chứa ít nhất một edge có `limit`, hoặc một edge chỉ được đi theo option không mặc định của một review (chỉ người dùng chọn được). Trong v3 có bốn vòng không chứa option không mặc định nào (tính trên JSON bằng script, chưa đưa vào test):
 
 | Vòng | Edge mang `limit` | kind | parameter |
 |---|---|---|---|
 | `validator -> requirement_engineer -> checkpoint_spec -> backlog_manager -> validator` | `validator -> requirement_engineer` | `returns` | `max_iterations` |
 | `analyst -> rework_elicitation -> interviewer -> analyst` | `analyst -> rework_elicitation` | `returns` | tham số mới (D-2) |
 | `interviewer -> persona_agent -> interviewer` | `persona_agent -> interviewer` | `node` | `max_turns` |
-| `planner -> checkpoint_plan -> planner` | `planner -> checkpoint_plan` | `user` | không có |
 | `intent_router -> ask_message -> intent_router` | `intent_router -> ask_message` | `user` | không có |
 
 **Bộ đếm.** Hàm routing của LangGraph chỉ trả về node kế tiếp và không ghi được vào state, nên bộ đếm không tăng được ngay trong hàm chọn edge. Cách làm là thêm vào `REState` một trường `trail: Annotated[list[str], operator.add]`, cùng dạng với `checkpoint_outcomes` hiện có. `GraphWalker` bọc mỗi hàm node để cập nhật thêm `{"trail": [id của node]}`. Số lần edge `a -> b` đã được dùng bằng số cặp `a, b` đứng liền nhau trong `trail`. Mỗi lần node `a` kết thúc, `a` đã nằm trong `trail`, nên cặp được đếm đúng ngay khi hàm chọn edge chạy.

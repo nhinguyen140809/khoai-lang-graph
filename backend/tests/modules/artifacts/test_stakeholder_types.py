@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from khoailanggraph.modules.artifacts.domain.content.artifacts.elicitation_plan import (
+    STAKEHOLDER_TYPE_MAX_LENGTH,
     ElicitationPlanContent,
 )
 
@@ -23,7 +24,10 @@ def _plan(stakeholder_types: list[str]) -> dict[str, Any]:
     }
 
 
-@pytest.mark.parametrize("name", ["Student", "Library staff", "Night shift hospital nurse"])
+@pytest.mark.parametrize(
+    "name",
+    ["Student", "Library staff", "Night shift hospital nurse", "Nhân viên thư viện của trường"],
+)
 def test_a_short_name_is_a_stakeholder_type(name: str) -> None:
     plan = ElicitationPlanContent.model_validate(_plan([name]))
 
@@ -34,8 +38,9 @@ def test_a_short_name_is_a_stakeholder_type(name: str) -> None:
     "name",
     [
         "Students who book rooms on a phone between lectures",
-        "One two three four five",
+        "x" * (STAKEHOLDER_TYPE_MAX_LENGTH + 1),
         "",
+        "   ",
     ],
 )
 def test_a_long_name_is_not_a_stakeholder_type(name: str) -> None:

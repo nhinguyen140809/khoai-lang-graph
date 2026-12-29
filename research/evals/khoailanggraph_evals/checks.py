@@ -46,10 +46,11 @@ def _unknown(what: str, names: Iterable[str], known: Iterable[str]) -> list[str]
 
 
 def _decision_problems(decision: Decision) -> list[str]:
-    node = latest_definition().graph.checkpoint_nodes().get(decision.checkpoint)
-    if node is None:
-        return [f"no checkpoint is named {decision.checkpoint!r}"]
-    options = {option["key"]: option for option in node["options"]}
+    definition = latest_definition()
+    if decision.checkpoint not in definition.pause_points():
+        return [f"the run never stops at a node named {decision.checkpoint!r}"]
+    node = definition.graph.nodes()[decision.checkpoint]
+    options = {option["key"]: option for option in node.get("options", [])}
     if decision.option is None:
         return []
     if decision.option not in options:

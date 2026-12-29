@@ -112,27 +112,22 @@ def update_of_decision(
 def settled_idea(
     state: REState, node: NodeId, target: NodeId, clarifications: list[str], version: int
 ) -> REStateUpdate:
-    """What the user answered to questions that no review follows.
-
-    Questions asked about the idea before the research begin become part of the idea that the
-    research and the interviews read. Questions asked about a message go back to the router with
-    the message, so that it reads the message together with the answers, even when the user left
-    them blank."""
+    """What the user answered to questions that no review follows: questions asked about a message
+    go back to the router with the message, so that it reads the message together with the
+    answers, even when the user left them blank."""
     spec = definition_of_run(version).graph.nodes().get(node)
     if checkpoint_purpose(spec) is not CheckpointPurpose.ASK or (
         spec is not None and spec.get("asks_before") is not None
     ):
         return {}
+    if target != node_ids.INTENT_ROUTER:
+        return {}
+    briefs = dict(state.get("review_briefs", {}))
+    message = briefs.get(node, ReviewBrief())
     text = CLARIFICATIONS_HEADING + "\n".join(clarifications)
-    if target == node_ids.INTENT_ROUTER:
-        briefs = dict(state.get("review_briefs", {}))
-        message = briefs.get(node, ReviewBrief())
-        answers = text if clarifications else UNANSWERED_MESSAGE
-        briefs[node] = {**message, "answered_message": message.get("message", "") + answers}
-        return {"review_briefs": briefs}
-    if clarifications:
-        return {"initial_intent": str(state.get("initial_intent", "")) + text}
-    return {}
+    answers = text if clarifications else UNANSWERED_MESSAGE
+    briefs[node] = {**message, "answered_message": message.get("message", "") + answers}
+    return {"review_briefs": briefs}
 
 
 def _clarifications(asked: CheckpointReview, decision: UserDecision) -> list[str]:

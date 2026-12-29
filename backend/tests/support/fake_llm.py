@@ -34,6 +34,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     BacklogOutput,
     EngineerOutput,
+    PlannerOutput,
 )
 
 if TYPE_CHECKING:
@@ -53,10 +54,8 @@ def set_call_delay(seconds: float) -> None:
 
 # The key that LangChain passes to `bind_tools` when it asks for a structured answer.
 STRUCTURED_OUTPUT_KEY = "ls_structured_output_format"
-# The tool with which an agent asks the user inside its loop, and the schema under which a demo
-# dataset gives the questions that the agent asks there; a dataset without it asks nothing.
+# The tool with which an agent asks the user inside its loop.
 _ASK_TOOL = "ask_user"
-_LOOP_QUESTIONS = "LoopQuestions"
 
 # The whole answer of a tool loop, by the schema of what the loop hands in: the demo dataset
 # answers it, and the model writes it call by call.
@@ -64,6 +63,14 @@ _LOOP_ANSWERS: dict[str, type[BaseModel]] = {
     "AnalysisSubmission": AnalystOutput,
     "SpecificationSubmission": EngineerOutput,
     "BacklogSubmission": BacklogOutput,
+    "PlannerOutput": PlannerOutput,
+}
+
+# The schema under which a demo dataset gives the questions that the agent of a loop asks first,
+# by the schema of what the loop hands in; a dataset without it asks nothing.
+_LOOP_QUESTIONS: dict[str, str] = {
+    "SpecificationSubmission": "EngineerQuestions",
+    "PlannerOutput": "PlannerQuestions",
 }
 
 
@@ -277,9 +284,10 @@ def _asked_first(
     """The turn that asks the user before the loop writes, when the loop may ask and the dataset
     gives questions; empty otherwise."""
     ask = next((tool for tool in tools if tool.__name__ == _ASK_TOOL), None)
-    if ask is None or not hasattr(demo, _LOOP_QUESTIONS):
+    hook = _LOOP_QUESTIONS.get(_base_name(_submit_tool(tools)), "")
+    if ask is None or not hasattr(demo, hook):
         return []
-    questions = invoke_demo(demo, _LOOP_QUESTIONS, system, task)
+    questions = invoke_demo(demo, hook, system, task)
     return [] if not questions else [_tool_call(ask, questions, "ask_0")]
 
 
@@ -369,7 +377,6 @@ def invoke_demo(
 # persona (`PersonaAnswerOutput`) have no report: they are the transcript, and the interviewer
 # reports once, when it stops.
 _REPORTS = {
-    "PlannerQuestionsOutput": "I read your idea and have nothing to ask you, so I plan next.",
     "PersonaQuestionsOutput": "I have one question about whom to interview before I write them.",
     "PlannerOutput": "I read your idea and planned the interviews around who will use it.",
     "CorpusBuilderOutput": "I gathered the documents the interviewees will be based on.",
