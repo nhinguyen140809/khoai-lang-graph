@@ -94,15 +94,6 @@ class StepTools:
             raise NoWritesError
         return self.submission
 
-    def description_values(self) -> dict[str, str]:
-        """The values of the placeholders of the descriptions."""
-        return {
-            "max_keys": str(self.settings.read_tools_max_keys),
-            "max_matches": str(self.settings.read_tools_max_matches),
-            "max_items": str(self.settings.write_tools_max_items),
-            "max_chars": str(self.settings.read_tools_max_chars),
-        }
-
 
 # Builds a tool from what the step has and the words of its description.
 type ToolBuilder = Callable[[StepTools, str], AgentTool]
@@ -175,7 +166,7 @@ def tools_of(role_tools: Sequence[RoleTool], step: StepTools) -> list[AgentTool]
         if builder is None:
             raise UnknownToolError(named.name)
         words = load_tool_description(GRAPH_PACKAGE, named.name)
-        tools.append(builder(step, fill(words, step.description_values())))
+        tools.append(builder(step, fill(words, step.settings.tool_description_values())))
     return tools
 
 
