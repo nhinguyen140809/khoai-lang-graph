@@ -370,7 +370,7 @@ Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hà
 
 Planner và intent router có context và output nhỏ (dưới 3.000 token input trên run demo), nên phần việc chính của hai role này vẫn nộp trong một lần gọi `step_submit`. Loop của planner chỉ dùng tool để đọc quyết định của người dùng và để hỏi, với giới hạn mặc định 3 lượt và 6 tool call; loop của intent router đọc thêm item của project, với giới hạn mặc định 4 lượt và 10 tool call.
 
-Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của definition, mục 10 D-T2): `max_turns` 12, `max_tool_calls` 40, cộng với kiểm tra chi phí trước mỗi lần gọi đã có.
+Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của definition, mục 10 D-T2): `max_tool_calls` là ngân sách của một bước (40 với analyst, requirement engineer, validator và stakeholder miner; 60 với backlog manager; 16 với corpus builder, tính cả search và lần giữ trang), cộng với kiểm tra chi phí trước mỗi lần gọi đã có. `max_turns` chỉ là giới hạn an toàn để dừng một loop không kết thúc, không phải số lượt dự tính cho từng việc: mỗi giới hạn lớn hơn `max_tool_calls` của role 10 lượt, vì một model chỉ gọi một tool mỗi lượt vẫn phải dùng hết ngân sách tool call trước khi chạm giới hạn này. Agent đọc, hỏi và sửa một lần gọi bị từ chối bao nhiêu lần tùy cần trong giới hạn `max_tool_calls`; một giới hạn lượt vừa khít đường đi lý tưởng làm bước thất bại ngay khi model gửi sai một lần.
 
 ## 7. Mô tả tool là dữ liệu, không có version
 

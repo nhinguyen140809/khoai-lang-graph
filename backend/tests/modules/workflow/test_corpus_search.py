@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
@@ -28,6 +29,8 @@ from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from khoailanggraph.shared.agents.middleware.narration import LoopNote
     from khoailanggraph.shared.search.contract import SearchHit
 
@@ -45,7 +48,7 @@ def _call(call_id: str, **args: Any) -> ToolCall:
 
 
 def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
-    schema = search_tool(AGENT_LIMITS.corpus_search_max_rounds).model_json_schema()
+    schema = search_tool(AGENT_LIMITS.corpus_search_max_searches).model_json_schema()
 
     assert "Search for voices, not for rules" in schema["description"]
     assert set(schema["properties"]) == {
@@ -103,6 +106,27 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
     assert searches[1] == (["staff survey"], {"route": "survey"})
     assert pages[0].get("searched_as") is None
     assert [len(read) for read in chat.read] == [0, 2, 4]
+
+
+def test_the_searches_of_one_turn_run_at_once_and_each_page_gets_its_own_id() -> None:
+    started = threading.Barrier(3, timeout=5)
+
+    def search(queries: Sequence[str], _options: object = None, /) -> SearchResult:
+        # Each search waits until the three of its turn have started: they run at the same time.
+        started.wait()
+        return SearchResult([{**PAGE, "url": f"https://a.test/{queries[0]}"}, PAGE])
+
+    chat = FakeModelClient(
+        AssistantMessage(
+            text="", tool_calls=tuple(_call(str(n), query=f"query {n}") for n in range(1, 4))
+        ),
+        AssistantMessage(text="Enough."),
+    )
+
+    pages = run_search_loop(chat, SearchSetup(search, AGENT_LIMITS), [])
+
+    assert len(pages) == len({page["url"] for page in pages}) == 4
+    assert sorted(str(page.get("hit_id")) for page in pages) == ["H1", "H2", "H3", "H4"]
 
 
 def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
@@ -181,9 +205,9 @@ def test_the_search_tool_is_one_that_the_definition_lists() -> None:
 
 
 def test_the_description_of_the_tool_says_the_limit_of_the_config() -> None:
-    limits = AGENT_LIMITS.model_copy(update={"corpus_search_max_rounds": 4})
+    limits = AGENT_LIMITS.model_copy(update={"corpus_search_max_searches": 4})
 
-    description = search_tool(limits.corpus_search_max_rounds).__doc__ or ""
+    description = search_tool(limits.corpus_search_max_searches).__doc__ or ""
 
     assert description.startswith("Search the web, academic papers")
-    assert description.endswith("You have at most 4 rounds.")
+    assert description.endswith("You have at most 4 searches.")

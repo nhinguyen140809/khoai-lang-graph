@@ -1499,9 +1499,9 @@
         "title": "Maximum analyst turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 30,
-        "default": 12,
-        "description": "The most times the analyst may be asked for its next tool calls in one step, when it works with tools; the step fails when it hands in nothing by then."
+        "maximum": 110,
+        "default": 50,
+        "description": "The most times the analyst may be asked for its next tool calls in one step, when it works with tools. It only stops a loop that does not end: within its tool calls, the analyst reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "analyst_max_tool_calls": {
         "type": "integer",
@@ -1517,9 +1517,9 @@
         "title": "Maximum requirement engineer turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 30,
-        "default": 12,
-        "description": "The most times the requirement engineer may be asked for its next tool calls in one step, when it works with tools; the step fails when it hands in nothing by then."
+        "maximum": 110,
+        "default": 50,
+        "description": "The most times the requirement engineer may be asked for its next tool calls in one step, when it works with tools. It only stops a loop that does not end: within its tool calls, the requirement engineer reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "requirement_engineer_max_tool_calls": {
         "type": "integer",
@@ -1535,9 +1535,9 @@
         "title": "Maximum backlog manager turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 30,
-        "default": 12,
-        "description": "The most times the backlog manager may be asked for its next tool calls in one step, when it works with tools; the step fails when it hands in nothing by then."
+        "maximum": 160,
+        "default": 70,
+        "description": "The most times the backlog manager may be asked for its next tool calls in one step, when it works with tools. It only stops a loop that does not end: within its tool calls, the backlog manager reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "backlog_manager_max_tool_calls": {
         "type": "integer",
@@ -1553,9 +1553,9 @@
         "title": "Maximum corpus builder turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 20,
-        "default": 8,
-        "description": "The most times the corpus builder may be asked for its next tool calls: to search, to keep the pages it chose and to hand in. The step fails when it hands in nothing by then."
+        "maximum": 70,
+        "default": 26,
+        "description": "The most times the corpus builder may be asked for its next tool calls in one step. It only stops a loop that does not end: within its tool calls, the corpus builder reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "corpus_builder_max_tool_calls": {
         "type": "integer",
@@ -1571,17 +1571,17 @@
         "title": "Maximum planner turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 10,
-        "default": 3,
-        "description": "The most times the planner may be asked for its next tool calls in one step: one turn to read what the user decided, one to ask, one to hand in the plan. The step fails when it hands in nothing by then."
+        "maximum": 50,
+        "default": 22,
+        "description": "The most times the planner may be asked for its next tool calls in one step. It only stops a loop that does not end: within its tool calls, the planner reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "planner_max_tool_calls": {
         "type": "integer",
         "title": "Maximum planner tool calls",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 20,
-        "default": 6,
+        "maximum": 40,
+        "default": 12,
         "description": "The most tool calls that the planner may make in one step, counted call by call; handing in the plan is not counted."
       },
       "interviewer_max_turns": {
@@ -1589,17 +1589,17 @@
         "title": "Maximum interviewer turns per question",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 10,
-        "default": 3,
-        "description": "The most times the interviewer may be asked for its next tool calls while it chooses one question: to read older messages or items, and to hand in the turn. The step fails when it hands in nothing by then."
+        "maximum": 50,
+        "default": 22,
+        "description": "The most times the interviewer may be asked for its next tool calls while it chooses one question. It only stops a loop that does not end: within its tool calls, the interviewer reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "interviewer_max_tool_calls": {
         "type": "integer",
         "title": "Maximum interviewer tool calls per question",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 20,
-        "default": 6,
+        "maximum": 40,
+        "default": 12,
         "description": "The most tool calls that the interviewer may make while it chooses one question, counted call by call; handing in the turn is not counted."
       },
       "intent_router_max_turns": {
@@ -1607,17 +1607,17 @@
         "title": "Maximum request coordinator turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 10,
-        "default": 4,
-        "description": "The most times the request coordinator may be asked for its next tool calls in one step: one turn to read the items and what the user decided, one to read where an item came from, one to ask, one to hand in where the request goes. The step fails when it hands in nothing by then."
+        "maximum": 50,
+        "default": 30,
+        "description": "The most times the request coordinator may be asked for its next tool calls in one step. It only stops a loop that does not end: within its tool calls, the request coordinator reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "intent_router_max_tool_calls": {
         "type": "integer",
         "title": "Maximum request coordinator tool calls",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 20,
-        "default": 10,
+        "maximum": 40,
+        "default": 20,
         "description": "The most tool calls that the request coordinator may make in one step, counted call by call; handing in where the request goes is not counted."
       },
       "persona_generator_max_turns": {
@@ -1625,17 +1625,17 @@
         "title": "Maximum interviewee builder turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 12,
-        "default": 8,
-        "description": "The most times the interviewee builder may be asked for its next tool calls in one step: to read what the user decided and the findings of the documents, to ask, to write the interviewees, to correct a call that was refused and to hand in. The step fails when it hands in nothing by then."
+        "maximum": 70,
+        "default": 40,
+        "description": "The most times the interviewee builder may be asked for its next tool calls in one step. It only stops a loop that does not end: within its tool calls, the interviewee builder reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "persona_generator_max_tool_calls": {
         "type": "integer",
         "title": "Maximum interviewee builder tool calls",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 40,
-        "default": 20,
+        "maximum": 60,
+        "default": 30,
         "description": "The most tool calls that the interviewee builder may make in one step, counted call by call, one for each interviewee it writes; handing in is not counted."
       },
       "stakeholder_miner_max_turns": {
@@ -1643,9 +1643,9 @@
         "title": "Maximum stakeholder miner turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 30,
-        "default": 10,
-        "description": "The most times the stakeholder miner may be asked for its next tool calls while it reads one document: to read its pages, to check its quotes, to write what it found and to hand in. The step fails when it hands in nothing by then."
+        "maximum": 110,
+        "default": 50,
+        "description": "The most times the stakeholder miner may be asked for its next tool calls while it reads one document. It only stops a loop that does not end: within its tool calls, the stakeholder miner reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "stakeholder_miner_max_tool_calls": {
         "type": "integer",
@@ -1661,9 +1661,9 @@
         "title": "Maximum validator turns",
         "x-ui-audience": "developer",
         "minimum": 1,
-        "maximum": 30,
-        "default": 12,
-        "description": "The most times the validator may be asked for its next tool calls in one step: to read the documents, to write the problems it found and to hand in its verdict. The step fails when it hands in nothing by then."
+        "maximum": 110,
+        "default": 50,
+        "description": "The most times the validator may be asked for its next tool calls in one step. It only stops a loop that does not end: within its tool calls, the validator reads, asks and corrects a refused call as often as it needs. The step fails when it hands in nothing by then."
       },
       "validator_max_tool_calls": {
         "type": "integer",

@@ -67,6 +67,9 @@ class ModelProfile(ModelFacts):
     without_reasoning: Mapping[str, str] = field(default_factory=dict)
     # The average length of a token of the model; None leaves the default of the registry.
     chars_per_token: float | None = None
+    # False for a model whose provider refuses a temperature or asks to leave it out: its calls
+    # send none, and the model samples as its provider decides.
+    accepts_temperature: bool = True
 
     def __post_init__(self) -> None:
         """A model at its own address names the variable of its key: without one, the client

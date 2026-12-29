@@ -4,6 +4,7 @@ writes."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -57,6 +58,7 @@ class _AllowlistEntry(PublishedFacts):
     allowed_roles: list[AgentRole] | None = None
     without_reasoning: dict[str, str] = Field(default_factory=dict)
     chars_per_token: PositiveFloat | None = None
+    accepts_temperature: bool = True
 
     def profile(self) -> ModelProfile:
         return ModelProfile(
@@ -74,6 +76,7 @@ class _AllowlistEntry(PublishedFacts):
             allowed_roles=None if self.allowed_roles is None else tuple(self.allowed_roles),
             without_reasoning=self.without_reasoning,
             chars_per_token=self.chars_per_token,
+            accepts_temperature=self.accepts_temperature,
         )
 
 
@@ -94,9 +97,13 @@ def _profile_of(entry: dict[str, object], prices_file: Path) -> ModelProfile:
 
 
 def load_registry(settings: LlmSettings) -> ModelRegistry:
-    """The model profiles of the configured files, parsed once for each pair of files. A missing
-    file, or a config that names no default model, is an error: no model is chosen in its place."""
-    return _parsed(settings.models_config_file, settings.model_prices_file)
+    """The model profiles of the configured files, parsed once for each pair of files, with the
+    default model of the settings when they name one; an empty value names none. A missing file, or
+    a config that names no default model, is an error: no model is chosen in its place."""
+    registry = _parsed(settings.models_config_file, settings.model_prices_file)
+    if not settings.default_model:
+        return registry
+    return replace(registry, default_model=settings.default_model)
 
 
 @lru_cache
