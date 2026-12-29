@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts import ArtifactEntry, ItemEntry
+    from khoailanggraph.modules.assistant.application.answers import ToolCall
     from khoailanggraph.modules.workflow import ArtifactRef, ItemRef
 
 
@@ -22,8 +23,8 @@ class ReadLog:
     max_references: int
     artifacts: dict[str, ArtifactRef] = field(default_factory=dict)
     items: dict[str, ItemRef] = field(default_factory=dict)
-    # Each read that was made, as (tool, key), in order: the notes of the step that made them.
-    calls: list[tuple[str, str | None]] = field(default_factory=list)
+    # Each read that was made, in order: the notes of the step that made them.
+    calls: list[ToolCall] = field(default_factory=list)
     # What the tool that ran last read, when it read one record: its title, for the note of it.
     subject: str | None = None
 

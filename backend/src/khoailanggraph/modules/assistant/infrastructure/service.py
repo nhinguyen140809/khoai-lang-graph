@@ -129,21 +129,22 @@ class SqlReplyContext(ReplyContext):
         """The reads that the model may make, with the settings that their descriptions name."""
         values = self._asked.limits.model_dump()
         return [
-            ReadToolSpec(ToolName(tool.name), tool.description.format(**values), tool.arg)
+            ReadToolSpec(ToolName(tool.name), tool.description.format(**values), tool.arguments)
             for tool in tools.READ_TOOLS
         ]
 
     async def run_tool(self, call: ToolCall) -> str:
         """What one read gives the model."""
-        return await tools.run_tool(call.tool, self._tools, call.key)
+        return await tools.run_tool(call.tool, self._tools, call.arguments)
 
     def subject_of(self, call: ToolCall) -> str | None:
         """The title of the record that the read looked at, or the words of the user for a read
         that looks for them."""
-        tool = tools.known_tools().get(call.tool)
         if self.reads.subject:
             return self.reads.subject
-        return call.key if tool is not None and tool.key_is_words else None
+        tool = tools.known_tools().get(call.tool)
+        words = () if tool is None else tool.subjects(call.arguments)
+        return ", ".join(words) if words else None
 
     @property
     def command_targets(self) -> CommandTargets:

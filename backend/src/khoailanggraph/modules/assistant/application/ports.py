@@ -9,9 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.assistant.application.answers import (
-        ToolCall,
-    )
+    from khoailanggraph.modules.assistant.application.answers import ToolArguments, ToolCall
     from khoailanggraph.modules.assistant.application.read_log import ReadLog
     from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
     from khoailanggraph.shared.kernel.agent_role import AgentRole
@@ -22,12 +20,12 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class ReadToolSpec:
-    """One read that the model may make: its name, what it gives, and what the model puts in its
-    `key`."""
+    """One read that the model may make: its name, what it gives, and the model of the arguments
+    that the model sends, each field with what to put in it."""
 
     name: ToolName
     description: str
-    key_meaning: str
+    arguments: ToolArguments
 
 
 @dataclass(frozen=True)

@@ -11,6 +11,7 @@ from __future__ import annotations
 from importlib import resources
 from typing import TYPE_CHECKING
 
+from pydantic import BaseModel, Field, create_model
 from yaml import safe_load
 
 from khoailanggraph.modules.artifacts import ASSUMPTION_STATUS_FIELD, AssumptionValidationStatus
@@ -27,13 +28,13 @@ from khoailanggraph.shared.texts.plain_text import truncate
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .guide import page_list, read_guide
-from .registry import Tool, ToolContext
+from .registry import Tool, ToolContext, assistant_read_tool, no_subjects
 from .runs import budget_left, latest_run
 from .terms import look_up_term
 from .text import fields_of, fit, title_of
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from khoailanggraph.modules.artifacts import ItemEntry
     from khoailanggraph.modules.trace_links import Traceability
@@ -254,15 +255,35 @@ def _searched_text(item: ItemEntry) -> str:
 _READS_WORDS = {"search_items", "look_up_term"}
 
 
+class KeyArguments(BaseModel):
+    """The one argument of a read that takes a key: what the read is about."""
+
+    key: str | None = None
+
+
+def _words_of_key(arguments: KeyArguments) -> Sequence[str]:
+    return () if arguments.key is None else (arguments.key,)
+
+
 def _tool(name: str, run: Callable[[ToolContext, str | None], Awaitable[str]]) -> Tool:
-    """One tool, with the words that the model reads for it."""
+    """One tool that takes a key, with the words that the model reads for it and for its key."""
     words = _WORDS[name]
-    return Tool(
-        name=name,
-        description=words["description"],
-        arg=words["arg"].format(guide_pages=page_list()),
-        run=run,
-        key_is_words=name in _READS_WORDS,
+    key_meaning = words["arg"].format(guide_pages=page_list())
+    arguments = create_model(
+        name,
+        __base__=KeyArguments,
+        key=(str | None, Field(default=None, description=key_meaning)),
+    )
+
+    async def run_with_key(ctx: ToolContext, sent: KeyArguments) -> str:
+        return await run(ctx, sent.key)
+
+    return assistant_read_tool(
+        name,
+        words["description"],
+        arguments,
+        run_with_key,
+        _words_of_key if name in _READS_WORDS else no_subjects,
     )
 
 

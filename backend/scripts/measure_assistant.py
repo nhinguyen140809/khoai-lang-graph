@@ -274,7 +274,7 @@ async def ask(sample: SampleProject, message: Message, settings: Settings) -> An
     return Answer(
         kind=outcome.decision.kind,
         text=outcome.decision.text,
-        tools=tuple(tool for tool, _key in outcome.reads.calls),
+        tools=tuple(call.tool for call in outcome.reads.calls),
         commands=tuple(command.command for command in outcome.decision.commands),
     )
 

@@ -202,11 +202,7 @@ async def _tool(
     name: str,
     key: str | None = None,
 ) -> str:
-    return await run_tool(
-        name,
-        _context(session, project, user),
-        key,
-    )
+    return await run_tool(name, _context(session, project, user), {"key": key})
 
 
 async def test_read_item_names_the_fields_of_one_item(
@@ -364,11 +360,11 @@ async def test_the_reads_note_what_they_looked_at(
     session, project, user = seeded
     context = _context(session, project, user)
 
-    await run_tool("read_item", context, "REQ-003")
-    await run_tool("read_item", context, "REQ-003")
-    await run_tool("read_document", context, "requirement_specification")
-    await run_tool("open_issues", context, None)
-    await run_tool("budget_left", context, None)
+    await run_tool("read_item", context, {"key": "REQ-003"})
+    await run_tool("read_item", context, {"key": "REQ-003"})
+    await run_tool("read_document", context, {"key": "requirement_specification"})
+    await run_tool("open_issues", context, {"key": None})
+    await run_tool("budget_left", context, {"key": None})
 
     assert [ref["key"] for ref in context.reads.items.values()] == ["REQ-003", "VLI-001"], (
         "each item once, in the order it was read, and only an open finding"
@@ -386,8 +382,8 @@ async def test_a_reply_refers_to_no_more_records_than_the_limit(
     limits = context.limits.model_copy(update={"assistant_max_references": 1})
     context = replace(context, limits=limits)
 
-    await run_tool("read_item", context, "REQ-003")
-    await run_tool("open_issues", context, None)
+    await run_tool("read_item", context, {"key": "REQ-003"})
+    await run_tool("open_issues", context, {"key": None})
 
     assert [ref["key"] for ref in context.reads.items.values()] == ["REQ-003"]
 
@@ -398,7 +394,7 @@ async def test_list_documents_gives_the_id_that_a_command_opens_each_one_by(
     session, project, user = seeded
     context = _context(session, project, user)
 
-    text = await run_tool("list_documents", context, None)
+    text = await run_tool("list_documents", context, {"key": None})
 
     assert "| requirement_specification | Requirement specification | version 3" in text
     assert text.splitlines()[1].startswith("- id "), "each line starts with the id"
@@ -423,9 +419,9 @@ async def test_search_items_finds_an_item_by_its_words_and_notes_it(
     session, project, user = seeded
     context = _context(session, project, user)
 
-    found = await run_tool("search_items", context, "review round")
-    missing = await run_tool("search_items", context, "zebra")
-    blank = await run_tool("search_items", context, "  ")
+    found = await run_tool("search_items", context, {"key": "review round"})
+    missing = await run_tool("search_items", context, {"key": "zebra"})
+    blank = await run_tool("search_items", context, {"key": "  "})
 
     assert "REQ-003 (spec_requirement)" in found
     assert [ref["key"] for ref in context.reads.items.values()] == ["REQ-003"]
@@ -445,7 +441,7 @@ async def test_run_settings_names_the_effective_limit_of_each_setting(
         parameters=RunParameters(max_turns=4),
     )
 
-    text = await run_tool("run_settings", _context(session, project, user, chosen), None)
+    text = await run_tool("run_settings", _context(session, project, user, chosen), {})
 
     assert "- max steps in one run: 12" in text
     assert "- cost limit in one run: none" in text
