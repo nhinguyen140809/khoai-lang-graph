@@ -26,6 +26,8 @@ expect:
   - name: the old limit is gone
     items: [spec_requirement, backlog_item]
     matching: ['\b(7|seven)[ -]days?\b', '\b(one|1)[ -]week\b']
+    # A rationale may tell that the limit was changed from seven days.
+    ignoring: [rationale]
     min: 0
     max: 0
     issue: 136

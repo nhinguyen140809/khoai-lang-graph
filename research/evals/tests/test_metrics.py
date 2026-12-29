@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from builders import case, item, link, project, run_data, span
+from builders import EXPECT_A_LIMIT, case, item, link, project, run_data, span
 from khoailanggraph_evals.expectations import missed
 from khoailanggraph_evals.metrics import measure
 
@@ -16,6 +16,13 @@ def test_an_expectation_reads_the_current_items_of_its_kinds():
     new = item("3", "spec_requirement", criteria=[{"text": "At most TWO HOURS"}])
     assert missed(case(), project(old, other)) == ["limit"]
     assert missed(case(), project(old, other, new)) == []
+
+
+def test_an_expectation_leaves_out_the_fields_it_ignores():
+    changed = item("1", "spec_requirement", statement="14 days", rationale="was two hours")
+    expect = {**EXPECT_A_LIMIT, "min": 0, "max": 0}
+    assert missed(case(expect=[expect]), project(changed)) == ["limit"]
+    assert missed(case(expect=[{**expect, "ignoring": ["rationale"]}]), project(changed)) == []
 
 
 @pytest.mark.parametrize(("run", "is_missed"), [(None, False), (1, True), (2, False)])

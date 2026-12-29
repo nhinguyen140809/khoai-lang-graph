@@ -78,6 +78,9 @@ class ItemsExpectation(_Count):
 
     items: tuple[str, ...] = Field(min_length=1)
     matching: tuple[Pattern, ...] = Field(min_length=1)
+    # The fields of an item whose text is not matched, such as a rationale that tells how an
+    # earlier value was changed.
+    ignoring: tuple[str, ...] = ()
 
 
 class StepsExpectation(_Count):

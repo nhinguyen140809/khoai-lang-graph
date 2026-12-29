@@ -12,7 +12,7 @@ The mean over the cases, +/- the standard deviation between the repeats of one c
 | Metric | baseline | Reading | Meaning |
 | --- | --- | --- | --- |
 | `succeeded` | 0.733 +/- 0.365 | higher is better | 1 when every run of the case succeeded, else 0 |
-| `expectations_met` | 0.754 +/- 0.143 | higher is better | ratio of the expectations of the case that hold |
+| `expectations_met` | 0.789 +/- 0.174 | higher is better | ratio of the expectations of the case that hold |
 | `personas_grounded` | 0.956 +/- 0.192 | higher is better | ratio of the interviewees that rest on an observation from a document |
 | `requirements_sourced` | 0.338 +/- 0.45 | higher is better | ratio of the requirements of the specification that are based on the analysis |
 | `needs_quoted` | 0.743 +/- 0.418 | higher is better | ratio of the raw requirements that quote an interview |
@@ -49,7 +49,7 @@ The number of runs that missed each one.
 | museum-guide | the people of the museum are interviewed | 1 of 3 |
 | sports-club-interviewee | the caretaker is interviewed | 1 of 3 |
 | sports-club-interviewee | the message leads to an interview | 1 of 3 |
-| sports-club-interviewee | the research is not done again | 3 of 3 |
+| sports-club-interviewee | the plan is not made again | 1 of 3 |
 | translation-desk | the answer within four hours is a requirement | 3 of 3 |
 | translation-desk | the check by a second person is a requirement | 1 of 3 |
 | translation-desk | the deletion after 90 days is a requirement | 3 of 3 |
@@ -58,7 +58,7 @@ The number of runs that missed each one.
 | vet-clinic | records are kept for ten years | 3 of 3 |
 | vet-clinic | the reminder is a requirement | 1 of 3 |
 | workshop-new-limit | the new limit is a requirement | 1 of 3 |
-| workshop-new-limit | the old limit is gone | 3 of 3 |
+| workshop-new-limit | the old limit is gone | 1 of 3 |
 
 ## Failed runs
 
