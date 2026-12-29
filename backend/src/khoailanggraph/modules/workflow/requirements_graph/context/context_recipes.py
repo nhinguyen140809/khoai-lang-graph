@@ -163,10 +163,18 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
             ("project", "history_summary"),
             ("specification", "backlog", "history", "messages", "missing_keys", "task"),
         ),
+        # The miner reads the text of the document with its tools, a page at a time.
+        agent_roles.STAKEHOLDER_MINER: _recipe(
+            agent_roles.STAKEHOLDER_MINER,
+            _LANGUAGE,
+            ("intent", "known_groups"),
+            ("source", "task"),
+        ),
+        # The persona generator reads the observations with its tools: a project can hold many.
         agent_roles.PERSONA_GENERATOR: _recipe(
             agent_roles.PERSONA_GENERATOR,
             _QUESTIONS,
-            ("intent", "plan", "observations", "aspects", "faces"),
+            ("intent", "plan", "aspects", "faces"),
             ("target_personas_num", "current_personas", "directive", "task"),
         ),
         agent_roles.ANALYST: _recipe(
@@ -186,6 +194,15 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
             _LANGUAGE,
             ("specification",),
             ("current_backlog", "directive", "task"),
+        ),
+        # The validator reads the specification and the backlog with its tools, and the open
+        # issues of the analysis by title.
+        agent_roles.VALIDATOR: _recipe(
+            agent_roles.VALIDATOR,
+            ("categories", "output_language"),
+            (),
+            ("open_issues", "iteration", "directive", "task"),
+            COMMENTS,
         ),
     }
 )

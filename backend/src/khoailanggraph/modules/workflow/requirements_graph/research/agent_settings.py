@@ -41,9 +41,11 @@ class AgentSettings(EnvSettings):
         PositiveInt, InFile("agents.persona.max_knowledge_chars")
     ]
     persona_max_answer_chars: Annotated[PositiveInt, InFile("agents.persona.max_answer_chars")]
-    # The tools that read the entries and the interviews: the items of one read by key, and the
-    # messages of one search.
+    # The tools that read the entries, the interviews and the research documents: the items of one
+    # read by key or one page of a list, the messages of one search, and the characters of one page
+    # of a document.
     read_tools_max_keys: Annotated[PositiveInt, InFile("agents.read_tools.max_keys")]
     read_tools_max_matches: Annotated[PositiveInt, InFile("agents.read_tools.max_matches")]
     # The tools that write the items of a document: the items of one call.
     write_tools_max_items: Annotated[PositiveInt, InFile("agents.write_tools.max_items")]
+    read_tools_max_chars: Annotated[PositiveInt, InFile("agents.read_tools.max_chars")]

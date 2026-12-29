@@ -8,15 +8,17 @@ import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.items import (
     SourceDocumentContent,
-    StakeholderObservationContent,
 )
 from khoailanggraph.modules.workflow.application.ports import ItemRecord
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_view,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    definition_of_run,
+)
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.live_items import (
     live_items,
@@ -32,13 +34,21 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls i
 from khoailanggraph.modules.workflow.requirements_graph.nodes.planner import (
     stop_prior_failure,
 )
+from khoailanggraph.modules.workflow.requirements_graph.nodes.stakeholder_miner_loop import (
+    Mining,
+    mine_with_tools,
+)
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     MinerOutput,
 )
 from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
     AgentSettings,
 )
-from khoailanggraph.modules.workflow.requirements_graph.step.refs import item_ref
+from khoailanggraph.modules.workflow.requirements_graph.research.stakeholder_groups import (
+    group_name,
+    mined_before,
+    reading_report,
+)
 from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     ItemRef,
     REState,
@@ -48,10 +58,25 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.role_tool_loop import (
+    works_with_tools,
+)
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.texts.plain_text import collapse_whitespace, comparable_text, find_words
+from khoailanggraph.shared.texts.plain_text import collapse_whitespace, find_words
 
 logger = structlog.get_logger(__name__)
+
+# Why the run stops when no document holds the words of a stakeholder: an interviewee built on
+# anything else would rest on no evidence.
+NO_STAKEHOLDER_STATEMENT = (
+    "No research document holds a statement of the people concerned, so no interviewee can be "
+    "built on evidence. Add documents in which they speak, such as interviews, surveys or "
+    "complaints, and run the research again."
+)
+
+
+class NoStakeholderStatementError(ValueError):
+    """The research documents hold no statement of a stakeholder."""
 
 
 SALVAGE_SENTENCE_MIN = 60
@@ -102,37 +127,6 @@ def _salvage_observations(
         logger.warning("miner salvaged a sentence", source=str(record["key"]))
 
 
-def _reading_report(readings: Sequence[tuple[str, str]]) -> str:
-    """One message for the whole mining step: what was found in each document, under its title.
-
-    A single document gives one line; several give one bullet each, so the user can tell which
-    document each finding is about."""
-    lines = [
-        f"**{title.replace('*', '').strip() or 'Document'}**: {report.strip()}"
-        for title, report in readings
-    ]
-    return lines[0] if len(lines) == 1 else "\n".join(f"- {line}" for line in lines)
-
-
-def group_name(name: str, known: list[str]) -> str:
-    """The name of a stakeholder group as the earlier documents wrote it: a name that differs
-    from a known one only in case or spacing is that one; any other, with its spacing tidied."""
-    return next(
-        (existing for existing in known if comparable_text(existing) == comparable_text(name)),
-        collapse_whitespace(name),
-    )
-
-
-def _mined_before(read_before: Sequence[ItemRecord]) -> tuple[set[str], list[str]]:
-    """The documents that earlier rounds mined, and the stakeholder groups that their
-    observations name, each once."""
-    observed = [content_of(entry, StakeholderObservationContent) for entry in read_before]
-    return (
-        {observation.source for observation in observed},
-        list(dict.fromkeys(observation.stakeholder_name for observation in observed)),
-    )
-
-
 @safe_node(node_ids.STAKEHOLDER_MINER)
 def stakeholder_miner_node(
     state: REState,
@@ -149,7 +143,6 @@ def stakeholder_miner_node(
     """
     if stop_prior_failure(state):
         return {}
-    run_config = step.run_config
     entries = step.entries
     corpus = state.get("research_corpus")
     if corpus is None:
@@ -157,25 +150,55 @@ def stakeholder_miner_node(
         raise ValueError(msg)
     items = live_items(entries, entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS))
     read_before = of_kind(items, kinds.STAKEHOLDER_OBSERVATION)
-    mined_sources, known_groups = _mined_before(read_before)
+    mined_sources, known_groups = mined_before(read_before)
     source_records = [
         record
         for record in of_kind(items, kinds.SOURCE_DOCUMENT)
         if record["key"] not in mined_sources
     ]
 
-    observations = [item_ref(entry) for entry in read_before]
+    mining = Mining(state["initial_intent"], known_groups)
+    run_definition = definition_of_run(context.element(WorkflowVersion).number)
+    if works_with_tools(run_definition, roles.STAKEHOLDER_MINER):
+        readings = mine_with_tools(context, step, run_definition, mining, source_records)
+        corpus_items = live_items(
+            entries, entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS)
+        )
+        if not of_kind(corpus_items, kinds.STAKEHOLDER_OBSERVATION):
+            raise NoStakeholderStatementError(NO_STAKEHOLDER_STATEMENT)
+    else:
+        readings, observations = _mine_in_one_call(
+            context, step, corpus["artifact_id"], mining, source_records
+        )
+        if not read_before and not observations:
+            _salvage_observations(step, corpus["artifact_id"], source_records, observations)
+    if readings:
+        step.add_report(reading_report(readings))
+    return {}
+
+
+def _mine_in_one_call(
+    context: RunContext,
+    step: StepContext,
+    corpus_id: str,
+    mining: Mining,
+    documents: Sequence[ItemRecord],
+) -> tuple[list[tuple[str, str]], list[ItemRef]]:
+    """Mine each document with one structured call, and return what was found in each, under its
+    title, and the observations written. An observation that names another document, or whose
+    evidence is not in the document word for word, is left out."""
+    observations: list[ItemRef] = []
     readings: list[tuple[str, str]] = []
-    for record in source_records:
+    for record in documents:
         source = content_of(record, SourceDocumentContent)
         draft: MinerOutput = invoke(
             roles.STAKEHOLDER_MINER,
             context,
             MinerOutput,
             {
-                "output_language": run_config.output_language.english_name,
-                "intent": state["initial_intent"],
-                "known_groups": json.dumps(known_groups, ensure_ascii=False),
+                "output_language": step.run_config.output_language.english_name,
+                "intent": mining.intent,
+                "known_groups": json.dumps(mining.known_groups, ensure_ascii=False),
                 "source": json.dumps(prompt_view(record), ensure_ascii=False),
                 "document": source.text,
             },
@@ -202,11 +225,11 @@ def stakeholder_miner_node(
                 )
                 continue
             mined.evidence = quoted
-            mined.stakeholder_name = group_name(str(mined.stakeholder_name), known_groups)
-            if mined.stakeholder_name not in known_groups:
-                known_groups.append(mined.stakeholder_name)
+            mined.stakeholder_name = group_name(str(mined.stakeholder_name), mining.known_groups)
+            if mined.stakeholder_name not in mining.known_groups:
+                mining.known_groups.append(mined.stakeholder_name)
             item = step.changes.add_item(
-                corpus["artifact_id"],
+                corpus_id,
                 kinds.STAKEHOLDER_OBSERVATION,
                 mined.model_dump(mode="json", exclude={"ref"}),
             )
@@ -226,9 +249,4 @@ def stakeholder_miner_node(
             observations.append(item)
         step.add_notes(draft.first_notes(context.element(AgentSettings).max_notes_per_answer))
         readings.append((source.title, draft.report))
-    if not observations:
-        _salvage_observations(step, corpus["artifact_id"], source_records, observations)
-
-    if readings:
-        step.add_report(_reading_report(readings))
-    return {}
+    return readings, observations

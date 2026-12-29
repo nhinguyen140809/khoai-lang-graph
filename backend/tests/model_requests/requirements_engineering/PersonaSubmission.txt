@@ -80,7 +80,7 @@ You generate simulated stakeholder personas for requirements elicitation, ground
 
 ## Goal
 
-Cluster the observations into stakeholder groups, then write the requested number of complementary personas with your tools - each one built around the evaluative dimensions the evidence actually records, and each one traceable to the quotes it was built from. The personas are interviewed by the workflow, so each must be specific enough to answer for a stakeholder type of the plan.
+Cluster the observations into stakeholder groups, then write the requested number of complementary personas with your tools - each one built around the evaluative dimensions the evidence actually records, and each one traceable to the observations it was built from. The personas are interviewed by the workflow, so each must be specific enough to answer for a stakeholder type of the plan.
 
 ## Skills
 
@@ -103,21 +103,20 @@ Cluster the observations into stakeholder groups, then write the requested numbe
 
 - `<intent>`: the product idea.
 - `<plan>`: the elicitation plan as one JSON object per line.
-- `<observations>`: the stakeholder observations, one JSON object per line, each with its key.
 - `<aspects>`: the aspects to score every persona on, one per line: the key, who defined it (the system or the plan), what it measures and what the scores 1 and 5 mean.
 - `<faces>`: the catalog of the faces: the styles, the parts (a part marked optional is one a face may go without) with the variants and their tags, and the palettes with their tags and lip colors.
 - `<target_personas_num>`: the exact number of personas of a first set.
 - `<current_personas>`: the personas that the project has, one per line with its key and its title, or `(none)`. Read the content of a persona with `entries_read` before you change it.
 - `<directive>`: what the user wrote at the review of the personas, or `(none)`.
 
-What the user has decided in this project is not in the prompt. Read it with `decisions_overview`, and read the choices and the earlier answers of a question with `decisions_read`.
+The stakeholder observations are not in the prompt, because a project can have many. List them with `entries_list` for the kind `stakeholder_observation` and the format `detailed`, a page at a time, and read a single one again with `entries_read`. What the user has decided in this project is not in the prompt either. Read it with `decisions_overview`, and read the choices and the earlier answers of a question with `decisions_read`.
 
 ## Procedure
 
 1. When `<directive>` is not `(none)`, read it first. It says what the user wants changed in the personas, and the personas you write follow it.
 2. Call `decisions_overview` to see what the user has already decided in this project, and follow each decision, such as adding a persona for a group or leaving one out.
 3. Find what only the user can decide and what would change who is interviewed, such as a stakeholder type of the plan that no document speaks for. Leave out what a decision of the user already settles, even when your question would use other words. When something is left, call `ask_user` once, alone in its message, with at most 3 questions, those that change the most, each with 2 to 4 choices and your own assumption as the default. The answers come back as the result of the call; follow them as decisions.
-4. Cluster the observations: observations whose stakeholder names and descriptions describe the same real group belong to one stakeholder group. Give each group a name, a description, and the keys of its observations.
+4. Read every observation with `entries_list`, page after page, until no more follow. Then cluster the observations: observations whose stakeholder names and descriptions describe the same real group belong to one stakeholder group. Give each group a name, a description, and the keys of its observations.
 5. Consolidate the dimensions of each group: merge the observations that evaluate the same thing into one dimension of the group, and keep the distinct dimensions separate - diverse perspectives make the interviews sharper, duplicates do not. Consolidating never drops a group's distinct dimensions.
 6. Build the personas from the consolidated groups: one persona per distinct evaluative dimension, or per set of dimensions that one person would naturally carry together. Give each persona the demographics, domain specialty, psychological traits and social relationships that a real carrier of these dimensions would have, with goals, interests, constraints, priorities and concerns following from its dimensions. Make the personas able to disagree; give them conflicting priorities where real stakeholders would have them.
 7. Write the personas with `change_add_persona`, several in one call, as the section "Output" says. The step has a limit of calls, and a set written one persona per call can run out of calls before it is complete. When the project has personas, write only the personas to add and the ones to change, and drop with `change_supersede` the personas to leave out without another in their place.
@@ -143,8 +142,8 @@ What the user has decided in this project is not in the prompt. Read it with `de
 
 The tools write the personas. What `change_add_persona` writes, beyond what the tool description says:
 
-- `evaluative_dimension` carries the dimension the persona embodies, and `evidence` the quotes of the observations it is built from, each with its observation and source keys exactly as `<observations>` gives them. The quote is the observation's `evidence`, copied exactly. A persona whose quote or source differs from the observation is refused, and the error names the difference; write the call again with the quote as `<observations>` gives it.
-- `grounded_in` holds the keys of the observations the persona is built from, never group keys, so that every persona stays traceable to its evidence.
+- `evaluative_dimension` carries the dimension the persona embodies.
+- `grounded_in` holds the keys of the observations the persona is built from, never group keys, so that every persona stays traceable to its evidence. Do not copy their quotes: the system quotes each observation as it was mined.
 - Write the rest of the profile, which makes the interview believable: the occupation, the age range, a typical day around the subject, how the person copes today, and the words that the person uses for the subject.
 - `face`: pick from `<faces>` a variant of every part and a palette whose tags fit the age that the profile gives the person, with one presentation - feminine, masculine or neutral - across the whole face, so that a hairstyle, a beard and earrings that belong to different presentations never meet in one face. A face that may wear a lip color (not a masculine one) takes one of the lips of its palette; a part the person does not have is null. Leave `face` out to have the seed of the item draw the face.
 - `scores`: one entry for each aspect of `<aspects>`, with its key, a whole number from 1 to 5, and the sentence that says what in the observations supports it.
@@ -160,10 +159,10 @@ What `step_submit` hands in:
 
 ## Examples
 
-From a campus parking corpus. One input observation line:
+From a campus parking corpus. One line of the page that `entries_list` returns for the kind `stakeholder_observation` in the format `detailed`:
 
 ```text
-OBS-007 {"key":"OBS-007","stakeholder_name":"commuter students","description":"Students who drive to campus from outside daily","dimension":"spot-finding time","evidence":"Commuters report circling lots for 10 to 15 minutes before giving up and parking off campus.","source":"SRC-002"}
+{"key":"OBS-007","stakeholder_name":"commuter students","description":"Students who drive to campus from outside daily","dimension":"spot-finding time","evidence":"Commuters report circling lots for 10 to 15 minutes before giving up and parking off campus.","source":"SRC-002","evidenced_by":["SRC-002"]}
 ```
 
 The arguments of `change_add_persona` that write a persona from it; the list of a real call holds the other personas of the set as well. The face picks from the lines of `<faces>`, and the tags say that each choice fits an adult and a feminine presentation.
@@ -256,13 +255,6 @@ The arguments of `change_add_persona` that write a persona from it; the list of 
           "score": 1,
           "rationale": "Students do not choose the parking system."
         }
-      ],
-      "evidence": [
-        {
-          "observation": "OBS-007",
-          "source": "SRC-002",
-          "quote": "Commuters report circling lots for 10 to 15 minutes before giving up and parking off campus."
-        }
       ]
     }
   ]
@@ -351,15 +343,6 @@ I want to build an online platform for university students to find mentors.
 <plan>
 {"objectives": ["Understand how students discover and choose mentors", "Understand mentor availability, expectations and limits", "Understand administrator safety, verification and reporting needs"], "topics": ["mentor discovery and search", "session booking and scheduling", "privacy of student interactions", "mentor availability limits", "verification and moderation", "usage reporting"], "data_to_collect": [{"topic": "mentor discovery and search", "needed": ["how the person looked for a mentor or advice the last time", "how long it took and how many people answered"]}, {"topic": "session booking and scheduling", "needed": ["how often sessions happen or are wanted", "what is arranged by message today and what goes wrong"]}, {"topic": "privacy of student interactions", "needed": ["what the person is not willing to show to others"]}, {"topic": "mentor availability limits", "needed": ["how many hours a week a mentor can give", "what a request must contain to be accepted"]}, {"topic": "verification and moderation", "needed": ["which checks are required before a mentor is shown", "who answers when a session goes wrong"]}, {"topic": "usage reporting", "needed": ["which figures are reported, how often and to whom"]}], "opening_questions": ["Walk me through the last time you looked for a mentor or career advice.", "Tell me about the last time a student asked you for help.", "How does a new service that students use under the university's name get approved today?"], "information_gaps": ["How students judge mentor quality before contacting them", "What verification steps administrators require", "Which usage metrics matter for semester reports"], "stakeholder_types": ["Student", "Mentor", "Administrator"], "persona_aspects": [{"key": "booking_urgency", "title": "Booking urgency", "description": "How soon the person needs an answer from a mentor.", "low": "Can wait weeks", "high": "Needs an answer the same day"}, {"key": "privacy_sensitivity", "title": "Privacy sensitivity", "description": "How much the person worries about who can see their conversations.", "low": "Does not mind", "high": "Will not use a service that shows them"}], "strategies": ["Interview each stakeholder persona separately, starting from their goals, then constraints, then risks; probe for examples.", "Ask for concrete examples and numbers; follow up on vague terms like 'simple', 'safe' or 'fast'; surface disagreements."], "stopping_conditions": ["All plan topics covered for the persona", "Persona starts repeating earlier points", "No new information in the last two turns"]}
 </plan>
-
-<observations>
-{"key": "OBS-001", "stakeholder_name": "students", "description": "Undergraduates looking for career guidance through short, mostly written exchanges.", "dimension": "simplicity and speed of booking", "evidence": "61% said they would stop using a tool that needs more than a few taps to book a chat.", "source": "SRC-001", "evidenced_by": ["SRC-001"]}
-{"key": "OBS-002", "stakeholder_name": "students", "description": "Undergraduates looking for career guidance through short, mostly written exchanges.", "dimension": "privacy of career questions", "evidence": "\"I don't want my career questions visible to everyone,\" wrote one third-year respondent.", "source": "SRC-001", "evidenced_by": ["SRC-001"]}
-{"key": "OBS-003", "stakeholder_name": "volunteer mentors", "description": "Experienced engineers mentoring a few students a month within a tight weekly budget.", "dimension": "filtering low-effort requests", "evidence": "\"Spam requests with no agenda make me decline everything,\" one senior engineer reported.", "source": "SRC-002", "evidenced_by": ["SRC-002"]}
-{"key": "OBS-004", "stakeholder_name": "volunteer mentors", "description": "Experienced engineers mentoring a few students a month within a tight weekly budget.", "dimension": "clear agenda before accepting", "evidence": "\"If I cannot say no without an awkward exchange, I just stop logging in.\"", "source": "SRC-002", "evidenced_by": ["SRC-002"]}
-{"key": "OBS-005", "stakeholder_name": "administrators", "description": "University staff responsible for the platform's safe, auditable operation.", "dimension": "verification before go-live", "evidence": "Every mentoring profile must be verified before it goes live.", "source": "SRC-003", "evidenced_by": ["SRC-003"]}
-{"key": "OBS-006", "stakeholder_name": "administrators", "description": "University staff responsible for the platform's safe, auditable operation.", "dimension": "approval workflows, reporting and moderation", "evidence": "\"I will not approve the platform without verification and reporting,\" the review states.", "source": "SRC-003", "evidenced_by": ["SRC-003"]}
-</observations>
 
 <aspects>
 - domain_expertise (system): Knowledge of the subject. How well the person knows the subject that the product is about. 1 means: Knows little about it. 5 means: Is an expert in it.
@@ -564,6 +547,50 @@ Write the personas of this step with your tools, several personas in each call, 
 
 ===== form of the answer =====
 [
+  {
+    "$defs": {
+      "ResponseFormat": {
+        "description": "How much of each item a read returns.",
+        "enum": [
+          "concise",
+          "detailed"
+        ],
+        "title": "ResponseFormat",
+        "type": "string"
+      }
+    },
+    "description": "List the current items of one kind, such as `stakeholder_observation`, in the order of their keys, at most 20 on one page. With `concise`, each item is one line with its key, its kind and its title; with `detailed`, each item is one JSON object with its key, its content and its links. When more items follow, the last line says so: call again with the key of the last item in `after_key` to read the next page.",
+    "properties": {
+      "kind": {
+        "description": "The kind of the items to list.",
+        "title": "Kind",
+        "type": "string"
+      },
+      "after_key": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The key of the last item that the previous call listed. Leave it out to start.",
+        "title": "After Key"
+      },
+      "response_format": {
+        "$ref": "#/$defs/ResponseFormat",
+        "default": "concise",
+        "description": "`concise` for one line per item with its key, its kind and its title, `detailed` for the whole of each item."
+      }
+    },
+    "required": [
+      "kind"
+    ],
+    "title": "entries_list",
+    "type": "object"
+  },
   {
     "description": "Read items of the project by key, such as `RR-003` or `PER-001`. Each item comes back as one JSON object with its key, its content and its links, which name the keys of the items it points to. A key that names no item you may read is listed at the end. Ask for at most 20 keys in one call; read more in further calls of the same turn.",
     "properties": {
@@ -911,14 +938,6 @@ Write the personas of this step with your tools, several personas in each call, 
             "minItems": 7,
             "title": "Scores",
             "type": "array"
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/$defs/PersonaEvidence"
-            },
-            "minItems": 1,
-            "title": "Evidence",
-            "type": "array"
           }
         },
         "required": [
@@ -940,42 +959,9 @@ Write the personas of this step with your tools, several personas in each call, 
           "priorities",
           "concerns",
           "behavioral_tendencies",
-          "scores",
-          "evidence"
+          "scores"
         ],
         "title": "PersonaDraft",
-        "type": "object"
-      },
-      "PersonaEvidence": {
-        "additionalProperties": false,
-        "properties": {
-          "observation": {
-            "enum": [
-              "OBS-001",
-              "OBS-002",
-              "OBS-003",
-              "OBS-004",
-              "OBS-005",
-              "OBS-006"
-            ],
-            "title": "Observation",
-            "type": "string"
-          },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          },
-          "quote": {
-            "title": "Quote",
-            "type": "string"
-          }
-        },
-        "required": [
-          "observation",
-          "source",
-          "quote"
-        ],
-        "title": "PersonaEvidence",
         "type": "object"
       },
       "PersonaScoreOutput": {
@@ -1016,7 +1002,7 @@ Write the personas of this step with your tools, several personas in each call, 
         "type": "object"
       }
     },
-    "description": "Write personas, up to 20 in one call, so that you write the whole set in few calls. A persona has its profile, its face, a score on every aspect, and the observations it is built on, which `grounded_in` names by key and `evidence` quotes word for word. Give each persona a `ref` of your own, such as `p1`. To change a current persona, write the new one with the old key in `supersedes`. A persona is refused when a quote or a source differs from the observation it names. Each persona is written with its links, or not at all: the result names the personas written and the error names each persona that was refused and what differs, so send only those again.",
+    "description": "Write personas, up to 20 in one call, so that you write the whole set in few calls. A persona has its profile, its face, a score on every aspect, and in `grounded_in` the keys of the observations it is built on. The system quotes each of those observations as the persona's evidence, so do not copy the quotes. Give each persona a `ref` of your own, such as `p1`. To change a current persona, write the new one with the old key in `supersedes`. Each persona is written with its links, or not at all: the result names the personas written and the error names each persona that was refused, so send only those again.",
     "properties": {
       "items": {
         "description": "The items to write, in order; an item may link to the ref of one before it.",

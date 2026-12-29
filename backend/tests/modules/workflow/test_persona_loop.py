@@ -18,7 +18,6 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs 
 from khoailanggraph.modules.workflow.requirements_graph.personas.persona_set import (
     PersonaGrounds,
 )
-from khoailanggraph.shared.agents.tools import ToolError
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
@@ -53,7 +52,7 @@ ASPECT = {
 GROUNDS = PersonaGrounds({"OBS-007": OBSERVATION}, [ASPECT], ["Student"], [])
 
 
-def _persona(quote: str) -> dict[str, Any]:
+def _persona() -> dict[str, Any]:
     return {
         "ref": "p1",
         "name": "Maya",
@@ -74,37 +73,36 @@ def _persona(quote: str) -> dict[str, Any]:
         "concerns": [],
         "behavioral_tendencies": "Plans ahead.",
         "scores": [{"aspect": "pain_severity", "score": 4, "rationale": "She circles daily."}],
-        "evidence": [{"observation": "OBS-007", "source": "SRC-002", "quote": quote}],
     }
 
 
-def test_a_persona_whose_quote_drifted_is_refused_with_what_differs() -> None:
+def test_a_persona_takes_no_quote_from_the_model() -> None:
     (persona,) = persona_drafts(GROUNDS, [])
-    drifted = persona.draft.model_validate(_persona(QUOTE + " Often."))
+    quoted = {
+        **_persona(),
+        "evidence": [{"observation": "OBS-007", "source": "SRC-002", "quote": QUOTE}],
+    }
 
-    assert persona.check is not None
-    with pytest.raises(ToolError) as refused:
-        persona.check(drifted)
-
-    assert "altered the evidence quote of OBS-007" in str(refused.value)
-    persona.check(persona.draft.model_validate(_persona(QUOTE)))
+    with pytest.raises(ValidationError):
+        persona.draft.model_validate(quoted)
 
 
 def test_a_persona_names_only_the_given_observations_and_scores_every_aspect() -> None:
     (persona,) = persona_drafts(GROUNDS, [])
 
     with pytest.raises(ValidationError):
-        persona.draft.model_validate({**_persona(QUOTE), "grounded_in": ["OBS-404"]})
+        persona.draft.model_validate({**_persona(), "grounded_in": ["OBS-404"]})
     with pytest.raises(ValidationError):
-        persona.draft.model_validate({**_persona(QUOTE), "scores": []})
+        persona.draft.model_validate({**_persona(), "scores": []})
 
 
 def test_the_item_of_a_persona_keeps_its_observations_and_starts_its_interview() -> None:
     (persona,) = persona_drafts(GROUNDS, [])
 
-    content = persona.content_of(persona.draft.model_validate(_persona(QUOTE)))
+    content = persona.content_of(persona.draft.model_validate(_persona()))
 
     assert content["grounded_in"] == ["OBS-007"]
+    assert content["evidence"] == [{"observation": "OBS-007", "source": "SRC-002", "quote": QUOTE}]
     assert content["interview_status"] == "not_started"
     assert "ref" not in content
 

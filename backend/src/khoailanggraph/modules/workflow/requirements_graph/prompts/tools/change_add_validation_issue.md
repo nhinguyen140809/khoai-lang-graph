@@ -1,0 +1,3 @@
+<!-- The description of the tool that writes the problems of the validation with the items that they flag. -->
+
+Write problems that you found, up to {{ max_items }} in one call: each with its title, its category, its severity, what is wrong and how to fix it, with the items of the specification or the backlog that it is about in `flags`, each a key or an object with the words of the item that are wrong. Give each problem a `ref` of your own, such as `v1`. To change a problem that you wrote in this step, write it again with its key in `supersedes`. Each problem is written with its flags, or not at all: the result names the problems written and the error names each one that was refused, so send only those again.

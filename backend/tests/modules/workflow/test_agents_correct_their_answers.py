@@ -7,8 +7,6 @@ import re
 from typing import Any
 from unittest.mock import patch
 
-from structlog.testing import capture_logs
-
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
 from khoailanggraph.modules.workflow.requirements_graph.outputs.closed_fields import NO_STAGE
 from support.compiled_graphs import compiled_requirements_graph
@@ -126,8 +124,10 @@ def test_the_values_that_the_agents_choose_again_are_kept() -> None:
         assert any(value in request for request in model.asked)
 
 
-def test_what_fits_nothing_is_left_out_and_an_unread_check_did_not_pass() -> None:
-    model = _Careless({"topic": None, "stakeholder_type": None, "source_type": "other"})
+def test_what_fits_nothing_is_left_out_and_a_check_is_read_as_the_model_writes_it_again() -> None:
+    model = _Careless(
+        {"topic": None, "stakeholder_type": None, "source_type": "other", "result": "failed"}
+    )
 
     final, sink = _run(model)
 
@@ -177,22 +177,18 @@ class _KindForStage(DemoData):
 
     def Choices(self, _system: str, user: str, _call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         self.asked += 1
-        numbers = re.findall(r"^(\d+)\. `[^`]*\.category`", user, re.MULTILINE)
-        return {"choices": [{"number": int(number), "value": "open_issue"} for number in numbers]}
+        numbers = re.findall(r"^(\d+)\. `[^`]*category`", user, re.MULTILINE)
+        return {"choices": [{"number": int(number), "value": NO_STAGE} for number in numbers]}
 
 
-def test_an_issue_under_no_stage_of_the_work_is_kept_under_the_value_for_none() -> None:
+def test_an_issue_under_no_stage_of_the_work_is_written_again_under_the_value_for_none() -> None:
     model = _KindForStage()
 
-    with capture_logs() as logs:
-        final, sink = _run(model)
+    final, sink = _run(model)
 
     assert final["status"] == "succeeded", final.get("error")
     assert model.asked, "the model was asked to choose again first"
-    # The first issue is the model's; the code adds one of its own after it.
     assert _values(sink, "validation_issue", "category")[0] == NO_STAGE
-    settled = [entry for entry in logs if entry["event"] == "answer settled without the model"]
-    assert [entry["given"] for entry in settled] == ["open_issue"]
 
 
 def test_a_category_of_the_list_is_kept_as_the_model_wrote_it() -> None:
