@@ -70,6 +70,7 @@ Mỗi điều kiện là một hàm thuần `(state, edge) -> bool`, không đ�
 | Tên | Đúng khi | Thay cho |
 |---|---|---|
 | `option` | Lựa chọn mới nhất của review ở node nguồn bằng `option` của edge | Các nhánh theo `_latest_outcome` trong `route_after_personas`, `route_after_analysis`, `route_after_spec` |
+| `first_run` | `state["first_run"]` đúng: run đầu tiên của project, chưa qua `intent_router` | `state["start_at"]` của các run sau ở version 1 |
 | `routed_to` | `state["routed_target"]` bằng đích của edge | `route_after_intent_router` |
 | `questions_waiting` | Node nguồn còn câu hỏi chờ trong `review_briefs` | `route_after_planner` |
 | `interviews_complete` | `orchestrator.interviews_complete(state)` | `route_after_interviewer` |
@@ -89,7 +90,7 @@ Engine chọn node kế tiếp của node `n` như sau.
 
 Kiểm tra ở mục 3.6 bảo đảm luôn có một edge đúng: node có hơn một edge đi ra phải kết thúc bằng edge `otherwise`, trừ review point, vì ở review point mỗi option có đúng một edge. Quan hệ một-một này đã đúng trong v3 cho cả ba review point (`checkpoint_personas`, `checkpoint_analysis`, `checkpoint_spec`).
 
-Đường tiếp tục sau review dùng cùng hàm: `executor.py` (trong target là `RunExecution`) gọi `next_node(definition, node, state)` thay cho `routing.next_after_checkpoint`. Node đầu của một run là `state["start_at"]` nếu có, nếu không là đích của edge đi ra từ `__start__` (hiện là `intent_router`). Khóa `entry` không được đọc ở đâu, nên có thể giữ nguyên hoặc bỏ ở version sau.
+Đường tiếp tục sau review dùng cùng hàm: `executor.py` (trong target là `RunExecution`) gọi `next_node(definition, node, state)` thay cho `routing.next_after_checkpoint`. Node đầu của một run là đích của edge đi ra từ `__start__`: ở version 2 luôn là `intent_router`; ở version 1 là `planner` khi điều kiện `first_run` đúng, nếu không là `intent_router`. Retry không chọn node đầu: run mới bắt đầu từ bản sao checkpoint trước bước được retry, ghi như thể node đứng trước bước đó vừa chạy, nên graph đi tiếp đúng bước đó. Khóa `entry` không được đọc ở đâu, nên có thể giữ nguyên hoặc bỏ ở version sau.
 
 Bảng edge sau khi thêm hai trường (thứ tự trong file là thứ tự duyệt):
 
@@ -205,7 +206,7 @@ Chương 5, mục "Definition of the Workflow as Data" và phần mô tả Step,
 
 Các điểm sau khác với mục 3, theo thứ tự quan trọng của chúng.
 
-1. **`option` là trường của edge, không phải một điều kiện.** Một edge được đi khi `option` của nó là `null` hoặc bằng lựa chọn của người dùng ở node nguồn, và `condition` của nó là `null` hoặc đúng. Nhờ đó edge `checkpoint_personas -> analyst` (option `approve`, condition `interviews_complete`) và `checkpoint_personas -> interviewer` (option `approve`, không condition) cùng tồn tại. Danh mục điều kiện chỉ còn năm tên: `routed_to`, `questions_waiting`, `interviews_complete`, `analyst_needs_interviews`, `validator_failed`.
+1. **`option` là trường của edge, không phải một điều kiện.** Một edge được đi khi `option` của nó là `null` hoặc bằng lựa chọn của người dùng ở node nguồn, và `condition` của nó là `null` hoặc đúng. Nhờ đó edge `checkpoint_personas -> analyst` (option `approve`, condition `interviews_complete`) và `checkpoint_personas -> interviewer` (option `approve`, không condition) cùng tồn tại. Danh mục điều kiện gồm sáu tên: `first_run`, `routed_to`, `questions_waiting`, `interviews_complete`, `analyst_needs_interviews`, `validator_failed`.
 2. **Không có điều kiện `otherwise`.** Edge không có `condition` luôn đúng. Trong các edge cùng node nguồn và cùng option, edge cuối không có `condition` và không có giới hạn kiểu `runs` hoặc `uses`; test `test_the_last_edge_of_each_choice_has_no_condition` kiểm tra điều này.
 3. **Option mặc định.** Khi review chưa có kết quả (review bị bỏ qua và chưa ghi outcome), engine dùng option có `is_default` của node.
 4. **Bốn kind của `limit`:** `runs` (bỏ qua edge khi node nguồn đã chạy đủ số lần của tham số trong run), `uses` (bỏ qua edge khi nó đã được đi đủ số lần), `node` và `user`. Hai kind đầu do engine thực thi; hai kind sau chỉ ghi nhận. Bộ đếm là trường `trail` của `REState`; một state lưu trước khi có `trail` được đọc với `trail` rỗng.

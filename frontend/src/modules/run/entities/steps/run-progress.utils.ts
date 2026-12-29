@@ -22,6 +22,8 @@ const nodeStatusOfRunningRun = {
 const nodeStatusOfStep = {
   running: (runStatus: RunStatus | undefined): NodeStatus =>
     runStatus === undefined ? 'running' : nodeStatusOfRunningRun[runStatus],
+  // A step that asked the user waits for the answer.
+  waiting: (): NodeStatus => 'waiting',
   succeeded: (): NodeStatus => 'done',
   failed: (): NodeStatus => 'failed',
   skipped: (): NodeStatus => 'done',

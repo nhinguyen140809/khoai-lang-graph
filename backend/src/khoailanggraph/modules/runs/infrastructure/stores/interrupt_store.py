@@ -58,6 +58,15 @@ class SqlInterruptStore(InterruptStore):
             )
         )
 
+    def asked_in_step(self, step_id: UUID) -> list[Interrupt]:
+        """See the port."""
+        rows = self._session.scalars(
+            select(InterruptRow)
+            .where(InterruptRow.step_id == step_id)
+            .order_by(InterruptRow.created_at, InterruptRow.id)
+        )
+        return [interrupt_of_row(row) for row in rows]
+
     def by_id(self, interrupt_id: UUID) -> Interrupt | None:
         """See the port."""
         row = self._session.get(InterruptRow, interrupt_id)

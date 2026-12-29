@@ -115,6 +115,20 @@ export const workEntryCases: WorkEntryCase[] = [
     lines: [{ status: 'waiting', durationMs: null }],
   },
   {
+    name: 'a step of an agent that waits for the answer of the user',
+    steps: [
+      {
+        sequence: 1,
+        agent_role: 'analyst',
+        stage: 'analysis',
+        status: 'waiting',
+        finished_at: null,
+      },
+    ],
+    runStatus: 'interrupted',
+    lines: [{ status: 'waiting', durationMs: null }],
+  },
+  {
     name: 'a step that failed, with its error and its cost',
     steps: [
       {

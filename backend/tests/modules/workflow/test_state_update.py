@@ -14,7 +14,8 @@ def _without_reducer(annotation: object) -> object:
 
 
 # The inputs of a run, which no node rewrites.
-RUN_INPUTS = {"project_id", "initial_intent", "run_config"}
+# What no node rewrites. The intent gains the answers that the user gave about it.
+RUN_INPUTS = {"project_id", "run_config"}
 
 
 def test_an_update_has_every_field_of_the_state_but_the_inputs_with_the_same_type() -> None:

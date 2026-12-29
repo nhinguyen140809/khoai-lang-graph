@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt, ReviewDecision
     from khoailanggraph.modules.runs.domain.run import NewRun, Run
+    from khoailanggraph.modules.runs.domain.run_step import RunStep
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId
     from khoailanggraph.shared.kernel.stage_name import StageName
 
@@ -62,4 +63,16 @@ class InterruptRepository(Protocol):
 
     async def add_decision(self, decision: ReviewDecision) -> None:
         """Keep the answer of the user to an interrupt."""
+        ...
+
+
+class WaitingStepRepository(Protocol):
+    """The steps that wait for the user, in the transaction of the caller."""
+
+    async def waiting_of_run(self, run_id: RunId) -> Sequence[RunStep]:
+        """The steps of the run that asked the user and wait for the answer."""
+        ...
+
+    async def save(self, step: RunStep) -> None:
+        """Keep how the step stands now."""
         ...

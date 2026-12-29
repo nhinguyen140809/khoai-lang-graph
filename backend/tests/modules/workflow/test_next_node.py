@@ -15,6 +15,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 )
 from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import (
     NODE_FUNCTIONS,
+    after_safe_point,
     requirements_blueprint,
 )
 from khoailanggraph.modules.workflow.requirements_graph.routing.conditions import CONDITIONS
@@ -40,6 +41,8 @@ ENDS = {node_ids.START, node_ids.END}
 
 
 LATEST_VERSION = DEFINITION.version
+# The version whose first run begins at the planner.
+FIRST_VERSION = 1
 
 
 def _state(**fields: object) -> REState:
@@ -142,16 +145,37 @@ def test_every_node_is_reached_from_the_start_and_reaches_the_end() -> None:
     assert backward == set(NODES)
 
 
-def test_a_failed_run_or_one_that_waits_for_the_user_goes_to_the_end() -> None:
-    for status in (RunStatus.FAILED, RunStatus.INTERRUPTED):
-        assert next_node(node_ids.ANALYST, _state(status=status), LATEST_VERSION) == node_ids.END
+def test_the_safe_point_goes_on_along_the_edges_of_the_node_before_it() -> None:
+    state = _state(trail=[node_ids.ANALYST], response_analyst_status=None)
+
+    assert after_safe_point(GRAPH, state) == next_node(node_ids.ANALYST, state, LATEST_VERSION)
 
 
-def test_a_walk_starts_at_the_node_it_names_or_at_the_intent_router() -> None:
-    assert next_node(node_ids.START, _state(), LATEST_VERSION) == node_ids.INTENT_ROUTER
-    assert (
-        next_node(node_ids.START, _state(start_at=node_ids.ANALYST), DEFINITION.version)
-        == node_ids.ANALYST
+def test_the_safe_point_turns_to_the_intent_router_while_a_message_waits() -> None:
+    state = _state(trail=[node_ids.ANALYST], waiting_messages=["message-1"])
+
+    assert after_safe_point(GRAPH, state) == node_ids.INTENT_ROUTER
+
+
+def test_a_message_does_not_keep_a_run_that_reached_its_end_or_failed() -> None:
+    failed = _state(trail=[node_ids.ANALYST], waiting_messages=["m"], status=RunStatus.FAILED)
+
+    assert after_safe_point(GRAPH, failed) == node_ids.END
+
+
+def test_a_failed_run_goes_to_the_end() -> None:
+    assert next_node(node_ids.ANALYST, _state(status=RunStatus.FAILED), LATEST_VERSION) == (
+        node_ids.END
+    )
+
+
+def test_a_walk_starts_at_the_entry_of_its_version_for_the_first_run_and_the_later_ones() -> None:
+    assert next_node(node_ids.START, _state(first_run=True), LATEST_VERSION) == (
+        node_ids.INTENT_ROUTER
+    )
+    assert next_node(node_ids.START, _state(first_run=True), FIRST_VERSION) == node_ids.PLANNER
+    assert next_node(node_ids.START, _state(first_run=False), FIRST_VERSION) == (
+        node_ids.INTENT_ROUTER
     )
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from khoailanggraph.modules.workflow import make_initial_state
+from khoailanggraph.modules.workflow import make_initial_state, node_ids
 from support.compiled_graphs import compiled_requirements_graph
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
@@ -47,10 +47,12 @@ def finished_run(max_turns: int = 6) -> InMemoryStepResults:
         context=fake_run_context(sink, InMemoryDirectiveSink()),
         stream_mode=["updates", "values"],
     ):
-        # The node of each update names the result that its step handed back just before.
+        # The node of each update names the result that its step handed back just before; the
+        # safe point between two nodes is no step and hands back none.
         if mode == "updates":
             for node in chunk:
-                sink.name_last(node)
+                if node != node_ids.SAFE_POINT:
+                    sink.name_last(node)
         else:
             final = cast("dict[str, Any]", chunk)
     assert final["status"] == "succeeded", final.get("error")

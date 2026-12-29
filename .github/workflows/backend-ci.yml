@@ -57,7 +57,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.evals == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The test run alone takes about 11 minutes on a hosted runner, more when several branches
+    # run at once.
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: backend
@@ -151,7 +153,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The test run alone takes about 11 minutes on a hosted runner, more when several branches
+    # run at once.
+    timeout-minutes: 25
     services:
       db:
         # The version of infra/docker-compose.yml.

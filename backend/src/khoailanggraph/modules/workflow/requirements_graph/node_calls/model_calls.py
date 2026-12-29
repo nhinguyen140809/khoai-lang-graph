@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveSink,
+    UserDecisions,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
 from khoailanggraph.modules.workflow.application.step_agents import StructuredOutputAgent
@@ -107,6 +108,14 @@ def directive_sink(context: RunContext) -> DirectiveSink:
         msg = "the run has no directive sink"
         raise RuntimeError(msg)
     return context.directive_sink
+
+
+def user_decisions(context: RunContext) -> UserDecisions:
+    """How the node asks the user; every run that walks a checkpoint that asks has it."""
+    if context.user_decisions is None:
+        msg = "the run cannot ask the user"
+        raise RuntimeError(msg)
+    return context.user_decisions
 
 
 def invoke[T: BaseModel](

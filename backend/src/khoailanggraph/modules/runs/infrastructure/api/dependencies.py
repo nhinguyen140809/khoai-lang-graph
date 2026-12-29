@@ -19,6 +19,7 @@ from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure.repositories.repositories import (
     SqlInterruptRepository,
     SqlRunRepository,
+    SqlWaitingStepRepository,
 )
 from khoailanggraph.modules.runs.infrastructure.run_adapters import (
     PolicyRetrySettingsResolution,
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
+    from khoailanggraph.modules.runs.application.ports import KeptRunStates
     from khoailanggraph.shared.database.session_types import AsyncSession
 
 
@@ -103,6 +105,7 @@ class RunPorts:
     """The ports of the runs that the composition root fills."""
 
     run_dispatcher: RunDispatcher
+    kept_states: KeptRunStates
 
 
 RUN_PORTS: AppKey[RunPorts] = AppKey("run_ports")
@@ -111,6 +114,11 @@ RUN_PORTS: AppKey[RunPorts] = AppKey("run_ports")
 def run_dispatcher_of(app: FastAPI) -> RunDispatcher:
     """What starts the walk of the runs of the app."""
     return state_of(app, RUN_PORTS).run_dispatcher
+
+
+def kept_states_of(app: FastAPI) -> KeptRunStates:
+    """The states that the walks of the runs of the app kept."""
+    return state_of(app, RUN_PORTS).kept_states
 
 
 def run_access(db: deps.DbSession) -> RunAccess:
@@ -142,6 +150,7 @@ def run_cancellation(db: deps.DbSession) -> RunCancellation:
     return RunCancellation(
         SqlRunRepository(db),
         SqlInterruptRepository(db),
+        SqlWaitingStepRepository(db),
         thread=SqlThreadOfRun(db),
         events=SqlRunEventsBesideWalk(db),
         clock=utcnow,

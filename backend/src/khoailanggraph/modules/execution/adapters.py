@@ -38,11 +38,14 @@ from khoailanggraph.modules.execution.infrastructure.walk.call_results import (
 )
 from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_savers import (
     CHECKPOINT_TABLES,
-    open_checkpoint_saver,
+    CheckpointSaverFactory,
 )
 from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings import (
     CheckpointBackend,
     CheckpointSettings,
+)
+from khoailanggraph.modules.execution.infrastructure.walk.kept_run_states import (
+    CheckpointKeptRunStates,
 )
 from khoailanggraph.modules.execution.infrastructure.walk.workflow_graphs import WorkflowGraphs
 
@@ -54,6 +57,8 @@ __all__ = [
     "RUN_JOB",
     "THREAD_SUMMARY_JOB",
     "CheckpointBackend",
+    "CheckpointKeptRunStates",
+    "CheckpointSaverFactory",
     "CheckpointSettings",
     "FixedElementFactory",
     "HookedModelClients",
@@ -67,7 +72,6 @@ __all__ = [
     "job_handlers",
     "latest_workflow_documents",
     "open_call_results",
-    "open_checkpoint_saver",
     "recover_runs",
     "run_dispatcher",
     "run_executor",

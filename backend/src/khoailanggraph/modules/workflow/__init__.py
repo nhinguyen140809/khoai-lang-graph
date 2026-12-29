@@ -11,6 +11,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRef,
     DecisionLedger,
     DecisionLedgerEntry,
+    DecisionRequest,
     DirectiveSink,
     EntryReader,
     ItemRecord,
@@ -22,6 +23,8 @@ from khoailanggraph.modules.workflow.application.ports import (
     Search,
     StepRecaps,
     SummaryScope,
+    UserDecision,
+    UserDecisions,
 )
 from khoailanggraph.modules.workflow.application.run_context import (
     ResearchSources,
@@ -169,6 +172,7 @@ __all__ = [
     "DecisionProvider",
     "DecisionProviderError",
     "DecisionProviders",
+    "DecisionRequest",
     "DecisionResult",
     "DecisionSettings",
     "DecisionSpec",
@@ -211,6 +215,8 @@ __all__ = [
     "SummaryScope",
     "ThreadMessages",
     "UploadedDocuments",
+    "UserDecision",
+    "UserDecisions",
     "Workflow",
     "WorkflowDefinition",
     "WorkflowVersion",

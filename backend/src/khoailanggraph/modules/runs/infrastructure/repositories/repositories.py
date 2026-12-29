@@ -10,12 +10,20 @@ from uuid import UUID
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.runs.domain.interrupt import Interrupt, InterruptStatus
-from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
+from khoailanggraph.modules.runs.domain.repositories import (
+    InterruptRepository,
+    RunRepository,
+    WaitingStepRepository,
+)
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES, Run, RunFailure
 from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure.artifact_refs import ArtifactRef
 from khoailanggraph.modules.runs.infrastructure.repositories.locking import lock_run
+from khoailanggraph.modules.runs.infrastructure.repositories.run_step_rows import (
+    run_step_of_row,
+    write_step,
+)
 from khoailanggraph.modules.runs.infrastructure.tables import (
     HumanDecisionRow,
     InterruptRow,
@@ -30,6 +38,7 @@ from khoailanggraph.shared.database.json_bytes import (
 )
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.kernel.stage_name import StageName
+from khoailanggraph.shared.kernel.step_status import StepStatus
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -38,6 +47,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.interrupt import ReviewDecision
     from khoailanggraph.modules.runs.domain.run import NewRun
+    from khoailanggraph.modules.runs.domain.run_step import RunStep
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, RunId
 
 
@@ -203,4 +213,25 @@ class SqlInterruptRepository(InterruptRepository):
                 created_at=decision.created_at,
             )
         )
+        await self._db.flush()
+
+
+class SqlWaitingStepRepository(WaitingStepRepository):
+    """The steps that wait for the user, read and changed with the session of a request."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self._db = db
+
+    async def waiting_of_run(self, run_id: RunId) -> Sequence[RunStep]:
+        """See the port."""
+        rows = await self._db.scalars(
+            select(RunStepRow).where(
+                RunStepRow.run_id == run_id, RunStepRow.status == StepStatus.WAITING
+            )
+        )
+        return [run_step_of_row(row) for row in rows.all()]
+
+    async def save(self, step: RunStep) -> None:
+        """See the port."""
+        write_step(await self._db.get_one(RunStepRow, step.id), step)
         await self._db.flush()

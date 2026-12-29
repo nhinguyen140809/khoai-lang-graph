@@ -23,6 +23,7 @@ if TYPE_CHECKING:
         RunModelClients,
         Search,
         StepRecaps,
+        UserDecisions,
     )
     from khoailanggraph.modules.workflow.application.step_result import (
         NoteStream,
@@ -65,6 +66,8 @@ class RunContext:
     # What the user answered to the questions of the agents; without it, a step reads only the
     # answers that the state of the run keeps.
     decision_ledger: DecisionLedger | None = None
+    # How a step asks the user and waits for the answer; without it, no step can ask.
+    user_decisions: UserDecisions | None = None
     # The summaries of the conversations that the steps read; without it, a step reads every part
     # of them word for word.
     memory_summaries: MemorySummaries | None = None
@@ -73,6 +76,8 @@ class RunContext:
     # Where a step keeps the calls of its loops for a rerun after its process stopped; without it,
     # a rerun calls again.
     kept_calls: CallStore | None = None
+    # The ids of the messages of the user that wait for the run, read at each safe point.
+    waiting_message_ids: Callable[[], list[str]] | None = None
     elements: RunElements = field(default_factory=dict)
 
     def client_of(self, agent: AgentRole) -> ModelClient:

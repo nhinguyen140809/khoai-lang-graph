@@ -1,5 +1,5 @@
-"""The saver of the states that the walks keep, opened once per process for the backend that the
-settings name, and closed with the process."""
+"""The saver of the states that the walks keep, opened once per process by its factory for the
+backend that the settings name, and closed with the process."""
 
 from __future__ import annotations
 
@@ -71,24 +71,38 @@ def sqlite_file_beside(database_url: URL, suffix: str = SQLITE_FILE_SUFFIX) -> P
     return application_file.with_name(f"{application_file.stem}{suffix}{application_file.suffix}")
 
 
-def open_checkpoint_saver(
-    settings: CheckpointSettings, database: DatabaseSettings
-) -> Generator[BaseCheckpointSaver[str]]:
-    """The saver of the process, with its tables made; closed when the process lets it go."""
-    url = make_url(database.database_url)
-    backend = backend_for(settings, url)
-    if backend is CheckpointBackend.MEMORY:
-        yield InMemorySaver(serde=state_serializer())
-        return
-    if backend is CheckpointBackend.SQLITE:
-        file = sqlite_file_beside(url)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        # The walks of runs run on threads of their own; the saver locks the connection.
-        with closing(sqlite3.connect(file, check_same_thread=False)) as connection:
-            saver = SqliteSaver(connection, serde=state_serializer())
-            saver.setup()
-            yield saver
-        return
+class CheckpointSaverFactory:
+    """Opens the saver of the process for the backend that the settings name: in memory, in a
+    SQLite file beside the file of the application, or in the Postgres database of the
+    application."""
+
+    def __init__(self, settings: CheckpointSettings, database: DatabaseSettings) -> None:
+        self._settings = settings
+        self._database = database
+
+    def open(self) -> Generator[BaseCheckpointSaver[str]]:
+        """The saver of the process, with its tables made; closed when the process lets it go."""
+        url = make_url(self._database.database_url)
+        backend = backend_for(self._settings, url)
+        if backend is CheckpointBackend.MEMORY:
+            yield InMemorySaver(serde=state_serializer())
+            return
+        if backend is CheckpointBackend.SQLITE:
+            yield from _sqlite_saver(sqlite_file_beside(url))
+            return
+        yield from _postgres_saver(url)
+
+
+def _sqlite_saver(file: Path) -> Generator[BaseCheckpointSaver[str]]:
+    file.parent.mkdir(parents=True, exist_ok=True)
+    # The walks of runs run on threads of their own; the saver locks the connection.
+    with closing(sqlite3.connect(file, check_same_thread=False)) as connection:
+        saver = SqliteSaver(connection, serde=state_serializer())
+        saver.setup()
+        yield saver
+
+
+def _postgres_saver(url: URL) -> Generator[BaseCheckpointSaver[str]]:
     conninfo = url.set(drivername=POSTGRES_BACKEND_NAME).render_as_string(hide_password=False)
     # One connection, which the saver locks for each read and write of the walks of the process.
     with Connection.connect(

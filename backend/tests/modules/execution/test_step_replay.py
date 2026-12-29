@@ -200,12 +200,11 @@ def test_the_update_of_a_step_is_found_by_its_key_once_it_succeeded(
     failed, succeeded = _begun(steps, run_id, 3), _begun(steps, run_id, 3)
     failed.fail(NOW, "the model did not answer", [])
     steps.save(failed)
-    steps.keep_state(failed.id, {}, None)
     assert steps.succeeded_update(run_id, 3) is None
 
     succeeded.succeed(NOW, [])
     steps.save(succeeded)
-    steps.keep_state(succeeded.id, {"step_seq": 4}, {"step_seq": 4})
+    steps.keep_update(succeeded.id, {"step_seq": 4})
 
     assert steps.succeeded_update(run_id, 3) == {"step_seq": 4}
     assert steps.succeeded_update(RunId(uuid4()), 3) is None

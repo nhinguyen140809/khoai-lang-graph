@@ -23,6 +23,7 @@ from khoailanggraph.modules.runs.infrastructure.api.dependencies import (
     OwnedRunRow,
     OwnsRun,
     RunRequestLimit,
+    kept_states_of,
     run_cancellation,
     run_dispatcher_of,
     run_retry,
@@ -51,7 +52,7 @@ from khoailanggraph.shared.http.responses.guard_errors import raises
 from khoailanggraph.shared.http.responses.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.shared.http.session.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.ids.random_ids import UUID
-from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.kernel.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
@@ -60,7 +61,9 @@ from khoailanggraph.shared.types.errors import (
 from khoailanggraph.shared.types.media_types import MediaType
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Mapping
+
+    from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
 
 
 router = APIRouter(tags=["runs"])
@@ -193,10 +196,12 @@ async def get_run_state(
     run_id: RunId,
     run: OwnedRunRow,
     db: deps.DbSession,
+    request: Request,
 ) -> schemas.RunState:
-    """The workflow state after the latest step that saved one."""
+    """The workflow state after the latest step whose state the walk kept."""
     step = await latest_step_row_with_state(db, run_id)
-    return outputs.run_state_output(run, step)
+    values = None if step is None else await _kept_values(request, run, step)
+    return outputs.run_state_output(run, step if values is not None else None, values or {})
 
 
 @router.get("/runs/{run_id}/steps/{step_id}/state")
@@ -205,12 +210,32 @@ async def get_step_state(
     run: OwnedRunRow,
     step_id: UUID,
     db: deps.DbSession,
+    request: Request,
 ) -> schemas.RunState:
-    """The workflow state saved after one step: the starting point of a retry from the next."""
+    """The workflow state that the walk kept after one step: the starting point of a retry from
+    the next."""
     step = await step_row(db, step_id)
-    if step is None or step.run_id != run_id or step.state_json is None:
+    values = None
+    if step is not None and step.run_id == run_id:
+        values = await _kept_values(request, run, step)
+    if step is None or values is None:
         raise not_found(messages.STEP_STATE_MISSING)
-    return outputs.run_state_output(run, step)
+    return outputs.run_state_output(run, step, values)
+
+
+async def _kept_values(
+    request: Request, run: RunRow, step: RunStepRow
+) -> Mapping[str, object] | None:
+    """The state that the walk of the run kept after the step; None when it kept none."""
+    if step.checkpoint_id is None:
+        return None
+    return await asyncio.to_thread(
+        kept_states_of(request.app).kept_state,
+        run.workflow_name,
+        run.workflow_version,
+        RunId(run.id),
+        step.checkpoint_id,
+    )
 
 
 class RetryBody(BaseModel):

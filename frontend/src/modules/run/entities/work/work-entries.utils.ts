@@ -22,6 +22,8 @@ const workStatusOfRunningRun = {
 const workStatusOfStep = {
   running: (runStatus: RunStatus | null): WorkStatus =>
     runStatus === null ? 'running' : workStatusOfRunningRun[runStatus],
+  // A step that asked the user waits for the answer.
+  waiting: (): WorkStatus => 'waiting',
   succeeded: (): WorkStatus => 'done',
   failed: (): WorkStatus => 'failed',
   skipped: (): WorkStatus => 'done',

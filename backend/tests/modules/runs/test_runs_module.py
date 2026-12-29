@@ -33,7 +33,11 @@ from khoailanggraph.modules.runs.domain.interrupt import (
     InterruptStatus,
     ReviewDecision,
 )
-from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
+from khoailanggraph.modules.runs.domain.repositories import (
+    InterruptRepository,
+    RunRepository,
+    WaitingStepRepository,
+)
 from khoailanggraph.modules.runs.domain.run import (
     FINISHED_RUN_STATUSES,
     RUN_TRANSITIONS,
@@ -42,11 +46,14 @@ from khoailanggraph.modules.runs.domain.run import (
     Run,
 )
 from khoailanggraph.modules.runs.domain.run_choices import RunChoices
+from khoailanggraph.modules.runs.domain.run_step import RunStep
 from khoailanggraph.modules.workflow import StageName
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ProjectId, RunId, ThreadId
+from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_event_type import RunEventType
 from khoailanggraph.shared.kernel.run_status import RunStatus
+from khoailanggraph.shared.kernel.step_status import StepStatus
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.user_id import UserId
@@ -175,6 +182,17 @@ class InMemoryInterruptRepository(InterruptRepository):
 
     async def add_decision(self, decision: ReviewDecision) -> None:
         self.decisions.append(decision)
+
+
+class InMemoryWaitingStepRepository(WaitingStepRepository):
+    def __init__(self, *steps: RunStep) -> None:
+        self.steps = {step.id: step for step in steps}
+
+    async def waiting_of_run(self, run_id: RunId) -> Sequence[RunStep]:
+        return [step for step in self.steps.values() if step.run_id == run_id and step.is_waiting]
+
+    async def save(self, step: RunStep) -> None:
+        self.steps[step.id] = step
 
 
 class FakeThreadOfRun(ThreadOfRun):
@@ -346,9 +364,21 @@ async def test_a_run_of_a_project_the_user_may_open_is_found() -> None:
 # Stopping a run.
 
 
-async def test_a_cancel_stops_the_run_and_its_pending_interrupt_under_the_lock() -> None:
+async def test_a_cancel_stops_the_run_and_what_waits_in_it_under_the_lock() -> None:
     run, reply = _run(status=RunStatus.INTERRUPTED), _run(status=RunStatus.RUNNING)
     interrupt = _interrupt(run.id)
+    asked = RunStep.begin(
+        step_id=uuid4(),
+        run_id=run.id,
+        sequence=1,
+        node=NodeId("checkpoint_plan"),
+        agent_role=None,
+        stage=STAGE,
+        iteration=0,
+        subject_item_id=None,
+        now=NOW,
+    )
+    asked.wait()
     runs = InMemoryRunRepository(run, reply)
     for_run, for_no_run, for_reply = (
         WaitingMessage(id=uuid4(), run_id=run.id),
@@ -360,6 +390,7 @@ async def test_a_cancel_stops_the_run_and_its_pending_interrupt_under_the_lock()
     cancellation = RunCancellation(
         runs,
         InMemoryInterruptRepository(interrupt),
+        InMemoryWaitingStepRepository(asked),
         thread=thread,
         events=events,
         clock=lambda: NOW,
@@ -370,6 +401,7 @@ async def test_a_cancel_stops_the_run_and_its_pending_interrupt_under_the_lock()
     assert runs.locked_ids == [run.id]
     assert (cancelled.status, cancelled.finished_at) == (RunStatus.CANCELLED, NOW)
     assert interrupt.status is InterruptStatus.CANCELLED
+    assert (asked.status, asked.finished_at) == (StepStatus.FAILED, NOW)
     assert thread.stages == {run.thread_id: STAGE}
     assert thread.undelivered == [for_run.id, for_no_run.id], "the reply keeps what waits for it"
     assert (events.appended, cancelled.last_event_id) == ([(run.id, RunEventType.DONE)], 1)
@@ -381,6 +413,7 @@ async def test_a_cancel_of_a_finished_run_changes_nothing() -> None:
     cancellation = RunCancellation(
         InMemoryRunRepository(run),
         InMemoryInterruptRepository(),
+        InMemoryWaitingStepRepository(),
         thread=thread,
         events=FakeRunEventsBesideWalk(),
         clock=lambda: NOW,
@@ -397,6 +430,7 @@ async def test_a_cancel_of_a_run_gone_since_reads_like_a_missing_one() -> None:
     cancellation = RunCancellation(
         InMemoryRunRepository(),
         InMemoryInterruptRepository(),
+        InMemoryWaitingStepRepository(),
         thread=FakeThreadOfRun(),
         events=FakeRunEventsBesideWalk(),
         clock=lambda: NOW,

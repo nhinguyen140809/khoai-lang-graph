@@ -36,6 +36,17 @@ class RunEventsBesideWalk(Protocol):
         ...
 
 
+class KeptRunStates(Protocol):
+    """The workflow states that the walks of the runs kept between two steps."""
+
+    def kept_state(
+        self, workflow_name: str, workflow_version: int, run_id: RunId, checkpoint_id: str
+    ) -> Mapping[str, object] | None:
+        """The state with this id in the thread of the run; None when the thread does not keep
+        it."""
+        ...
+
+
 class MonthlyBudget(Protocol):
     """The budget of the month of a user, which new work of a model spends."""
 

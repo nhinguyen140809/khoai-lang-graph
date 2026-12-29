@@ -12,7 +12,6 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
     definition_of_run,
 )
 from khoailanggraph.modules.workflow.requirements_graph.routing.conditions import CONDITIONS
-from khoailanggraph.shared.kernel.node_id import NodeId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -23,23 +22,21 @@ if TYPE_CHECKING:
         DefinitionGraph,
     )
     from khoailanggraph.modules.workflow.requirements_graph.step.state import REState
+    from khoailanggraph.shared.kernel.node_id import NodeId
 
 # The kinds of limit that the engine counts: the runs of the source node of an edge, and the times
 # the edge was taken. The other kinds leave the end of the loop to a node or to the user.
 _RUNS_LIMIT = "runs"
 _USES_LIMIT = "uses"
-# The statuses of a run that leave the graph at once: a failed node, and a checkpoint that waits
-# for the user. The executor decides what happens next.
-_LEAVING_STATUSES = frozenset({RunStatus.FAILED, RunStatus.INTERRUPTED})
+# The statuses of a run that leave the graph at once: a failed node. The executor decides what
+# happens next.
+_LEAVING_STATUSES = frozenset({RunStatus.FAILED})
 
 
 def next_node_in(graph: DefinitionGraph, node: NodeId, state: REState) -> NodeId:
-    """The node after `node`, for the state of the run. A walk that continues a run names where it
-    begins in `start_at`; a failed or waiting run leaves the graph at its end."""
-    if node == node_ids.START:
-        if state.get("start_at"):
-            return NodeId(state["start_at"])
-    elif state.get("status") in _LEAVING_STATUSES:
+    """The node after `node`, for the state of the run; a failed run leaves the graph at its
+    end."""
+    if node != node_ids.START and state.get("status") in _LEAVING_STATUSES:
         return node_ids.END
     chosen = _chosen_option(graph, node, state)
     for edge in graph.edges():
