@@ -54,6 +54,15 @@ class _Reading(DemoData):
         # What the router read of the decisions of the user, one entry per call.
         self.decided: list[str] = []
         self.router_failures = 0
+        # The questions that the engineer asks inside its loop, each set once.
+        self.engineer_questions: list[dict[str, Any]] = []
+
+    def LoopQuestions(self, system: str, user: str, call_number: int) -> dict[str, Any] | None:  # noqa: N802 - schema name
+        if not self.engineer_questions:
+            return None
+        asked = {"questions": list(self.engineer_questions)}
+        self.engineer_questions.clear()
+        return asked
 
     def EngineerOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         self.engineer_rules = system
@@ -66,24 +75,7 @@ class _Reading(DemoData):
 
     def AnalystOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         self.read["analyst"].append(_block(user, "directive"))
-        draft = dict(DemoData.AnalystOutput(system, user, call_number))
-        draft["review"] = {
-            "prompt": "Please check the analysis.",
-            "options": [],
-            "questions": [
-                {
-                    "key": "playback",
-                    "kind": "single_select",
-                    "prompt": "Where should a video play?",
-                    "choices": [
-                        {"key": "inside", "label": "Inside the app"},
-                        {"key": "outside", "label": "In the service that has it"},
-                    ],
-                    "default_choice_keys": ["inside"],
-                }
-            ],
-        }
-        return draft
+        return dict(DemoData.AnalystOutput(system, user, call_number))
 
     def IntentDirectiveOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         routed = dict(DemoData.IntentDirectiveOutput(system, user, call_number))
@@ -187,36 +179,24 @@ async def test_feedback_about_a_missing_item_comes_with_the_rule_for_it(
     assert "## What the user refers to" in reading.engineer_rules
 
 
-async def test_a_new_analysis_reads_what_the_user_answered_about_it(
-    client: AsyncClient, reading: _Reading
-) -> None:
-    """The analyst sent back by the review did not read the answers given before that review."""
-    thread_id = await open_thread(client)
-    run = (await send_task(client, thread_id, ["ask_analysis", "checkpoint_analysis"]))["run"]
-    asked = await pending_interrupt(client, run["id"])
-    key = asked["questions"][0]["key"]
-    answered = await resume_run(
-        client, run["id"], asked, answers={key: {"choice_keys": ["outside"]}}
-    )
-    assert answered.status_code == 202, answered.text
-    review = await pending_interrupt(client, run["id"])
-
-    again = await resume_run(
-        client, run["id"], review, option="reject_reanalyse", feedback="Look at privacy again."
-    )
-
-    assert again.status_code == 202, again.text
-    second = reading.read["analyst"][-1]
-    assert "In the service that has it" in second
-    assert "Look at privacy again." in second
-
-
 async def test_a_later_run_reads_what_the_user_answered_in_an_earlier_one(
     client: AsyncClient, reading: _Reading
 ) -> None:
     """An answer lived in the state of its run, so the next run of the project asked it again."""
+    reading.engineer_questions.append(
+        {
+            "key": "playback",
+            "kind": "single_select",
+            "prompt": "Where should a video play?",
+            "choices": [
+                {"key": "inside", "label": "Inside the app"},
+                {"key": "outside", "label": "In the service that has it"},
+            ],
+            "default_choice_keys": ["inside"],
+        }
+    )
     thread_id = await open_thread(client)
-    run = (await send_task(client, thread_id, ["ask_analysis"]))["run"]
+    run = (await send_task(client, thread_id, ["requirement_engineer"]))["run"]
     asked = await pending_interrupt(client, run["id"])
     key = asked["questions"][0]["key"]
     await resume_run(client, run["id"], asked, answers={key: {"choice_keys": ["outside"]}})

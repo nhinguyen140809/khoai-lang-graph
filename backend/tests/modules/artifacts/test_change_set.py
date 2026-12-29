@@ -156,8 +156,8 @@ def test_an_artifact_is_about_what_its_kind_says(
     assert _rules_of(refused) == {RuleName.SUBJECT_ITEM}
 
 
-def test_a_superseded_persona_is_not_interviewed(changes: ChangeSet) -> None:
-    changes.supersede_item(item_id_of("PER-001"))
+def test_a_superseded_persona_is_not_interviewed(saved: SavedProject, changes: ChangeSet) -> None:
+    saved.supersede("PER-001")
 
     with pytest.raises(IntegrityError) as refused:
         changes.create_artifact(
@@ -214,7 +214,7 @@ def test_approving_an_artifact_approves_its_drafts_only(
 ) -> None:
     assumption = item_id_of("ASM-001")
     saved.items[assumption] = replace(saved.items[assumption], review_status=ReviewStatus.REJECTED)
-    changes.supersede_item(item_id_of("RAW-002"))
+    saved.supersede("RAW-002")
 
     approved = changes.approve_artifact(artifact_id_of(ANALYSIS))
 
@@ -362,8 +362,8 @@ def test_the_words_an_item_already_holds_are_no_change(changes: ChangeSet) -> No
     assert changes.changes == ()
 
 
-def test_a_superseded_item_does_not_change(changes: ChangeSet) -> None:
-    changes.supersede_item(item_id_of("ASM-001"))
+def test_a_superseded_item_does_not_change(saved: SavedProject, changes: ChangeSet) -> None:
+    saved.supersede("ASM-001")
 
     with pytest.raises(IntegrityError) as refused:
         changes.change_item(
@@ -394,7 +394,7 @@ def test_every_change_of_an_older_version_is_refused(saved: SavedProject) -> Non
     with pytest.raises(StaleItemError):
         changes.move_item(item_id_of("ASM-001"), None, 1, reason=REWORK, expected_version=1)
     with pytest.raises(StaleItemError):
-        changes.supersede_item(item_id_of("ASM-001"), expected_version=1)
+        changes.delete_item(item_id_of("ASM-001"), expected_version=1)
 
     assert changes.changes == before
 
@@ -416,7 +416,7 @@ def test_an_item_that_does_not_exist_is_an_error(changes: ChangeSet) -> None:
 
 def test_cleared_changes_leave_what_is_saved(saved: SavedProject, changes: ChangeSet) -> None:
     changes.add_item(artifact_id_of(ANALYSIS), RAW, raw_content("third"))
-    changes.supersede_item(item_id_of("RAW-001"))
+    changes.delete_item(item_id_of("RAW-001"))
 
     changes.clear()
 

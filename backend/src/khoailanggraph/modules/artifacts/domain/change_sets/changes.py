@@ -84,6 +84,16 @@ class ItemSuperseded:
 
 
 @dataclass(frozen=True, slots=True)
+class ItemDeleted:
+    """An item that nothing takes the place of leaves the lists; its versions stay. It holds the
+    item as it was when it was deleted."""
+
+    item: ItemEntry
+    # The version that the item was read at; without one, any version is right.
+    expected_version: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class LinkAdded:
     """A new link, in place of the one that it repeats, if any."""
 
@@ -98,5 +108,6 @@ type Change = (
     | ItemChanged
     | ItemMoved
     | ItemSuperseded
+    | ItemDeleted
     | LinkAdded
 )

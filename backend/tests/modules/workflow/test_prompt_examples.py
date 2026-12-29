@@ -36,9 +36,10 @@ def _examples(name: str) -> list[Any]:
         ("persona_generator.v3.md", review_outputs.PersonasReview),
         ("persona_generator.v5.md", review_outputs.PersonasReview),
         ("persona_generator.v6.md", review_outputs.PersonasReview),
-        ("analyst.v2.md", review_outputs.AnalysisReview),
+        ("analyst.v5.md", review_outputs.AnalysisReview),
         ("requirement_engineer.v2.md", review_outputs.SpecificationReview),
         ("requirement_engineer.v3.md", review_outputs.SpecificationReview),
+        ("requirement_engineer.v5.md", review_outputs.SpecificationReview),
     ],
 )
 def test_the_review_example_holds_the_rules_of_its_checkpoint(name: str, model: Any) -> None:

@@ -19,8 +19,6 @@ from khoailanggraph.modules.workflow.requirements_graph.entries.live_items impor
     live_items,
 )
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.asking import (
-    AskFirst,
-    ask_before_writing,
     review_for,
 )
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import (
@@ -53,9 +51,6 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes.type_priority_revi
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.closed_fields import (
     specification_fields,
-)
-from khoailanggraph.modules.workflow.requirements_graph.outputs.review_outputs import (
-    SpecificationQuestionsOutput,
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     EngineerOutput,
@@ -107,13 +102,7 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
             spec_draft.derived_from = lawful
 
 
-SPEC_ASK_TASK = load_text(definition.GRAPH_PACKAGE, "_specification_questions", 1)
-
 SPEC_WRITE_TASK = load_text(definition.GRAPH_PACKAGE, "_specification_write", 1)
-
-SPEC_ASKS = AskFirst(
-    roles.REQUIREMENT_ENGINEER, node_ids.ASK_SPEC, SpecificationQuestionsOutput, SPEC_ASK_TASK
-)
 
 
 @safe_node(node_ids.REQUIREMENT_ENGINEER)
@@ -124,7 +113,7 @@ def requirement_engineer_node(  # noqa: D103, PLR0914 - older than the rule
 ) -> REStateUpdate:
     run_definition = definition.definition_of_run(context.element(WorkflowVersion).number)
     if works_with_tools(run_definition, roles.REQUIREMENT_ENGINEER):
-        return specify_with_tools(state, context, step, run_definition, SPEC_ASKS)
+        return specify_with_tools(state, context, step, run_definition)
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -154,9 +143,6 @@ def requirement_engineer_node(  # noqa: D103, PLR0914 - older than the rule
             step.brief.decisions(node_ids.CHECKPOINT_SPEC),
         ),
     }
-    asked = ask_before_writing(state, context, step, SPEC_ASKS, inputs)
-    if asked.waits:
-        return asked.update
     draft: EngineerOutput = invoke(
         roles.REQUIREMENT_ENGINEER,
         context,
@@ -220,4 +206,4 @@ def requirement_engineer_node(  # noqa: D103, PLR0914 - older than the rule
 
     close_resolved(step, analysis_items, draft.resolutions)
     tell_user(context, step, draft)
-    return asked.update | review_for(state, node_ids.CHECKPOINT_SPEC, draft)
+    return review_for(state, node_ids.CHECKPOINT_SPEC, draft)

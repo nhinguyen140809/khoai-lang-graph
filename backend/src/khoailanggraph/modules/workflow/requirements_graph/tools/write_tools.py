@@ -353,7 +353,7 @@ def change_review(writes: DocumentWrites, description: str) -> AgentTool:
             [
                 f"added: {', '.join(summary.added) or '-'}",
                 f"changed: {', '.join(summary.changed) or '-'}",
-                f"dropped: {', '.join(summary.superseded) or '-'}",
+                f"dropped: {', '.join((*summary.superseded, *summary.deleted)) or '-'}",
                 f"links added: {summary.links_added}",
             ]
         )

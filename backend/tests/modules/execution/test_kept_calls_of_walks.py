@@ -1,8 +1,10 @@
 """The calls that the steps of a run kept for a rerun: a walk that waits for the user keeps them for
-the step that its answer resumes, and a walk that ends forgets them."""
+the step that its answer resumes, and a walk that ends, or a cancel of the waiting run, forgets
+them."""
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import TYPE_CHECKING
 
 from dependency_injector import providers
@@ -61,4 +63,16 @@ async def test_a_walk_that_ends_forgets_the_calls_of_its_run(
     run = (await send_task(client, await open_thread(client), []))["run"]
 
     assert run["status"] == "succeeded"
+    assert results.forgotten == [run["id"]]
+
+
+async def test_a_cancel_of_a_run_that_waits_for_the_user_forgets_the_calls_of_its_run(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    results = _faked(app)
+    run = (await send_task(client, await open_thread(client), ["checkpoint_personas"]))["run"]
+
+    cancelled = await client.post(f"/runs/{run['id']}/cancel")
+
+    assert cancelled.status_code == HTTPStatus.ACCEPTED
     assert results.forgotten == [run["id"]]

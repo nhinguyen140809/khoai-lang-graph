@@ -44,7 +44,7 @@ class ServerRunDefaults:
     def checkpoints(self) -> list[NodeId]:
         """The checkpoints a run pauses at when no level names any."""
         if self.review_checkpoints is None:
-            return latest_definition().graph.checkpoint_names()
+            return latest_definition().pause_points()
         return [NodeId(checkpoint) for checkpoint in self.review_checkpoints]
 
 

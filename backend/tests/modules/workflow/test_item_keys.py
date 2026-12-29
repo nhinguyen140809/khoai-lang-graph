@@ -55,6 +55,16 @@ def test_an_epic_and_a_story_share_a_count(keys: SchemaItemKeys) -> None:
     assert given == ["EP-001", "US-002", "EP-003"]
 
 
+def test_keys_given_back_are_given_again_to_the_same_work(keys: SchemaItemKeys) -> None:
+    def work() -> list[str]:
+        return [keys.next_key(RAW, raw_content(title), PLACE) for title in ("Search", "Book")]
+
+    first = work()
+    keys.give_back()
+
+    assert work() == first == ["RAW-001", "RAW-002"]
+
+
 def test_a_message_is_numbered_inside_its_persona(keys: SchemaItemKeys) -> None:
     place = ItemPlace(PROJECT, items_before=4, subject_key="PER-002")
 

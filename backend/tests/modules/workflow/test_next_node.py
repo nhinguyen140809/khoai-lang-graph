@@ -209,7 +209,9 @@ def test_the_analyst_sends_the_run_back_to_the_interviews_only_max_reinterviews_
     for round_ in range(max_reinterviews + 1):
         state = _state(**needs, trail=list(trail))
         expected = (
-            node_ids.REWORK_ELICITATION if round_ < max_reinterviews else node_ids.ASK_ANALYSIS
+            node_ids.REWORK_ELICITATION
+            if round_ < max_reinterviews
+            else node_ids.CHECKPOINT_ANALYSIS
         )
         assert next_node(node_ids.ANALYST, state, LATEST_VERSION) == expected, round_
         trail += [node_ids.ANALYST, node_ids.REWORK_ELICITATION, node_ids.INTERVIEWER]

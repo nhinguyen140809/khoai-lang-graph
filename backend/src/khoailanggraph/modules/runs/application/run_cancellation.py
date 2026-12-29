@@ -11,7 +11,11 @@ from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.runs.application.ports import RunEventsBesideWalk, ThreadOfRun
+    from khoailanggraph.modules.runs.application.ports import (
+        KeptRunCalls,
+        RunEventsBesideWalk,
+        ThreadOfRun,
+    )
     from khoailanggraph.modules.runs.domain.repositories import (
         InterruptRepository,
         RunRepository,
@@ -35,6 +39,7 @@ class RunCancellation:
         *,
         thread: ThreadOfRun,
         events: RunEventsBesideWalk,
+        kept_calls: KeptRunCalls,
         clock: Clock,
     ) -> None:
         self._runs = runs
@@ -42,6 +47,7 @@ class RunCancellation:
         self._steps = steps
         self._thread = thread
         self._events = events
+        self._kept_calls = kept_calls
         self._clock = clock
 
     async def cancel(self, run_id: RunId) -> Run:
@@ -49,7 +55,8 @@ class RunCancellation:
         it reached in its thread, and mark the messages that waited for it as not delivered. The
         lock of the thread is taken first, so that a walk or an answer of the run never writes
         over the cancel. The cancel is committed, then the stream of the run is told that it is
-        done. A finished run raises `invalid_state`; a run gone since the caller found it raises
+        done, and the calls that its steps kept are forgotten: no step of it runs again. A
+        finished run raises `invalid_state`; a run gone since the caller found it raises
         `not_found`."""
         run = await self._runs.locked(run_id)
         if run is None:
@@ -66,6 +73,7 @@ class RunCancellation:
         await self._runs.save(run)
         done = {"status": RunStatus.CANCELLED}
         last = await self._events.commit_and_append(run.id, RunEventType.DONE, done)
+        await self._kept_calls.forget(run.id)
         run.note_last_event(last, self._clock())
         await self._runs.save(run)
         return run

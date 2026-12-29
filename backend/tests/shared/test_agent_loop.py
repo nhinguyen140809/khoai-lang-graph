@@ -23,6 +23,7 @@ from khoailanggraph.shared.agents.tools import (
     AgentTool,
     ToolError,
     ToolErrorCode,
+    ask_tool,
     read_tool,
     write_tool,
 )
@@ -263,6 +264,56 @@ def test_only_the_reads_of_parallel_tools_run_at_the_same_time(
     ).run(_start())
 
     assert _results(outcome.messages)[0] == ("1", "success", f"together {together}")
+
+
+class Ask(BaseModel):
+    """Ask the user."""
+
+    question: str
+
+
+ASKING_WORDS = LoopWords(
+    refused=WORDS.refused,
+    unknown_tool=WORDS.unknown_tool,
+    no_calls_left=WORDS.no_calls_left,
+    hand_in=WORDS.hand_in,
+    ask_alone="ask alone",
+)
+
+
+def _asking(desk: FakeDesk) -> list[AgentTool]:
+    def ask(args: Ask) -> str:
+        desk.calls.append(f"ask {args.question}")
+        return "answered"
+
+    return [*desk.tools(), ask_tool(Ask)(ask)]
+
+
+def test_a_question_beside_other_calls_is_refused_and_the_others_run() -> None:
+    desk = FakeDesk()
+    chat = FakeModelClient(
+        _calls(_look("ab"), ToolCall("2", "Ask", {"question": "why"})), _answer("done")
+    )
+
+    outcome = AgentLoop(chat, _asking(desk), ENOUGH, ASKING_WORDS).run(_start())
+
+    assert desk.calls == ["look ab"]
+    assert _results(outcome.messages)[1] == ("2", "error", "rule_violation: ask alone")
+
+
+def test_a_question_alone_in_its_turn_is_asked() -> None:
+    desk = FakeDesk()
+    chat = FakeModelClient(_calls(ToolCall("2", "Ask", {"question": "why"})), _answer("done"))
+
+    outcome = AgentLoop(chat, _asking(desk), ENOUGH, ASKING_WORDS).run(_start())
+
+    assert desk.calls == ["ask why"]
+    assert _results(outcome.messages) == [("2", "success", "answered")]
+
+
+def test_a_loop_with_a_tool_that_asks_needs_the_words_of_a_refused_question() -> None:
+    with pytest.raises(ValueError, match="refused question"):
+        AgentLoop(FakeModelClient(), _asking(FakeDesk()), ENOUGH, WORDS)
 
 
 def test_the_loop_goes_on_when_the_work_is_refused() -> None:

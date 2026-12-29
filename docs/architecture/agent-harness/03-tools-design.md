@@ -152,7 +152,7 @@ Một thao tác vi phạm luật bị bỏ toàn bộ, kể cả khi nó gồm n
 | Tool | Gọi | Trả cho model |
 |---|---|---|
 | `change_add_<kind>`, một tool cho mỗi loại item (`change_add_raw_requirement`, `change_add_latent_need`, ...) | với mỗi draft trong `items`, theo thứ tự, trong một `all_or_nothing` riêng: `ChangeSet.add_item` hoặc `rewrite_item`, rồi `add_link` cho từng field link của draft | `Written (raw_requirement): r1 as RR-004, r2 as RR-005`; khi có item bị từ chối, call trả lỗi gồm các item đã ghi và vị trí, `ref`, lý do của từng item bị từ chối, để model chỉ gửi lại các item đó |
-| `change_supersede` | `StepChanges.drop_item` cho mọi key, trong một `all_or_nothing`: item do chính bước thêm thì `ChangeSet.withdraw_item` rút khỏi change set cùng các link đi ra của nó, như chưa từng ghi; item mà link khác của bước trỏ tới, item đã thay chỗ item khác, và item của bước trước thì `ChangeSet.supersede_item` | xác nhận, hoặc lỗi khi một key không phải item hiện hành của document |
+| `change_supersede` | `StepChanges.drop_item` cho mọi key, trong một `all_or_nothing`: item do chính bước thêm thì `ChangeSet.withdraw_item` rút khỏi change set cùng các link đi ra của nó, như chưa từng ghi; item mà link khác của bước trỏ tới, item đã thay chỗ item khác, và item của bước trước thì `ChangeSet.delete_item` xoá mềm: item rời khỏi danh sách, version mới có lý do `deleted`, các version cũ vẫn giữ. `rejected` vẫn chỉ là quyết định của người dùng, và không có xoá hẳn. Item được item khác thay chỗ (link `supersedes`) mới có trạng thái `superseded` | xác nhận, hoặc lỗi khi một key không phải item hiện hành của document |
 | `change_review` | `ChangeSet.summary` | key của các item đã thêm, đã đổi, đã bỏ và số link đã thêm |
 | `step_submit` | kiểm tra document có ít nhất một item hiện hành của mỗi loại bắt buộc của bước (analyst: `raw_requirement`, `analyzed_requirement`); node ghi `report`, `summary`, `key_findings`, `open_questions`, `review` sau khi loop kết thúc | kết thúc loop, hoặc lỗi `rule_violation` nêu loại item còn thiếu |
 
@@ -323,25 +323,25 @@ Xem mục 4.3. Ngoài ra:
 | Tham số | Nội dung |
 |---|---|
 | `questions` | Tối đa `max_questions` câu hỏi (`question_rules` của definition, hiện là 3) |
-| `questions[].topic` | Key chủ đề dạng `snake_case`, dùng để nhận ra câu hỏi trùng |
+| `questions[].key` | Key của câu hỏi dạng `snake_case`; hỏi lại với key cũ thì câu trả lời mới thay câu trả lời cũ trong sổ quyết định |
 | `questions[].prompt` | Câu hỏi, một câu đầy đủ |
 | `questions[].kind` | `single_select`, `multi_select` hoặc `free_text` |
 | `questions[].choices` | Từ `min_choices` đến `max_choices` lựa chọn (hiện là 2 đến 4), mỗi lựa chọn có tiêu đề và mô tả |
-| `questions[].default` | Lựa chọn agent đề xuất |
+| `questions[].default_choice_keys` | Lựa chọn agent đề xuất |
 
 Khi model gọi `ask_user`:
 
-1. Harness tra sổ quyết định ([19](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)). Câu hỏi có `topic` đã được trả lời nhận ngay câu trả lời cũ trong `tool_result`, ghi rõ là quyết định đã có; người dùng không bị hỏi lại.
-2. Các câu còn lại thành một `interrupt()` trong node; run dừng. Các lần gọi model và lô tool đọc trước đó là `@task` nên kết quả đã được LangGraph lưu ([agent loop](20-agent-loop.md) mục 4).
-3. Khi người dùng trả lời, câu trả lời được ghi vào sổ quyết định, và node chạy lại: các task trả kết quả đã lưu, `interrupt()` trả câu trả lời làm `tool_result` của `ask_user`. Câu để trống được ghi là giá trị mặc định đã được chấp nhận.
+1. Trước khi hỏi, agent đọc sổ quyết định ([19](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)) bằng hai read tool: `decisions_overview` liệt kê câu trả lời còn hiệu lực, `decisions_read` đọc câu hỏi, lựa chọn và mọi câu trả lời theo `key`. Agent tự xét câu hỏi của mình đã được trả lời hay chưa, vì hai câu hỏi khác chữ có thể cùng nghĩa và code không nhận ra được. `ask_user` chỉ hỏi, không tra sổ.
+2. `ask_user` chỉ chạy khi là call duy nhất của lượt. Khi lượt có call khác, middleware `AskAlone` từ chối call `ask_user` bằng lỗi `rule_violation`, và lời nhắn bảo model gọi các call khác trước rồi hỏi trong một lượt riêng. Lý do: câu trả lời làm bước chạy lại từ đầu, nên các call khác của cùng lượt sẽ chạy lần thứ hai, và kết quả của chúng có thể làm câu hỏi không còn cần. Các câu hỏi thành một `interrupt()` trong node; run dừng. Khi node của agent không có trong `review_checkpoints` của run (run không dừng ở đó), `ask_user` không dừng mà trả giá trị mặc định của từng câu hỏi, ghi rõ là không ai được hỏi. Câu trả lời của model và kết quả của tool đọc có cờ `recorded` trước đó đã được middleware `Replay` giữ theo run và bước ([agent loop](20-agent-loop.md) mục 4).
+3. Khi người dùng trả lời, câu trả lời được ghi vào sổ quyết định, và node chạy lại: `Replay` trả các kết quả đã giữ thay cho lời gọi mới, `interrupt()` trả câu trả lời làm `tool_result` của `ask_user`. Câu để trống được ghi là giá trị mặc định đã được chấp nhận. Kết quả đã giữ của run bị xóa khi lượt walk kết thúc mà không dừng chờ người dùng, hoặc khi run đang chờ bị hủy.
 
 API của provider không giữ state, nên chạy tiếp sau vài giờ chỉ cần lịch sử đã lưu. Tài liệu của Anthropic không nói về việc dừng giữa `tool_use` và `tool_result`; điều này là suy luận từ việc mỗi request gửi lại toàn bộ lịch sử. Hệ quả là prompt cache đã hết hạn khi chạy tiếp, nên lượt đầu sau khi dừng tốn giá input đầy đủ.
 
-So với cách hiện tại: agent nhận câu trả lời ngay trong loop của nó, không cần chạy lại bước; `PlannerQuestionsOutput` và trường `review.questions` không còn cần thiết; node `ask_*` của graph chỉ còn là điểm dừng do harness tạo. Review có option (duyệt, từ chối) vẫn là review point của graph do definition khai báo, vì review point là điểm workflow chờ người dùng quyết định, không phải câu hỏi do agent quyết định.
+So với cách hỏi bằng node riêng: agent nhận câu trả lời ngay trong loop của nó, không cần chạy lại bước; output câu hỏi riêng (`SpecificationQuestionsOutput`) và trường `review.questions` không còn cần thiết. Node `ask_spec` và `ask_analysis` đã bỏ; `checkpoint_plan`, `ask_personas` và `ask_message` bỏ khi planner, persona generator và intent router chuyển sang loop. Điểm dừng mà `review_checkpoints` chọn gồm các review point của definition và node của các agent có tool `ask_user`. Review có option (duyệt, từ chối) vẫn là review point của graph do definition khai báo, vì review point là điểm workflow chờ người dùng quyết định, không phải câu hỏi do agent quyết định.
 
-Role nào dùng `ask_user`: planner và intent router (hỏi trước khi làm), persona generator và requirement engineer (hỏi khi gặp chỗ trống trong lúc làm, để bản nháp đưa ra review đã theo câu trả lời). Analyst không dùng `ask_user`, vì câu hỏi của analyst là về conflict mà spec phải chốt, và câu trả lời dành cho requirement engineer. Do đó câu hỏi của analyst vẫn là field của `step_submit`, và node `ask_analysis` vẫn đứng trước review ([19](19-run-state.md#3-vấn-đề), S11).
+Role nào dùng `ask_user`: planner và intent router (hỏi trước khi làm), persona generator và requirement engineer (hỏi khi gặp chỗ trống trong lúc làm, để bản nháp đưa ra review đã theo câu trả lời). Analyst không dùng `ask_user`, vì câu hỏi của analyst là về conflict mà spec phải chốt, và câu trả lời dành cho requirement engineer. Analyst ghi mỗi conflict mà người dùng phải chốt thành câu hỏi mở của analysis (ambiguity issue hoặc conflict có trạng thái `open`); requirement engineer đọc các câu hỏi mở cùng sổ quyết định, và hỏi bằng `ask_user` khi câu trả lời làm đổi requirement. Review của analysis vẫn cho thấy các câu hỏi mở qua item của analysis.
 
-Cách loop dừng và chạy tiếp mà không gọi lại model nằm ở [agent loop](20-agent-loop.md) mục 5. Cho đến khi role chuyển sang loop, đề xuất 3 của [19](19-run-state.md#63-đề-xuất-3-code-bỏ-câu-hỏi-trùng) lọc câu hỏi trùng trên output hiện có.
+Cách loop dừng và chạy tiếp mà không gọi lại model nằm ở [agent loop](20-agent-loop.md) mục 5. Role chưa chuyển sang loop vẫn đọc sổ quyết định trong brief; không có bước code lọc câu hỏi trùng theo key ([19](19-run-state.md#63-đề-xuất-3-code-bỏ-câu-hỏi-trùng)).
 
 ### 5.5 Planning
 
@@ -354,7 +354,7 @@ Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hà
 | Role | Kiểu bước theo target design | Tool | Thay cho | Thứ tự |
 |---|---|---|---|---|
 | analyst | loop | `entries_overview`, `entries_read`, `transcript_read`, `transcript_search`, `change_add_<kind>` cho sáu loại item, `change_supersede`, `change_review`, `step_submit` | prompt chứa mọi transcript; 5 hàm `_normalize_*` | 1 (pilot) |
-| requirement_engineer | loop | `entries_list`, `entries_read`, `entries_trace`, `change_*`, `step_submit`, `ask_user` | prompt chứa toàn bộ analysis và spec; `_normalize_engineer_*` | 2 |
+| requirement_engineer | loop | `entries_list`, `entries_read`, `entries_trace`, `change_*`, `decisions_overview`, `decisions_read`, `ask_user`, `step_submit` | prompt chứa toàn bộ analysis và spec; `_normalize_engineer_*` | 2 |
 | backlog_manager | loop | `entries_list`, `entries_read`, `entries_coverage`, `change_*`, `step_submit` | prompt chứa toàn bộ spec và backlog | 3 |
 | validator | loop | `entries_list`, `entries_read`, `entries_trace`, `entries_coverage`, `change_add_item` (validation issue), `step_submit` (verdict) | `_fail_on_untestable`, `_normalized_check` | 4 |
 | stakeholder_miner | loop theo tài liệu | `sources_read`, `sources_find_quote`, `change_add_item`, `step_submit` | `_salvage_observations` (#129) | 5 |

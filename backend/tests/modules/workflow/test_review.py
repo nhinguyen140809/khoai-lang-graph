@@ -288,33 +288,34 @@ def _outcome(node: NodeId, feedback: str, *, automatic: bool = False) -> Checkpo
 def test_what_the_user_answered_to_the_questions_before_a_review_is_read_after_it() -> None:
     state = {
         "checkpoint_outcomes": [
-            _outcome(node_ids.ASK_SPEC, "- How long until a room is released? Fifteen minutes"),
-            _outcome(node_ids.CHECKPOINT_SPEC, "Split the booking requirement."),
+            _outcome(node_ids.ASK_PERSONAS, "- Who books the rooms? Students"),
+            _outcome(node_ids.CHECKPOINT_PERSONAS, "Add a librarian."),
             # The agent asked again after a rework, and the user said the same.
-            _outcome(node_ids.ASK_SPEC, "- How long until a room is released? Fifteen minutes"),
-            _outcome(node_ids.ASK_SPEC, "- How many steps on a phone? Five steps"),
+            _outcome(node_ids.ASK_PERSONAS, "- Who books the rooms? Students"),
+            _outcome(node_ids.ASK_PERSONAS, "- How many steps on a phone? Five steps"),
         ]
     }
 
-    decided = TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(node_ids.CHECKPOINT_SPEC)
+    decided = TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(
+        node_ids.CHECKPOINT_PERSONAS
+    )
 
-    assert decided.splitlines().count("- How long until a room is released? Fifteen minutes") == 1
+    assert decided.splitlines().count("- Who books the rooms? Students") == 1
     assert "- How many steps on a phone? Five steps" in decided
-    assert "Split the booking requirement." in decided
+    assert "Add a librarian." in decided
 
 
 def test_questions_that_were_not_answered_are_not_read_as_decisions() -> None:
     state = {
         "checkpoint_outcomes": [
-            _outcome(
-                node_ids.ASK_SPEC, "- A default nobody chose? Fifteen minutes", automatic=True
-            ),
-            _outcome(node_ids.ASK_ANALYSIS, "- Another review's question? Keep them"),
+            _outcome(node_ids.ASK_PERSONAS, "- A default nobody chose? Students", automatic=True),
+            _outcome(node_ids.CHECKPOINT_PLAN, "- Another review's question? Keep them"),
         ]
     }
 
     assert (
-        TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(node_ids.CHECKPOINT_SPEC) == ""
+        TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(node_ids.CHECKPOINT_PERSONAS)
+        == ""
     )
 
 
@@ -322,38 +323,22 @@ def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
     def state(briefs: dict[str, Any]) -> Any:
         return {"status": "ok", "review_briefs": briefs}
 
-    waiting = {"checkpoint_spec": {"questions": [{"key": "limit"}]}}
-    written = {"checkpoint_spec": {"prompt": "The specification holds 18 requirements."}}
+    waiting = {"checkpoint_personas": {"questions": [{"key": "groups"}]}}
+    written = {"checkpoint_personas": {"prompt": "I wrote six interviewees."}}
+    version = wf.latest_definition().version
 
-    assert (
-        next_node(node_ids.REQUIREMENT_ENGINEER, state(waiting), wf.latest_definition().version)
-        == "ask_spec"
-    )
-    assert (
-        next_node(node_ids.REQUIREMENT_ENGINEER, state(written), wf.latest_definition().version)
-        == "checkpoint_spec"
-    )
-    assert (
-        next_node(node_ids.REQUIREMENT_ENGINEER, state({}), wf.latest_definition().version)
-        == "checkpoint_spec"
-    )
-    assert (
-        next_node(node_ids.ASK_SPEC, state(waiting), wf.latest_definition().version)
-        == "requirement_engineer"
-    )
-    assert (
-        next_node(node_ids.PERSONA_GENERATOR, state({}), wf.latest_definition().version)
-        == "checkpoint_personas"
-    )
-    assert (
-        next_node(node_ids.ASK_PERSONAS, state({}), wf.latest_definition().version)
-        == "persona_generator"
-    )
-    # The questions of the analyst come after its document: they go on to the review.
-    assert (
-        next_node(node_ids.ASK_ANALYSIS, state({}), wf.latest_definition().version)
-        == "checkpoint_analysis"
-    )
+    assert next_node(node_ids.PERSONA_GENERATOR, state(waiting), version) == "ask_personas"
+    assert next_node(node_ids.PERSONA_GENERATOR, state(written), version) == "checkpoint_personas"
+    assert next_node(node_ids.PERSONA_GENERATOR, state({}), version) == "checkpoint_personas"
+    assert next_node(node_ids.ASK_PERSONAS, state(waiting), version) == "persona_generator"
+
+
+def test_the_agents_that_ask_in_their_loop_go_on_to_their_review() -> None:
+    version = wf.latest_definition().version
+    asked: Any = {"status": "ok", "review_briefs": {}}
+
+    assert next_node(node_ids.ANALYST, asked, version) == "checkpoint_analysis"
+    assert next_node(node_ids.REQUIREMENT_ENGINEER, asked, version) == "checkpoint_spec"
 
 
 def test_a_draft_replaces_the_questions_that_were_asked_before_it() -> None:

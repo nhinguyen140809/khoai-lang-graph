@@ -591,36 +591,63 @@ async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_a
     ]
 
 
-async def test_an_agent_with_nothing_to_ask_is_not_asked_again_when_it_writes_again(
+async def test_the_engineer_asks_inside_its_loop_and_writes_from_the_answer(
     client: AsyncClient,
 ) -> None:
-    rounds: list[str] = []
+    asked_by_the_engineer: list[str] = []
+    seen_by_the_engineer: list[str] = []
 
     class RecordingData(DemoData):
         @staticmethod
-        def SpecificationQuestionsOutput(  # noqa: N802 - schema name
-            system: str, user: str, call_number: int
-        ) -> dict[str, Any]:
-            rounds.append("ask")
-            return dict(DemoData.SpecificationQuestionsOutput(system, user, call_number))
+        def LoopQuestions(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            asked_by_the_engineer.append(user)
+            return {
+                "questions": [
+                    {
+                        "key": "booking_window",
+                        "kind": "single_select",
+                        "prompt": "How far ahead may a student book a room?",
+                        "choices": [
+                            {"key": "week", "label": "One week"},
+                            {"key": "day", "label": "One day"},
+                        ],
+                        "default_choice_keys": ["week"],
+                    }
+                ]
+            }
 
         @staticmethod
         def EngineerOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
-            rounds.append("write")
+            seen_by_the_engineer.append(user)
             return dict(DemoData.EngineerOutput(system, user, call_number))
 
     thread_id = await open_thread(client)
     with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
-        run = (await send_task(client, thread_id, ["ask_spec", "checkpoint_spec"]))["run"]
-        review = await pending_interrupt(client, run["id"])
+        run = (await send_task(client, thread_id, ["requirement_engineer", "checkpoint_spec"]))[
+            "run"
+        ]
+        ask = await pending_interrupt(client, run["id"])
+        written_before_the_answers = list(seen_by_the_engineer)
         answered = await resume_run(
-            client, run["id"], review, option="not_ok", feedback="Name the booking window."
+            client,
+            run["id"],
+            ask,
+            answers={"booking_window": {"choice_keys": ["day"], "text": None, "number": None}},
         )
-        again = await pending_interrupt(client, run["id"])
+        review = await pending_interrupt(client, run["id"])
 
+    assert ask["node"] == "requirement_engineer"
+    assert [question["key"] for question in ask["questions"]] == ["booking_window"]
+    assert written_before_the_answers == [], "no requirement is written before the answers"
     assert answered.status_code == 202
-    assert (review["node"], again["node"]) == ("checkpoint_spec", "checkpoint_spec")
-    assert rounds == ["ask", "write", "write"]
+    assert review["node"] == "checkpoint_spec"
+    # The turns before the question come back from the record: the model is asked them once.
+    assert len(asked_by_the_engineer) == 1
+    (written,) = seen_by_the_engineer
+    assert "How far ahead may a student book a room? One day" in written
+    steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
+    walked = [step["node"] for step in steps["items"]]
+    assert walked.count("requirement_engineer") == 1, "the step that asked goes on after the answer"
 
 
 async def test_something_else_needs_words_and_goes_to_the_intent_router_as_a_message(

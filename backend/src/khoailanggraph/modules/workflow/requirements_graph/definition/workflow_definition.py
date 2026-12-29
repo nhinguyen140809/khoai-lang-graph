@@ -20,9 +20,9 @@ version 1 has. `definition.v1.json` stays committed, as the version a run of
 version 1 used.
 
 Version 2 puts every agent role on a prompt that names the topics of the common settings it reads,
-instead of the whole common settings, and lets the persona generator and the requirement engineer
-ask before they write: `ask_personas` and `ask_spec` come before the agent writes its document, as
-`checkpoint_plan` comes before the plan.
+instead of the whole common settings. The persona generator asks before it writes, at
+`ask_personas`, as `checkpoint_plan` comes before the plan; the requirement engineer asks inside its
+loop with the tool `ask_user`.
 
 A version is read through `WorkflowDefinition`, never as raw JSON: `latest_definition()` is the
 version a new run uses, `definition_at(version)` the one a past run used. It keys the raw lists of
@@ -45,6 +45,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.definition_se
     Document,
     DocumentCatalog,
     RunDefaultsRules,
+    pause_points,
 )
 from khoailanggraph.shared.files.package_files import package_file_bytes
 
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.definition.definition_entries import (
         LinkTypeDefinition,
     )
+    from khoailanggraph.shared.kernel.node_id import NodeId
     from khoailanggraph.shared.kernel.workflow_kinds import LinkType
 
 # The package of the requirements graph, whose folders hold its definitions and its prompts.
@@ -113,7 +115,12 @@ class WorkflowDefinition:
         self.documents = DocumentCatalog(document)
         self.roles = AgentRoles(document)
         self.agent_tools = AgentTools(document)
-        self.run_defaults_rules = RunDefaultsRules(document, self.graph)
+        self.run_defaults_rules = RunDefaultsRules(document, self.graph, self.roles)
+
+    def pause_points(self) -> list[NodeId]:
+        """The nodes at which a run may stop for the user; a run stops at all of them unless its
+        `review_checkpoints` names some."""
+        return pause_points(self.graph, self.roles)
 
     @property
     def name(self) -> str:

@@ -99,7 +99,7 @@ Bảng edge sau khi thêm hai trường (thứ tự trong file là thứ tự du
 | `intent_router` | `ask_message`, `planner`, `interviewer`, `requirement_engineer`, `backlog_manager`: `routed_to`; `analyst`: `otherwise` | Giữ hành vi hiện nay: đích lạ đi tới `analyst` |
 | `planner` | `checkpoint_plan`: `questions_waiting`; `corpus_builder`: `otherwise` | |
 | `interviewer` | `analyst`: `interviews_complete`; `persona_agent`: `otherwise` | |
-| `analyst` | `rework_elicitation`: `analyst_needs_interviews`; `ask_analysis`: `otherwise` | |
+| `analyst` | `rework_elicitation`: `analyst_needs_interviews`; `checkpoint_analysis`: `otherwise` | |
 | `validator` | `requirement_engineer`: `validator_failed`; `__end__`: `otherwise` | |
 | `checkpoint_personas`, `checkpoint_analysis`, `checkpoint_spec` | Mỗi option một edge: `option` | Edge đi theo option `other` tới `intent_router` |
 | Các node còn lại | Một edge, `condition` là `null` | `corpus_builder`, `stakeholder_miner`, `persona_generator`, `persona_agent`, `rework_elicitation`, `requirement_engineer`, `backlog_manager`, `ask_*`, `checkpoint_plan`, `ask_message` |
@@ -118,7 +118,7 @@ Quy tắc kiểm tra: mọi vòng của graph phải chứa ít nhất một edg
 
 | Vòng | Edge mang `limit` | kind | parameter |
 |---|---|---|---|
-| `validator -> requirement_engineer -> ask_spec -> checkpoint_spec -> backlog_manager -> validator` | `validator -> requirement_engineer` | `returns` | `max_iterations` |
+| `validator -> requirement_engineer -> checkpoint_spec -> backlog_manager -> validator` | `validator -> requirement_engineer` | `returns` | `max_iterations` |
 | `analyst -> rework_elicitation -> interviewer -> analyst` | `analyst -> rework_elicitation` | `returns` | tham số mới (D-2) |
 | `interviewer -> persona_agent -> interviewer` | `persona_agent -> interviewer` | `node` | `max_turns` |
 | `planner -> checkpoint_plan -> planner` | `planner -> checkpoint_plan` | `user` | không có |

@@ -21,6 +21,7 @@ from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ArtifactCreated,
     ItemAdded,
     ItemChanged,
+    ItemDeleted,
     ItemMoved,
     ItemSuperseded,
     LinkAdded,
@@ -32,10 +33,10 @@ from khoailanggraph.modules.artifacts.domain.change_sets.withdrawal import (
 )
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
 from khoailanggraph.modules.artifacts.domain.errors import (
-    IntegrityError,
     RuleName,
     StaleItemError,
     Violation,
+    refuse,
 )
 from khoailanggraph.modules.artifacts.domain.kinds.keys import ItemPlace
 from khoailanggraph.modules.artifacts.domain.kinds.links import SUPERSEDES
@@ -54,9 +55,6 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.domain.kinds.keys import ItemKeys
     from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
-
-
-# The reason of the new version of an item that goes to what takes the place of its parent.
 
 
 class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
@@ -95,6 +93,11 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._changes.clear()
         self.entries.clear()
 
+    def discard(self) -> None:
+        """Forget all changes for good, and give back the key numbers of their new items."""
+        self.clear()
+        self._keys.give_back()
+
     # - artifacts -
     def create_artifact(  # noqa: PLR0913 - the fields of an artifact
         self,
@@ -110,7 +113,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         if kind not in self._definition.artifact_kinds:
             msg = f"unknown artifact kind {kind}"
             raise ValueError(msg)
-        _refuse(self._rules.of_new_artifact(project_id, kind, content, subject_id))
+        refuse(self._rules.of_new_artifact(project_id, kind, content, subject_id))
         artifact = ArtifactEntry(
             id=ArtifactId(self._new_id()),
             project_id=project_id,
@@ -131,7 +134,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         new_values = _new_values(artifact.content, content)
         if not new_values:
             return artifact
-        _refuse(self._rules.of_artifact_content(artifact, new_values))
+        refuse(self._rules.of_artifact_content(artifact, new_values))
         self._changes.append(ArtifactChanged(artifact_id, content=new_values))
         return self._bump(replace(artifact, content={**artifact.content, **new_values}))
 
@@ -175,7 +178,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         """Add an item with the next key of its kind, last under its parent. With a `position`, it
         shares that place with the item there, which it is about to supersede."""
         artifact = self.entries.artifact(artifact_id)
-        _refuse(self._rules.of_new_item(artifact, kind, content, parent_id))
+        refuse(self._rules.of_new_item(artifact, kind, content, parent_id))
         siblings = self.entries.items_under(artifact_id, parent_id)
         subject = None if artifact.subject_id is None else self.entries.item(artifact.subject_id)
         place = ItemPlace(
@@ -211,7 +214,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         new_values = _new_values(item.content, content)
         if not new_values:
             return item
-        _refuse(self._rules.of_item_change(item, new_values))
+        refuse(self._rules.of_item_change(item, new_values))
         self._changes.append(ItemChanged(item_id, new_values, reason, expected_version))
         return self._bump_item(replace(item, content={**item.content, **new_values}))
 
@@ -233,7 +236,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
             return self.change_item(
                 item_id, content, reason=reason, expected_version=expected_version
             )
-        _refuse(self._rules.of_current(item))
+        refuse(self._rules.of_current(item))
         with self.all_or_nothing():
             rewritten = self.add_item(
                 item.artifact_id,
@@ -258,7 +261,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         """Move an item, with everything inside it, to a position among the current items under a
         parent of the same artifact: from 1, or last without one. The items around it make room."""
         item = self._item_at(item_id, expected_version)
-        _refuse(self._rules.of_move(item, parent_id))
+        refuse(self._rules.of_move(item, parent_id))
         placements = self._placements(item, parent_id, position)
         if not placements:
             return item
@@ -276,12 +279,14 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._bump(self.entries.artifact(item.artifact_id))
         return self.entries.item(item_id)
 
-    def supersede_item(self, item_id: ItemId, *, expected_version: int | None = None) -> ItemEntry:
-        """Drop an item that nothing takes the place of. It must hold no other items."""
+    def delete_item(self, item_id: ItemId, *, expected_version: int | None = None) -> None:
+        """Delete an item that nothing takes the place of; its versions stay. It holds no items."""
         item = self._item_at(item_id, expected_version)
         if self._current_children(item):
-            _refuse([Violation(RuleName.HOLDS_ITEMS, f"{item.key} still holds items")])
-        return self._supersede(item, expected_version)
+            refuse([Violation(RuleName.HOLDS_ITEMS, f"{item.key} still holds items")])
+        self._changes.append(ItemDeleted(item, expected_version))
+        self.entries.delete_item(item_id)
+        self._bump(self.entries.artifact(item.artifact_id))
 
     def withdraw_item(self, item_id: ItemId) -> bool:
         """Take back an item that these changes added, with its changes and the links from it, as
@@ -304,7 +309,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
 
     # - helpers -
     def _add_link(self, link: LinkEntry, expected_version: int | None = None) -> None:
-        _refuse(self._rules.of_link(link))
+        refuse(self._rules.of_link(link))
         with self.all_or_nothing():
             self.entries.put_link(link)
             self._changes.append(LinkAdded(link))
@@ -390,11 +395,6 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
 def _new_values(old: Mapping[str, object], new: Mapping[str, object]) -> dict[str, object]:
     """The fields that `new` says something else for than `old`."""
     return {name: value for name, value in new.items() if name not in old or old[name] != value}
-
-
-def _refuse(violations: list[Violation]) -> None:
-    if violations:
-        raise IntegrityError(violations)
 
 
 __all__ = ["ChangeSet"]

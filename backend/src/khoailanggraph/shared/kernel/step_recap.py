@@ -68,6 +68,8 @@ class StepRecap:
     # The items whose lifecycle fields the step changed.
     changed: tuple[RecapItem, ...] = ()
     superseded: tuple[RecapItem, ...] = ()
+    # The items that the step deleted, which nothing takes the place of.
+    deleted: tuple[RecapItem, ...] = ()
     links_added: int = 0
     agent_notes: tuple[AgentNote, ...] = ()
 
@@ -80,6 +82,7 @@ class StepRecap:
             "created": [item.as_json() for item in self.created],
             "changed": [item.as_json() for item in self.changed],
             "superseded": [item.as_json() for item in self.superseded],
+            "deleted": [item.as_json() for item in self.deleted],
             "links_added": self.links_added,
             "agent_notes": [note.as_json() for note in self.agent_notes],
         }
@@ -95,6 +98,7 @@ class StepRecap:
             created=_items(value.get("created")),
             changed=_items(value.get("changed")),
             superseded=_items(value.get("superseded")),
+            deleted=_items(value.get("deleted")),
             links_added=links if isinstance(links, int) else 0,
             agent_notes=_agent_notes(value.get("agent_notes")),
         )
@@ -102,7 +106,9 @@ class StepRecap:
     @property
     def is_empty(self) -> bool:
         """Whether the step took in no directive and wrote nothing."""
-        written = self.created or self.changed or self.superseded or self.links_added
+        written = (
+            self.created or self.changed or self.superseded or self.deleted or self.links_added
+        )
         return not (self.directive_ids or written)
 
 

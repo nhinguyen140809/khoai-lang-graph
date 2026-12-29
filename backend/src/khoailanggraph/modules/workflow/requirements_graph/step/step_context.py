@@ -207,7 +207,9 @@ def _guarded[S: ReadingStep](
                     step.summaries.append(made)
             update = fn(state, context, step)
         except StepWaitsForUser:
-            # The step asked the user: it is not over, and runs again once the user answered.
+            # The step asked the user: it is not over, and runs again once the user answered,
+            # writing again what it wrote so far, with the same keys.
+            changes.discard()
             raise
         except Exception as exc:  # noqa: BLE001 - every failure of a node ends its step
             status = StepStatus.FAILED

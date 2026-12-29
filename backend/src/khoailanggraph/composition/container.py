@@ -190,6 +190,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
         lambda: RunPorts(
             run_dispatcher=container.run_dispatcher(),
             kept_states=execution_adapters.CheckpointKeptRunStates(container.workflow_graphs()),
+            kept_calls=execution_adapters.StoreKeptRunCalls(container.call_results()),
         ),
     )
     execution_adapters.RUN_DISPATCHER.provide(state, container.run_dispatcher)

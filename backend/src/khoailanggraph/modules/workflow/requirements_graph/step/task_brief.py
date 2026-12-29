@@ -111,7 +111,7 @@ class TaskBrief:
         review of `checkpoint`, and to the questions that were asked before it (the node with
         `asks_before` of `checkpoint`), in every round of the run, each line once."""
         if self.ledger is not None:
-            return instruction_of(self._user_words(checkpoint), ledger_text(self.ledger))
+            return instruction_of(self.user_words(checkpoint), ledger_text(self.ledger))
         asks = {
             node_id
             for node_id, spec in latest_definition().graph.nodes().items()
@@ -126,7 +126,10 @@ class TaskBrief:
                     lines.append(line)
         return instruction_of(self.feedback(checkpoint), "\n".join(lines))
 
-    def _user_words(self, checkpoint: NodeId) -> str:
+    def user_words(self, checkpoint: NodeId) -> str:
+        """What the user wrote at the latest review of `checkpoint`, without the answers to its
+        questions; empty when the review was answered by itself. A step that reads the decisions
+        of the user with its tools reads only these words in its instruction."""
         for outcome in reversed(self.outcomes):
             if outcome["node"] == checkpoint:
                 if outcome.get("automatic"):

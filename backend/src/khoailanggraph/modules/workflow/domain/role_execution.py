@@ -3,6 +3,10 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+# The tool with which the model of a role asks the user inside its loop; the run stops until the
+# user answers.
+ASK_USER_TOOL = "ask_user"
+
 
 class ExecutionMode(StrEnum):
     """How the model of a role works through a step."""
@@ -34,3 +38,8 @@ class RoleExecution:
     max_tool_calls_parameter: str | None = None
     result_max_tokens: int | None = None
     clear_above_tokens: int | None = None
+
+    @property
+    def asks_user(self) -> bool:
+        """Whether the role may ask the user, and so stop the run, inside its loop."""
+        return any(tool.name == ASK_USER_TOOL for tool in self.tools)

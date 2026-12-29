@@ -53,6 +53,10 @@ def set_call_delay(seconds: float) -> None:
 
 # The key that LangChain passes to `bind_tools` when it asks for a structured answer.
 STRUCTURED_OUTPUT_KEY = "ls_structured_output_format"
+# The tool with which an agent asks the user inside its loop, and the schema under which a demo
+# dataset gives the questions that the agent asks there; a dataset without it asks nothing.
+_ASK_TOOL = "ask_user"
+_LOOP_QUESTIONS = "LoopQuestions"
 
 # The whole answer of a tool loop, by the schema of what the loop hands in: the demo dataset
 # answers it, and the model writes it call by call.
@@ -192,9 +196,23 @@ class FakeChatModel(BaseChatModel):
             raise ValueError(msg)
         if not any(_base_name(tool) in _LOOP_ANSWERS for tool in self._loop_tools):
             return AIMessage(content="I am done.")
-        if not any(isinstance(message, AIMessage) for message in messages):
-            system = str(messages[0].content) if messages[0].type == "system" else ""
-            calls.loop_turns = _turns_of_loop(self.demo, self._loop_tools, system, messages[-1])
+        system = str(messages[0].content) if messages[0].type == "system" else ""
+        # The task of the loop is the last message of the user before the first turn.
+        task = str([message for message in messages if message.type == "human"][-1].content)
+        turns = [message for message in messages if isinstance(message, AIMessage)]
+        if not turns:
+            asked = _asked_first(self.demo, self._loop_tools, system, task)
+            calls.loop_turns = (
+                [asked] if asked else _turns_of_loop(self.demo, self._loop_tools, system, task)
+            )
+        elif len(turns) == 1 and _only_asks(turns[0]):
+            # The answers of the user are the result of the first turn: the work is written from
+            # them. A run that stopped for them goes on with a new model, so nothing of the first
+            # turn is kept here.
+            answers = str(messages[-1].content)
+            calls.loop_turns = _turns_of_loop(
+                self.demo, self._loop_tools, system, f"{task}\n{answers}"
+            )
         corrected = _corrected_calls(self.demo, messages)
         if corrected:
             return AIMessage(content="", tool_calls=corrected)
@@ -253,14 +271,31 @@ def _set_at(args: dict[str, Any], path: str, value: object) -> None:
     target[steps[-1]] = value
 
 
+def _asked_first(
+    demo: Any, tools: Sequence[type[BaseModel]], system: str, task: str
+) -> list[ToolCall]:
+    """The turn that asks the user before the loop writes, when the loop may ask and the dataset
+    gives questions; empty otherwise."""
+    ask = next((tool for tool in tools if tool.__name__ == _ASK_TOOL), None)
+    if ask is None or not hasattr(demo, _LOOP_QUESTIONS):
+        return []
+    questions = invoke_demo(demo, _LOOP_QUESTIONS, system, task)
+    return [] if not questions else [_tool_call(ask, questions, "ask_0")]
+
+
+def _only_asks(turn: AIMessage) -> bool:
+    """Whether a turn of a loop only asked the user."""
+    return bool(turn.tool_calls) and all(call["name"] == _ASK_TOOL for call in turn.tool_calls)
+
+
 def _turns_of_loop(
-    demo: Any, tools: Sequence[type[BaseModel]], system: str, user: BaseMessage
+    demo: Any, tools: Sequence[type[BaseModel]], system: str, task: str
 ) -> list[list[ToolCall]]:
     """The demo answer of the loop as its turns: the items of one kind per turn, in the order of
     the add tools, then the call that hands in the fields of the submission."""
     submit = _submit_tool(tools)
     whole = _LOOP_ANSWERS[_base_name(submit)]
-    answer = invoke_demo(demo, whole.__name__, system, str(user.content))
+    answer = invoke_demo(demo, whole.__name__, system, task)
     if answer is None:
         return []
     output = whole.model_validate(answer)
@@ -336,7 +371,6 @@ def invoke_demo(
 _REPORTS = {
     "PlannerQuestionsOutput": "I read your idea and have nothing to ask you, so I plan next.",
     "PersonaQuestionsOutput": "I have one question about whom to interview before I write them.",
-    "SpecificationQuestionsOutput": "The analysis settles what matters, so I write it next.",
     "PlannerOutput": "I read your idea and planned the interviews around who will use it.",
     "CorpusBuilderOutput": "I gathered the documents the interviewees will be based on.",
     "MinerOutput": "I read a document and noted what its stakeholders care about.",

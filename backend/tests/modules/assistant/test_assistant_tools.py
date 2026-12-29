@@ -440,7 +440,7 @@ async def test_run_settings_names_the_effective_limit_of_each_setting(
 
     chosen = RunConfig(
         models={},
-        review_checkpoints=["ask_spec", "checkpoint_spec"],
+        review_checkpoints=["requirement_engineer", "checkpoint_spec"],
         max_steps=12,
         parameters=RunParameters(max_turns=4),
     )

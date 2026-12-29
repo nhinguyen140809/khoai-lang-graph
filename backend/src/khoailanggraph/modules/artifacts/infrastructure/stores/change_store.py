@@ -16,6 +16,7 @@ from khoailanggraph.modules.artifacts.domain.change_sets.changes import (
     ArtifactCreated,
     ItemAdded,
     ItemChanged,
+    ItemDeleted,
     ItemMoved,
     ItemSuperseded,
     LinkAdded,
@@ -134,6 +135,10 @@ class _Saver:
             for change in changes
             if isinstance(change, ItemChanged | ItemMoved | ItemSuperseded)
             and change.expected_version is not None
+        } | {
+            change.item.id: change.expected_version
+            for change in changes
+            if isinstance(change, ItemDeleted) and change.expected_version is not None
         }
         for item_id, version in expected.items():
             row = self._session.get(
@@ -159,6 +164,8 @@ class _Saver:
                 self._save_item_moved(change)
             case ItemSuperseded():
                 self._save_item_superseded(change)
+            case ItemDeleted():
+                self._save_item_deleted(change)
             case LinkAdded():
                 self._save_link_added(change)
             case unknown:
@@ -268,6 +275,15 @@ class _Saver:
         row = self._item(change.item_id)
         row.review_status = ReviewStatus.SUPERSEDED
         self._rewrite(row, ChangeReason.GENERATED, self._journal.origin())
+
+    def _save_item_deleted(self, change: ItemDeleted) -> None:
+        row = self._item(change.item.id)
+        row.deleted_at = utcnow()
+        by = self._journal.origin()
+        self._write_item(row, ChangeReason.DELETED, by)
+        artifact = self._artifact(row.artifact_id)
+        bump_artifact(self._session, artifact, ChangeReason.DELETED, by)
+        self._tell(artifact, "item_deleted", item=row)
 
     def _save_link_added(self, change: LinkAdded) -> None:
         target, by = self._item(change.link.target_id), self._journal.origin()

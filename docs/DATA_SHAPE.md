@@ -548,6 +548,7 @@ The memory of one step: what a later step of the same role, and of the roles all
 | `created` | RecapItem[] | Items the step created |
 | `changed` | RecapItem[] | Items whose lifecycle fields the step changed |
 | `superseded` | RecapItem[] | Items the step replaced |
+| `deleted` | RecapItem[] | Items the step deleted without a replacement |
 | `links_added` | int | How many links the step added |
 | `agent_notes` | `{ kind: enum(reason, left_undone, check_next), text: string }[]` | Written by the agent: why it chose what it chose, what it left undone and why, what the next step should check. The server keeps the first notes up to the number and the length that the definition gives the role (`memory.agent_notes`), none when it gives none. A note of the agent, not a fact: it never overrides an item or a decision of the user |
 
@@ -771,7 +772,7 @@ The two levels correspond to the specification and the specification object of t
 | `draft` | Produced by an agent, not yet reviewed at a checkpoint |
 | `approved` | Accepted at a checkpoint |
 | `rejected` | Rejected at a checkpoint; kept for history |
-| `superseded` | No longer part of the results: replaced by another one after rework, or dropped by an agent without a replacement |
+| `superseded` | No longer part of the results: replaced by another one after rework |
 
 Rules between the two levels:
 
@@ -780,7 +781,7 @@ Rules between the two levels:
 - **Review applies to the artifact.** A checkpoint asks the user to review an artifact. When the chosen option approves, the artifact and every item that is still `draft` get `review_status` `approved`, each as a new version with `change_reason` `reviewed`. An item can also be rejected on its own.
 - **Rework keeps the artifact and replaces items.** A rework round works inside the existing artifact; it does not create a second artifact of the same kind. An agent that changes what an item says, in a rework round, does not edit the item: it creates a new item, with a new key and a `supersedes` link to the old one, and the old item becomes `superseded`. A split creates several new items and a merge one, each linked with `supersedes` to every item it replaces. The old items stay, with their links, so the history of the requirement can be followed. The lifecycle fields below are the exception.
 - **A new item stands where the old one stood.** An item that replaces another takes its parent and its position, so the order of the document stays. The items inside the old one, such as the stories of an epic, move into the new one.
-- **An agent may drop an item without a replacement**, such as a persona that the user no longer wants. The item becomes `superseded` and no `supersedes` link points at it. An item that still holds items that are not superseded cannot be dropped.
+- **An agent may drop an item without a replacement**, such as a persona that the user no longer wants. An item that the same step added is taken back, as if it had never been written. Any other item is soft deleted: it gets a new version with the reason `deleted` and leaves the lists, and its older versions stay. `rejected` stays the verdict of the user, and no item is ever hard deleted. An item that still holds items that are not superseded cannot be dropped.
 - **A superseded item is history.** It takes no change, no move and no item inside it, and no new link, except as the target of another `supersedes` link when it is split.
 - **The user does not edit items.** The results change only through the inputs of the user, see [changes come from inputs of the user](#changes-come-from-inputs-of-the-user).
 - **Trace links connect items only.** An artifact is never the source or the target of a trace link.
@@ -801,7 +802,7 @@ Lifecycle fields record what happened to an item, not what it says, so an agent 
 | `backlog_item` | `priority` |
 | `section` | `title`, `introduction` |
 
-`review_status`, a field of every item outside `content`, is a lifecycle field as well. `priority` is one because the agents may lower the priority of an item instead of removing it, as they never delete an item. Every field of a section is one, because a section has no trace link, quote or comment that a new item would have to keep apart: an agent that changes the words of a section changes the section in place, and the section keeps its key and the items inside it. A section is never superseded.
+`review_status`, a field of every item outside `content`, is a lifecycle field as well. `priority` is one because the agents may lower the priority of an item instead of removing it, as they delete an item only when nothing takes its place. Every field of a section is one, because a section has no trace link, quote or comment that a new item would have to keep apart: an agent that changes the words of a section changes the section in place, and the section keeps its key and the items inside it. A section is never superseded.
 
 #### Changes come from inputs of the user
 
@@ -816,7 +817,7 @@ A stored version is never overwritten. Which of the two a change becomes depends
 | Change | Becomes | Made by |
 |---|---|---|
 | What the item says: any field of `content` that is not a lifecycle field | A new item with a new key, a `supersedes` link to the old item, and the old item `superseded` in the same transaction. A split writes several new items and a merge one, each superseding every item it replaces | An agent, in a step |
-| An item that an agent drops without a replacement | A new version of the same item, same key, `superseded` | An agent, in a step |
+| An item that an agent drops without a replacement | A new version of the same item, same key, with the reason `deleted`; the item leaves the lists | An agent, in a step |
 | The place of an item: its parent or its position | A new version of the same item, same key; an item whose position changes with it gets one as well | An agent, in a step |
 | A lifecycle field, `review_status` included | A new version of the same item, same key | An agent, or the system when a review approves or rejects |
 | A restore | A new version of the same item with the content of the earlier version; the links the item had at that version come back with it | The user, while no step runs |

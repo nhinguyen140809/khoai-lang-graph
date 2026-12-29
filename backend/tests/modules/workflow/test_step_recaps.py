@@ -61,8 +61,8 @@ def _record(sequence: int, recap: StepRecap, *, in_this_run: bool = True) -> Rec
     )
 
 
-def _two_raw_requirements_one_superseded() -> tuple[ChangeSet, str, str]:
-    """The changes of a step that added two raw requirements and superseded the first."""
+def _two_raw_requirements_one_deleted() -> tuple[ChangeSet, str, str]:
+    """The changes of a step that added two raw requirements and deleted the first."""
     results = InMemoryStepResults()
     step = results.step()
     analysis = step.changes.create_artifact(
@@ -77,12 +77,12 @@ def _two_raw_requirements_one_superseded() -> tuple[ChangeSet, str, str]:
     second = step.changes.add_item(
         analysis["artifact_id"], kinds.RAW_REQUIREMENT, raw_content("offline")
     )
-    results.changes.supersede_item(ItemId(UUID(first["item_id"])))
+    results.changes.delete_item(ItemId(UUID(first["item_id"])))
     return results.changes, first["key"], second["key"]
 
 
 def test_a_recap_holds_why_the_step_ran_what_it_took_in_and_the_items_it_wrote() -> None:
-    changes, first, second = _two_raw_requirements_one_superseded()
+    changes, first, second = _two_raw_requirements_one_deleted()
     new = [_directive("d-1", DirectiveSource.REVIEW_FEEDBACK)]
 
     recap = recap_of(new, 1, changes)
@@ -93,11 +93,11 @@ def test_a_recap_holds_why_the_step_ran_what_it_took_in_and_the_items_it_wrote()
         ("d-1",),
     )
     assert recap.created == (RecapItem(first, "booking"), RecapItem(second, "offline"))
-    assert recap.superseded == (RecapItem(first, "booking"),)
+    assert recap.deleted == (RecapItem(first, "booking"),)
 
 
 def test_a_step_that_took_in_no_directive_ran_to_start() -> None:
-    changes, _, _ = _two_raw_requirements_one_superseded()
+    changes, _, _ = _two_raw_requirements_one_deleted()
 
     assert recap_of([], 0, changes).reason is StepReason.START
     assert recap_of([_directive("d", DirectiveSource.VALIDATION)], 0, changes).reason is (

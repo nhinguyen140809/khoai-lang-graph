@@ -44,6 +44,7 @@ from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings im
     CheckpointBackend,
     CheckpointSettings,
 )
+from khoailanggraph.modules.execution.infrastructure.walk.kept_run_calls import StoreKeptRunCalls
 from khoailanggraph.modules.execution.infrastructure.walk.kept_run_states import (
     CheckpointKeptRunStates,
 )
@@ -67,6 +68,7 @@ __all__ = [
     "ResearchSourcesFactory",
     "RunElementFactory",
     "RunJobDependencies",
+    "StoreKeptRunCalls",
     "ThreadMessagesFactory",
     "WorkflowGraphs",
     "job_handlers",
