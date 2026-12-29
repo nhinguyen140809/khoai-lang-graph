@@ -23,7 +23,7 @@ from khoailanggraph.shared.files.prompt_files import fill, load_text
 from khoailanggraph.shared.texts.plain_text import find_words, nearest_sentence, page_of
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import ReadScope
+    from khoailanggraph.modules.workflow.requirements_graph.tools.read_scope import ReadScope
 
 # The names of the tools, as the definition names them and the model calls them.
 SOURCES_READ = "sources_read"

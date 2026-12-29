@@ -9,13 +9,13 @@ VERSION = latest_definition().version
 
 
 def test_a_note_of_a_tool_keeps_the_name_of_the_tool() -> None:
-    note = {"kind": "tool", "tool": "search", "text": "Looking at what students say."}
+    note = {"kind": "tool", "tool": "web_search", "text": "Looking at what students say."}
 
     assert step_note_fields(note, VERSION) == note
 
 
 def test_a_note_of_another_kind_carries_no_tool() -> None:
-    kept = step_note_fields({"kind": "finding", "tool": "search", "text": "A gap."}, VERSION)
+    kept = step_note_fields({"kind": "finding", "tool": "web_search", "text": "A gap."}, VERSION)
 
     assert kept == {"kind": "finding", "text": "A gap."}
 

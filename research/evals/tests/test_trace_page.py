@@ -29,7 +29,7 @@ def step(sequence: int, node: str, **changes):
 
 
 def traced():
-    searched = {"kind": "tool", "tool": "search", "text": "Looking for\nbakers."}
+    searched = {"kind": "tool", "tool": "web_search", "text": "Looking for\nbakers."}
     run = {
         "id": "run1",
         "number": 1,
@@ -72,6 +72,6 @@ def test_a_failed_run_says_where_and_why():
 
 def test_the_notes_and_the_questions_of_the_agents_are_kept():
     text = as_trace(traced(), record())
-    assert "- Tool search: Looking for bakers." in text
+    assert "- Tool web_search: Looking for bakers." in text
     assert "- Question `scope`: One shop? Choices: Yes." in text
     assert "- Decision:\n  - Answers:\n    - Scope: Yes" in text

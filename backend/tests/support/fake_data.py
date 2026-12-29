@@ -1847,7 +1847,7 @@ class DemoData:
     BacklogOutput = staticmethod(_backlog)
     ValidatorOutput = staticmethod(_validation)
     IntentDirectiveOutput = staticmethod(_intent_directive)
-    search = staticmethod(_search_web)
+    web_search = staticmethod(_search_web)
     PageLabels = staticmethod(_page_labels)
 
     # The scripted assistant reads the prompt it is given, as the model does: it asks for a read

@@ -17,10 +17,10 @@ from khoailanggraph.modules.workflow.application.ports import (
 )
 from khoailanggraph.modules.workflow.domain.role_execution import RoleTool
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
+from khoailanggraph.modules.workflow.requirements_graph.tools.read_scope import ReadScope
 from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import (
     ENTRIES_OVERVIEW,
     ENTRIES_READ,
-    ReadScope,
     entries_overview,
     entries_read,
 )

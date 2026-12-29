@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from khoailanggraph.modules.workflow.requirements_graph.research.corpus_search import (
+    SEARCH_TOOL,
     SearchSetup,
     run_search_loop,
 )
@@ -87,7 +88,7 @@ def test_no_page_asks_no_model() -> None:
 
 def _searched(voices: Mapping[str, Voice]) -> tuple[list[str], str]:
     """The pages in the order the loop returns them, and what the agent read about them."""
-    call = ToolCall("1", "search", {"query": "rooms"})
+    call = ToolCall("1", SEARCH_TOOL, {"query": "rooms"})
     chat = FakeModelClient(
         AssistantMessage(text="", tool_calls=(call,)), AssistantMessage(text="Done.")
     )

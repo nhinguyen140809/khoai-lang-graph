@@ -35,7 +35,7 @@ from khoailanggraph.modules.workflow.requirements_graph.tools.loop_words import 
     STEP_CONTEXT_WORDS,
     STEP_LOOP_WORDS,
 )
-from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import ReadScope
+from khoailanggraph.modules.workflow.requirements_graph.tools.read_scope import ReadScope
 from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import (
     StepTools,
     tools_of,

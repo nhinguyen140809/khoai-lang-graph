@@ -16,8 +16,8 @@ from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
+from khoailanggraph.modules.workflow.requirements_graph.tools.read_scope import ReadScope
 from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import (
-    ReadScope,
     entries_list,
     entries_trace,
 )

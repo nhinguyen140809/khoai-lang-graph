@@ -49,3 +49,8 @@ class AgentSettings(EnvSettings):
     # The tools that write the items of a document: the items of one call.
     write_tools_max_items: Annotated[PositiveInt, InFile("agents.write_tools.max_items")]
     read_tools_max_chars: Annotated[PositiveInt, InFile("agents.read_tools.max_chars")]
+
+    def tool_description_values(self) -> dict[str, str]:
+        """The value of each placeholder of the tool descriptions. A placeholder is the name of a
+        field, so a new limit needs no other change to be named in a description."""
+        return {name: str(value) for name, value in self.model_dump().items()}

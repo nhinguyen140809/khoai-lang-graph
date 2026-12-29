@@ -44,6 +44,8 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.definition_se
     DefinitionGraph,
     Document,
     DocumentCatalog,
+)
+from khoailanggraph.modules.workflow.requirements_graph.definition.run_defaults_rules import (
     RunDefaultsRules,
     pause_points,
 )
