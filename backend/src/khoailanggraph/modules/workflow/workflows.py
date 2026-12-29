@@ -13,9 +13,11 @@ change to the execution. A new workflow is a definition file, a subclass of `Wor
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
+from khoailanggraph.modules.workflow.assistance import loop_words as assistance_loop_words
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT as ASSISTANT_RECIPE
 from khoailanggraph.modules.workflow.prompts.prompt_registry import load_cached
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
@@ -34,6 +36,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt
     from khoailanggraph.modules.workflow.requirements_graph.graph_blueprint import GraphBlueprint
     from khoailanggraph.shared.agents.context import Recipe
+    from khoailanggraph.shared.agents.loop import LoopWords
     from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 # The reasons a graph is not given for a run.
@@ -98,6 +101,19 @@ class RequirementsEngineeringWorkflow(GraphWorkflow):
         return requirements_blueprint(definition)
 
 
+@dataclass(frozen=True)
+class AnswerLoop:
+    """The loop of the agent of the assistance: what it reads from the loop itself, and the tool
+    with which it hands in its decision, with what it reads when the decision is taken."""
+
+    # How many reads one message may make: the default of `max_reads` in the run parameters.
+    max_reads: int
+    words: LoopWords
+    answer_tool: str
+    answer_description: str
+    handed_in: str
+
+
 class AssistanceWorkflow(Workflow):
     """The answer to a message about the app: one agent, finished within the request."""
 
@@ -128,15 +144,21 @@ class AssistanceWorkflow(Workflow):
         return StageName(assistance_definition.ASSISTANT_STAGE)
 
     @property
-    def max_reads(self) -> int:
-        """How many reads one message may make: the default of `max_reads` in the run
-        parameters."""
-        return assistance_definition.max_reads()
-
-    @property
     def context_recipe(self) -> Recipe:
         """The sections of the context that the agent reads, in their order."""
         return ASSISTANT_RECIPE
+
+    @property
+    def answer_loop(self) -> AnswerLoop:
+        """The loop in which the agent reads and hands in its decision: how many reads it may
+        make, what it reads from the loop, and the tool with which it hands in."""
+        return AnswerLoop(
+            assistance_definition.max_reads(),
+            assistance_loop_words.ASSISTANT_LOOP_WORDS,
+            assistance_loop_words.ANSWER_SUBMIT,
+            assistance_loop_words.ANSWER_SUBMIT_DESCRIPTION,
+            assistance_loop_words.ANSWER_HANDED_IN,
+        )
 
     def agent_prompt(self) -> LoadedPrompt:
         """The prompt of the agent role at the version that the definition names."""

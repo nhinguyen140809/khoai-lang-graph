@@ -16,7 +16,7 @@ from khoailanggraph.modules.workflow.requirements_graph.decided_review import (
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    latest_definition,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     user_decisions,
@@ -56,8 +56,6 @@ def make_checkpoint(
     and the run stops until the user answers; no process stays alive while the user thinks. The
     step then runs again from the state the graph kept, and goes on with the decision.
     """
-    spec = latest_definition().graph.nodes()[node_id]
-    options = list(spec.get("options", []))
 
     @safe_node(node_id)
     def node(
@@ -69,6 +67,8 @@ def make_checkpoint(
         # become a wait for the user.
         if stop_prior_failure(state):
             return {}
+        spec = run_definition_of(context).graph.nodes()[node_id]
+        options = list(spec.get("options", []))
         run_config = step.run_config
         records = [
             record

@@ -373,12 +373,13 @@ forbidden_modules = [
     "pydantic",
 ]
 # A structured answer of a model is a pydantic model: the model access gives its JSON schema to the
-# provider and checks the answer against it, and the assistant writes the shapes of its answers so.
+# provider and checks the answer against it, and the assistant writes the shapes of its answers and
+# the arguments of its tools so.
 ignore_imports = [
     "khoailanggraph.modules.model_access.application.chat_model -> pydantic",
     "khoailanggraph.modules.model_access.application.client -> pydantic",
     "khoailanggraph.modules.assistant.application.answers -> pydantic",
-    "khoailanggraph.modules.assistant.application.model_calls -> pydantic",
+    "khoailanggraph.modules.assistant.application.reply_tools -> pydantic",
 ]
 
 # The package of a module is its public API and holds no framework, so that the domain and the

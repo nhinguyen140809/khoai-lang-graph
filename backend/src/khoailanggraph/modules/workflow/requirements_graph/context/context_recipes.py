@@ -156,12 +156,23 @@ TOOL_LOOP_RECIPES: Mapping[AgentRole, Recipe] = MappingProxyType(
         # The planner reads the same small prompt in both modes: its tools read only what the user
         # decided.
         agent_roles.PLANNER: RECIPES[agent_roles.PLANNER],
-        # The router reads what the user decided with its tools, and may ask.
+        # The interviewer reads the same prompt in both modes: its tools read only what the prompt
+        # leaves out, the older messages and the items that a directive names.
+        agent_roles.INTERVIEWER: RECIPES[agent_roles.INTERVIEWER],
+        # The router reads the items and what the user decided with its tools, and may ask. The
+        # steps it may choose, with when to choose each, come from the edges of the definition.
         agent_roles.INTENT_ROUTER: _recipe(
             agent_roles.INTENT_ROUTER,
-            _QUESTIONS,
+            (*_QUESTIONS, "targets"),
             ("project", "history_summary"),
-            ("specification", "backlog", "history", "messages", "missing_keys", "task"),
+            ("specification", "backlog", "steps", "history", "messages", "missing_keys", "task"),
+        ),
+        # The corpus builder reads the pages that its search finds as the results of its tools.
+        agent_roles.CORPUS_BUILDER: _recipe(
+            agent_roles.CORPUS_BUILDER,
+            (*_LANGUAGE, "source_kinds"),
+            ("intent", "plan", "target_sources_num"),
+            ("current_sources", "uploads", "directive"),
         ),
         # The miner reads the text of the document with its tools, a page at a time.
         agent_roles.STAKEHOLDER_MINER: _recipe(

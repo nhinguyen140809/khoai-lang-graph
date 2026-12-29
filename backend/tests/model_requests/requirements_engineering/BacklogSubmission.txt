@@ -86,7 +86,7 @@ Turn every specified requirement into actionable backlog items, epics and user s
 ## Procedure
 
 1. If the directive is not empty, read it first and address its points in this pass.
-2. Read the requirements of the specification with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. On a rework pass, also read the items of the backlog that the directive names.
+2. Read the requirements of the specification with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. When you need every requirement, call `entries_list` with `detailed` instead, page by page. On a rework pass, also read the items of the backlog that the directive names.
 3. Write an epic with `change_add_backlog_item` when several stories serve one goal.
 4. Write the user stories with `change_add_backlog_item`, many in one call: each "As a <role>, I want <goal>, so that <benefit>", with its acceptance criteria, its priority aligned with the requirements it implements, its story points and its links. Split a compound requirement into several stories. The step has a limit of calls, and a backlog written one item per call runs out of calls before it covers the specification.
 5. List an item before the items that depend on it, in an earlier call or earlier in the same list, because `depends_on` names only an item that is written before it.
@@ -227,9 +227,47 @@ Write this pass of the product backlog with your tools, many items in one call, 
 ===== form of the answer =====
 [
   {
-    "description": "List the artifacts of the project that you may read: for each one its kind, its title, its version, its review status and how many current items of each kind it holds. Call it first, to see what there is before you read items by key.",
-    "properties": {},
-    "title": "entries_overview",
+    "$defs": {
+      "ResponseFormat": {
+        "description": "How much of each item a read returns.",
+        "enum": [
+          "concise",
+          "detailed"
+        ],
+        "title": "ResponseFormat",
+        "type": "string"
+      }
+    },
+    "description": "List the current items of one kind, such as `stakeholder_observation`, in the order of their keys, at most 20 on one page. With `concise`, each item is one line with its key, its kind and its title; with `detailed`, each item is one JSON object with its key, its content and its links. When more items follow, the last line says so: call again with the key of the last item in `after_key` to read the next page.",
+    "properties": {
+      "kind": {
+        "description": "The kind of the items to list.",
+        "title": "Kind",
+        "type": "string"
+      },
+      "after_key": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "The key of the last item that the previous call listed. Leave it out to start.",
+        "title": "After Key"
+      },
+      "response_format": {
+        "$ref": "#/$defs/ResponseFormat",
+        "default": "concise",
+        "description": "`concise` for one line per item with its key, its kind and its title, `detailed` for the whole of each item."
+      }
+    },
+    "required": [
+      "kind"
+    ],
+    "title": "entries_list",
     "type": "object"
   },
   {

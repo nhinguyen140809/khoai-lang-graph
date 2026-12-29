@@ -19,6 +19,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import (
     leaves_recap,
     recap_of,
+    steps_of_run,
     what_you_did,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.task_brief import brief_of
@@ -180,7 +181,7 @@ def test_the_turns_of_a_conversation_leave_no_recap_and_none_is_read_of_them() -
             for node_id, spec in latest_definition().graph.nodes().items()
             if spec.get("agent_role") == role
         )
-        assert not leaves_recap(node)
+        assert not leaves_recap(node, latest_definition())
         for reader in roles.agent_roles():
             assert role not in roles.recap_roles(reader)
 
@@ -222,3 +223,31 @@ def test_the_notes_of_an_earlier_step_are_told_with_it() -> None:
     told = what_you_did([_record(1, recap)], {})
 
     assert '"notes": ["check_next: Check REQ-001 with the staff."]' in told
+
+
+def test_the_steps_of_the_run_are_told_without_the_notes_of_their_agents() -> None:
+    recap = StepRecap(
+        reason=StepReason.START,
+        iteration=0,
+        created=(RecapItem("REQ-001", "Offline mode"),),
+        agent_notes=(AgentNote(AgentNoteKind.CHECK_NEXT, "Check REQ-001 with the staff."),),
+    )
+
+    told = steps_of_run([_record(1, recap)], {})
+
+    assert "Offline mode" in told
+    assert "Check REQ-001" not in told
+    assert steps_of_run([_record(1, StepRecap(reason=StepReason.START, iteration=0))], {}) == ""
+
+
+def test_the_router_reads_every_step_of_the_run() -> None:
+    roles = latest_definition().roles
+    router = AgentRole("intent_router")
+    others = [
+        role
+        for role in roles.agent_roles()
+        if role != router and roles.conversation_of(role) is None
+    ]
+
+    assert roles.memory_of(router).recap_scope is RecapScope.RUN
+    assert roles.recap_roles(router) == [router, *others]

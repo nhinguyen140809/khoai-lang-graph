@@ -3,7 +3,7 @@ one step with its description."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
@@ -19,7 +19,7 @@ from khoailanggraph.modules.workflow.requirements_graph.tools import (
 from khoailanggraph.shared.files.prompt_files import fill, load_tool_description
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from pydantic import BaseModel
 
@@ -51,9 +51,10 @@ class NoReadScopeError(LookupError):
 class StepTools:
     """What the tools of one step are built with: what they read, the limits of the agents and,
     for a step that writes, what it writes into, the kinds of draft it writes, what it hands in
-    and the kinds of item that its document must hold before it may hand in, and for a step of an
-    agent node, how it reads the decisions of the user and asks. A loop that reads no document,
-    such as one measured outside a run, has no read scope."""
+    and the kinds of item that its document must hold before it may hand in, for a step of an
+    agent node, how it reads the decisions of the user and asks, and the tools that the step
+    builds itself, by name. A loop that reads no document, such as one measured outside a run, has
+    no read scope."""
 
     scope: read_tools.ReadScope | None
     settings: AgentSettings
@@ -62,6 +63,8 @@ class StepTools:
     submission: type[BaseModel] | None = None
     required_kinds: Sequence[ItemKind] = ()
     asks: decision_tools.UserAsks | None = None
+    # The tools that stand on what only the step has, such as the search of the corpus builder.
+    own_tools: Mapping[str, AgentTool] = field(default_factory=dict)
 
     def read_scope(self) -> read_tools.ReadScope:
         """What the read tools read. Raises `NoReadScopeError` for a step that reads nothing."""
@@ -154,6 +157,10 @@ def tools_of(role_tools: Sequence[RoleTool], step: StepTools) -> list[AgentTool]
     tools: list[AgentTool] = []
     drafts = draft_kinds.drafts_by_tool(step.drafts)
     for named in role_tools:
+        own = step.own_tools.get(named.name)
+        if own is not None:
+            tools.append(own)
+            continue
         builder = BUILDERS.get(named.name)
         if builder is None and named.name in drafts:
             builder = _change_add(drafts[named.name])

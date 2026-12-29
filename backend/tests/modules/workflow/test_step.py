@@ -8,10 +8,14 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.change_sets.changes import ArtifactCreated
 from khoailanggraph.modules.workflow import StageName, StepStatus
+from khoailanggraph.modules.workflow.application.run_context import WorkflowVersion
 from khoailanggraph.modules.workflow.requirements_graph.definition import node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.kinds import (
     RESEARCH_CORPUS,
     VALIDATION_REPORT,
+)
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    latest_definition,
 )
 from khoailanggraph.modules.workflow.requirements_graph.elicitation import rework_elicitation
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import writers_of
@@ -139,5 +143,25 @@ def test_a_step_that_reads_a_kind_its_role_does_not_declare_fails() -> None:
     assert "intent_router reads validation_report" in str(update["error"])
 
 
+def test_a_step_reads_what_the_definition_of_its_run_allows_and_not_the_latest() -> None:
+    """The planner of version 2 reads only the plan; version 1 declares no reads, so a run that
+    froze version 1 lets its planner read any kind."""
+
+    @safe_node(node_ids.PLANNER)
+    def peeks(state: REState, context: RunContext, step: StepContext) -> REStateUpdate:
+        step.entries.read_artifact(str(state["project_id"]), RESEARCH_CORPUS)
+        return {}
+
+    latest, frozen = InMemoryStepResults(), InMemoryStepResults()
+    peeks(run_state(), fake_run_context(latest))
+    peeks(run_state(), fake_run_context(frozen).with_elements(WorkflowVersion(1)))
+
+    assert [result.status for result in latest.results] == [StepStatus.FAILED]
+    assert [result.status for result in frozen.results] == [StepStatus.SUCCEEDED]
+
+
 def test_a_failed_validation_goes_to_the_steps_that_write_what_it_checked() -> None:
-    assert writers_of(REWRITTEN_AFTER_VALIDATION) == ["requirement_engineer", "backlog_manager"]
+    assert writers_of(REWRITTEN_AFTER_VALIDATION, latest_definition()) == [
+        "requirement_engineer",
+        "backlog_manager",
+    ]

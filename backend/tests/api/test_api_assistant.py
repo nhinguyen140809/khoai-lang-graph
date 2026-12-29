@@ -247,11 +247,10 @@ async def test_the_prompt_of_the_assistant_loads() -> None:
         "message",
         "project",
         "history",
-        "tools",
         "commands",
     }
-    assert not {"documents", "settings"} & {item.name for item in prompt.inputs}, (
-        "what the project holds is read with the tools, not given"
+    assert not {"documents", "settings", "tools"} & {item.name for item in prompt.inputs}, (
+        "what the project holds is read with the tools, which reach the model as tools"
     )
 
 

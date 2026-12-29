@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.listed_key import ListedKey
-from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
@@ -111,7 +111,7 @@ def requirement_engineer_node(  # noqa: D103, PLR0914 - older than the rule
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
-    run_definition = definition.definition_of_run(context.element(WorkflowVersion).number)
+    run_definition = definition.run_definition_of(context)
     if works_with_tools(run_definition, roles.REQUIREMENT_ENGINEER):
         return specify_with_tools(state, context, step, run_definition)
     run_config = step.run_config

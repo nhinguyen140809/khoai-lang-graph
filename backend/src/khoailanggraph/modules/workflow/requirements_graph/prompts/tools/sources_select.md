@@ -1,0 +1,3 @@
+<!-- The description of the tool that keeps pages of the search and uploads as documents of the research corpus. -->
+
+Keep pages as documents of the research corpus, up to {{ max_items }} in one call. Name each page by its `hit_id`, as the results of `search` or `<uploads>` give it, such as `H3`; the system copies the title, the address and the text of the page, so you never type them. Give each page a `ref` of your own, such as `s1`, its `source_type` and a `relevance_reason` that says which stakeholders of the plan speak in it. Each page is kept or refused on its own: the error names each page that was refused, such as an id that no page has or a page that the corpus already holds, so send only those again.

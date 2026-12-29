@@ -1,7 +1,8 @@
-"""What the assistant reads, section by section. The tools and the commands change only with the
-definition; the head of the project rarely changes in a thread, and the summary of the older
-messages only when it is made again; the newer messages and the message change with each message.
-No section has a budget yet, so nothing is shortened."""
+"""What the assistant reads, section by section. The commands change only with the definition, and
+the tools reach the model as tools rather than as a section; the head of the project rarely
+changes in a thread, and the summary of the older messages only when it is made again; the newer
+messages and the message change with each message. No section has a budget yet, so nothing is
+shortened."""
 
 from __future__ import annotations
 
@@ -20,7 +21,6 @@ ASSISTANT = Recipe(
         {
             "output_language": _FIXED,
             "max_reads": _FIXED,
-            "tools": _FIXED,
             "commands": _FIXED,
             "project": _SLOW,
             "history_summary": _SLOW,

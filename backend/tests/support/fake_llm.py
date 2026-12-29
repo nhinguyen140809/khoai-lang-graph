@@ -27,6 +27,8 @@ from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResu
 from pydantic import BaseModel, ConfigDict, PrivateAttr
 
 from support.demo_answers import invoke_demo
+from support.fake_assistant_loop import assistant_turn, plays_assistant_loop
+from support.fake_corpus_loop import corpus_turn, plays_corpus_loop
 from support.fake_loop_turns import (
     asked_first,
     base_name,
@@ -104,6 +106,8 @@ class FakeChatModel(BaseChatModel):
         in."""
         if self._bound_schema is not None:
             return self._bound_schema.__name__
+        if plays_assistant_loop(self._loop_tools):
+            return base_name(next(t for t in self._loop_tools if plays_assistant_loop((t,))))
         return base_name(submit_tool(self._loop_tools))
 
     @property
@@ -142,6 +146,13 @@ class FakeChatModel(BaseChatModel):
     ) -> ChatResult:
         if _call_delay_seconds:
             time.sleep(_call_delay_seconds)
+        if self._in_loop and plays_corpus_loop(self._loop_tools):
+            turn = corpus_turn(self.demo, self._loop_tools, messages)
+            return ChatResult(generations=[ChatGeneration(message=turn)])
+        if self._in_loop and plays_assistant_loop(self._loop_tools):
+            return ChatResult(
+                generations=[ChatGeneration(message=assistant_turn(self.demo, messages))]
+            )
         if self._in_loop:
             return ChatResult(generations=[ChatGeneration(message=self._loop_turn(messages))])
         schema = self._bound_schema
@@ -153,7 +164,10 @@ class FakeChatModel(BaseChatModel):
             message = AIMessage(content="Fake response without a bound schema.")
         else:
             name = schema.__name__
-            answer = invoke_demo(self.demo, name, system, user)
+            # The decision of the assistant, asked as an answer once its loop gives no more turns,
+            # is the schema that its tool hands in.
+            asked = base_name(schema) if plays_assistant_loop((schema,)) else name
+            answer = invoke_demo(self.demo, asked, system, user)
             if answer is None:
                 # A model that has the tools it needs answers in words and calls none.
                 return ChatResult(

@@ -35,9 +35,17 @@
       "memory": { "agent_notes": { "max_notes": 3, "max_chars": 300 } },
       "label": "Corpus builder",
       "description": "Chooses the documents that the interviewees are based on.",
-      "prompt_version": 4,
+      "prompt_version": 5,
       "reads": ["elicitation_plan", "research_corpus"],
-      "writes": ["research_corpus"]
+      "writes": ["research_corpus"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [{ "name": "search" }, { "name": "sources_select" }, { "name": "step_submit" }],
+        "max_turns_parameter": "corpus_builder_max_turns",
+        "max_tool_calls_parameter": "corpus_builder_max_tool_calls",
+        "result_max_tokens": 3000,
+        "clear_above_tokens": 42000
+      }
     },
     {
       "key": "stakeholder_miner",
@@ -101,14 +109,26 @@
       "memory": { "recap_scope": "upstream" },
       "label": "Interviewer",
       "description": "Asks interview questions.",
-      "prompt_version": 4,
+      "prompt_version": 5,
       "reads": [
         "elicitation_plan",
         "persona_catalog",
         "interview_transcript",
         "requirements_analysis"
       ],
-      "writes": ["persona_catalog", "interview_transcript"]
+      "writes": ["persona_catalog", "interview_transcript"],
+      "execution": {
+        "mode": "tool_loop",
+        "tools": [
+          { "name": "transcript_read" },
+          { "name": "entries_read" },
+          { "name": "step_submit" }
+        ],
+        "max_turns_parameter": "interviewer_max_turns",
+        "max_tool_calls_parameter": "interviewer_max_tool_calls",
+        "result_max_tokens": 3000,
+        "clear_above_tokens": 42000
+      }
     },
     {
       "key": "persona_agent",
@@ -201,8 +221,9 @@
       "execution": {
         "mode": "tool_loop",
         "tools": [
-          { "name": "entries_overview" },
+          { "name": "entries_list" },
           { "name": "entries_read" },
+          { "name": "entries_trace" },
           { "name": "change_add_spec_requirement" },
           { "name": "change_supersede" },
           { "name": "change_review" },
@@ -242,7 +263,7 @@
       "execution": {
         "mode": "tool_loop",
         "tools": [
-          { "name": "entries_overview" },
+          { "name": "entries_list" },
           { "name": "entries_read" },
           { "name": "entries_coverage" },
           { "name": "change_add_backlog_item" },
@@ -315,9 +336,13 @@
         "product_backlog"
       ],
       "writes": [],
+      "memory": { "recap_scope": "run" },
       "execution": {
         "mode": "tool_loop",
         "tools": [
+          { "name": "entries_list" },
+          { "name": "entries_read" },
+          { "name": "entries_trace" },
           { "name": "decisions_overview" },
           { "name": "decisions_read" },
           { "name": "ask_user" },
@@ -632,7 +657,8 @@
       "conditional": true,
       "option": null,
       "condition": "routed_to",
-      "limit": null
+      "limit": null,
+      "when": "the idea, the topics or the kinds of stakeholders change. The plan is written again, and the documents and the personas follow from it."
     },
     {
       "source": "intent_router",
@@ -641,7 +667,8 @@
       "conditional": true,
       "option": null,
       "condition": "routed_to",
-      "limit": null
+      "limit": null,
+      "when": "documents are missing: none speaks for the people concerned, an upload is not read yet, or the user asks for more or other sources. It adds what is missing, and the personas follow from it."
     },
     {
       "source": "intent_router",
@@ -650,7 +677,8 @@
       "conditional": true,
       "option": null,
       "condition": "routed_to",
-      "limit": null
+      "limit": null,
+      "when": "the documents already speak for the people concerned, and only who is interviewed changes: a persona to add, to change or to leave out."
     },
     {
       "source": "intent_router",
@@ -659,7 +687,8 @@
       "conditional": true,
       "option": null,
       "condition": "routed_to",
-      "limit": null
+      "limit": null,
+      "when": "the personas are right, but they were not asked something, or should be asked again."
     },
     {
       "source": "intent_router",
@@ -668,7 +697,8 @@
       "conditional": true,
       "option": null,
       "condition": "routed_to",
-      "limit": null
+      "limit": null,
+      "when": "the specification is to say something else: a requirement to add, to change or to remove, its wording, priority or limit, when the user states it and nobody has to be asked."
     },
     {
       "source": "intent_router",
@@ -677,7 +707,8 @@
       "conditional": true,
       "option": null,
       "condition": "routed_to",
-      "limit": null
+      "limit": null,
+      "when": "only the backlog changes: how the work is split, ordered, prioritized or estimated. The requirements stay as they are."
     },
     {
       "source": "intent_router",
@@ -686,7 +717,8 @@
       "conditional": true,
       "option": null,
       "condition": null,
-      "limit": null
+      "limit": null,
+      "when": "the interviews hold the answer, but it was understood wrongly, or an open ambiguity or conflict is to be settled."
     },
     {
       "source": "planner",
@@ -1264,6 +1296,14 @@
       "uses": { "one": "Searched once", "other": "Searched {count} times" },
       "icon": "search",
       "acts": ["search", "read"]
+    },
+    {
+      "key": "sources_select",
+      "title": "Keep sources",
+      "description": "Keeps pages of the search and uploads as documents of the research corpus.",
+      "uses": { "one": "Kept a source", "other": "Kept {count} sources" },
+      "icon": "tool",
+      "acts": ["write"]
     },
     {
       "key": "entries_list",
@@ -1927,6 +1967,24 @@
         "default": 60,
         "description": "The most tool calls that the backlog manager may make in one step, counted call by call, when it works with tools; handing in its work is not counted."
       },
+      "corpus_builder_max_turns": {
+        "type": "integer",
+        "title": "Maximum corpus builder turns",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 8,
+        "description": "The most times the corpus builder may be asked for its next tool calls: to search, to keep the pages it chose and to hand in. The step fails when it hands in nothing by then."
+      },
+      "corpus_builder_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum corpus builder tool calls",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 60,
+        "default": 16,
+        "description": "The most tool calls that the corpus builder may make in one step, counted call by call: each search and each call that keeps pages; handing in is not counted."
+      },
       "planner_max_turns": {
         "type": "integer",
         "title": "Maximum planner turns",
@@ -1945,14 +2003,32 @@
         "default": 6,
         "description": "The most tool calls that the planner may make in one step, counted call by call; handing in the plan is not counted."
       },
+      "interviewer_max_turns": {
+        "type": "integer",
+        "title": "Maximum interviewer turns per question",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 10,
+        "default": 3,
+        "description": "The most times the interviewer may be asked for its next tool calls while it chooses one question: to read older messages or items, and to hand in the turn. The step fails when it hands in nothing by then."
+      },
+      "interviewer_max_tool_calls": {
+        "type": "integer",
+        "title": "Maximum interviewer tool calls per question",
+        "x-ui-audience": "developer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 6,
+        "description": "The most tool calls that the interviewer may make while it chooses one question, counted call by call; handing in the turn is not counted."
+      },
       "intent_router_max_turns": {
         "type": "integer",
         "title": "Maximum request coordinator turns",
         "x-ui-audience": "developer",
         "minimum": 1,
         "maximum": 10,
-        "default": 3,
-        "description": "The most times the request coordinator may be asked for its next tool calls in one step: one turn to read what the user decided, one to ask, one to hand in where the request goes. The step fails when it hands in nothing by then."
+        "default": 4,
+        "description": "The most times the request coordinator may be asked for its next tool calls in one step: one turn to read the items and what the user decided, one to read where an item came from, one to ask, one to hand in where the request goes. The step fails when it hands in nothing by then."
       },
       "intent_router_max_tool_calls": {
         "type": "integer",
@@ -1960,7 +2036,7 @@
         "x-ui-audience": "developer",
         "minimum": 1,
         "maximum": 20,
-        "default": 6,
+        "default": 10,
         "description": "The most tool calls that the request coordinator may make in one step, counted call by call; handing in where the request goes is not counted."
       },
       "persona_generator_max_turns": {

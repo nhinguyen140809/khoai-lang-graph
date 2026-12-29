@@ -11,7 +11,7 @@ from khoailanggraph.modules.artifacts.domain.content.items import InterviewMessa
 from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext, WorkflowVersion
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     prompt_views,
@@ -19,7 +19,7 @@ from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views imp
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds, node_ids
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    definition_of_run,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.interviews import (
     INTERVIEWER_KEY,
@@ -174,7 +174,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
-    definition = definition_of_run(context.element(WorkflowVersion).number)
+    definition = run_definition_of(context)
     if works_with_tools(definition, roles.ANALYST):
         return analyse_with_tools(state, context, step, definition)
     run_config = step.run_config

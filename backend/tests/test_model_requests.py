@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
 
 FOLDER = Path(__file__).parent / "model_requests"
-ASSISTANT = "AssistantStep"
+ASSISTANT = "AssistantDecision"
 
 
 def _text_of(messages: Sequence[BaseMessage], schema: dict[str, Any] | list[dict[str, Any]]) -> str:

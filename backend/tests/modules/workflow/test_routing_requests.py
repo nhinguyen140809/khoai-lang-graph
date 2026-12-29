@@ -9,10 +9,13 @@ from typing import Any
 
 import pytest
 
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    latest_definition,
+)
 from khoailanggraph.modules.workflow.requirements_graph.routing.router_targets import router_targets
 from support.scripts import load_script
 
-STEPS = set(router_targets())
+STEPS = {target.node for target in router_targets(latest_definition())}
 # The tests give the answer themselves, so no model is asked.
 NO_MODEL: Any = SimpleNamespace(client=None, settings=None)
 

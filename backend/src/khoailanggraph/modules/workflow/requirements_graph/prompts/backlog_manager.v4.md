@@ -47,7 +47,7 @@ Turn every specified requirement into actionable backlog items, epics and user s
 ## Procedure
 
 1. If the directive is not empty, read it first and address its points in this pass.
-2. Read the requirements of the specification with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. On a rework pass, also read the items of the backlog that the directive names.
+2. Read the requirements of the specification with `entries_read`. Read many keys in one call, and call it several times in the same turn when the reads do not depend on each other. When you need every requirement, call `entries_list` with `detailed` instead, page by page. On a rework pass, also read the items of the backlog that the directive names.
 3. Write an epic with `change_add_backlog_item` when several stories serve one goal.
 4. Write the user stories with `change_add_backlog_item`, many in one call: each "As a <role>, I want <goal>, so that <benefit>", with its acceptance criteria, its priority aligned with the requirements it implements, its story points and its links. Split a compound requirement into several stories. The step has a limit of calls, and a backlog written one item per call runs out of calls before it covers the specification.
 5. List an item before the items that depend on it, in an earlier call or earlier in the same list, because `depends_on` names only an item that is written before it.

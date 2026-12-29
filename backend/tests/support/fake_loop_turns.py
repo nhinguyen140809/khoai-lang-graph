@@ -18,6 +18,9 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.analysis_outputs
 from khoailanggraph.modules.workflow.requirements_graph.outputs.intent_router_output import (
     IntentDirectiveOutput,
 )
+from khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs import (
+    InterviewerTurnOutput,
+)
 from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import (
     ItemDraft,
     OutputModel,
@@ -31,6 +34,7 @@ from khoailanggraph.modules.workflow.requirements_graph.outputs.validation_outpu
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs.version_1_outputs import (
     BacklogOutput,
+    CorpusBuilderOutput,
     EngineerOutput,
     MinerOutput,
     PlannerOutput,
@@ -52,12 +56,14 @@ _DECISIONS_TOOL = "decisions_overview"
 # answers it, and the model writes it call by call.
 _LOOP_ANSWERS: dict[str, type[BaseModel]] = {
     "MinerSubmission": MinerOutput,
+    "CorpusSubmission": CorpusBuilderOutput,
     "ValidatorSubmission": ValidatorOutput,
     "AnalysisSubmission": AnalystOutput,
     "SpecificationSubmission": EngineerOutput,
     "BacklogSubmission": BacklogOutput,
     "PlannerOutput": PlannerOutput,
     "IntentDirectiveOutput": IntentDirectiveOutput,
+    "InterviewerTurnOutput": InterviewerTurnOutput,
     "PersonaSubmission": GeneratorOutputV2,
 }
 

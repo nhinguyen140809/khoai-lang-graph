@@ -8,8 +8,17 @@ export const plannerNotes = [
   { kind: 'finding', text: 'The idea does not say who **approves** a session.' },
 ]
 
-/** The tool of each call that the scripted corpus builder notes: its two searches. */
-export const corpusToolNotes = ['search', 'search']
+/**
+ * The tool of each call that the scripted corpus builder notes: its two searches, then each page
+ * that it keeps.
+ */
+export const corpusToolNotes = [
+  'search',
+  'search',
+  'sources_select',
+  'sources_select',
+  'sources_select',
+]
 
 /** What the scripted interviewer tells the user when it stops an interview. */
 export const interviewReport =

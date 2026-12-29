@@ -18,7 +18,7 @@ from khoailanggraph.modules.workflow.application.step_result import (
 )
 from khoailanggraph.modules.workflow.domain.run_config import RunConfig
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
-    latest_definition,
+    run_definition_of,
 )
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_access import access_of
 from khoailanggraph.modules.workflow.requirements_graph.entries.entry_reader import (
@@ -49,6 +49,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import EntryReader
     from khoailanggraph.modules.workflow.application.run_context import RunContext
     from khoailanggraph.modules.workflow.application.step_result import ConversationSummary
+    from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+        WorkflowDefinition,
+    )
     from khoailanggraph.modules.workflow.requirements_graph.step.state import (
         REState,
         REStateUpdate,
@@ -119,46 +122,43 @@ type ReadingNode = Callable[[REState, RunContext, ReadingStep], REStateUpdate]
 
 def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFunction]:
     """The node `node_id` of the definition, which writes, as the graph calls it: it reads and
-    writes the kinds that the definition gives it, and its failures end its step."""
-    access = access_of(node_id)
+    writes the kinds that the definition of its run gives it, and its failures end its step."""
+
+    def step_of(state: REState, context: RunContext, changes: ChangeSet) -> StepContext:
+        definition = run_definition_of(context)
+        access = access_of(node_id, definition)
+        return StepContext(
+            StagedEntryReader(changes.entries, access),
+            context.note_stream,
+            StepChanges(changes, access),
+            brief_of(
+                node_id,
+                state,
+                context.directive_sink,
+                recaps_for(node_id, context.run_id, context.step_recaps, definition),
+                ledger_of(context),
+            ),
+            **_run_of(state),
+        )
 
     def guard(fn: WritingNode) -> NodeFunction:
-        return _guarded(
-            fn,
-            node_id,
-            lambda state, context, changes: StepContext(
-                StagedEntryReader(changes.entries, access),
-                context.note_stream,
-                StepChanges(changes, access),
-                brief_of(
-                    node_id,
-                    state,
-                    context.directive_sink,
-                    recaps_for(node_id, context.run_id, context.step_recaps),
-                    ledger_of(context),
-                ),
-                **_run_of(state),
-            ),
-        )
+        return _guarded(fn, node_id, step_of)
 
     return guard
 
 
 def safe_reading_node(node_id: NodeId) -> Callable[[ReadingNode], NodeFunction]:
     """The node `node_id` of the definition, which writes no entry, as the graph calls it: it is
-    given no way to write one, and reads the kinds that the definition gives it."""
-    access = access_of(node_id)
+    given no way to write one, and reads the kinds that the definition of its run gives it."""
+
+    def step_of(state: REState, context: RunContext, changes: ChangeSet) -> ReadingStep:
+        access = access_of(node_id, run_definition_of(context))
+        return ReadingStep(
+            StagedEntryReader(changes.entries, access), context.note_stream, **_run_of(state)
+        )
 
     def guard(fn: ReadingNode) -> NodeFunction:
-        return _guarded(
-            fn,
-            node_id,
-            lambda state, context, changes: ReadingStep(
-                StagedEntryReader(changes.entries, access),
-                context.note_stream,
-                **_run_of(state),
-            ),
-        )
+        return _guarded(fn, node_id, step_of)
 
     return guard
 
@@ -168,9 +168,9 @@ class _Run(TypedDict):
     run_config: RunConfig
 
 
-def _stage_of(node_id: NodeId) -> StageName | None:
-    """The stage of a node in the definition; none for a node outside every stage."""
-    return latest_definition().graph.nodes()[node_id].get("stage")
+def _stage_of(node_id: NodeId, definition: WorkflowDefinition) -> StageName | None:
+    """The stage of a node in `definition`; none for a node outside every stage."""
+    return definition.graph.nodes()[node_id].get("stage")
 
 
 def _run_of(state: REState) -> _Run:
@@ -193,10 +193,10 @@ def _guarded[S: ReadingStep](
     the run to the graph exit, and the result of the step is a failure.
     """
 
-    stage = _stage_of(node_id)
-
     @wraps(fn)
     def run(state: REState, context: RunContext) -> REStateUpdate:
+        definition = run_definition_of(context)
+        stage = _stage_of(node_id, definition)
         changes = context.open_changes()
         step = step_of(state, context, changes)
         status = StepStatus.SUCCEEDED
@@ -229,9 +229,9 @@ def _guarded[S: ReadingStep](
         # A step that only reads is no step that a directive is for, and leaves no recap.
         if status == StepStatus.SUCCEEDED and isinstance(step, StepContext):
             given = tuple(step.brief.given)
-            if leaves_recap(node_id):
+            if leaves_recap(node_id, definition):
                 iteration = int(state.get("iteration_count", 0))
-                notes = agent_notes_kept(node_id, step.agent_notes)
+                notes = agent_notes_kept(node_id, step.agent_notes, definition)
                 recap = recap_of(step.brief.new, iteration, changes, notes)
         context.keep_result(
             StepResult(

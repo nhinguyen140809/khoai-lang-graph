@@ -133,6 +133,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
 from khoailanggraph.modules.workflow.workflows import (
     ASSISTANCE,
     MAIN_WORKFLOW,
+    AnswerLoop,
     AssistanceWorkflow,
     GraphWorkflow,
     Workflow,
@@ -154,6 +155,7 @@ __all__ = [
     "OTHER_OPTION",
     "STATE_ENUMS",
     "AgentSettings",
+    "AnswerLoop",
     "ArtifactDirectiveRecord",
     "ArtifactRef",
     "AskedQuestion",

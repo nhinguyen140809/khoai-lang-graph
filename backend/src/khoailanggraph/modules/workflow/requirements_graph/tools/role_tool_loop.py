@@ -25,7 +25,6 @@ from khoailanggraph.modules.workflow.requirements_graph.node_calls.links import 
 from khoailanggraph.modules.workflow.requirements_graph.node_calls.model_calls import (
     prompt_messages,
 )
-from khoailanggraph.modules.workflow.requirements_graph.outputs.output_base import HandedInOutput
 from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
     AgentSettings,
 )
@@ -68,6 +67,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.agents.tokens import TokenEstimator
+    from khoailanggraph.shared.agents.tools import AgentTool
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.kernel.node_id import NodeId
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
@@ -95,7 +95,8 @@ class LoopDocument:
 class RoleLoop[Submission: BaseModel]:
     """What one role brings to the loop: its role and its node, the document it writes, the kinds
     of item it writes, what it hands in to end its step, the kinds of item that its document must
-    hold before it may hand in, and the other documents whose items its drafts link to by key."""
+    hold before it may hand in, the other documents whose items its drafts link to by key, and the
+    tools that the step builds itself, by name."""
 
     role: AgentRole
     node: NodeId
@@ -104,6 +105,7 @@ class RoleLoop[Submission: BaseModel]:
     submission: type[Submission]
     required_kinds: tuple[ItemKind, ...] = ()
     linked_documents: tuple[ArtifactKind, ...] = ()
+    own_tools: Mapping[str, AgentTool] = field(default_factory=dict)
 
 
 def hand_in_with_tools[Submission: BaseModel](
@@ -117,7 +119,7 @@ def hand_in_with_tools[Submission: BaseModel](
     of its execution in the definition, and return what it handed in. The items it wrote are among
     the changes of the step."""
     artifact_id = document_id(step, role_loop.document)
-    readable = access_of(role_loop.node).reads
+    readable = access_of(role_loop.node, definition).reads
     # The personas and the messages of their interviews are the evidence that a draft may cite,
     # for a role that may read them.
     cites_interviews = readable is None or readable >= _INTERVIEWS
@@ -146,6 +148,7 @@ def hand_in_with_tools[Submission: BaseModel](
         role_loop.submission,
         role_loop.required_kinds,
         asks=_user_asks(context, step, role_loop.node),
+        own_tools=role_loop.own_tools,
     )
     return _hand_in(
         context, step, definition, (role_loop.role, step_tools, role_loop.submission), sections
@@ -171,7 +174,7 @@ def hand_in_after_asking[Submission: BaseModel](
     """Run the short loop of a role that writes no item: it reads what it may and what the user
     decided, asks the user when it must, and hands in the whole of its work in one call."""
     step_tools = StepTools(
-        _read_scope(step, definition, access_of(asking_loop.node).reads),
+        _read_scope(step, definition, access_of(asking_loop.node, definition).reads),
         context.element(AgentSettings),
         submission=asking_loop.submission,
         asks=_user_asks(context, step, asking_loop.node),
@@ -236,8 +239,8 @@ def _hand_in[Submission: BaseModel](
     sections: Mapping[str, SectionText],
 ) -> Submission:
     """Run the loop of the role in the step, with the model of the run and the calls that its
-    step kept; what the model says while it works becomes notes of the step, and so do the
-    findings that it hands in."""
+    step kept; what the model says while it works becomes notes of the step. The findings that it
+    hands in are told by the node, with its report."""
     role, step_tools, submission = role_loop
     loop_run = LoopRun(
         context.client_of(role),
@@ -247,10 +250,7 @@ def _hand_in[Submission: BaseModel](
         context.kept_calls,
         notes=step_notes(step),
     )
-    handed_in = run_role_loop(role, definition, loop_run, sections)
-    if isinstance(handed_in, HandedInOutput):
-        step.add_notes(handed_in.first_notes(context.element(AgentSettings).max_notes_per_answer))
-    return handed_in
+    return run_role_loop(role, definition, loop_run, sections)
 
 
 def step_notes(step: ReadingStep) -> NoteSink:
