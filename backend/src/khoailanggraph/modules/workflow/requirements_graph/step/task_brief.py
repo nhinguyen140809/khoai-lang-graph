@@ -3,7 +3,9 @@
 Each instruction for a step is a directive of the run with the node it is for: a message that the
 router sent to the node, the answer of a review that sends the work back, the interviews that the
 analyst asks for again, and what a failed validation found. A step is given the directives for its
-node that no step of the node received yet. What the earlier steps did comes in a part of its own,
+node that no step of the node received yet. A message of the user goes to one node, the first that
+has work to do for it; the steps of the other nodes read it as well, so that each does its own part
+of the request. What the earlier steps did comes in a part of its own,
 from their recaps, so that the step keeps what was already changed and does not do it a second
 time; a run whose steps kept no recap is told the directives received before instead.
 
@@ -30,6 +32,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_recaps import 
 )
 from khoailanggraph.shared.agents.memory import MemoryItem
 from khoailanggraph.shared.files.prompt_files import fill, load_text
+from khoailanggraph.shared.kernel.directive_source import DirectiveSource
 from khoailanggraph.shared.kernel.memory_scope_kind import MemoryScopeKind
 
 if TYPE_CHECKING:
@@ -50,6 +53,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.kernel.node_id import NodeId
 
 HANDLED = load_text(GRAPH_PACKAGE, "_handled_directives", 1)
+MESSAGE_FOR_ANOTHER_STEP = load_text(GRAPH_PACKAGE, "_message_for_another_step", 1)
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,8 @@ class TaskBrief:
     # What the user answered to the questions of the agents in the project, the newest first;
     # None when the run reads no ledger.
     ledger: Sequence[DecisionLedgerEntry] | None = None
+    # The messages of the user in the run that the router sent to another node, newest first.
+    messages_for_other_nodes: Sequence[ArtifactDirectiveRecord] = ()
 
     @property
     def given(self) -> list[str]:
@@ -74,8 +80,19 @@ class TaskBrief:
 
     def instruction(self, *parts: str) -> str:
         """What the step is asked: `parts` (what the user decided), then its new directives, then
-        what the earlier steps did, or else what it was asked before, each once."""
-        asked = [*parts, *(directive["instruction"] for directive in self.new)]
+        the messages of the user that went to another node, then what the earlier steps did, or
+        else what it was asked before, each once."""
+        asked = [
+            *parts,
+            *(directive["instruction"] for directive in self.new),
+            *(
+                fill(
+                    MESSAGE_FOR_ANOTHER_STEP,
+                    {"target": directive["target_node"], "instruction": directive["instruction"]},
+                )
+                for directive in self.messages_for_other_nodes
+            ),
+        ]
         if recalled := what_you_did(self.recaps, self.handled_instructions, self.recap_summary):
             return instruction_of(*asked, recalled)
         done = [
@@ -133,22 +150,28 @@ def brief_of(
     ledger: Sequence[DecisionLedgerEntry] | None = None,
 ) -> TaskBrief:
     """The brief of a step of `node`: the directives of the run that are for the node, the
-    recaps it reads and the ledger of decisions of the project."""
+    messages of the user that went to another node, the recaps it reads and the ledger of
+    decisions of the project."""
     outcomes = list(state.get("checkpoint_outcomes", []))
     if directives is None:
         return TaskBrief(outcomes=outcomes, recaps=recaps, ledger=ledger)
-    records = [
+    every = [
         record
         for directive_id in reversed(state.get("rework_directives", []))
         if (record := directives.read_directive(directive_id)) is not None
-        and record["target_node"] == node
     ]
+    records = [record for record in every if record["target_node"] == node]
     return TaskBrief(
         new=[record for record in records if not record["consumed"]],
         handled=[record for record in records if record["consumed"]],
         outcomes=outcomes,
         recaps=recaps,
         ledger=ledger,
+        messages_for_other_nodes=[
+            record
+            for record in every
+            if record["target_node"] != node and record["source"] == DirectiveSource.MESSAGE
+        ],
     )
 
 
