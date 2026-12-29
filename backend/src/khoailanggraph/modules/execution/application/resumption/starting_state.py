@@ -1,6 +1,10 @@
-"""The state that a walk of a run begins with: from the entry rule of the workflow for a start, from
-the decision of the user for a resume, from the state saved before a step of another run for a
-retry, or from the last saved state when a stopped walker lost a step."""
+"""Where a walk of a run begins: from the entry rule of the workflow for a start, from the decision
+of the user for a resume, from the state kept before a step of another run for a retry, or where
+the last walk stopped when its process stopped.
+
+The graph keeps the state of a run in the thread of the run. A run that waited at a review before
+the graph kept states has none: it resumes once from the state saved with its steps, in a new
+thread."""
 
 from __future__ import annotations
 
@@ -11,7 +15,9 @@ from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.application.resumption.run_recovery import (
     StoppedRunDependencies,
     undo_lost_step,
+    undo_step_in_progress,
 )
+from khoailanggraph.modules.execution.application.walk.graph_walker import WalkStart
 from khoailanggraph.modules.execution.application.walk.project_refs import project_refs
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
@@ -23,6 +29,7 @@ from khoailanggraph.modules.workflow import (
     ReviewBrief,
     StageName,
     make_initial_state,
+    update_between,
 )
 from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, RunId
 from khoailanggraph.shared.kernel.run_status import RunStatus
@@ -31,9 +38,13 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from uuid import UUID
 
+    from khoailanggraph.modules.execution.application.walk.checkpoints import (
+        Checkpoint,
+        CheckpointStore,
+    )
     from khoailanggraph.modules.execution.application.walk.ports import ChangeSetStore, RunRewind
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
-    from khoailanggraph.modules.runs import Run, RunDirectiveSink, RunStep, RunStepStore
+    from khoailanggraph.modules.runs import Interrupt, Run, RunDirectiveSink, RunStep, RunStepStore
     from khoailanggraph.modules.threads import ThreadMessage
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
@@ -50,11 +61,71 @@ class StartingState:
     change_store: ChangeSetStore
     # Where the directive of a rework that the user asked for is written.
     directives: RunDirectiveSink
+    # The states that the walks of the runs kept.
+    checkpoints: CheckpointStore
 
-    def build(self, resume_interrupt: UUID | None) -> REState:
-        """The state the walk begins with; its `start_at` names the node to begin at."""
-        retried_from = self.walk.run_store.retried_step_of(self.walk.run)
+    def build(self, resume_interrupt: UUID | None) -> WalkStart:
+        """Where the walk begins; a state that a walk begins with names its first node in
+        `start_at`."""
         answered = self.walk.interrupts.by_id(resume_interrupt) if resume_interrupt else None
+        review_step = (
+            None
+            if answered is None or answered.step_id is None
+            else self.walk.step_store.by_id(answered.step_id)
+        )
+        kept = self.checkpoints.latest(self.walk.run.id)
+        if kept is not None and (going_on := self._going_on(kept, review_step)) is not None:
+            return going_on
+        reviewed = self._reviewed_checkpoint(review_step)
+        if resume_interrupt is not None and reviewed is not None:
+            undo_lost_step(
+                self._stopped_run_dependencies(),
+                self.walk.run,
+                None if answered is None else answered.step_id,
+            )
+            base = workflow.checked_state(reviewed.state)
+            resumed = self._resumed_state(resume_interrupt, base)
+            return WalkStart(
+                state=resumed,
+                graph_input=update_between(base, resumed),
+                from_checkpoint=reviewed.checkpoint_id,
+            )
+        return WalkStart.of_new_thread(self._state_without_checkpoint(resume_interrupt, answered))
+
+    def _going_on(self, kept: Checkpoint, review_step: RunStep | None) -> WalkStart | None:
+        """The walk goes on where the last one stopped, in this part of the run; None when this
+        part begins again. A part starts with the run, or with the answer to the review that
+        `review_step` asked.
+
+        A step that ended was saved before the graph kept the state after it, so it is not done
+        again; a step that the stopped process did not save is undone and begins again. The
+        answer to a review is saved with the first step after it, and the state that holds it is
+        kept before that step, so that part goes on once its first step began. A start or a
+        retry gives its first step what it reads in memory, so that part begins again until one
+        of its steps ended."""
+        run = self.walk.run
+        after = 0 if review_step is None else review_step.sequence
+        part = [step for step in self.walk.step_store.steps_of_run(run.id) if step.sequence > after]
+        began_again = all(step.is_running for step in part) if review_step is None else not part
+        if began_again:
+            return None
+        for step in part:
+            if step.is_running:
+                undo_step_in_progress(self._stopped_run_dependencies(), run, step)
+        return WalkStart(state=workflow.checked_state(kept.state), graph_input=None)
+
+    def _reviewed_checkpoint(self, review_step: RunStep | None) -> Checkpoint | None:
+        """The state that the step of the review ended with; None for a review asked before the
+        graph kept states."""
+        if review_step is None or review_step.step_seq is None:
+            return None
+        return self.checkpoints.after_step(self.walk.run.id, review_step.step_seq)
+
+    def _state_without_checkpoint(
+        self, resume_interrupt: UUID | None, answered: Interrupt | None
+    ) -> REState:
+        """The whole state that a walk of a new thread begins with."""
+        retried_from = self.walk.run_store.retried_step_of(self.walk.run)
         lost_step = undo_lost_step(
             self._stopped_run_dependencies(),
             self.walk.run,
@@ -112,18 +183,24 @@ class StartingState:
             state["start_at"] = INTENT_ROUTER
         return state
 
-    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0915, PLR0914 - older than the rule
-        """The state after a checkpoint with the decision of the user in it, ready to walk on."""
+    def _resumed_state(  # noqa: C901, PLR0915, PLR0914 - older than the rule
+        self, interrupt_id: UUID, reviewed: REState | None = None
+    ) -> REState:
+        """The state after a checkpoint with the decision of the user in it, ready to walk on.
+        `reviewed` is the state that the review ended with; without it, the state saved with the
+        step of the review."""
         interrupt = self.walk.interrupts.by_id(interrupt_id)
         decision = self.walk.interrupts.user_decision_of(interrupt_id)
         if interrupt is None or decision is None or interrupt.step_id is None:
             msg = "the run has no decided interrupt to continue from"
             raise ValueError(msg)
-        saved = self.walk.step_store.state_of(interrupt.step_id)
+        saved = (
+            reviewed if reviewed is not None else self.walk.step_store.state_of(interrupt.step_id)
+        )
         if saved is None:
             msg = "the step of the interrupt saved no state"
             raise ValueError(msg)
-        state = workflow.checked_state(saved)
+        state = workflow.checked_state(dict(saved))
         option = str(decision.option or "")
         asked = workflow.asked_questions_of(interrupt.questions)
         given = workflow.question_answers_of(decision.answers)
@@ -214,14 +291,25 @@ class StartingState:
         retried = steps.by_id(retried_from)
         return self._step_before(retried) if retried is not None else None
 
+    def _state_before(self, step: RunStep) -> Mapping[str, object] | None:
+        """The state that a step began from: the one its walk kept, else the one saved with the
+        step before it, for a step walked before the graph kept states."""
+        if step.step_seq is not None:
+            kept = self.checkpoints.before_step(
+                RunId(step.run_id), step.step_seq, NodeId(step.node)
+            )
+            if kept is not None:
+                return kept.state
+        previous = self._step_before(step)
+        return None if previous is None else self.walk.step_store.state_of(previous.id)
+
     def _retried_state(self, from_step_id: UUID) -> REState:
         """The state saved before a step of another run, to walk from that step again."""
         original = self.walk.step_store.by_id(from_step_id)
         if original is None:
             msg = "the step to retry from does not exist"
             raise ValueError(msg)
-        previous = self._step_before(original)
-        saved = None if previous is None else self.walk.step_store.state_of(previous.id)
+        saved = self._state_before(original)
         if saved is None:
             sent = self.walk.thread_messages.reads.user_messages_of_run(original.run_id)
             starting = sent[0] if sent else None

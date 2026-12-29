@@ -203,7 +203,20 @@ async def seed(reset: bool, settings: Settings) -> None:  # noqa: FBT001 - older
             )
         )
         session.commit()
-    run_job(sync_engine, MENTOR_RUN_ID, ProcessContainer(settings=settings).run_job_dependencies())
+    # The container stays open while the run walks, since the stores that it opens close with it.
+    container = ProcessContainer(settings=settings)
+    container.init_resources()
+    try:
+        # A reset makes the tables again, but the saver keeps its states apart from them: the
+        # states that an earlier seed kept for the demo run are forgotten, so that the run walks
+        # from its start.
+        definition = latest_definition()
+        container.workflow_graphs().checkpoints_of(definition.name, definition.version).forget(
+            MENTOR_RUN_ID
+        )
+        run_job(sync_engine, MENTOR_RUN_ID, container.run_job_dependencies())
+    finally:
+        container.shutdown_resources()
     sync_engine.dispose()
     print("seed complete: linh.pham@example.com / secret; run 1 for «Mentor platform»")
 

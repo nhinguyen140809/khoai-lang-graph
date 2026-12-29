@@ -31,7 +31,8 @@ from khoailanggraph.shared.types.errors import ErrorCode, NotNumberedError, run_
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from khoailanggraph.modules.execution.application.walk.graph_walker import NodeReturn
+    from khoailanggraph.modules.execution.application.walk.checkpoints import CheckpointStore
+    from khoailanggraph.modules.execution.application.walk.graph_walker import WalkStart
     from khoailanggraph.modules.execution.application.walk.run_walk import RunWalk
     from khoailanggraph.modules.execution.application.walk.step_execution import StepExecution
     from khoailanggraph.modules.workflow import NodeId, REState, RunContext
@@ -45,32 +46,36 @@ class WalkExecution:
 
     walk: RunWalk
     steps: StepExecution
-    # The graph that a run of a workflow and version walks.
-    graph_of: Callable[[str, int], object]
+    # The graph of the workflow and version of the run.
+    graph: object
+    # The states that the graph keeps in the thread of the run.
+    checkpoints: CheckpointStore
     # Starts the run that the pending messages started, in the transaction that ends this one;
     # without it the caller walks that run next.
     start_next: Callable[[RunId], None] | None = None
 
-    def walk_from(self, state: REState, context: RunContext) -> None:
-        """Walk the graph of the run from `state` until it ends, stops, or waits for the user;
-        a redirect walks again from the intent router."""
-        run = self.walk.run
-        graph = self.graph_of(run.workflow_name, run.workflow_version)
-        walker = GraphWalker(graph, self.walk.limits.max_steps)
+    def walk_from(self, start: WalkStart, context: RunContext) -> None:
+        """Walk the graph of the run from `start` until it ends, stops, or waits for the user; a
+        redirect goes on in the thread of the run from the intent router."""
+        run_id = self.walk.run.id
+        walker = GraphWalker(self.graph, self.walk.limits.max_steps)
         guards = self._guards()
+        if start.new_thread:
+            self.checkpoints.forget(run_id)
+        self.walk.state = start.state
+        graph_input, from_checkpoint = start.graph_input, start.from_checkpoint
         while True:
-            self.walk.state = state
             verdict = walker.walk(
-                state,
+                graph_input,
                 context,
+                thread_id=str(run_id),
+                from_checkpoint=from_checkpoint,
                 node_starting=partial(self._node_starting, guards),
-                node_returned=self._node_returned,
                 state_reached=self._state_reached,
             )
             if verdict is not Verdict.REDIRECT:
                 return
-            state = self.walk.state.copy()
-            state["start_at"] = INTENT_ROUTER
+            graph_input, from_checkpoint = {"start_at": INTENT_ROUTER}, None
 
     def _guards(self) -> list[StepGuard]:
         return [
@@ -88,15 +93,12 @@ class WalkExecution:
             self.steps.begin(node)
         return verdict
 
-    def _node_returned(self, returned: NodeReturn) -> None:
-        self.steps.returned.update(returned)
-
     def _state_reached(self, state: REState) -> bool:
-        """The graph reached a state: the step that led there ends. True stops the walk."""
+        """The graph kept a state: the step that led there ended. True stops the walk."""
         self.walk.state = state
         if self.steps.replayed is not None:
             return self.steps.end_replay()
-        return self.steps.step is not None and self.steps.finish()
+        return self.steps.take_stop()
 
     def fail_unexpected(self, exc: Exception) -> None:
         """The walk stopped on an error that no node caught: the run fails with it."""

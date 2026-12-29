@@ -1,6 +1,7 @@
 """The adapters of the execution, for the entry points: the executor and the dispatcher of the runs,
-the handlers of the jobs and what they depend on, the recovery of the runs at startup, and the
-factories of the elements of a run context."""
+the handlers of the jobs and what they depend on, the recovery of the runs at startup, the
+factories of the elements of a run context, and the graphs with the saver of the states that their
+walks keep."""
 
 from khoailanggraph.modules.execution.application.model_calls.model_clients import (
     HookedModelClients,
@@ -31,12 +32,24 @@ from khoailanggraph.modules.execution.infrastructure.run_context.run_elements im
     RunElementFactory,
     ThreadMessagesFactory,
 )
+from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_savers import (
+    CHECKPOINT_TABLES,
+    open_checkpoint_saver,
+)
+from khoailanggraph.modules.execution.infrastructure.walk.checkpoint_settings import (
+    CheckpointBackend,
+    CheckpointSettings,
+)
+from khoailanggraph.modules.execution.infrastructure.walk.workflow_graphs import WorkflowGraphs
 
 __all__ = [
+    "CHECKPOINT_TABLES",
     "REPLY_JOB",
     "RUN_DISPATCHER",
     "RUN_JOB",
     "THREAD_SUMMARY_JOB",
+    "CheckpointBackend",
+    "CheckpointSettings",
     "FixedElementFactory",
     "HookedModelClients",
     "JevDecisionModel",
@@ -45,8 +58,10 @@ __all__ = [
     "RunElementFactory",
     "RunJobDependencies",
     "ThreadMessagesFactory",
+    "WorkflowGraphs",
     "job_handlers",
     "latest_workflow_documents",
+    "open_checkpoint_saver",
     "recover_runs",
     "run_dispatcher",
     "run_executor",

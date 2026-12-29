@@ -121,6 +121,10 @@ from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     make_initial_state,
     read_state_update,
 )
+from khoailanggraph.modules.workflow.requirements_graph.step.state_updates import (
+    state_after,
+    update_between,
+)
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import NodeFunction
 from khoailanggraph.modules.workflow.workflows import (
     ASSISTANCE,
@@ -234,6 +238,8 @@ __all__ = [
     "requirements_blueprint",
     "run_elements",
     "stage_names",
+    "state_after",
+    "update_between",
     "upload_hit",
     "workflow_named",
 ]

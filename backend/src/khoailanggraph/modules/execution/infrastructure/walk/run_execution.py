@@ -1,14 +1,16 @@
 """The execution of a run: walks the workflow of a run, one step at a time, and records every step.
 
-Each step is stored as it ends: the step row with its usage, the items it produced and the workflow
-state after it, the events of the stream, and the interrupt of a checkpoint that waits for the
-user. Because the state after every step is stored, nothing has to stay alive while a run waits:
+Each step is stored as it ends, before the graph keeps the state after it in the thread of the run:
+the step row with its usage, the items it produced and the workflow state after it, the events of
+the stream, and the interrupt of a checkpoint that waits for the user. Because the state after
+every step is kept, nothing has to stay alive while a run waits:
 
 - a **start** walks from the entry rule of the workflow (the planner for the first run of a
   project, the intent router for every later run);
-- a **resume** builds the state after a checkpoint from the decision of the user and walks on from
-  the node that the chosen option leads to;
-- a **retry** walks from the state saved before a step of another run.
+- a **resume** puts the decision of the user into the state that the review ended with and walks
+  on from the node that the chosen option leads to;
+- a **retry** walks a new thread from the state kept before a step of another run;
+- a walk whose process stopped goes on from the last state that its thread kept.
 
 This file opens the session of the walk and builds the stores of the walk over it; `WalkExecution`
 walks the graph and ends the run, and `RunContextFactory` builds what the nodes are handed.
@@ -39,7 +41,6 @@ from khoailanggraph.modules.execution.infrastructure.run_context.run_context_fac
     RunContextFactory,
 )
 from khoailanggraph.modules.execution.infrastructure.run_recovery import SqlRunRewind
-from khoailanggraph.modules.execution.infrastructure.walk.langgraph_graph import graph_of
 from khoailanggraph.modules.projects.adapters import sync_projects_facade
 from khoailanggraph.modules.runs import ExecutionConfig
 from khoailanggraph.modules.runs.adapters import (
@@ -150,32 +151,40 @@ class RunExecution:
                     monotonic_clock=monotonic_now,
                 )
                 self.steps = StepExecution(self.walk)
-                start_next = self.start_next
-                execution = WalkExecution(
-                    self.walk,
-                    self.steps,
-                    graph_of,
-                    None if start_next is None else partial(start_next, session),
-                )
+                execution = self._walk_execution(session)
                 try:
                     # What the starting state writes is committed with the first step, so a walk
                     # that stops between the two leaves nothing that the next walk would write
                     # again.
-                    state = StartingState(
+                    start = StartingState(
                         self.walk,
                         SqlRunRewind(session),
                         SqlChangeSetStore(session, journal, run.workflow_version),
                         run_directive_sink(session),
+                        execution.checkpoints,
                     ).build(resume_interrupt)
                     context = RunContextFactory(
                         self.engine, self.dependencies, self.walk, self.steps, session
                     ).create()
-                    execution.walk_from(state, context)
+                    execution.walk_from(start, context)
                 except Exception as exc:  # noqa: BLE001 - older than the rule
                     session.rollback()
                     execution.fail_unexpected(exc)
                     trace.fail(exc)
             return execution.finish()
+
+    def _walk_execution(self, session: Session) -> WalkExecution:
+        """The walk of the run over the graph of its workflow and version."""
+        run = self.walk.run
+        graphs = self.dependencies.graphs
+        start_next = self.start_next
+        return WalkExecution(
+            self.walk,
+            self.steps,
+            graphs.graph_of(run.workflow_name, run.workflow_version),
+            graphs.checkpoints_of(run.workflow_name, run.workflow_version),
+            None if start_next is None else partial(start_next, session),
+        )
 
     def _month_budget(self, session: Session, run: Run) -> float | None:
         """What the user who started the run may spend in a month."""

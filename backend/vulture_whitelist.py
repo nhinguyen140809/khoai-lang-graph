@@ -12,6 +12,7 @@ dialect  # noqa: B018, F821
 # A parameter of the `read` method that the protocol of an uploaded file declares, as Starlette's
 # UploadFile has it; a protocol method has no body that could use it.
 size  # noqa: B018, F821
-# A parameter of the `stream` method that the protocol of a compiled graph declares, as LangGraph
-# has it; a protocol method has no body that could use it.
+# Parameters of the `stream` method that the protocol of a compiled graph declares, as LangGraph
+# has it; a protocol method has no body that could use them.
 stream_mode  # noqa: B018, F821
+durability  # noqa: B018, F821
