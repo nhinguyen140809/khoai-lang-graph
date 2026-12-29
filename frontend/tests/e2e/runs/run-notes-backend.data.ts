@@ -13,8 +13,8 @@ export const plannerNotes = [
  * that it keeps.
  */
 export const corpusToolNotes = [
-  'search',
-  'search',
+  'web_search',
+  'web_search',
   'sources_select',
   'sources_select',
   'sources_select',
