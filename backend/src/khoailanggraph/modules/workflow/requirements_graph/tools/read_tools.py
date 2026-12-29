@@ -103,7 +103,7 @@ class ReadScope:
 def entries_overview(scope: ReadScope, description: str) -> AgentTool:
     """The tool that lists the artifacts and counts their current items by kind."""
 
-    @read_tool(create_model(ENTRIES_OVERVIEW, __doc__=description))
+    @read_tool(create_model(ENTRIES_OVERVIEW, __doc__=description), recorded=True)
     def run(_: BaseModel) -> str:
         lines = []
         for ref, items in scope.artifacts():
@@ -127,7 +127,7 @@ def entries_read(scope: ReadScope, description: str, max_keys: int) -> AgentTool
     ]
     args = create_model(ENTRIES_READ, __base__=_KeysArgs, __doc__=description, keys=keys_field)
 
-    @read_tool(args)
+    @read_tool(args, recorded=True)
     def run(call: _KeysArgs) -> str:
         by_key = {item["key"]: item for _, items in scope.artifacts() for item in items}
         found = [by_key[key] for key in dict.fromkeys(call.keys) if key in by_key]
@@ -152,7 +152,7 @@ def entries_coverage(scope: ReadScope, description: str) -> AgentTool:
     links of an item point from the later item to the earlier one."""
     args = create_model(ENTRIES_COVERAGE, __base__=_CoverageArgs, __doc__=description)
 
-    @read_tool(args)
+    @read_tool(args, recorded=True)
     def run(call: _CoverageArgs) -> str:
         current = without_superseded([item for _, items in scope.artifacts() for item in items])
         targets = [item for item in current if item["kind"] == call.to_kind]
@@ -188,7 +188,9 @@ class _InterviewArgs(BaseModel):
 def transcript_read(scope: ReadScope, description: str) -> AgentTool:
     """The tool that reads the interview of one persona, or a part of it."""
 
-    @read_tool(create_model(TRANSCRIPT_READ, __base__=_InterviewArgs, __doc__=description))
+    @read_tool(
+        create_model(TRANSCRIPT_READ, __base__=_InterviewArgs, __doc__=description), recorded=True
+    )
     def run(call: _InterviewArgs) -> str:
         personas = scope.personas()
         persona = personas.get(call.persona)
@@ -216,7 +218,9 @@ class _SearchArgs(BaseModel):
 def transcript_search(scope: ReadScope, description: str, max_matches: int) -> AgentTool:
     """The tool that finds the messages of the interviews that hold a phrase."""
 
-    @read_tool(create_model(TRANSCRIPT_SEARCH, __base__=_SearchArgs, __doc__=description))
+    @read_tool(
+        create_model(TRANSCRIPT_SEARCH, __base__=_SearchArgs, __doc__=description), recorded=True
+    )
     def run(call: _SearchArgs) -> str:
         personas = scope.personas()
         unknown = [key for key in call.personas if key not in personas]

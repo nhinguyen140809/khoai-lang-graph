@@ -35,6 +35,7 @@ from khoailanggraph.shared.kernel.stage_name import StageName  # noqa: TC001 - L
 from khoailanggraph.shared.kernel.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     ItemKind,
 )
+from khoailanggraph.shared.types.annotation_classes import enum_classes_in
 from khoailanggraph.shared.types.errors import ErrorCode  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 
 if TYPE_CHECKING:
@@ -239,3 +240,5 @@ def make_initial_state(
 
 _STATE = TypeAdapter(REState)
 _STATE_UPDATE = TypeAdapter(REStateUpdate)
+# The enum classes that the state holds, which a store of the state must rebuild as they were.
+STATE_ENUMS = enum_classes_in(REState)

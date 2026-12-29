@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
 
@@ -106,6 +107,16 @@ class ToolAccess(StrEnum):
 type CallRunner = Callable[[Mapping[str, object]], tuple[str, BaseModel]]
 
 
+@dataclass(frozen=True)
+class CallTraits:
+    """How the loop runs the calls of a tool besides their access: see the fields of
+    `AgentTool`."""
+
+    ends_loop: bool = False
+    parallel: bool = False
+    recorded: bool = False
+
+
 class AgentTool(BaseTool):
     """A tool of an agent loop. Build one with `read_tool` or `write_tool`."""
 
@@ -115,6 +126,9 @@ class AgentTool(BaseTool):
     # Its calls may run at the same time as those of another parallel tool. A tool that reads
     # through something that one thread at a time may use, such as a database session, is not.
     parallel: bool = False
+    # A call may give another result when it is made again: the tool reads data that may change
+    # meanwhile, or calls an outside service. A loop with a store of calls keeps its results.
+    recorded: bool = False
     arguments: type[BaseModel]
     runner: CallRunner
     response_format: Literal["content_and_artifact"] = CONTENT_AND_ARTIFACT
@@ -125,16 +139,16 @@ class AgentTool(BaseTool):
         arguments: type[BaseModel],
         access: ToolAccess,
         runner: CallRunner,
-        ends_loop: bool = False,
-        parallel: bool = False,
+        traits: CallTraits,
     ) -> None:
         super().__init__(
             name=arguments.__name__,
             description=arguments.__doc__ or arguments.__name__,
             args_schema=arguments,
             access=access,
-            ends_loop=ends_loop,
-            parallel=parallel,
+            ends_loop=traits.ends_loop,
+            parallel=traits.parallel,
+            recorded=traits.recorded,
             arguments=arguments,
             runner=runner,
         )
@@ -146,12 +160,13 @@ class AgentTool(BaseTool):
 
 
 def read_tool[ArgsT: BaseModel](
-    arguments: type[ArgsT], *, parallel: bool = False
+    arguments: type[ArgsT], *, parallel: bool = False, recorded: bool = False
 ) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
     """Declare `run` as a tool that changes nothing, with `arguments` as its schema. With
     `parallel`, its calls run beside those of the other parallel tools of their turn; leave it off
-    when `run` reads through something that one thread at a time may use."""
-    return _tool(arguments, ToolAccess.READ, ends_loop=False, parallel=parallel)
+    when `run` reads through something that one thread at a time may use. With `recorded`, a loop
+    with a store of calls keeps its results, so that a rerun of the step reads them again."""
+    return _tool(arguments, ToolAccess.READ, ends_loop=False, parallel=parallel, recorded=recorded)
 
 
 def write_tool[ArgsT: BaseModel](
@@ -160,11 +175,11 @@ def write_tool[ArgsT: BaseModel](
     """Declare `run` as a tool that changes the work, with `arguments` as its schema. With
     `ends_loop`, a call that the tool accepts hands in the work: it runs after the other calls of
     its turn, and the loop goes on when it raises a `ToolError`."""
-    return _tool(arguments, ToolAccess.WRITE, ends_loop=ends_loop, parallel=False)
+    return _tool(arguments, ToolAccess.WRITE, ends_loop=ends_loop, parallel=False, recorded=False)
 
 
 def _tool[ArgsT: BaseModel](
-    arguments: type[ArgsT], access: ToolAccess, *, ends_loop: bool, parallel: bool
+    arguments: type[ArgsT], access: ToolAccess, *, ends_loop: bool, parallel: bool, recorded: bool
 ) -> Callable[[Callable[[ArgsT], str]], AgentTool]:
     def declare(run: Callable[[ArgsT], str]) -> AgentTool:
         def runner(given: Mapping[str, object]) -> tuple[str, BaseModel]:
@@ -175,8 +190,7 @@ def _tool[ArgsT: BaseModel](
             arguments=arguments,
             access=access,
             runner=runner,
-            ends_loop=ends_loop,
-            parallel=parallel,
+            traits=CallTraits(ends_loop=ends_loop, parallel=parallel, recorded=recorded),
         )
 
     return declare

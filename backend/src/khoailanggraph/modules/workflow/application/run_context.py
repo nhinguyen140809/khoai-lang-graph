@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         NoteStream,
         StepResult,
     )
+    from khoailanggraph.shared.agents.middleware.replay import CallStore
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.kernel.agent_role import AgentRole
     from khoailanggraph.shared.search.contract import SearchHit
@@ -69,6 +70,9 @@ class RunContext:
     memory_summaries: MemorySummaries | None = None
     # Where the notes of a step go while it runs; without it, they are only kept with the result.
     note_stream: NoteStream | None = None
+    # Where a step keeps the calls of its loops for a rerun after its process stopped; without it,
+    # a rerun calls again.
+    kept_calls: CallStore | None = None
     elements: RunElements = field(default_factory=dict)
 
     def client_of(self, agent: AgentRole) -> ModelClient:
