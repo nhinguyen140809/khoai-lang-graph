@@ -16,7 +16,7 @@ from khoailanggraph.shared.ids.numbered_keys import nested_number
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
-    from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import ReadScope
+    from khoailanggraph.modules.workflow.requirements_graph.tools.read_scope import ReadScope
 
 # The names of the tools, as the definition names them and the model calls them.
 TRANSCRIPT_READ = "transcript_read"

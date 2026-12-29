@@ -15,8 +15,8 @@ from khoailanggraph.modules.workflow.requirements_graph.nodes.backlog_manager_lo
     backlog_drafts,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_graph.tools.read_scope import ReadScope
 from khoailanggraph.modules.workflow.requirements_graph.tools.read_tools import (
-    ReadScope,
     entries_coverage,
 )
 from khoailanggraph.modules.workflow.requirements_graph.tools.write_tools import (

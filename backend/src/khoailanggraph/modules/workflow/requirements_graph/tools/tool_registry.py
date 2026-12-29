@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_graph.research.agent_settings import (
         AgentSettings,
     )
+    from khoailanggraph.modules.workflow.requirements_graph.tools.read_scope import ReadScope
     from khoailanggraph.shared.agents.tools import AgentTool
     from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
@@ -57,7 +58,7 @@ class StepTools:
     builds itself, by name. A loop that reads no document, such as one measured outside a run, has
     no read scope."""
 
-    scope: read_tools.ReadScope | None
+    scope: ReadScope | None
     settings: AgentSettings
     writes: write_tools.DocumentWrites | None = None
     drafts: Sequence[draft_kinds.DraftKind] = ()
@@ -67,7 +68,7 @@ class StepTools:
     # The tools that stand on what only the step has, such as the search of the corpus builder.
     own_tools: Mapping[str, AgentTool] = field(default_factory=dict)
 
-    def read_scope(self) -> read_tools.ReadScope:
+    def read_scope(self) -> ReadScope:
         """What the read tools read. Raises `NoReadScopeError` for a step that reads nothing."""
         if self.scope is None:
             raise NoReadScopeError
