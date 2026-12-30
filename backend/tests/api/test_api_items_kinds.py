@@ -13,6 +13,8 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
+from khoailanggraph.modules.artifacts import ItemSearchQuery
+from khoailanggraph.modules.artifacts.adapters import project_item_search
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow, RunRow
 from khoailanggraph.modules.workflow import DirectiveSource
@@ -20,6 +22,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
 )
 from khoailanggraph.shared.http.responses.pages import encode_cursor
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from support.api_helpers import review_item
 from support.app import open_app
 from support.settings import make_settings
@@ -33,6 +36,7 @@ TEST_DB = Path(gettempdir()) / "khoailang-white-box-items.db"
 REGISTER = {"email": "items@example.com", "password": "secret12", "display_name": "Items"}
 PROJECT_BODY = {"name": "Mentor platform", "description": None, "output_language": "en"}
 TASK = "I want to build an online platform for university students to find mentors."
+SEARCH_EXCERPT_CHARS = 80
 
 
 @pytest.fixture
@@ -316,6 +320,32 @@ async def test_search_text_match_not_only_key(client: AsyncClient) -> None:
     body = response.json()["items"]
     # "Simple, fast interface" là priority của persona PER-001
     assert any(item["kind"] == "persona" for item in body)
+
+
+async def test_a_search_gives_the_order_of_the_item_search_and_no_text_gives_the_key_order(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    project_id, _thread_id = await seeded_run(client)
+    query = "mentor"
+    limit = 200
+
+    searched = await client.get(
+        f"/projects/{project_id}/items", params={"q": query, "limit": limit}
+    )
+    listed = await client.get(f"/projects/{project_id}/items", params={"limit": limit})
+    async with container_of(app).session_factory()() as session:
+        found = await project_item_search(session)(
+            ProjectId(UUID(project_id)),
+            ItemSearchQuery(text=query),
+            max_items=limit,
+            max_excerpt_chars=SEARCH_EXCERPT_CHARS,
+        )
+
+    searched_keys = [item["key"] for item in searched.json()["items"]]
+    listed_keys = [item["key"] for item in listed.json()["items"]]
+    assert searched_keys == [match.item.key for match in found.items]
+    assert len(searched_keys) > 1
+    assert listed_keys == sorted(listed_keys)
 
 
 async def test_get_item_by_id(client: AsyncClient) -> None:

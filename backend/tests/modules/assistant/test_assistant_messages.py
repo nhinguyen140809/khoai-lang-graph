@@ -15,6 +15,7 @@ from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.assistant import DecisionKind, ToolName
 from khoailanggraph.modules.assistant.adapters import AssistantSettings
 from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
+from khoailanggraph.modules.assistant.infrastructure.tools.reads import known_tools
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.workflow import RunConfig
 from khoailanggraph.modules.workflow.definition.catalogs import command_catalog
@@ -22,6 +23,8 @@ from support.scripts import load_script
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+
+    from pydantic import JsonValue
 
 script = load_script("measure_assistant")
 PROJECT, MESSAGES = script.read_file()
@@ -60,6 +63,13 @@ def test_the_sample_project_uses_the_fields_of_the_documents() -> None:
         assert set(entry["content"]) <= set(schema_dict(entry["kind"])["properties"])
 
 
+def _arguments(tool: str, text: str) -> dict[str, JsonValue]:
+    """The text of an entry as the first argument of the tool: the key of a read, the query of a
+    search."""
+    first_argument = next(iter(known_tools()[tool].arguments.model_fields))
+    return {first_argument: text}
+
+
 @pytest.mark.parametrize("message", ANSWERED, ids=_named)
 async def test_the_tools_find_what_the_reply_is_to_say(sample: Any, message: Any) -> None:
     async with sample.sessions() as session:
@@ -72,7 +82,9 @@ async def test_the_tools_find_what_the_reply_is_to_say(sample: Any, message: Any
             run_config=RunConfig(models={}, review_checkpoints=[]),
             limits=AssistantSettings(),
         )
-        found = [await run_tool(tool, context, {"key": key}) for tool, key in message.reads]
+        found = [
+            await run_tool(tool, context, _arguments(tool, text)) for tool, text in message.reads
+        ]
 
     known = "\n".join([message.message, *found])
     for pattern in message.says:

@@ -46,4 +46,6 @@ async def test_arguments_that_do_not_fit_the_model_are_refused() -> None:
 
 
 def test_the_reads_by_key_keep_one_key_argument() -> None:
-    assert all(set(tool.arguments.model_fields) == {"key"} for tool in READ_TOOLS)
+    by_key = [tool for tool in READ_TOOLS if tool.name != "search_items"]
+
+    assert all(set(tool.arguments.model_fields) == {"key"} for tool in by_key)

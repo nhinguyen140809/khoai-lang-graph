@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
@@ -119,11 +118,3 @@ def artifact_view(row: ArtifactRow, item_count: int) -> schemas.Artifact:
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
-
-
-def matches(item: schemas.Item, query: str) -> bool:
-    """Mock parity: substring on key or stringify of content (case-insensitive)."""
-    lowered = query.lower()
-    if lowered in item.key.lower():
-        return True
-    return lowered in json.dumps(item.content, ensure_ascii=False).lower()

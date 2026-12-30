@@ -1,6 +1,7 @@
 """The adapters of the artifacts, for the infrastructure of the other modules and the composition
-roots: the unit of work and the journal of the changes, the reads of the documents and the items
-over the database session of the caller, and the restore of the documents before some steps."""
+roots: the unit of work and the journal of the changes, the reads and the search of the documents
+and the items over the database session of the caller, and the restore of the documents before
+some steps."""
 
 from khoailanggraph.modules.artifacts.infrastructure.read_models.document_reads import (
     current_documents,
@@ -8,6 +9,9 @@ from khoailanggraph.modules.artifacts.infrastructure.read_models.document_reads 
 from khoailanggraph.modules.artifacts.infrastructure.read_models.item_reads import (
     item_access,
     item_directory,
+)
+from khoailanggraph.modules.artifacts.infrastructure.read_models.item_search import (
+    project_item_search,
 )
 from khoailanggraph.modules.artifacts.infrastructure.read_models.project_artifact_reads import (
     project_artifact_reads,
@@ -31,5 +35,6 @@ __all__ = [
     "item_access",
     "item_directory",
     "project_artifact_reads",
+    "project_item_search",
     "restore_documents_before_steps",
 ]

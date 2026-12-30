@@ -19,7 +19,10 @@ from khoailanggraph.modules.artifacts.domain.content.registry import (
     schema_dict,
     schema_dict_at,
 )
-from khoailanggraph.modules.artifacts.domain.content.schema_keys import VALUE_LIST_KEY
+from khoailanggraph.modules.artifacts.domain.content.schema_keys import (
+    VALUE_FROM_KEY,
+    VALUE_LIST_KEY,
+)
 from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
 
 if TYPE_CHECKING:
@@ -135,7 +138,7 @@ def _check_assumption_plan(kind: EntryKind, content: Mapping[str, object]) -> li
 def value_references(kind: ArtifactKind | ItemKind) -> list[str]:
     """The `x-value-from` references of a kind: where the values of its fields come from."""
     fields = schema_dict(kind).get("properties", {}).values()
-    return [str(source) for field in fields if (source := field.get("x-value-from")) is not None]
+    return [str(source) for field in fields if (source := field.get(VALUE_FROM_KEY)) is not None]
 
 
 def lifecycle_fields(kind: ItemKind) -> frozenset[str]:
@@ -156,7 +159,7 @@ def check_plan_values(
     for field, spec in schema.get("properties", {}).items():
         if not isinstance(spec, dict):
             continue
-        reference = spec.get("x-value-from")
+        reference = spec.get(VALUE_FROM_KEY)
         if not isinstance(reference, str):
             continue
         allowed = list(plan_values.get(reference, []))

@@ -27,8 +27,8 @@ class AssistantSettings(EnvSettings):
         PositiveInt, InFile("assistant.reads.max_scanned_issues")
     ]
     assistant_read_max_gap_items: Annotated[PositiveInt, InFile("assistant.reads.max_gap_items")]
-    assistant_read_max_searched_items: Annotated[
-        PositiveInt, InFile("assistant.reads.max_searched_items")
+    assistant_read_max_excerpt_chars: Annotated[
+        PositiveInt, InFile("assistant.reads.max_excerpt_chars")
     ]
     assistant_read_trace_depth: Annotated[PositiveInt, InFile("assistant.reads.trace_depth")]
     # How many documents and how many items one answer may point at: the ones read first.

@@ -69,7 +69,8 @@
       "title": "Text",
       "type": "string",
       "description": "The document text the search hit brought, copied verbatim; the miner extracts its evidence quotes from it.",
-      "x-ui-widget": "textarea"
+      "x-ui-widget": "textarea",
+      "x-search-excluded": true
     },
     "origin": {
       "title": "Origin",

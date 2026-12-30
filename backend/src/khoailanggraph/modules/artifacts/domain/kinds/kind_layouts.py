@@ -13,7 +13,10 @@ from khoailanggraph.modules.artifacts.domain.content.schema_keys import (
     FIELD_ORDER_KEY,
     PARTICIPANTS_FIELD_KEY,
     ROLE_FIELD_KEY,
+    SEARCH_EXCLUDED_KEY,
     TITLE_FIELD_KEY,
+    VALUE_FROM_KEY,
+    VALUE_LIST_KEY,
     VALUES_KEY,
 )
 from khoailanggraph.shared.narrowing import text_or_none
@@ -47,6 +50,9 @@ class KindLayout:
     role_field: str | None
     # The field of a conversation that lists who takes part in it.
     participants_field: str | None
+    # The fields that hold words that someone wrote, in the order of `fields`: a text or a list of
+    # texts that takes no fixed value and that a search of the items reads.
+    text_fields: tuple[str, ...] = ()
 
 
 # The display of a kind whose content is a conversation.
@@ -55,6 +61,13 @@ TRANSCRIPT_DISPLAY = "transcript"
 _PROPERTIES_KEY = "properties"
 _TITLE_KEY = "title"
 _DESCRIPTION_KEY = "description"
+_TYPE_KEY = "type"
+_ITEMS_KEY = "items"
+_ENUM_KEY = "enum"
+_STRING_TYPE = "string"
+_ARRAY_TYPE = "array"
+# The keys that give a field fixed values: codes, not words that someone wrote.
+_FIXED_VALUE_KEYS = (_ENUM_KEY, VALUES_KEY, VALUE_LIST_KEY, VALUE_FROM_KEY)
 
 
 @cache
@@ -73,7 +86,25 @@ def layout_of(kind: ArtifactKind | ItemKind) -> KindLayout:
         is_transcript=schema.get(DISPLAY_KEY) == TRANSCRIPT_DISPLAY,
         role_field=text_or_none(schema.get(ROLE_FIELD_KEY)),
         participants_field=text_or_none(schema.get(PARTICIPANTS_FIELD_KEY)),
+        text_fields=tuple(name for name in order if _holds_words(properties[name])),
     )
+
+
+def _holds_words(field: Mapping[str, object]) -> bool:
+    """Whether a field of a schema holds words that someone wrote: a text or a list of texts,
+    without fixed values, and not left out of the search."""
+    if field.get(SEARCH_EXCLUDED_KEY) is True or any(key in field for key in _FIXED_VALUE_KEYS):
+        return False
+    items = field.get(_ITEMS_KEY)
+    if _is_type(field, _ARRAY_TYPE) and isinstance(items, dict):
+        return _is_type(items, _STRING_TYPE) and _ENUM_KEY not in items
+    return _is_type(field, _STRING_TYPE)
+
+
+def _is_type(field: Mapping[str, object], type_name: str) -> bool:
+    """Whether the field has the type, alone or beside null."""
+    declared = field.get(_TYPE_KEY)
+    return declared == type_name or (isinstance(declared, list) and type_name in declared)
 
 
 @cache
