@@ -282,6 +282,10 @@
           "const": true,
           "description": "Item kinds only. The field says what happened to the item and not what the item says, so an agent gives it a new value on the same item. A new value for any other field is a new item, which supersedes the old one."
         },
+        "x-search-excluded": {
+          "const": true,
+          "description": "A search of the items does not read the field, such as the whole text of a source. Without the keyword, a search reads every field of written text."
+        },
         "x-ui-hidden": {
           "const": true,
           "description": "The page of an item and the document that holds it do not show the field; the content keeps it."

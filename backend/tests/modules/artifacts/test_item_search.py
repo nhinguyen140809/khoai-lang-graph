@@ -40,7 +40,7 @@ def _item(kind: ItemKind, key: str, content: Mapping[str, object]) -> ItemEntry:
 
 
 @dataclass
-class _ItemsInMemory(ItemSearchCandidates):
+class InMemoryItems(ItemSearchCandidates):
     """Every item of the kinds of the query, by key, as the adapter that reads them all does."""
 
     items: list[ItemEntry] = field(default_factory=list)
@@ -59,7 +59,7 @@ class _ItemsInMemory(ItemSearchCandidates):
 
 
 def _search(items: list[ItemEntry]) -> ProjectItemSearch:
-    return ProjectItemSearch(_ItemsInMemory(items), KeywordItemRanker())
+    return ProjectItemSearch(InMemoryItems(items), KeywordItemRanker())
 
 
 def test_an_item_is_read_by_its_key_its_title_and_its_written_fields() -> None:
