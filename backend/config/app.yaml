@@ -182,9 +182,12 @@ agents:
   read_tools:
     # The items that one call reads by key, or lists on one page.
     max_keys: 20  # READ_TOOLS_MAX_KEYS
-    # The messages that one search of the interviews returns; the agent is told how many more
-    # there are.
+    # The matches that one search returns, messages of the interviews or items; the agent is
+    # told how many more there are.
     max_matches: 20  # READ_TOOLS_MAX_MATCHES
+    # The words around the match that a search of the items shows for each item: about two
+    # sentences.
+    max_excerpt_chars: 240  # READ_TOOLS_MAX_EXCERPT_CHARS
     # The characters that one read returns, about 6,000 tokens: a page of a research document,
     # or the whole items of a read by key or of a page of a list, which hold about `max_keys`
     # items, so that a long document or many items are read in few calls.

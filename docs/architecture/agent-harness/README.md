@@ -40,6 +40,7 @@ Các tài liệu còn lại trình bày chi tiết từng phần. Nên đọc ch
 | [18 Error codes](18-error-codes.md) | Mã lỗi được khai báo ở đâu để API, run và tool dùng chung? |
 | [19 Run state](19-run-state.md) | State của run gồm những gì, và làm sao để agent không hỏi lại điều người dùng đã trả lời? |
 | [20 Agent loop](20-agent-loop.md) | Làm sao để loop dừng giữa chừng rồi chạy tiếp mà không gọi lại model? |
+| [22 Item search](22-item-search.md) | Agent, assistant và HTTP API tìm item theo từ khóa bằng cách nào, và cần refactor gì trước để thêm tool đó? |
 
 **Cách làm việc khi migrate**
 

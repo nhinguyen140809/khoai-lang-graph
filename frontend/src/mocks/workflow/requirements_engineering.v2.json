@@ -359,6 +359,7 @@
       }
     }
   ],
+  "tools_of_every_loop_role": [{ "name": "entries_search" }],
   "stages": [
     {
       "key": "intent_routing",
@@ -1340,6 +1341,17 @@
       "uses": { "one": "Traced an item", "other": "Traced {count} items" },
       "icon": "trace",
       "acts": ["link"]
+    },
+    {
+      "key": "entries_search",
+      "title": "Search the items",
+      "description": "Finds the items that hold the words of a query, the best match first.",
+      "uses": {
+        "one": "Searched the items",
+        "other": "Searched the items {count} times"
+      },
+      "icon": "search",
+      "acts": ["search", "read"]
     },
     {
       "key": "transcript_read",

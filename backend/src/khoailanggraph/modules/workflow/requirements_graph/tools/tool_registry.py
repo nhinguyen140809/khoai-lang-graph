@@ -12,6 +12,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 from khoailanggraph.modules.workflow.requirements_graph.tools import (
     decision_tools,
     draft_kinds,
+    entry_search_tool,
     read_tools,
     source_tools,
     transcript_tools,
@@ -113,6 +114,13 @@ BUILDERS: dict[str, ToolBuilder] = {
         words,
         step.settings.read_tools_max_keys,
         step.settings.read_tools_max_chars,
+    ),
+    entry_search_tool.ENTRIES_SEARCH: lambda step, words: entry_search_tool.entries_search(
+        step.read_scope(),
+        words,
+        step.settings.read_tools_max_matches,
+        step.settings.read_tools_max_chars,
+        step.settings.read_tools_max_excerpt_chars,
     ),
     read_tools.ENTRIES_TRACE: lambda step, words: read_tools.entries_trace(
         step.read_scope(), words

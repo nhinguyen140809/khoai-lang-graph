@@ -180,6 +180,46 @@ Check this pass of the specification and the backlog with your tools, write each
 ===== form of the answer =====
 [
   {
+    "$defs": {
+      "ResponseFormat": {
+        "description": "How much of each item a read returns.",
+        "enum": [
+          "concise",
+          "detailed"
+        ],
+        "title": "ResponseFormat",
+        "type": "string"
+      }
+    },
+    "description": "Find the items of the project that hold every word of a query, the best match first. Use it when you know what an item is about but not its key, for example before you write an item that may already exist. The search reads the key, the title and the other written fields of each item, and it finds the items that this step has written so far. A word matches with or without its accents, and upper and lower case do not matter. The last word of the query also matches the start of a longer word, so `book` finds `booking`. One search returns at most 20 items within 24000 characters, and it says how many more match. Each line gives the words around the match; read the whole item with `entries_read` on its key.",
+    "properties": {
+      "query": {
+        "description": "The words to find, such as `study room` or `\"study room\" -cancel`: a phrase in double quotes matches word after word, and a word after `-` must not be in the item.",
+        "minLength": 1,
+        "title": "Query",
+        "type": "string"
+      },
+      "kinds": {
+        "description": "The kinds of item to search in. Leave it empty to search every kind you read.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Kinds",
+        "type": "array"
+      },
+      "response_format": {
+        "$ref": "#/$defs/ResponseFormat",
+        "default": "concise",
+        "description": "`concise` for one line per item with its key, its kind, its title and the words around the match, `detailed` for the whole of each item."
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "title": "entries_search",
+    "type": "object"
+  },
+  {
     "description": "List the artifacts of the project that you may read: for each one its kind, its title, its version, its review status and how many current items of each kind it holds. Call it first, to see what there is before you read items by key.",
     "properties": {},
     "title": "entries_overview",
