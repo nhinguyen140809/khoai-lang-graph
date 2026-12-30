@@ -95,6 +95,11 @@ and one line in the registry.
    server drops every command of such an answer, so a refusal never opens anything, whatever the
    model named.
 
+`search_items` finds the live items of the project that hold every word of a query, in the key, the
+title or another written field, with or without accents. It ranks them by how well they match, can
+search only some kinds, shows the words around each match and says how many more items match. The
+item list of the HTTP API ranks a search with the same fields and the same ranking.
+
 The meaning of a term is data of the app, not knowledge of the model. `look_up_term` looks in the
 definitions of the specification of the project, then in the words of the app, and names which of the
 two it found. The words of the app are not a list of their own: they are gathered from the

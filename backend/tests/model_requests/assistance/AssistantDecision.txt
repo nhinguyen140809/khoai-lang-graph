@@ -304,22 +304,25 @@ Read what the answer needs with your tools, then hand in your decision with `ans
     "type": "object"
   },
   {
-    "description": "Finds the items whose key, kind or text contains the given words, as written and without regard to case, among the 500 items changed most recently. Returns at most 40 items, each with its key, kind and title. Use it when the message names a topic but no item key. It matches the words literally, so try a shorter word or a word of the documents' language when nothing comes back. It does not show the fields of an item: use `read_item` on the key it gives.",
+    "description": "Finds the items of the project that hold every word of the query in their key, title or other written fields, the best match first. A word matches with or without its accents, and the last word also matches the start of a longer word. Returns at most 40 items, each with its key, kind, title and the words around the match, and says how many more match. Use it when the message names a topic but no item key. When nothing comes back, drop a word, drop the quotes, or try a word of the documents' language. It does not show every field of an item: use `read_item` on the key it gives.",
     "properties": {
-      "key": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "one word or a short phrase to look for, such as export or REQ-003",
-        "title": "Key"
+      "query": {
+        "description": "the words to look for, such as export or \"study room\"; put a phrase in double quotes, and a `-` before a word that the items must not hold",
+        "title": "Query",
+        "type": "string"
+      },
+      "kinds": {
+        "description": "the kinds of item to search in, such as spec_requirement; leave it empty to search every kind",
+        "items": {
+          "type": "string"
+        },
+        "title": "Kinds",
+        "type": "array"
       }
     },
+    "required": [
+      "query"
+    ],
     "title": "search_items",
     "type": "object"
   },

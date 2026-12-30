@@ -232,7 +232,9 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-addopts = "-q"
+# A benchmark runs on a dev machine when its code changes, with `-m benchmark`; CI leaves it out.
+addopts = "-q -m 'not benchmark'"
+markers = ["benchmark: a measure of speed, run with -m benchmark"]
 
 [tool.coverage.run]
 source = ["src/khoailanggraph"]

@@ -95,7 +95,7 @@ Import một module được phép thực hiện từ module khác (mọi import
 | Usage | không | không | |
 | Comments | Artifacts, Projects | yêu cầu run xử lý comment (Runs) | comment gắn với entry |
 | Workflow | `domain` của Artifacts | các interface của workflow chính (Execution) | cùng một rule áp dụng cho ghi từ bước chạy và ghi từ request, nên không lệch nhau |
-| Assistant | Workflow, Usage | interface của assistant (Execution) | chưa ghi; nhóm bổ sung. Usage: ghi chi phí của reply, đọc budget còn lại cho tool `budget_left` |
+| Assistant | Workflow, Artifacts, Usage | interface của assistant (Execution) | Workflow: chưa ghi; nhóm bổ sung. Artifacts: các tool đọc của assistant đọc artifact, item và tìm item theo từ khóa qua facade và các hàm của `adapters` mà Artifacts cung cấp (`project_artifact_reads`, `item_directory`, `project_item_search`), nên cách tìm của assistant giống cách tìm của route HTTP. Usage: ghi chi phí của reply, đọc budget còn lại cho tool `budget_left` |
 | Exports | Artifacts, Trace links, Comments, Conversations, Documents, Projects | không | đọc dữ liệu để render ra định dạng xuất |
 | Runs | Conversations, Comments, Artifacts, Projects, Usage | không | run thuộc conversation. Các kiểu mà Runs và Workflow cùng dùng (tên stage, id node, trạng thái step, nguồn và loại directive, loại câu hỏi, giới hạn step mặc định) nằm trong `shared/kernel`; cấu trúc workflow Runs đọc qua port mà infrastructure của Runs nối với Workflow. Usage: kiểm tra budget trước khi nhận message và trước khi tạo run, đọc usage của run cho view của run |
 | Execution | Runs, Conversations, Documents, Artifacts, Comments, Model access, Workflow, Assistant, Projects, Usage | không | gom các module mà một bước dùng; đặt tên cho project chưa có tên |

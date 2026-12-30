@@ -7,11 +7,14 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.domain.item_search import ItemSearchQuery, searchable_text_of
+from khoailanggraph.modules.artifacts.infrastructure.keyword_item_ranker import KeywordItemRanker
 from khoailanggraph.modules.artifacts.infrastructure.outline import (
     numbering_of,
     outline_in_order,
     outline_of,
 )
+from khoailanggraph.modules.artifacts.infrastructure.stores.entry_store import item_entry
 from khoailanggraph.modules.artifacts.infrastructure.stores.revision_snapshots import item_versions
 from khoailanggraph.modules.artifacts.infrastructure.stores.revisions import (
     artifact_revision_at,
@@ -28,7 +31,6 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 from khoailanggraph.modules.artifacts.infrastructure.views.item_views import (
     artifact_view,
     item_view,
-    matches,
     outline_item_view,
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
@@ -56,8 +58,9 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
     limit: int,
     cursor: int,
 ) -> tuple[list[schemas.Item], int | None]:
-    """The items of a project by text, filtered by kind, review status and run (the items that
-    run created or changed); ordered by key, cursor pagination."""
+    """The items of a project, filtered by kind, review status and run (the items that run
+    created or changed); ordered by key, or by how well they match when a text is given; cursor
+    pagination."""
     conditions = [
         ArtifactItemRow.project_id == project_id,
         ArtifactItemRow.deleted_at.is_(None),
@@ -79,11 +82,23 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
             )
         ).all()
     )
+    if query.strip():
+        rows = _ranked_rows(rows, query)
     numbering = await numbering_of(session, {row.artifact_id for row in rows})
     views = [item_view(row, numbering) for row in rows]
-    if query.strip():
-        views = [view for view in views if matches(view, query.strip())]
     return page_of(views, cursor=cursor, limit=limit)
+
+
+def _ranked_rows(rows: list[ArtifactItemRow], query: str) -> list[ArtifactItemRow]:
+    """The rows that hold the words of the query, the best match first; rows that match as well
+    keep their order."""
+    by_id = {row.id: row for row in rows}
+    ranked = KeywordItemRanker().rank(
+        [searchable_text_of(item_entry(row)) for row in rows],
+        ItemSearchQuery(text=query),
+        max_excerpt_chars=None,
+    )
+    return [by_id[match.item_id] for match in ranked]
 
 
 async def list_project_artifacts(  # noqa: PLR0913 - older than the rule

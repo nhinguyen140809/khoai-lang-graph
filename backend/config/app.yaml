@@ -214,8 +214,8 @@ assistant:
     max_scanned_issues: 200  # ASSISTANT_READ_MAX_SCANNED_ISSUES
     # Named for each gap of the coverage; the count says how many there are.
     max_gap_items: 15  # ASSISTANT_READ_MAX_GAP_ITEMS
-    # A search looks through the items changed last.
-    max_searched_items: 500  # ASSISTANT_READ_MAX_SEARCHED_ITEMS
+    # The words around the match that a search shows for each item: about two sentences.
+    max_excerpt_chars: 240  # ASSISTANT_READ_MAX_EXCERPT_CHARS
     # How many links away from an item a trace goes.
     trace_depth: 2  # ASSISTANT_READ_TRACE_DEPTH
     # One item that is read whole has more room: its last fields matter too.

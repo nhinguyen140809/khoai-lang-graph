@@ -3,6 +3,11 @@ reviews. The stores and the reads over a database session are in `adapters`."""
 
 from khoailanggraph.modules.artifacts.application.current_documents import CurrentDocuments
 from khoailanggraph.modules.artifacts.application.item_directory import ItemAccess, ItemDirectory
+from khoailanggraph.modules.artifacts.application.item_search import (
+    FoundItem,
+    FoundItems,
+    ProjectItemSearch,
+)
 from khoailanggraph.modules.artifacts.application.ports import (
     ProjectRuns,
     TraceLinkStore,
@@ -21,6 +26,7 @@ from khoailanggraph.modules.artifacts.domain.content.items.validation_issue impo
     ValidationIssueStatus,
 )
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
+from khoailanggraph.modules.artifacts.domain.item_search import ItemSearchQuery
 from khoailanggraph.modules.artifacts.domain.kinds.kind_layouts import (
     KindLayout,
     LabeledField,
@@ -34,15 +40,19 @@ __all__ = [
     "ArtifactEntry",
     "AssumptionValidationStatus",
     "CurrentDocuments",
+    "FoundItem",
+    "FoundItems",
     "IssueStatus",
     "ItemAccess",
     "ItemDirectory",
     "ItemEntry",
+    "ItemSearchQuery",
     "KindLayout",
     "LabeledField",
     "Origin",
     "OutlinedItem",
     "ProjectArtifactReads",
+    "ProjectItemSearch",
     "ProjectRuns",
     "TraceLinkStore",
     "ValidationIssueStatus",

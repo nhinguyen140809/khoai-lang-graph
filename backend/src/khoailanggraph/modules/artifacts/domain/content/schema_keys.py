@@ -19,3 +19,7 @@ WIDGET_KEY = "x-ui-widget"
 VALUES_KEY = "x-ui-values"
 # The value list of the workflow definition that a field takes its values from.
 VALUE_LIST_KEY = "x-value-list"
+# The field of the plan whose values a field takes, such as `elicitation_plan.topics`.
+VALUE_FROM_KEY = "x-value-from"
+# A field whose words a search of the items does not read, such as the whole text of a source.
+SEARCH_EXCLUDED_KEY = "x-search-excluded"

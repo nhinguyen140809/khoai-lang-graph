@@ -14,8 +14,16 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field, create_model
 from yaml import safe_load
 
-from khoailanggraph.modules.artifacts import ASSUMPTION_STATUS_FIELD, AssumptionValidationStatus
-from khoailanggraph.modules.artifacts.adapters import item_directory, project_artifact_reads
+from khoailanggraph.modules.artifacts import (
+    ASSUMPTION_STATUS_FIELD,
+    AssumptionValidationStatus,
+    ItemSearchQuery,
+)
+from khoailanggraph.modules.artifacts.adapters import (
+    item_directory,
+    project_artifact_reads,
+    project_item_search,
+)
 from khoailanggraph.modules.trace_links.adapters import build_traceability, coverage_view
 from khoailanggraph.modules.workflow import (
     NodeId,
@@ -23,7 +31,7 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     latest_link_types,
 )
-from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 from khoailanggraph.shared.texts.plain_text import truncate
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
@@ -31,14 +39,13 @@ from .guide import page_list, read_guide
 from .registry import Tool, ToolContext, assistant_read_tool, no_subjects
 from .runs import budget_left, latest_run
 from .terms import look_up_term
-from .text import fields_of, fit, title_of
+from .text import fields_of, fit, title_of, whole_lines
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping, Sequence
 
     from khoailanggraph.modules.artifacts import ItemEntry
     from khoailanggraph.modules.trace_links import Traceability
-    from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 
 # An assumption records no problem, so the definition gives it no issue rule; one that no one has
 # verified yet still needs a decision, so it counts as open here.
@@ -226,33 +233,59 @@ async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG0
     return "\n".join(lines)
 
 
-async def search_items(ctx: ToolContext, key: str | None) -> str:
-    """The items of the project whose key, kind or words hold the text that was asked for."""
-    if key is None or not key.strip():
+class SearchItemsArguments(BaseModel):
+    """What to look for, and in which kinds of item."""
+
+    query: str = Field(description=_WORDS["search_items"]["query"])
+    kinds: list[str] = Field(default_factory=list, description=_WORDS["search_items"]["kinds"])
+
+
+async def search_items(ctx: ToolContext, sent: SearchItemsArguments) -> str:
+    """The items of the project that hold the words of the query, the best match first."""
+    if not sent.query.strip():
         return "No text was given. Name a word or a phrase to look for in the items."
-    wanted = key.strip().lower()
-    recent = await project_artifact_reads(ctx.session).recently_changed_items(
-        ctx.project.id, limit=ctx.limits.assistant_read_max_searched_items
+    known = latest_definition().documents.item_kinds()
+    unknown = [kind for kind in sent.kinds if kind not in known]
+    if unknown:
+        return f"No item kind is called {', '.join(unknown)}. The kinds are: {', '.join(known)}."
+    kinds = frozenset(ItemKind(kind) for kind in sent.kinds) or None
+    found = await project_item_search(ctx.session)(
+        ctx.project.id,
+        ItemSearchQuery(text=sent.query, kinds=kinds),
+        max_items=ctx.limits.assistant_read_max_rows,
+        max_excerpt_chars=ctx.limits.assistant_read_max_excerpt_chars,
     )
-    found = [item for item in recent if wanted in _searched_text(item)][
-        : ctx.limits.assistant_read_max_rows
-    ]
-    if not found:
-        return f"No item of this project holds '{key.strip()}'."
-    for item in found:
-        ctx.reads.note_item(item)
+    if not found.items:
+        searched = ", ".join(sent.kinds) or "every kind"
+        return (
+            f"No item of this project holds every word of '{sent.query.strip()}' (searched: "
+            f"{searched}). Drop a word, drop the quotes, or try a word of the documents' language."
+        )
     title_chars = ctx.limits.assistant_read_max_title_chars
-    lines = [f"- {item.key} ({item.kind}): {title_of(item.content, title_chars)}" for item in found]
-    return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
+    lines = [
+        f"- {match.item.key} ({match.item.kind}): {title_of(match.item.content, title_chars)}"
+        f" | {match.matched_field}: {match.match_excerpt}"
+        for match in found.items
+    ]
+    # The line that names the matches left out has room kept for it, so it is never cut off.
+    room = ctx.limits.assistant_read_max_chars - len(_more_matches(found.match_count))
+    shown = whole_lines(lines, room)
+    for match in found.items[: len(shown)]:
+        ctx.reads.note_item(match.item)
+    left_out = found.match_count - len(shown)
+    return "\n".join([*shown, _more_matches(left_out)] if left_out > 0 else shown)
 
 
-def _searched_text(item: ItemEntry) -> str:
-    """The key, the kind and the stored words of an item, in lower case, as a search reads them."""
-    return f"{item.key} {item.kind} {json_bytes(item.content).decode('utf-8')}".lower()
+def _more_matches(count: int) -> str:
+    return f"{count} more items hold these words. Add a word, or give kinds."
+
+
+def _words_of_query(arguments: SearchItemsArguments) -> Sequence[str]:
+    return (arguments.query,)
 
 
 # The tools whose key is words of the user, which the note of a read shows as they are.
-_READS_WORDS = {"search_items", "look_up_term"}
+_READS_WORDS = {"look_up_term"}
 
 
 class KeyArguments(BaseModel):
@@ -287,12 +320,11 @@ def _tool(name: str, run: Callable[[ToolContext, str | None], Awaitable[str]]) -
     )
 
 
-READ_TOOLS: tuple[Tool, ...] = tuple(
+_KEY_TOOLS = tuple(
     _tool(name, run)
     for name, run in (
         ("project_overview", project_overview),
         ("list_documents", list_documents),
-        ("search_items", search_items),
         ("run_settings", run_settings),
         ("read_item", read_item),
         ("read_document", read_document),
@@ -306,6 +338,15 @@ READ_TOOLS: tuple[Tool, ...] = tuple(
         ("budget_left", budget_left),
     )
 )
+_SEARCH_ITEMS = assistant_read_tool(
+    "search_items",
+    _WORDS["search_items"]["description"],
+    SearchItemsArguments,
+    search_items,
+    _words_of_query,
+)
+# The search comes third, where the model has always seen it among the tools.
+READ_TOOLS: tuple[Tool, ...] = (*_KEY_TOOLS[:2], _SEARCH_ITEMS, *_KEY_TOOLS[2:])
 
 _TOOLS = {tool.name: tool for tool in READ_TOOLS}
 

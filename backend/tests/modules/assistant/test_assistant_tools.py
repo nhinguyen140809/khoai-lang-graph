@@ -114,7 +114,7 @@ async def seeded(
                     content_json=json.dumps(
                         {
                             "title": "Show when a rating was last reviewed",
-                            "description": "Each rating shows the review round it came from.",
+                            "statement": "Each rating shows the review round it came from.",
                             "priority": "must",
                         }
                     ).encode("utf-8"),
@@ -419,14 +419,70 @@ async def test_search_items_finds_an_item_by_its_words_and_notes_it(
     session, project, user = seeded
     context = _context(session, project, user)
 
-    found = await run_tool("search_items", context, {"key": "review round"})
-    missing = await run_tool("search_items", context, {"key": "zebra"})
-    blank = await run_tool("search_items", context, {"key": "  "})
+    found = await run_tool("search_items", context, {"query": "review round"})
+    missing = await run_tool("search_items", context, {"query": "zebra"})
+    blank = await run_tool("search_items", context, {"query": "  "})
 
-    assert "REQ-003 (spec_requirement)" in found
+    assert found == (
+        "- REQ-003 (spec_requirement): Show when a rating was last reviewed"
+        " | statement: Each rating shows the review round it came from."
+    )
     assert [ref["key"] for ref in context.reads.items.values()] == ["REQ-003"]
-    assert missing == "No item of this project holds 'zebra'."
+    assert missing.startswith("No item of this project holds every word of 'zebra'")
+    assert "Drop a word" in missing
     assert blank.startswith("No text was given")
+
+
+async def test_search_items_reads_only_the_kinds_it_is_given(
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
+) -> None:
+    session, project, user = seeded
+    context = _context(session, project, user)
+
+    every_kind = await run_tool("search_items", context, {"query": "REQ-004"})
+    issues = await run_tool(
+        "search_items", context, {"query": "REQ-004", "kinds": ["validation_issue"]}
+    )
+    unknown = await run_tool("search_items", context, {"query": "x", "kinds": ["nothing"]})
+
+    assert [line.split(" (")[0] for line in every_kind.splitlines()] == ["- REQ-004", "- VLI-001"]
+    assert issues.startswith("- VLI-001 (validation_issue)")
+    assert "REQ-004 (" not in issues
+    assert unknown.startswith("No item kind is called nothing.")
+
+
+async def test_search_items_finds_an_old_item_among_many_and_says_how_many_more_match(
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
+) -> None:
+    session, project, user = seeded
+    limits = AssistantSettings()
+    spec = await session.scalar(
+        select(ArtifactRow).where(ArtifactRow.kind == "requirement_specification")
+    )
+    assert spec is not None
+    session.add_all(
+        ArtifactItemRow(
+            artifact_id=spec.id,
+            project_id=project.id,
+            kind="spec_requirement",
+            key=f"REQ-{number:03d}",
+            content_json=json.dumps({"title": f"Mentor rule {number}"}).encode("utf-8"),
+            version=1,
+            review_status="draft",
+        )
+        for number in range(100, 100 + limits.assistant_read_max_rows + 5)
+    )
+    await session.commit()
+    context = _context(session, project, user)
+
+    rules = await run_tool("search_items", context, {"query": "mentor rule"})
+    oldest = await run_tool("search_items", context, {"query": "review round"})
+
+    *shown, more = rules.splitlines()
+    rule_count = limits.assistant_read_max_rows + 5
+    assert more.startswith(f"{rule_count - len(shown)} more items hold these words.")
+    assert len(rules) <= limits.assistant_read_max_chars
+    assert oldest.startswith("- REQ-003 (spec_requirement)")
 
 
 async def test_run_settings_names_the_effective_limit_of_each_setting(
