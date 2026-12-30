@@ -291,7 +291,7 @@ Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu
 | `entries_list` | `kind`, `after_key?`, `response_format` (`concise` hoặc `detailed`) | item hiện hành của kind theo thứ tự key, mỗi lần một trang gồm các item trọn vẹn trong giới hạn `agents.read_tools.max_chars`; trang chưa hết kết thúc bằng dòng nói số item còn lại và key để đọc tiếp | Entry reader. Đã làm: số item mỗi trang lấy từ `agents.read_tools.max_keys` thay cho tham số `limit`, key của item cuối thay cho `cursor`; chưa có `status?` |
 | `entries_read` | `keys` (tối đa 20), `response_format` | item trọn vẹn theo key, trong giới hạn `agents.read_tools.max_chars`; các key bị để lại được nêu ở cuối để đọc ở lần gọi sau | Entry reader |
 | `entries_read_artifact` | `artifact_kind` | nội dung của artifact (cả phần không phải item, ví dụ plan và definitions), danh sách key của item | Entry reader; đóng #137 |
-| `entries_search` | `query`, `kinds?`, `limit` | item có chứa cụm từ, kèm đoạn trích | Entry reader |
+| `entries_search` | `query`, `kinds?`, `response_format` | item hiện hành chứa mọi từ của truy vấn, tốt nhất ở trên, kèm đoạn trích quanh chỗ khớp; tối đa `agents.read_tools.max_matches` item, và một dòng nói còn bao nhiêu item khớp | Thiết kế chi tiết ở [22 Item search](22-item-search.md). Mọi role chạy loop có tool này qua `tools_of_every_loop_role` của definition |
 | `entries_trace` | `key`, `direction` (`backward`: về các item nguồn, hoặc `forward`: tới các item làm ra từ nó) | link và trích dẫn của item | Entry reader; Execution cài bằng `Traceability` của Trace links, vì Workflow không import Trace links |
 | `entries_coverage` | `from_kind`, `to_kind`, `link_type` | item hiện hành của `to_kind` mà chưa item hiện hành nào của `from_kind` link tới bằng `link_type` (ví dụ requirement chưa có user story: `from_kind` là backlog_item, `to_kind` là spec_requirement, `link_type` là derived_from) | Entry reader; tính bằng code, gồm cả link mà bước đang ghi |
 
@@ -300,7 +300,7 @@ Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu
 | Tool | Tham số | Trả về | Cài đặt qua |
 |---|---|---|---|
 | `transcript_read` | `persona`, `from?`, `to?` | message theo key `PER-001#n` | Entry reader |
-| `transcript_search` | `query`, `personas?`, `limit` | message chứa cụm từ, kèm key | Entry reader |
+| `transcript_search` | `query`, `personas?` | message chứa các từ của cụm theo đúng thứ tự, có dấu hay không dấu đều khớp, từ cuối khớp cả phần đầu của từ dài hơn; kèm key | Entry reader; dùng chung phép khớp với `entries_search` |
 | `sources_read` | `key`, `first_char?` | một trang của văn bản tài liệu dưới dạng JSON: `content`, `length` và `next_char` (null ở trang cuối) | Entry reader. Đã làm: độ dài trang lấy từ `agents.read_tools.max_chars` thay cho tham số `length`, trang được cắt sau một từ trọn vẹn |
 | `sources_find_quote` | `key`, `quote` | JSON: `verbatim` true kèm cụm từ đúng như tài liệu viết, hoặc `verbatim` false kèm câu gần nhất của tài liệu | Entry reader. Đã làm bằng `find_words` (không phân biệt hoa thường và khoảng trắng) và `nearest_sentence` của `shared/texts` |
 | `web_search` | `query`, `source_type?`, `preferred_domains?`, `blocked_domains?` | tiêu đề, URL, nhà xuất bản và đoạn đầu của mỗi trang, kèm nhãn ai lên tiếng | Document search. Đã làm: tên trùng key của tool trong mục `tools` của definition; bỏ tham số `note`, vì câu model viết cạnh các lượt tìm là note `doing` và câu tìm là note `tool` |
@@ -351,7 +351,7 @@ Cách loop dừng và chạy tiếp mà không gọi lại model nằm ở [agen
 
 ## 6. Tool của từng role
 
-Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hàm sửa nhất làm trước.
+Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hàm sửa nhất làm trước. Ngoài tool trong bảng, mọi role chạy loop của workflow có thêm `entries_search`, khai báo một lần trong `tools_of_every_loop_role` của definition và đứng trước tool riêng của role.
 
 | Role | Kiểu bước theo target design | Tool | Thay cho | Thứ tự |
 |---|---|---|---|---|
