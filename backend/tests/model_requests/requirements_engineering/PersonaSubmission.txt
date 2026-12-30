@@ -560,6 +560,46 @@ Write the personas of this step with your tools, several personas in each call, 
         "type": "string"
       }
     },
+    "description": "Find the items of the project that hold every word of a query, the best match first. Use it when you know what an item is about but not its key, for example before you write an item that may already exist. The search reads the key, the title and the other written fields of each item, and it finds the items that this step has written so far. A word matches with or without its accents, and upper and lower case do not matter. The last word of the query also matches the start of a longer word, so `book` finds `booking`. One search returns at most 20 items within 24000 characters, and it says how many more match. Each line gives the words around the match; read the whole item with `entries_read` on its key.",
+    "properties": {
+      "query": {
+        "description": "The words to find, such as `study room` or `\"study room\" -cancel`: a phrase in double quotes matches word after word, and a word after `-` must not be in the item.",
+        "minLength": 1,
+        "title": "Query",
+        "type": "string"
+      },
+      "kinds": {
+        "description": "The kinds of item to search in. Leave it empty to search every kind you read.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Kinds",
+        "type": "array"
+      },
+      "response_format": {
+        "$ref": "#/$defs/ResponseFormat",
+        "default": "concise",
+        "description": "`concise` for one line per item with its key, its kind, its title and the words around the match, `detailed` for the whole of each item."
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "title": "entries_search",
+    "type": "object"
+  },
+  {
+    "$defs": {
+      "ResponseFormat": {
+        "description": "How much of each item a read returns.",
+        "enum": [
+          "concise",
+          "detailed"
+        ],
+        "title": "ResponseFormat",
+        "type": "string"
+      }
+    },
     "description": "List the current items of one kind, such as `stakeholder_observation`, in the order of their keys, at most 20 on one page. With `concise`, each item is one line with its key, its kind and its title; with `detailed`, each item is one JSON object with its key, its content and its links. When more items follow, the last line says so: call again with the key of the last item in `after_key` to read the next page.",
     "properties": {
       "kind": {

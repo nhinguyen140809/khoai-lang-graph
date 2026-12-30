@@ -15,6 +15,9 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.definition_se
 from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
     definition_bytes,
 )
+from khoailanggraph.modules.workflow.requirements_graph.tools.entry_search_tool import (
+    ENTRIES_SEARCH,
+)
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 
 SHARED = "entries_overview"
@@ -63,9 +66,22 @@ def test_a_role_that_answers_once_gets_no_shared_tool() -> None:
 
 def test_without_shared_tools_a_loop_role_keeps_its_own_tools() -> None:
     document: dict[str, Any] = json.loads(definition_bytes())
+    del document["tools_of_every_loop_role"]
     roles = AgentRoles(document)
 
     for role in _roles_by_mode(document, ExecutionMode.TOOL_LOOP):
         own = tuple(RoleTool(tool["name"]) for tool in role["execution"]["tools"])
 
         assert roles.execution_of(AgentRole(role["key"])).tools == own
+
+
+def test_every_loop_role_of_the_latest_definition_searches_the_items() -> None:
+    document: dict[str, Any] = json.loads(definition_bytes())
+    roles = AgentRoles(document)
+    loop_roles = _roles_by_mode(document, ExecutionMode.TOOL_LOOP)
+
+    assert loop_roles
+    assert all(
+        RoleTool(ENTRIES_SEARCH) in roles.execution_of(AgentRole(role["key"])).tools
+        for role in loop_roles
+    )

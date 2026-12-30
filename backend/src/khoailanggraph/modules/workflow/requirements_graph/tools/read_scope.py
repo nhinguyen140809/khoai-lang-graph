@@ -11,6 +11,9 @@ from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views imp
     transcript_lines,
 )
 from khoailanggraph.modules.workflow.requirements_graph.definition import kinds
+from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_definition import (
+    latest_definition,
+)
 from khoailanggraph.modules.workflow.requirements_graph.elicitation.interviews import (
     participants_of,
 )
@@ -27,7 +30,7 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
-    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
 
 @dataclass(frozen=True)
@@ -60,6 +63,17 @@ class ReadScope:
             return []
         messages = [item for item in self.entries.read_items(record["artifact_id"]) if keeps(item)]
         return transcript_lines(persona["key"], messages, participants_of(record))
+
+    def readable_item_kinds(self) -> list[ItemKind]:
+        """The item kinds that the artifacts the role may read hold, in the order of the kinds."""
+        artifact_kinds = latest_definition().documents.artifact_kinds()
+        return list(
+            dict.fromkeys(
+                item_kind
+                for kind in self.readable
+                for item_kind in artifact_kinds[kind]["item_kinds"]
+            )
+        )
 
     def current_items(self) -> list[ItemRecord]:
         """The current items of every artifact that the role may read."""

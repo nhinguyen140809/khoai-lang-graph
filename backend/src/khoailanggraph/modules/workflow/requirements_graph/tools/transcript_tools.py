@@ -13,6 +13,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition.workflow_defi
 from khoailanggraph.shared.agents.tools import AgentTool, ToolError, ToolErrorCode, read_tool
 from khoailanggraph.shared.files.prompt_files import fill, load_text
 from khoailanggraph.shared.ids.numbered_keys import nested_number
+from khoailanggraph.shared.texts.keyword_ranking import holds_keywords, phrase_query
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
@@ -83,10 +84,10 @@ def transcript_search(scope: ReadScope, description: str, max_matches: int) -> A
             words = {"persona": ", ".join(unknown), "personas": ", ".join(personas)}
             raise ToolError(ToolErrorCode.NOT_FOUND, fill(PERSONA_NOT_FOUND, words))
         searched = [personas[key] for key in call.personas] or list(personas.values())
-        phrase = call.query.casefold()
+        phrase = phrase_query(call.query)
 
         def holds_phrase(message: ItemRecord) -> bool:
-            return phrase in str(message["content"].get("content", "")).casefold()
+            return holds_keywords(str(message["content"].get("content", "")), phrase)
 
         matches = [
             line for persona in searched for line in scope.interview_lines(persona, holds_phrase)

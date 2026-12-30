@@ -120,7 +120,7 @@ def entries_list(scope: ReadScope, description: str, page_size: int, max_chars: 
             if call.response_format is ResponseFormat.DETAILED
             else title_chunks(left[:page_size])
         )
-        shown = _whole_chunks_within(chunks, max_chars)
+        shown = whole_chunks_within(chunks, max_chars)
         page = left[: len(shown)]
         lines = "\n".join(chunk.text for chunk in shown)
         more = len(left) - len(page)
@@ -154,7 +154,7 @@ def entries_read(scope: ReadScope, description: str, max_keys: int, max_chars: i
         if not found:
             raise ToolError(ToolErrorCode.NOT_FOUND, not_found)
         chunks = prompt_view_chunks(found)
-        shown = _whole_chunks_within(chunks, max_chars)
+        shown = whole_chunks_within(chunks, max_chars)
         left_out = [chunk.key for chunk in chunks[len(shown) :] if chunk.key is not None]
         notices = [
             *([fill(KEYS_NOT_SHOWN, {"keys": ", ".join(left_out)})] if left_out else []),
@@ -265,7 +265,7 @@ def _link_line(link_type: LinkType, linked: ItemRecord | None, key: str, quote: 
     return f"{link_type} {named}" + ("" if quote is None else f' (quotes "{quote}")')
 
 
-def _whole_chunks_within(chunks: Sequence[SectionChunk], max_chars: int) -> list[SectionChunk]:
+def whole_chunks_within(chunks: Sequence[SectionChunk], max_chars: int) -> list[SectionChunk]:
     """The first chunks whose lines fit in `max_chars` characters, never cut inside a chunk; the
     first chunk always, so that an item longer than the limit can still be read."""
     shown: list[SectionChunk] = []
